@@ -1,0 +1,135 @@
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font);
+  color: #ededed;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+/* The dark rounded panel from GridShell's keyboard, with a thin accent edge. */
+.panel {
+  padding: 14px 16px 10px;
+  background: rgba(0, 0, 0, 0.96);
+  border: 2px solid var(--accent-line);
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+}
+
+/* The text typed so far, with a blinking caret where the next key lands. */
+.preview {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  margin-bottom: 10px;
+  padding: 5px 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 8px;
+  font-size: 17px;
+  line-height: 1;
+  white-space: pre;
+  overflow: hidden;
+}
+
+.caret {
+  flex: none;
+  width: 2px;
+  height: 19px;
+  margin: 0 1px;
+  background: var(--accent);
+  /* GridShell's caret fades out and back over one second, not a hard on/off blink. */
+  animation: blink 1s ease-in-out infinite;
+}
+
+@keyframes blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+}
+
+/* Rows 6 and 7 sit snug under the letter rows, the way the arrow cluster does on a real keyboard. */
+.row:nth-child(6) {
+  margin-top: -24px;
+}
+
+.row:nth-child(7) {
+  margin-top: -6px;
+}
+
+.key .compact {
+  display: none;
+}
+
+.key {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin: 2px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 2px solid transparent;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* The space bar, wide like a real one (GridShell uses the same trick). */
+.key.wide {
+  width: 160px;
+}
+
+/* Shift waiting for its next key, and caps lock / a held Ctrl, Alt or Win. */
+.key.on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* The selection ring, readable at a glance while navigating with a controller. */
+.key.selected {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 0 10px var(--accent-glow);
+}
+
+/* The shifted character, printed in the corner like a real keycap. */
+.badge {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  font-size: 9px;
+  opacity: 0.7;
+}
+
+.hint {
+  margin: 8px 0 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 11px;
+}

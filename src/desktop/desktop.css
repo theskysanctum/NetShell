@@ -1,0 +1,1241 @@
+/* The launcher is a transparent window: the desktop shows through and only the grid's own
+   elements are drawn on top. */
+@property --tile-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+
+/* A thin black scrim over the whole overlay: the desktop still shows through it, but tiles and
+   names keep their contrast against whatever wallpaper or window is behind. It is
+   pointer-transparent, and the header and grid come after it in the document, so they paint on top
+   of it. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, var(--scrim));
+  pointer-events: none;
+  transition: opacity 280ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+/* GridShell's panel entrance and exit: the whole launcher slides in from the left while its
+   scrim fades up, and slides back out over 260ms when it is put away. */
+.home-header,
+.home,
+.settings {
+  transition: transform 320ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+body.booting .home-header,
+body.booting .home,
+body.booting .settings,
+body.closing .home-header,
+body.closing .home,
+body.closing .settings {
+  transform: translateX(-100vw);
+}
+
+body.booting::before,
+body.closing::before {
+  opacity: 0;
+}
+
+body.closing .home-header,
+body.closing .home,
+body.closing .settings {
+  transition-duration: 260ms;
+  transition-timing-function: cubic-bezier(0.32, 0, 0.67, 0);
+}
+
+body.closing::before {
+  transition-duration: 240ms;
+  transition-timing-function: cubic-bezier(0.32, 0, 0.67, 0);
+}
+
+.home-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 24px 40px 18px;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(460px, 42vw);
+  padding: 10px 14px;
+  background: rgba(0, 0, 0, 0.78);
+  border: 1px solid var(--stroke);
+  border-radius: 11px;
+  box-shadow: 0 3px 16px rgba(0, 0, 0, 0.4);
+  transition: border-color 120ms ease;
+}
+
+.search .icon {
+  flex: none;
+  color: var(--muted);
+  font-size: 18px;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  font-size: 14px;
+}
+
+.search input::placeholder {
+  color: #8a8a8a;
+}
+
+/* The search box is black like the rest of the chrome; the accent appears only while it is
+   focused. */
+.search:focus-within {
+  border-color: var(--accent-line);
+}
+
+.power-wrap {
+  position: relative;
+}
+
+.power-button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  color: #d4d4d4;
+  transition: background 120ms ease;
+}
+
+.power-button:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.power-button .icon {
+  font-size: 18px;
+}
+
+.power-menu {
+  position: absolute;
+  top: 42px;
+  right: 0;
+  display: flex;
+  width: 190px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  background: #080808;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.55);
+  z-index: 5;
+}
+
+.power-menu[hidden] {
+  display: none;
+}
+
+.power-item {
+  padding: 9px 10px;
+  border-radius: 8px;
+  text-align: left;
+  font-size: 13px;
+}
+
+.power-item:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.power-item.danger {
+  color: #ff9d9d;
+}
+
+.home {
+  position: relative;
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 40px 24px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  gap: 4px;
+  align-content: start;
+  /* a fixed row height keeps every row the same height, whether a name wraps */
+  grid-auto-rows: 114px;
+}
+
+.grid[hidden] {
+  display: none;
+}
+
+/* Shipped tiles and user-added tiles are two grids; the gap holds a thin divider between them. */
+.grid:not([hidden]) + .grid {
+  position: relative;
+  margin-top: 40px;
+}
+
+.grid:not([hidden]) + .grid::before {
+  position: absolute;
+  top: -20px;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--accent);
+  content: '';
+  pointer-events: none;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+  padding: 16px 10px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.25);
+  text-align: center;
+  box-shadow: 0 3px 16px rgba(0, 0, 0, 0.4);
+}
+
+/* GridShell's selection cue: a thin accent ring whose gradient turns once every 4s while its
+   brightness breathes between 35% and full over 1.2s. */
+.tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 3px;
+  border-radius: inherit;
+  background: var(--accent-line);
+  background: conic-gradient(
+    from var(--tile-angle),
+    color-mix(in srgb, var(--accent) 72%, #000) 0deg,
+    var(--accent-secondary) 180deg,
+    color-mix(in srgb, var(--accent) 72%, #000) 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.tile:hover::after {
+  opacity: 1;
+  animation: tile-ring-spin 4s linear infinite, tile-ring-breathe 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes tile-ring-spin {
+  to {
+    --tile-angle: 360deg;
+  }
+}
+
+@keyframes tile-ring-breathe {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* A gaming tile whose launcher is not on this PC yet: still on the tab, just dimmed. */
+.tile.missing {
+  opacity: 0.4;
+}
+
+.tile-initial {
+  color: #cfcfcf;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.tile-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+
+.tile-name {
+  display: -webkit-box;
+  overflow: hidden;
+  max-height: 2.6em;
+  color: #ededed;
+  font-size: 12px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.empty {
+  margin: 24px 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.empty[hidden] {
+  display: none;
+}
+
+.add-wrap {
+  position: relative;
+}
+
+.add-button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  color: #d4d4d4;
+  transition: background 120ms ease;
+}
+
+.add-button:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.add-button .icon {
+  font-size: 20px;
+}
+
+.add-menu {
+  position: absolute;
+  top: 42px;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  width: 250px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  background: #080808;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.55);
+}
+
+.add-menu.editing {
+  width: 320px;
+  max-height: calc(100vh - 64px);
+  overflow-y: auto;
+}
+
+.add-menu[hidden],
+.site-form[hidden],
+.site-error[hidden] {
+  display: none;
+}
+
+.add-item {
+  padding: 9px 10px;
+  border-radius: 8px;
+  text-align: left;
+  font-size: 13px;
+}
+
+.add-item:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.site-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px;
+}
+
+.site-input {
+  padding: 7px 9px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  color: #ededed;
+  font-size: 12.5px;
+}
+
+.site-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.site-error {
+  margin: 0;
+  color: #ff9d9d;
+  font-size: 11.5px;
+}
+
+.site-submit {
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.edit-form {
+  gap: 7px;
+}
+
+.edit-head {
+  display: flex;
+  align-items: center;
+  min-height: 18px;
+  padding: 0 2px;
+}
+
+.edit-title {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.edit-target-row,
+.edit-icon-row,
+.edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.edit-target-row[hidden] {
+  display: none;
+}
+
+.edit-target-row .site-input {
+  min-width: 0;
+  flex: 1;
+}
+
+.edit-icon-preview {
+  flex: none;
+}
+
+.edit-icon-row .site-secondary {
+  min-width: 0;
+  flex: 1;
+}
+
+.site-secondary,
+.site-cancel,
+.site-danger {
+  padding: 7px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 8px;
+  color: #d8d8d8;
+  font-size: 12px;
+}
+
+.site-secondary:hover,
+.site-cancel:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.edit-actions .site-submit {
+  flex: 1;
+}
+
+.site-danger {
+  color: #ffb4b4;
+  border-color: rgba(255, 120, 120, 0.28);
+}
+
+.site-danger:hover {
+  background: rgba(255, 90, 90, 0.20);
+}
+
+.site-cancel {
+  color: var(--muted);
+}
+
+/* The remove button appears on hover. */
+.tile {
+  position: relative;
+}
+
+.tile-edit,
+.tile-remove {
+  position: absolute;
+  top: 3px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  color: #a3a3a3;
+  font-size: 15px;
+  line-height: 1;
+  opacity: 0;
+  transition: opacity 110ms ease, background 110ms ease;
+}
+
+.tile-edit {
+  left: 5px;
+}
+
+.tile-remove {
+  right: 5px;
+}
+
+.tile:hover .tile-edit,
+.tile:hover .tile-remove,
+.tile:focus .tile-edit,
+.tile:focus .tile-remove {
+  opacity: 1;
+}
+
+.tile-edit:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.tile-remove:hover {
+  background: rgba(255, 90, 90, 0.25);
+  color: #ffd9d9;
+}
+
+.tile-icon .globe {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #bcbcbc;
+}
+
+/* The site's own logo, from Google's favicon service; a globe glyph stands in if it cannot load. */
+.tile-logo {
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+}
+
+/* Icons are drawn in black and white, whatever colours the artwork has. */
+.tile-logo,
+.tile-icon .app-icon {
+  filter: grayscale(1);
+}
+
+.tile-icon .globe .icon {
+  font-size: 24px;
+}
+
+.tile-remove .icon {
+  font-size: 16px;
+}
+
+.tile-edit .icon {
+  font-size: 15px;
+}
+
+.settings-wrap {
+  position: relative;
+  margin-left: auto;
+}
+
+.settings-button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  color: #d4d4d4;
+  transition: background 120ms ease;
+}
+
+.settings-button:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.settings-button .icon {
+  font-size: 19px;
+}
+
+.led-colour {
+  width: 100%;
+  height: 30px;
+  padding: 2px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.led-dots {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+/* Five dots, left to right in front of the touchpad. Lit ones are the chosen pattern. */
+.led-dot {
+  flex: 1;
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  cursor: pointer;
+  transition: background 120ms ease, box-shadow 120ms ease;
+}
+
+.led-dot[aria-pressed='true'] {
+  background: #f2f6ff;
+  box-shadow: 0 0 10px rgba(242, 246, 255, 0.7);
+}
+
+.led-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.led-note[hidden] {
+  display: none;
+}
+
+/* Apps / Web tabs beside the search box. */
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: rgba(0, 0, 0, 0.78);
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+  box-shadow: 0 3px 16px rgba(0, 0, 0, 0.4);
+}
+
+.tab {
+  padding: 6px 14px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: background 110ms ease, color 110ms ease;
+}
+
+.tab:hover {
+  color: #ededed;
+}
+
+.tab[aria-selected='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* A program's own icon, drawn inside the same rounded square web tiles use. */
+.tile-icon .app-icon {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+/* Settings: a two-pane sheet over the launcher. The left pane is the section list; the right pane
+   scrolls on its own, so a long section never moves the navigation. */
+body.settings-open .home-header,
+body.settings-open .home {
+  display: none;
+}
+
+.settings {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  background: rgba(0, 0, 0, 0.97);
+  backdrop-filter: blur(18px);
+}
+
+.settings[hidden] {
+  display: none;
+}
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 28px 16px;
+  background: rgba(255, 255, 255, 0.02);
+  border-right: 1px solid var(--stroke);
+}
+
+.settings-brand {
+  padding: 0 12px 16px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.settings-tab {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: left;
+  transition: background 110ms ease, color 110ms ease;
+}
+
+.settings-tab:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #ededed;
+}
+
+.settings-tab .icon {
+  font-size: 19px;
+}
+
+.settings-tab[aria-selected='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.settings-main {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.settings-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 22px 34px 18px;
+  border-bottom: 1px solid var(--stroke-soft);
+}
+
+.settings-back {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  color: #d4d4d4;
+  transition: background 120ms ease;
+}
+
+.settings-back:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.settings-back .icon {
+  font-size: 19px;
+}
+
+.settings-heading h1 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.settings-heading p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.settings-body {
+  flex: 1;
+  overflow-y: auto;
+  max-width: 780px;
+  padding: 8px 34px 40px;
+}
+
+.settings-pane[hidden] {
+  display: none;
+}
+
+.setting-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--stroke-soft);
+}
+
+.setting-row h2 {
+  margin: 0 0 5px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.setting-row p {
+  max-width: 52ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.setting-field {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--stroke-soft);
+}
+
+.setting-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 9px;
+  color: #e8e8e8;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.setting-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.setting-title .icon {
+  color: var(--accent);
+  font-size: 17px;
+}
+
+/* GridShell's curated start-button gallery: Apps, Grid and Dashboard. */
+.start-icons {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.start-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--accent-line);
+  border-radius: 9px;
+  color: var(--accent);
+  transition: border-color 110ms ease, background 110ms ease;
+}
+
+.start-icon:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.start-icon[aria-pressed='true'] {
+  border: 2px solid var(--accent);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.start-icon .icon {
+  font-size: 20px;
+}
+
+.start-image-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.start-image-row .setting-note {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.start-preview {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.start-preview[hidden] {
+  display: none;
+}
+
+.setting-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.setting-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 11px;
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #e8e8e8;
+  font-size: 12px;
+  transition: background 110ms ease, border-color 110ms ease;
+}
+
+.setting-button:hover {
+  border-color: var(--accent-line);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.setting-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.setting-button:disabled:hover {
+  border-color: var(--stroke);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.setting-button.primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.setting-button .icon {
+  font-size: 17px;
+}
+
+.setting-button[hidden] {
+  display: none;
+}
+
+.network-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+}
+
+.network-list[hidden] {
+  display: none;
+}
+
+.network-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.network-row .icon {
+  flex: none;
+  color: var(--accent);
+  font-size: 18px;
+}
+
+.network-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: #e8e8e8;
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.network-meta {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.network-connect {
+  flex: none;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.network-connect:hover {
+  filter: brightness(1.08);
+}
+
+.network-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.network-connect.secondary {
+  border: 1px solid var(--stroke);
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.network-connect.secondary:hover {
+  border-color: var(--accent-line);
+  color: #ededed;
+  filter: none;
+}
+
+.network-password {
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.network-password[hidden] {
+  display: none;
+}
+
+.setting-inline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.setting-inline .site-input {
+  flex: 1;
+  min-width: 140px;
+}
+
+.audio-levels .setting-range {
+  flex: 1;
+  min-width: 120px;
+}
+
+.setting-select {
+  max-width: 220px;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 1px solid var(--stroke);
+  border-radius: 6px;
+  background: #121212;
+  color: #e8e8e8;
+  font-size: 11.5px;
+}
+
+.setting-select:focus {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.setting-button.danger {
+  border-color: rgba(255, 120, 120, 0.4);
+  color: #ffb4b4;
+}
+
+.display-row {
+  flex-wrap: wrap;
+}
+
+.display-name {
+  min-width: 150px;
+}
+
+.display-actions {
+  margin-left: auto;
+}
+
+.setting-value {
+  color: var(--muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.setting-note {
+  margin: 9px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.setting-switch {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  margin-top: 2px;
+}
+
+.setting-switch input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.setting-switch span {
+  position: absolute;
+  inset: 0;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+  transition: background 120ms ease;
+}
+
+.setting-switch span::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ededed;
+  transition: transform 120ms ease;
+}
+
+.setting-switch input:checked + span {
+  background: var(--accent);
+}
+
+.setting-switch input:checked + span::after {
+  transform: translateX(16px);
+}
+
+.setting-switch input:focus-visible + span {
+  box-shadow: 0 0 0 3px var(--accent-line);
+}
+
+.setting-range {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.setting-range:disabled {
+  opacity: 0.45;
+}
+
+.setting-colour {
+  width: 132px;
+  height: 34px;
+}
+
+.accent-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-bottom: 14px;
+}
+
+.accent-swatch {
+  width: 26px;
+  height: 26px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+  transition: transform 110ms ease, border-color 110ms ease;
+}
+
+.accent-swatch:hover {
+  transform: scale(1.08);
+}
+
+.accent-swatch[aria-pressed='true'] {
+  border-color: #f4f7ff;
+  box-shadow: none;
+}
+
+.custom-colour {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.setting-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #e8e8e8;
+  font-size: 12.5px;
+}
+
+.setting-status::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.setting-status.online::before {
+  background: #4ade80;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.7);
+}
+
+.about-line {
+  margin: 0;
+  color: #e8e8e8;
+  font-size: 12.5px;
+}
+
+.shortcut-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 10px 22px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.shortcut-list dt {
+  color: #e8e8e8;
+  white-space: nowrap;
+}
+
+.shortcut-list dd {
+  margin: 0;
+}
+
+kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--stroke);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #ededed;
+  font: inherit;
+  font-size: 11px;
+}

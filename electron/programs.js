@@ -1,0 +1,254 @@
+'use strict'
+
+const fsp = require('node:fs/promises')
+const path = require('node:path')
+const { randomUUID } = require('node:crypto')
+const { app, dialog } = require('electron')
+
+const { launchMaximized } = require('./launch-maximized')
+const { permanentApps } = require('./required-apps')
+
+// Programs are added by hand: pick an executable (or a Start Menu shortcut) once, and it is kept
+// here with its icon. Websites live in apps.js; this is the Apps tab.
+const PROGRAM_FILTERS = [
+  { name: 'Programs', extensions: ['exe', 'lnk', 'bat', 'cmd'] },
+  { name: 'All files', extensions: ['*'] },
+]
+
+let store = null
+// The bar asks for this list on every poll, so each icon is read or extracted once. A program that
+// has no icon is remembered as such, rather than asking Windows again twice a second.
+const iconCache = new Map()
+
+// A user-picked icon is stored as a data URL, the same shape the tile uses. It wins over the
+// executable's own icon until it is cleared.
+function cleanIcon(value) {
+  const icon = String(value || '')
+  if (!icon || icon.length > 500000) return ''
+  return /^data:image\/(?:png|jpe?g|webp|gif|bmp|x-icon|vnd\.microsoft\.icon);base64,/i.test(icon) ? icon : ''
+}
+
+function storePath() {
+  return path.join(app.getPath('userData'), 'programs.json')
+}
+
+function iconDir() {
+  return path.join(app.getPath('userData'), 'program-icons')
+}
+
+function iconPath(id) {
+  return path.join(iconDir(), `${id}.png`)
+}
+
+// The picker opens where programs actually live, in the Start Menu's Programs folders.
+function startFolder() {
+  const appData = process.env.APPDATA || ''
+  const programData = process.env.ProgramData || 'C:\\ProgramData'
+  const folders = [
+    appData && path.join(appData, 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+    path.join(programData, 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+  ]
+  return folders.filter(Boolean).find((folder) => folder)
+}
+
+async function getStore() {
+  if (store) return store
+  try {
+    const parsed = JSON.parse(await fsp.readFile(storePath(), 'utf8'))
+    const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed && parsed.programs) ? parsed.programs : []
+    store = {
+      programs: list
+        .filter(
+          (item) =>
+            item &&
+            typeof item.id === 'string' &&
+            typeof item.name === 'string' &&
+            typeof item.target === 'string' &&
+            item.target.length > 0,
+        )
+        .map((item) => ({ id: item.id, name: item.name, target: item.target, icon: cleanIcon(item.icon) })),
+    }
+  } catch {
+    store = { programs: [] }
+  }
+  return store
+}
+
+async function saveStore() {
+  await fsp.mkdir(path.dirname(storePath()), { recursive: true })
+  await fsp.writeFile(storePath(), `${JSON.stringify({ programs: store.programs }, null, 2)}\n`, 'utf8')
+}
+
+// The icon is taken from the file once and kept as a PNG beside the store, so starting NetShell
+// again does not ask Windows for every icon it already has.
+async function iconBase64(program) {
+  const known = iconCache.get(program.id)
+  if (known !== undefined) return known
+  let base64 = ''
+  try {
+    base64 = (await fsp.readFile(iconPath(program.id))).toString('base64')
+  } catch {
+    // not cached yet
+  }
+  if (base64) {
+    iconCache.set(program.id, base64)
+    return base64
+  }
+  let image = null
+  try {
+    image = await app.getFileIcon(program.target, { size: 'large' })
+  } catch {
+    image = null
+  }
+  if (!image || image.isEmpty()) {
+    iconCache.set(program.id, '')
+    return ''
+  }
+  const png = image.toPNG()
+  try {
+    await fsp.mkdir(iconDir(), { recursive: true })
+    await fsp.writeFile(iconPath(program.id), png)
+  } catch {
+    // the icon still shows for this session
+  }
+  base64 = png.toString('base64')
+  iconCache.set(program.id, base64)
+  return base64
+}
+
+function sameTarget(a, b) {
+  return String(a || '').toLowerCase() === String(b || '').toLowerCase()
+}
+
+async function list() {
+  const current = await getStore()
+  const permanent = permanentApps()
+  const programs = []
+  for (const program of permanent) {
+    const base64 = await iconBase64(program)
+    programs.push({
+      id: program.id,
+      name: program.name,
+      target: program.target,
+      icon: base64 ? `data:image/png;base64,${base64}` : '',
+      permanent: true,
+    })
+  }
+  for (const program of current.programs) {
+    // A hand-added copy of a permanent app would otherwise show twice.
+    if (permanent.some((entry) => sameTarget(entry.target, program.target))) continue
+    const base64 = program.icon ? '' : await iconBase64(program)
+    programs.push({
+      id: program.id,
+      name: program.name,
+      target: program.target,
+      icon: program.icon || (base64 ? `data:image/png;base64,${base64}` : ''),
+    })
+  }
+  return { programs }
+}
+
+// A name is optional: typed in by the user, or taken from the file that was picked.
+async function add(parent, name) {
+  const current = await getStore()
+  const result = await dialog.showOpenDialog(parent || undefined, {
+    title: 'Add a program',
+    buttonLabel: 'Add',
+    defaultPath: startFolder(),
+    properties: ['openFile'],
+    filters: PROGRAM_FILTERS,
+  })
+  if (result.canceled || !result.filePaths.length) {
+    return { ok: false, cancelled: true, ...(await list()) }
+  }
+  const target = result.filePaths[0]
+  const chosen = String(name || '').trim()
+  const program = {
+    id: randomUUID(),
+    name: chosen || path.basename(target, path.extname(target)),
+    target,
+  }
+  current.programs.push(program)
+  await saveStore()
+  // Read before the list goes out, so the new tile has its icon without waiting for Windows.
+  await iconBase64(program)
+  return { ok: true, ...(await list()) }
+}
+
+async function clearIconCache(id) {
+  iconCache.delete(id)
+  try {
+    await fsp.rm(iconPath(id), { force: true })
+  } catch {
+    // a leftover PNG is harmless
+  }
+}
+
+async function pickTarget(parent) {
+  const result = await dialog.showOpenDialog(parent || undefined, {
+    title: 'Choose a program',
+    buttonLabel: 'Use program',
+    defaultPath: startFolder(),
+    properties: ['openFile'],
+    filters: PROGRAM_FILTERS,
+  })
+  if (result.canceled || !result.filePaths.length) return { ok: false, cancelled: true }
+  return { ok: true, target: result.filePaths[0] }
+}
+
+async function update(id, input) {
+  if (permanentApps().some((program) => program.id === id)) {
+    return { ok: false, error: 'That app is permanent.' }
+  }
+  const current = await getStore()
+  const program = current.programs.find((item) => item.id === id)
+  if (!program) return { ok: false, error: 'That program is not here.' }
+
+  const rawTarget = String((input && input.target) || '').trim().replace(/^"(.*)"$/, '$1')
+  if (!rawTarget) return { ok: false, error: 'Choose a program file.' }
+  const targetChanged = !sameTarget(program.target, rawTarget)
+  if (targetChanged) {
+    let info
+    try {
+      info = await fsp.stat(rawTarget)
+    } catch {
+      return { ok: false, error: 'That program could not be found.' }
+    }
+    if (!info.isFile()) return { ok: false, error: 'Choose a program file, not a folder.' }
+    program.target = path.resolve(rawTarget)
+  }
+
+  const chosen = String((input && input.name) || '').trim()
+  program.name = chosen || path.basename(program.target, path.extname(program.target))
+  if (input && Object.prototype.hasOwnProperty.call(input, 'icon')) program.icon = cleanIcon(input.icon)
+  if (targetChanged || (input && Object.prototype.hasOwnProperty.call(input, 'icon'))) {
+    await clearIconCache(id)
+  }
+  await saveStore()
+  // Read a fresh icon now when the program falls back to its file icon, so the tile updates at once.
+  if (!program.icon) await iconBase64(program)
+  return { ok: true, ...(await list()) }
+}
+
+async function remove(id) {
+  if (permanentApps().some((program) => program.id === id)) {
+    return { ok: false, error: 'That app is permanent.' }
+  }
+  const current = await getStore()
+  const remaining = current.programs.filter((item) => item.id !== id)
+  if (remaining.length === current.programs.length) return { ok: false, error: 'That program is not here.' }
+  current.programs = remaining
+  await saveStore()
+  await clearIconCache(id)
+  return { ok: true, ...(await list()) }
+}
+
+async function launch(id) {
+  const current = await getStore()
+  const program = [...permanentApps(), ...current.programs].find((item) => item.id === id)
+  if (!program) return { ok: false, error: 'Program not found' }
+  // openPath starts .exe directly and follows a .lnk; the helper then maximizes its window.
+  return launchMaximized(program.target)
+}
+
+module.exports = { list, add, update, pickTarget, remove, launch }

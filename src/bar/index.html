@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'"
+    />
+    <title>NetShell bar</title>
+    <script src="../ui-scale.js"></script>
+    <link rel="stylesheet" href="../theme.css" />
+    <link rel="stylesheet" href="bar.css" />
+    <link rel="stylesheet" href="../responsive.css" />
+  </head>
+  <body>
+    <button id="launcher" class="launcher-button" type="button" title="Open NetShell" aria-label="Open NetShell">
+      <span id="launcher-glyph" class="icon" aria-hidden="true">grid_view</span>
+      <img id="launcher-image" class="launcher-image" alt="" hidden />
+    </button>
+    <div id="items" class="bar-items"></div>
+    <div id="tray" class="bar-tray" role="group" aria-label="Notification area" hidden></div>
+    <div class="bar-status">
+      <button
+        id="volume"
+        class="bar-status-button"
+        type="button"
+        title="Volume"
+        aria-label="Volume"
+        aria-haspopup="dialog"
+        aria-expanded="false"
+        aria-keyshortcuts="Control+Alt+Shift+V"
+      >
+        <span id="volume-icon" class="icon" aria-hidden="true">volume_up</span>
+      </button>
+      <button
+        id="wifi"
+        class="bar-status-button"
+        type="button"
+        title="Wi-Fi"
+        aria-label="Wi-Fi"
+        aria-haspopup="dialog"
+        aria-expanded="false"
+        aria-keyshortcuts="Control+Alt+Shift+W"
+      >
+        <span id="wifi-icon" class="icon" aria-hidden="true">wifi</span>
+      </button>
+      <button
+        id="bluetooth"
+        class="bar-status-button"
+        type="button"
+        title="Bluetooth"
+        aria-label="Bluetooth"
+        aria-haspopup="dialog"
+        aria-expanded="false"
+        aria-keyshortcuts="Control+Alt+Shift+B"
+      >
+        <span id="bluetooth-icon" class="icon" aria-hidden="true">bluetooth</span>
+      </button>
+      <span id="bar-clock" class="bar-clock"></span>
+    </div>
+    <script src="../theme.js"></script>
+    <script src="bar.js"></script>
+  </body>
+</html>

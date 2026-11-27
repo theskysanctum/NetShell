@@ -1,0 +1,386 @@
+'use strict'
+
+const api = window.netshellBar
+const itemsEl = document.getElementById('items')
+const trayEl = document.getElementById('tray')
+const launcherButton = document.getElementById('launcher')
+const launcherGlyph = document.getElementById('launcher-glyph')
+const launcherImage = document.getElementById('launcher-image')
+const volumeButton = document.getElementById('volume')
+const volumeIcon = document.getElementById('volume-icon')
+const wifiButton = document.getElementById('wifi')
+const wifiIcon = document.getElementById('wifi-icon')
+const bluetoothButton = document.getElementById('bluetooth')
+const bluetoothIcon = document.getElementById('bluetooth-icon')
+const clockEl = document.getElementById('bar-clock')
+
+let prefs = {}
+let volume = { level: 0, mute: false }
+let volumeBusyUntil = 0
+let volumeWheelTimer = null
+let statusPaused = false
+let activeStatus = ''
+
+function applyBarGap(gap) {
+  // The strip is always at least 2px: it covers the work-area seam when Windows leaves one, and
+  // remains the bar's accent separator when a taller bar leaves none.
+  document.documentElement.style.setProperty('--bar-gap', `${Math.max(2, Number(gap) || 0)}px`)
+}
+
+// Every button is kept and updated in place. Rebuilding the strip would decode every icon again and
+// make it blink, so a payload only ever changes what actually differs.
+//
+// Each button owns an image and an initial side by side; exactly one of them is shown, so switching
+// between them never touches the DOM's structure.
+const entries = new Map() // key -> { button, label, img, letter, count, icon }
+
+function initialOf(title) {
+  return (String(title || '').trim().charAt(0) || '?').toUpperCase()
+}
+
+// GridShell's start button swaps between a curated Material glyph and a custom image. An image
+// wins when one is saved; otherwise the chosen glyph is shown.
+function applyLauncher() {
+  const image = typeof prefs.startIconImage === 'string' ? prefs.startIconImage : ''
+  launcherImage.hidden = !image
+  launcherGlyph.hidden = Boolean(image)
+  if (image) {
+    if (launcherImage.getAttribute('src') !== image) launcherImage.setAttribute('src', image)
+  } else {
+    const glyph = String(prefs.startIcon || 'grid_view')
+    if (launcherGlyph.textContent !== glyph) launcherGlyph.textContent = glyph
+  }
+}
+
+function applyNetwork(payload) {
+  const wifi = payload && payload.wifi
+  const bluetooth = payload && payload.bluetooth
+  const wifiOn = Boolean(wifi && wifi.connected)
+  wifiIcon.textContent = wifiOn ? 'wifi' : 'wifi_off'
+  wifiButton.classList.toggle('on', wifiOn)
+  const wifiTitle = wifiOn
+    ? `Wi-Fi: ${wifi.ssid}${wifi.signal !== null ? ` · ${wifi.signal}%` : ''} — click for quick controls, right-click for options`
+    : wifi && wifi.available
+      ? 'Wi-Fi: not connected — click for quick controls, right-click for options'
+      : 'Wi-Fi: no adapter'
+  if (wifiButton.title !== wifiTitle) wifiButton.title = wifiTitle
+  wifiButton.setAttribute('aria-label', wifiTitle)
+  wifiButton.setAttribute('aria-pressed', String(wifiOn))
+
+  const bluetoothOn = Boolean(bluetooth && bluetooth.on)
+  const bluetoothCount = bluetooth && Array.isArray(bluetooth.devices) ? bluetooth.devices.length : 0
+  bluetoothIcon.textContent = bluetoothOn ? 'bluetooth' : 'bluetooth_disabled'
+  bluetoothButton.classList.toggle('on', bluetoothOn)
+  const bluetoothTitle =
+    !bluetooth || !bluetooth.available
+      ? 'Bluetooth: no hardware'
+      : bluetoothOn
+        ? `Bluetooth: on${bluetoothCount ? ` · ${bluetoothCount} device${bluetoothCount === 1 ? '' : 's'}` : ''} — click for quick controls, right-click for options`
+        : 'Bluetooth: off — click for quick controls, right-click for options'
+  if (bluetoothButton.title !== bluetoothTitle) bluetoothButton.title = bluetoothTitle
+  bluetoothButton.setAttribute('aria-label', bluetoothTitle)
+  bluetoothButton.setAttribute('aria-pressed', String(bluetoothOn))
+}
+
+async function refreshNetwork() {
+  if (statusPaused || !api || typeof api.network !== 'function') return
+  try {
+    applyNetwork(await api.network())
+  } catch {
+    // the status buttons simply keep their last state
+  }
+}
+
+// The speaker follows the default output device. It opens the Audio settings pane like the other
+// status buttons, while the wheel is a quick volume control and a right click toggles mute.
+function renderVolume(error = '') {
+  const level = Math.max(0, Math.min(1, Number(volume.level) || 0))
+  const muted = Boolean(volume.mute) || level <= 0
+  volumeIcon.textContent = muted ? 'volume_off' : level < 0.5 ? 'volume_down' : 'volume_up'
+  volumeButton.classList.toggle('on', !muted)
+  const title = error
+    ? `Volume: ${error}`
+    : muted
+      ? 'Volume: muted — click for quick controls, scroll to adjust, right-click to unmute'
+      : `Volume: ${Math.round(level * 100)}% — click for quick controls, scroll to adjust, right-click to mute`
+  if (volumeButton.title !== title) volumeButton.title = title
+  if (volumeButton.getAttribute('aria-label') !== title) volumeButton.setAttribute('aria-label', title)
+  volumeButton.setAttribute('aria-pressed', String(muted))
+}
+
+async function refreshVolume(force = false) {
+  if (!force && (statusPaused || Date.now() < volumeBusyUntil)) return
+  if (!api || typeof api.audioLevel !== 'function') return
+  try {
+    const result = await api.audioLevel()
+    if (result && result.ok) {
+      volume = { level: Number(result.level) || 0, mute: Boolean(result.mute) }
+      renderVolume()
+    } else if (result && result.error) {
+      renderVolume(result.error)
+    }
+  } catch {
+    // keep the last known volume
+  }
+}
+
+function queueVolume(level) {
+  volume = { level: Math.max(0, Math.min(1, level)), mute: false }
+  volumeBusyUntil = Date.now() + 500
+  renderVolume()
+  clearTimeout(volumeWheelTimer)
+  volumeWheelTimer = setTimeout(async () => {
+    volumeWheelTimer = null
+    if (!api || typeof api.setAudioVolume !== 'function') return
+    try {
+      await api.setAudioVolume(volume.level)
+      // A volume change while muted should also make the sound audible again.
+      if (typeof api.setAudioMute === 'function') await api.setAudioMute(false)
+      volumeBusyUntil = Date.now() + 200
+      await refreshVolume(true)
+    } catch {
+      await refreshVolume(true)
+    }
+  }, 120)
+}
+
+async function toggleMute() {
+  volume = { ...volume, mute: !volume.mute }
+  volumeBusyUntil = Date.now() + 500
+  renderVolume()
+  if (!api || typeof api.setAudioMute !== 'function') return
+  try {
+    await api.setAudioMute(volume.mute)
+    volumeBusyUntil = Date.now() + 200
+    await refreshVolume(true)
+  } catch {
+    await refreshVolume(true)
+  }
+}
+
+function renderTray(icons) {
+  const list = Array.isArray(icons) ? icons : []
+  trayEl.textContent = ''
+  trayEl.hidden = !list.length
+  for (const item of list) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'bar-tray-button'
+    button.title = item.title || 'Tray icon'
+    button.setAttribute('aria-label', item.title || 'Tray icon')
+    if (item.icon) {
+      const image = document.createElement('img')
+      image.className = 'bar-tray-icon'
+      image.alt = ''
+      image.src = item.icon
+      image.addEventListener('error', () => {
+        image.remove()
+        button.textContent = (item.title || '?').trim().charAt(0).toUpperCase() || '?'
+      })
+      button.append(image)
+    } else {
+      button.textContent = (item.title || '?').trim().charAt(0).toUpperCase() || '?'
+    }
+    button.addEventListener('click', () => {
+      if (api && typeof api.trayClick === 'function') api.trayClick(item.id, 'left')
+    })
+    button.addEventListener('contextmenu', (event) => {
+      event.preventDefault()
+      if (api && typeof api.trayClick === 'function') api.trayClick(item.id, 'right')
+    })
+    trayEl.append(button)
+  }
+}
+
+async function refreshTray() {
+  if (!api || typeof api.tray !== 'function') return
+  try {
+    renderTray(await api.tray())
+  } catch {
+    // the tray host may not be up yet
+  }
+}
+
+function tickClock() {
+  clockEl.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+}
+
+launcherButton.addEventListener('click', () => {
+  if (api && typeof api.launcher === 'function') api.launcher()
+})
+
+const statusButtons = { audio: volumeButton, wifi: wifiButton, bluetooth: bluetoothButton }
+
+function applyStatusActive(kind) {
+  activeStatus = String(kind || '')
+  for (const [name, button] of Object.entries(statusButtons)) {
+    const active = name === activeStatus
+    button.classList.toggle('active', active)
+    button.setAttribute('aria-expanded', String(active))
+  }
+}
+
+function applyStatusPaused(paused) {
+  statusPaused = Boolean(paused)
+  if (!statusPaused) {
+    refreshNetwork()
+    refreshVolume(true)
+  }
+}
+
+volumeButton.addEventListener('click', () => {
+  if (api && typeof api.statusPanel === 'function') api.statusPanel('audio')
+})
+volumeButton.addEventListener('contextmenu', (event) => {
+  event.preventDefault()
+  toggleMute()
+})
+volumeButton.addEventListener(
+  'wheel',
+  (event) => {
+    const direction = Math.sign(Number(event.deltaY) || 0)
+    if (!direction) return
+    event.preventDefault()
+    queueVolume(volume.level - direction * 0.05)
+  },
+  { passive: false },
+)
+
+wifiButton.addEventListener('click', () => {
+  if (api && typeof api.statusPanel === 'function') api.statusPanel('wifi')
+})
+wifiButton.addEventListener('contextmenu', (event) => {
+  event.preventDefault()
+  if (api && typeof api.statusMenu === 'function') api.statusMenu('wifi')
+})
+bluetoothButton.addEventListener('click', () => {
+  if (api && typeof api.statusPanel === 'function') api.statusPanel('bluetooth')
+})
+bluetoothButton.addEventListener('contextmenu', (event) => {
+  event.preventDefault()
+  if (api && typeof api.statusMenu === 'function') api.statusMenu('bluetooth')
+})
+
+tickClock()
+setInterval(tickClock, 1000)
+refreshNetwork()
+setInterval(() => {
+  if (!statusPaused) refreshNetwork()
+}, 30000)
+renderVolume()
+refreshVolume()
+setInterval(() => {
+  if (!statusPaused) refreshVolume()
+}, 2000)
+refreshTray()
+
+function setIcon(entry, item) {
+  const next = item.icon || ''
+  if (next !== entry.icon) {
+    entry.icon = next
+    if (next && entry.img.getAttribute('src') !== next) entry.img.setAttribute('src', next)
+    entry.img.hidden = !next
+    entry.letter.hidden = Boolean(next)
+  }
+  if (!next) {
+    const text = initialOf(item.title)
+    if (entry.letter.textContent !== text) entry.letter.textContent = text
+  }
+}
+
+function createEntry(item) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'bar-item'
+  // Left click: maximise, or minimise when that app already has the foreground.
+  button.addEventListener('click', () => {
+    if (api) api.press(item.key)
+  })
+  // Right click: ask before closing. A grouped button closes one window per click.
+  button.addEventListener('contextmenu', (event) => {
+    event.preventDefault()
+    if (api) api.close(item.key)
+  })
+
+  const img = document.createElement('img')
+  img.className = 'bar-icon'
+  img.alt = ''
+  img.hidden = true
+
+  const letter = document.createElement('span')
+  letter.className = 'bar-letter'
+  letter.hidden = true
+
+  const label = document.createElement('span')
+  label.className = 'bar-title'
+  label.textContent = item.title
+
+  button.append(img, letter, label)
+  // Nothing is known about the picture yet, so the first update always sets it.
+  const entry = { button, label, img, letter, count: null, icon: null }
+  setIcon(entry, item)
+  return entry
+}
+
+function updateEntry(entry, item) {
+  const className = item.active ? 'bar-item active' : 'bar-item'
+  if (entry.button.className !== className) entry.button.className = className
+
+  const hint = item.count > 1 ? `${item.title} · ${item.count} windows` : item.title
+  if (entry.button.title !== hint) entry.button.title = hint
+  if (entry.label.textContent !== item.title) entry.label.textContent = item.title
+
+  if (item.count > 1) {
+    if (!entry.count) {
+      entry.count = document.createElement('span')
+      entry.count.className = 'bar-count'
+      entry.button.append(entry.count)
+    }
+    const text = String(item.count)
+    if (entry.count.textContent !== text) entry.count.textContent = text
+  } else if (entry.count) {
+    entry.count.remove()
+    entry.count = null
+  }
+
+  setIcon(entry, item)
+}
+
+function apply(items) {
+  const seen = new Set()
+  items.forEach((item, index) => {
+    seen.add(item.key)
+    let entry = entries.get(item.key)
+    if (!entry) {
+      entry = createEntry(item)
+      entries.set(item.key, entry)
+    }
+    updateEntry(entry, item)
+    if (itemsEl.children[index] !== entry.button) itemsEl.insertBefore(entry.button, itemsEl.children[index] || null)
+  })
+  for (const [key, entry] of entries) {
+    if (seen.has(key)) continue
+    entry.button.remove()
+    entries.delete(key)
+  }
+}
+
+// The bar's active window uses the same accent as the launcher's selection, and the start button
+// follows the icon choice saved in Settings.
+function applyPrefs(next) {
+  prefs = { ...prefs, ...(next || {}) }
+  applyLauncher()
+  if (typeof window.applyNetShellTheme === 'function') window.applyNetShellTheme(prefs)
+}
+
+if (api) {
+  if (api.prefs) api.prefs().then(applyPrefs).catch(() => applyPrefs({}))
+  if (api.onPrefs) api.onPrefs(applyPrefs)
+  if (api.onTray) api.onTray(renderTray)
+  if (api.onStatusActive) api.onStatusActive(applyStatusActive)
+  if (api.onStatusPaused) api.onStatusPaused(applyStatusPaused)
+  if (api.onGap) api.onGap(applyBarGap)
+  api.onWindows((payload) => {
+    apply(Array.isArray(payload && payload.items) ? payload.items : [])
+  })
+}

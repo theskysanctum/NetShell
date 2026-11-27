@@ -1,0 +1,722 @@
+'use strict'
+
+const path = require('node:path')
+const { execFile, spawn } = require('node:child_process')
+const {
+  app,
+  BrowserWindow,
+  dialog,
+  globalShortcut,
+  ipcMain,
+  Menu,
+  nativeImage,
+  screen,
+  Tray,
+} = require('electron')
+
+const appList = require('./apps')
+const bar = require('./bar')
+const status = require('./status')
+const confirm = require('./confirm')
+const controller = require('./controller')
+const fullscreen = require('./fullscreen')
+const gaming = require('./gaming')
+const gamepad = require('./gamepad')
+const keyboard = require('./keyboard')
+const leds = require('./leds')
+const triggers = require('./triggers')
+const wifi = require('./wifi')
+const bluetooth = require('./bluetooth')
+const audio = require('./audio')
+const display = require('./display')
+const power = require('./power')
+const pointer = require('./pointer')
+const preferences = require('./settings')
+const programs = require('./programs')
+const progman = require('./progman')
+const taskbar = require('./taskbar')
+const trayHost = require('./tray')
+const ui = require('./ui')
+const windowList = require('./windows')
+const winkey = require('./winkey')
+
+const WINDOWED = process.argv.includes('--windowed')
+const TOGGLE_SHORTCUT = 'CommandOrControl+Alt+Space'
+const KEYBOARD_SHORTCUT = 'CommandOrControl+Alt+K'
+const STATUS_SHORTCUTS = {
+  audio: 'CommandOrControl+Alt+Shift+V',
+  wifi: 'CommandOrControl+Alt+Shift+W',
+  bluetooth: 'CommandOrControl+Alt+Shift+B',
+}
+
+const preload = path.join(__dirname, 'preload.js')
+const page = (...parts) => path.join(__dirname, '..', 'src', ...parts)
+const asset = (...parts) => path.join(app.getAppPath(), 'assets', ...parts)
+
+let overlayWin = null
+// A settings request that arrives while the launcher page is still loading is replayed once the
+// page is ready; sending it earlier would be lost and leave the launcher showing its grid.
+let pendingSettings = null
+let tray = null
+let quitting = false
+let desktopWatch = null
+let desktopProbeBusy = false
+let shellActive = false
+// A hide waits for the launcher's 260ms slide-out before the window actually goes away.
+let hideTimer = null
+
+function launcherOpen() {
+  return Boolean(overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible())
+}
+
+status.setOnChange((kind) => {
+  bar.setStatusActive(kind)
+  bar.setStatusPaused(Boolean(kind) || launcherOpen())
+})
+
+function logRenderer(win, tag) {
+  if (!WINDOWED) return
+  win.webContents.on('console-message', (...args) => {
+    const first = args[0]
+    const message = first && typeof first === 'object' && 'message' in first ? first.message : args[2]
+    if (message) console.log(`[${tag}] ${message}`)
+  })
+}
+
+// Windows' own taskbar is auto-hidden while NetShell runs, so the work area is the whole screen.
+// The launcher stops above NetShell's own bar, which keeps the bottom strip.
+function overlayBounds() {
+  const area = screen.getPrimaryDisplay().workArea
+  // Once the bar has claimed its strip, the work area already excludes it; only a bar that could
+  // not reserve space has to be subtracted here.
+  const reserved = !WINDOWED && !bar.reserved() ? bar.height() : 0
+  if (!WINDOWED) {
+    return { x: area.x, y: area.y, width: area.width, height: Math.max(0, area.height - reserved) }
+  }
+  const margin = ui.px(80)
+  return {
+    x: area.x + margin,
+    y: area.y + ui.px(40),
+    width: Math.max(320, Math.min(1220 * ui.metrics().scale, area.width - margin * 2)),
+    height: Math.max(240, Math.min(660 * ui.metrics().scale, area.height - ui.px(200))),
+  }
+}
+
+function layout() {
+  if (WINDOWED || !overlayWin || overlayWin.isDestroyed()) return
+  overlayWin.setBounds(overlayBounds())
+}
+
+// NetShell is a tray app that keeps a launcher in front on request. The launcher is a
+// fullscreen window, so while it is open it covers the desktop icons and whatever was
+// behind it; picking a tile or toggling it puts it away again and your app comes back.
+function createOverlay() {
+  overlayWin = new BrowserWindow({
+    ...overlayBounds(),
+    show: false,
+    frame: false,
+    // A thick frame leaves an invisible resize border a few pixels outside the bounds,
+    // which would reach over the taskbar's edge.
+    thickFrame: false,
+    skipTaskbar: true,
+    // The desktop shows through the launcher: nothing opaque is drawn behind the tiles.
+    transparent: true,
+    backgroundColor: '#00000000',
+    alwaysOnTop: !WINDOWED,
+    resizable: WINDOWED,
+    movable: WINDOWED,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    webPreferences: { preload, contextIsolation: true, nodeIntegration: false },
+  })
+  logRenderer(overlayWin, 'overlay')
+  overlayWin.loadFile(page('desktop', 'index.html'))
+  // The launcher window is made once and shown on request. The page is told every time it opens
+  // (showOverlay sends this) so its lists can be brought up to date, and so it can slide back in
+  // from the left instead of appearing instantly. If it was shown before the page finished
+  // loading, the first load sends the same message.
+  overlayWin.webContents.on('did-finish-load', () => {
+    if (!overlayWin || overlayWin.isDestroyed() || !overlayWin.isVisible()) return
+    overlayWin.webContents.send('shell:shown')
+    if (pendingSettings) {
+      const { section, origin } = pendingSettings
+      pendingSettings = null
+      overlayWin.webContents.send('shell:open-settings', section, origin)
+    }
+  })
+  // The settings view is part of the launcher page, so a hide puts the menu away with it.
+  overlayWin.on('hide', () => {
+    if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:hidden')
+    bar.setStatusPaused(status.isOpen())
+  })
+  // Closing the window only puts the launcher away: the tray icon keeps NetShell running.
+  overlayWin.on('close', (event) => {
+    if (quitting) return
+    event.preventDefault()
+    hideOverlay()
+  })
+  overlayWin.on('closed', () => {
+    if (hideTimer) {
+      clearTimeout(hideTimer)
+      hideTimer = null
+    }
+    overlayWin = null
+  })
+}
+
+function showOverlay() {
+  status.close()
+  if (!overlayWin || overlayWin.isDestroyed()) createOverlay()
+  const wasVisible = overlayWin.isVisible()
+  const wasClosing = Boolean(hideTimer)
+  // Opening while a hide is still sliding out reverses it instead of leaving the launcher off
+  // screen with a pending hide.
+  if (hideTimer) {
+    clearTimeout(hideTimer)
+    hideTimer = null
+  }
+  // The work area may have changed while the launcher was away.
+  layout()
+  overlayWin.show()
+  overlayWin.focus()
+  bar.setStatusPaused(true)
+  // A second Show while it is already up changes nothing; only a fresh open or a reversed close
+  // replays the entrance.
+  if ((!wasVisible || wasClosing) && !overlayWin.webContents.isLoading()) {
+    overlayWin.webContents.send('shell:shown')
+  }
+}
+
+// The tray's Settings item, and the bar's full-settings action, open the launcher with a section
+// already up. The origin decides what Back does there.
+function showSettings(section, origin = 'launcher') {
+  const request = { section: String(section || ''), origin: String(origin || 'launcher') }
+  showOverlay()
+  if (!overlayWin || overlayWin.isDestroyed()) return
+  if (overlayWin.webContents.isLoading()) {
+    pendingSettings = request
+    return
+  }
+  pendingSettings = null
+  overlayWin.webContents.send('shell:open-settings', request.section, request.origin)
+}
+
+function openStatusPanel(kind) {
+  if (launcherOpen()) hideOverlay()
+  status.toggle(String(kind))
+}
+
+async function showStatusMenu(kind, event) {
+  const win = BrowserWindow.fromWebContents(event.sender)
+  if (!win || win.isDestroyed()) return { ok: false }
+  const template = []
+  if (kind === 'audio') {
+    const level = audio.level(0)
+    if (level && level.ok) {
+      template.push({
+        label: level.mute ? 'Unmute' : 'Mute',
+        click: () => audio.setMute(0, !level.mute),
+      })
+    }
+  } else if (kind === 'wifi') {
+    const current = await wifi.status(true).catch(() => null)
+    if (current && current.available) {
+      template.push({
+        label: current.radioOn ? 'Turn Wi-Fi off' : 'Turn Wi-Fi on',
+        click: () => wifi.setRadio(!current.radioOn),
+      })
+    }
+  } else if (kind === 'bluetooth') {
+    const current = await bluetooth.status(true).catch(() => null)
+    if (current && current.available) {
+      template.push({
+        label: current.on ? 'Turn Bluetooth off' : 'Turn Bluetooth on',
+        click: () => bluetooth.setRadio(!current.on),
+      })
+    }
+  }
+  if (template.length) template.push({ type: 'separator' })
+  template.push(
+    {
+      label: 'Open quick controls',
+      click: () => {
+        if (launcherOpen()) hideOverlay()
+        status.open(kind)
+      },
+    },
+    {
+      label: 'Open full settings',
+      click: () => {
+        status.close()
+        showSettings(kind, 'bar')
+      },
+    },
+  )
+  Menu.buildFromTemplate(template).popup({ window: win })
+  return { ok: true }
+}
+
+function hideOverlay() {
+  if (!overlayWin || overlayWin.isDestroyed() || !overlayWin.isVisible()) return
+  // One slide-out at a time; a second Hide while it is already leaving is a no-op.
+  if (hideTimer) return
+  if (overlayWin.webContents.isLoading()) {
+    overlayWin.hide()
+    return
+  }
+  overlayWin.webContents.send('shell:closing')
+  // 260ms is the panel's own exit; the extra frame keeps the window around for the last frame.
+  hideTimer = setTimeout(() => {
+    hideTimer = null
+    if (overlayWin && !overlayWin.isDestroyed()) overlayWin.hide()
+  }, 300)
+}
+
+function toggleOverlay() {
+  if (overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible()) hideOverlay()
+  else showOverlay()
+}
+
+function destroyTray() {
+  if (!tray) return
+  tray.destroy()
+  tray = null
+}
+
+function createTray() {
+  if (tray) return
+  tray = new Tray(asset('tray.png'))
+  tray.setToolTip(`NetShell — launcher (${TOGGLE_SHORTCUT})`)
+  const template = [
+    { label: 'Show launcher', click: showOverlay },
+    { label: 'Hide launcher', click: hideOverlay },
+  ]
+  // While Explorer owns the shell, this is the way back without remembering the shortcut.
+  if (!WINDOWED && !shellActive) {
+    template.push({ label: 'Switch to NetShell', click: () => activateShell() })
+  }
+  template.push(
+    { label: 'Settings…', click: () => showSettings('wifi', 'tray') },
+    { type: 'separator' },
+    { label: 'Quit NetShell', click: () => app.quit() },
+  )
+  tray.setContextMenu(Menu.buildFromTemplate(template))
+  tray.on('click', toggleOverlay)
+}
+
+// NetShell's own taskbar, tray host and Windows-key hook are the parts that make it the shell.
+// They can be put away and brought back while the launcher and controller bridges keep running,
+// so Advanced → Switch shell can hand the desktop back and forth without restarting the app.
+function clearDesktopWatch() {
+  if (!desktopWatch) return
+  clearInterval(desktopWatch)
+  desktopWatch = null
+  desktopProbeBusy = false
+}
+
+function activateShell() {
+  if (WINDOWED || shellActive) return { ok: true, mode: 'netshell' }
+  destroyTray()
+  status.close()
+  hideOverlay()
+  taskbar.takeOver()
+  // Wallpaper Engine looks for Explorer's Progman/WorkerW desktop. When Explorer is not running
+  // NetShell provides the same tree itself; with Explorer alive, its own desktop is left alone.
+  const desktopHost = progman.start()
+  if (desktopHost.ok) console.log('Desktop: Progman/WorkerW host ready')
+  else if (desktopHost.error) console.warn(`Desktop: ${desktopHost.error}`)
+  // Explorer can be stopped and started while NetShell is already running. The shell can be
+  // checked for free: if Explorer's Progman is present there is nothing to do, and the process
+  // query is only needed while the fake host is up or the shell is in transition.
+  clearDesktopWatch()
+  desktopWatch = setInterval(() => {
+    if (desktopProbeBusy) return
+    if (!progman.running() && progman.shellPresent()) return
+    desktopProbeBusy = true
+    execFile('tasklist', ['/FI', 'IMAGENAME eq explorer.exe', '/NH'], { windowsHide: true }, (error, stdout) => {
+      desktopProbeBusy = false
+      // The switch may have handed the shell back while this query was running.
+      if (!shellActive) return
+      const explorer = !error && /explorer\.exe/i.test(String(stdout || ''))
+      if (explorer) {
+        if (!progman.running()) return
+        progman.stop()
+        console.log('Desktop: Explorer returned; fake host stopped')
+        return
+      }
+      if (progman.running()) return
+      const started = progman.start()
+      if (started.ok) console.log('Desktop: Progman/WorkerW host ready')
+    })
+  }, 2000)
+  bar.start()
+  // The tray host is created after Explorer's taskbar has been hidden, and sends TaskbarCreated
+  // so existing apps register their icons with NetShell's bar.
+  const hosted = trayHost.start((icons) => bar.sendTray(icons))
+  if (hosted.ok) console.log('Systray: notification area ready')
+  else console.warn(`Systray off: ${hosted.error}`)
+  // The Windows key opens NetShell instead of Windows' Start menu; Win+<key> still works.
+  winkey.start(toggleOverlay)
+  shellActive = true
+  console.log('Shell: switched to NetShell')
+  return { ok: true, mode: 'netshell' }
+}
+
+async function deactivateShell() {
+  if (WINDOWED || !shellActive) return { ok: true, mode: 'explorer' }
+  status.close()
+  hideOverlay()
+  clearDesktopWatch()
+  bar.stop()
+  winkey.stop()
+  trayHost.stop()
+  progman.stop()
+  // This puts Explorer's taskbar back and restores its original auto-hide flags.
+  taskbar.release()
+  shellActive = false
+  // If Explorer was not running there is no taskbar for taskbar.release() to show.
+  if (!(await explorerRunning())) spawnDetached('explorer.exe', [])
+  createTray()
+  console.log('Shell: switched to Explorer')
+  return { ok: true, mode: 'explorer' }
+}
+
+function toggleShell() {
+  if (WINDOWED) return { ok: false, error: 'NetShell is running in a window.' }
+  return shellActive ? deactivateShell() : Promise.resolve(activateShell())
+}
+
+function spawnDetached(file, args) {
+  const child = spawn(file, args, { detached: true, stdio: 'ignore' })
+  child.unref()
+}
+
+// Explorer can be stopped while NetShell runs. Starting it only when it is missing avoids opening
+// a File Explorer window just because the shell handoff was used on a normal desktop.
+function explorerRunning() {
+  return new Promise((resolve) => {
+    execFile('tasklist', ['/FI', 'IMAGENAME eq explorer.exe', '/NH'], { windowsHide: true }, (error, stdout) => {
+      resolve(!error && /explorer\.exe/i.test(String(stdout || '')))
+    })
+  })
+}
+
+// A custom image is resized once and stored as a data URL, so the launcher never needs access
+// to a path outside the app and a missing file cannot leave a tile or button blank.
+async function pickImage(title, buttonLabel, maxSize) {
+  const parent = overlayWin && !overlayWin.isDestroyed() ? overlayWin : undefined
+  const result = await dialog.showOpenDialog(parent, {
+    title,
+    buttonLabel,
+    properties: ['openFile'],
+    filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'ico'] }],
+  })
+  if (result.canceled || !result.filePaths.length) return { ok: false, cancelled: true }
+  const file = result.filePaths[0]
+  const image = nativeImage.createFromPath(file)
+  if (!image || image.isEmpty()) return { ok: false, error: 'That image could not be read.' }
+  const size = image.getSize()
+  const scale = Math.min(1, maxSize / Math.max(size.width, size.height, 1))
+  const resized =
+    scale < 1
+      ? image.resize({ width: Math.max(1, Math.round(size.width * scale)), height: Math.max(1, Math.round(size.height * scale)) })
+      : image
+  const dataUrl = resized.toDataURL()
+  if (!dataUrl || dataUrl.length > 400000) {
+    return { ok: false, error: 'That image is too large. Pick a smaller picture.' }
+  }
+  return { ok: true, dataUrl, name: path.basename(file) }
+}
+
+function pickStartIcon() {
+  return pickImage('Choose a NetShell button image', 'Use image', 128)
+}
+
+function pickIcon() {
+  return pickImage('Choose an icon', 'Use icon', 256)
+}
+
+function confirmPowerAction(action) {
+  const verb = action === 'restart' ? 'Restart' : 'Shut down'
+  const choice = dialog.showMessageBoxSync({
+    type: 'warning',
+    buttons: ['Cancel', verb],
+    defaultId: 0,
+    cancelId: 0,
+    title: 'NetShell',
+    message: `${verb} this PC now?`,
+    detail: 'Open apps will lose unsaved work.',
+  })
+  if (choice !== 1) return { ok: false, cancelled: true }
+  spawnDetached('shutdown.exe', [action === 'restart' ? '/r' : '/s', '/t', '0'])
+  return { ok: true }
+}
+
+function systemAction(action) {
+  switch (action) {
+    case 'lock':
+      spawnDetached('rundll32.exe', ['user32.dll,LockWorkStation'])
+      return { ok: true }
+    case 'sleep':
+      spawnDetached('rundll32.exe', ['powrprof.dll,SetSuspendState', '0,1,0'])
+      return { ok: true }
+    case 'restart':
+    case 'shutdown':
+      return confirmPowerAction(action)
+    case 'exit':
+      // Normal NetShell is the shell; quitting it belongs to windowed mode.
+      if (!WINDOWED) return { ok: false, error: 'Exit is unavailable while NetShell is the shell.' }
+      setTimeout(() => app.quit(), 0)
+      return { ok: true }
+    default:
+      return { ok: false, error: `Unknown action: ${action}` }
+  }
+}
+
+// The accent lives in one store but is drawn by several windows: the launcher, the bar and the
+// keyboard. A change is sent to all of them so nothing is left on the previous accent.
+function broadcastPrefs(prefs) {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) win.webContents.send('shell:prefs-changed', prefs)
+  }
+}
+
+function registerIpc() {
+  ipcMain.handle('shell:sites', () => appList.getSites())
+  // Site icons are fetched in the background; the launcher is told when one turns up.
+  appList.onIcons((payload) => {
+    if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('sites:changed', payload)
+  })
+  ipcMain.handle('shell:launch', async (_event, id) => {
+    const result = await appList.launch(String(id))
+    // Whatever was launched is now the thing to look at, so the launcher gets out of the way.
+    if (result && result.ok) hideOverlay()
+    return result
+  })
+  ipcMain.handle('shell:add-site', (_event, input) => appList.addSite(input || {}))
+  ipcMain.handle('shell:edit-site', (_event, id, input) => appList.editSite(String(id), input || {}))
+  ipcMain.handle('shell:remove-site', (_event, id) => appList.removeSite(String(id)))
+  ipcMain.handle('shell:leds', () => leds.get(gamepad.status().key))
+  ipcMain.handle('shell:led-caps', () => gamepad.ledCaps())
+  ipcMain.handle('shell:set-leds', async (_event, input) => {
+    const key = gamepad.status().key
+    const saved = await leds.set(input || {}, key)
+    // Do not put the old pad's saved profile on a pad that arrived while the write was pending.
+    if (gamepad.status().key === key) gamepad.setLeds(saved)
+    return saved
+  })
+  ipcMain.handle('shell:pointer', () => pointer.get())
+  ipcMain.handle('shell:set-pointer', async (_event, input) => pointer.set(input || {}))
+  ipcMain.handle('shell:triggers', () => triggers.get())
+  ipcMain.handle('shell:set-triggers', async (_event, input) => {
+    const saved = await triggers.set(input || {})
+    gamepad.setTriggers(saved)
+    return saved
+  })
+  ipcMain.handle('shell:prefs', () => preferences.get())
+  ipcMain.handle('shell:set-prefs', async (_event, input) => {
+    const saved = await preferences.set(input || {})
+    broadcastPrefs(saved)
+    return saved
+  })
+  ipcMain.handle('shell:pick-start-icon', () => pickStartIcon())
+  ipcMain.handle('shell:pick-icon', () => pickIcon())
+  ipcMain.handle('shell:pick-program-target', () => programs.pickTarget(overlayWin))
+  ipcMain.handle('shell:system-status', async () => ({
+    wifi: await wifi.status(true),
+    bluetooth: await bluetooth.status(true),
+  }))
+  ipcMain.handle('shell:wifi-status', () => wifi.status(true))
+  ipcMain.handle('shell:wifi-scan', () => wifi.scan())
+  ipcMain.handle('shell:wifi-connect', (_event, input) => wifi.connect(input || {}))
+  ipcMain.handle('shell:wifi-disconnect', () => wifi.disconnect())
+  ipcMain.handle('shell:wifi-forget', (_event, profile) => wifi.forget(String(profile || '')))
+  ipcMain.handle('shell:wifi-radio', (_event, on) => wifi.setRadio(Boolean(on)))
+  ipcMain.handle('shell:bluetooth-status', () => bluetooth.status(true))
+  ipcMain.handle('shell:bluetooth-discover', () => bluetooth.discover())
+  ipcMain.handle('shell:bluetooth-pair', (_event, id) => bluetooth.pair(String(id || '')))
+  ipcMain.handle('shell:bluetooth-unpair', (_event, id) => bluetooth.unpair(String(id || '')))
+  ipcMain.handle('shell:bluetooth-radio', (_event, on) => bluetooth.setRadio(Boolean(on)))
+  ipcMain.handle('shell:audio-status', () => audio.status())
+  ipcMain.handle('shell:audio-level', () => audio.level(0))
+  ipcMain.handle('shell:audio-default', (_event, flow, id) => audio.setDefault(Number(flow), String(id || '')))
+  ipcMain.handle('shell:audio-volume', (_event, flow, value) => audio.setVolume(Number(flow), Number(value)))
+  ipcMain.handle('shell:audio-mute', (_event, flow, mute) => audio.setMute(Number(flow), Boolean(mute)))
+  ipcMain.handle('shell:display-status', () => display.monitors())
+  ipcMain.handle('shell:display-modes', (_event, device) => display.modes(String(device || '')))
+  ipcMain.handle('shell:display-set', (_event, input) =>
+    display.setResolution(
+      String((input && input.deviceName) || ''),
+      Number(input && input.width),
+      Number(input && input.height),
+      Number(input && input.refresh),
+    ),
+  )
+  ipcMain.handle('shell:display-primary', (_event, device) => display.setPrimary(String(device || '')))
+  ipcMain.handle('shell:display-brightness', () => display.brightness())
+  ipcMain.handle('shell:display-brightness-set', (_event, value) => display.setBrightness(Number(value)))
+  ipcMain.handle('shell:power-status', () => power.status(true))
+  ipcMain.handle('shell:power-plan', (_event, id) => power.setPlan(String(id || '')))
+  ipcMain.handle('shell:controller', () => gamepad.status())
+  ipcMain.handle('shell:info', () => ({
+    version: app.getVersion(),
+    electron: process.versions.electron,
+    windowed: WINDOWED,
+    shell: shellActive ? 'netshell' : 'explorer',
+  }))
+  ipcMain.handle('shell:switch-shell', () => toggleShell())
+  ipcMain.handle('shell:action', (_event, action) => systemAction(String(action)))
+  ipcMain.handle('shell:hide', () => hideOverlay())
+  ipcMain.handle('shell:show-settings', (_event, section) => {
+    status.close()
+    showSettings(String(section || 'wifi'), 'bar')
+    return { ok: true }
+  })
+  ipcMain.handle('shell:programs', () => programs.list())
+  // The Gaming tab's launchers, found on this PC (see gaming.js).
+  ipcMain.handle('shell:gaming', () => gaming.list())
+  ipcMain.handle('shell:launch-game', async (_event, id) => {
+    const result = await gaming.launch(String(id))
+    if (result && result.ok) hideOverlay()
+    return result
+  })
+  ipcMain.handle('shell:add-program', (_event, name) => programs.add(overlayWin, String(name || '')))
+  ipcMain.handle('shell:edit-program', (_event, id, input) => programs.update(String(id), input || {}))
+  ipcMain.handle('shell:remove-program', (_event, id) => programs.remove(String(id)))
+  ipcMain.handle('shell:launch-program', async (_event, id) => {
+    const result = await programs.launch(String(id))
+    if (result && result.ok) hideOverlay()
+    return result
+  })
+  // A click on NetShell's bar maximises that app (or minimises it when it already has the
+  // foreground) and puts the launcher away; a right click closes it.
+  ipcMain.handle('bar:launcher', () => {
+    toggleOverlay()
+    return { ok: true }
+  })
+  ipcMain.handle('bar:settings', (_event, section) => {
+    showSettings(String(section || 'wifi'), 'bar')
+    return { ok: true }
+  })
+  ipcMain.handle('bar:status-panel', (_event, kind) => {
+    openStatusPanel(String(kind || 'wifi'))
+    return { ok: true }
+  })
+  ipcMain.handle('bar:status-menu', (event, kind) => showStatusMenu(String(kind || 'wifi'), event))
+  ipcMain.handle('bar:press', async (_event, key) => {
+    const result = await bar.press(String(key))
+    if (result && result.ok) hideOverlay()
+    return result
+  })
+  // A right click asks before it closes, and the question is asked once per window.
+  ipcMain.handle('bar:tray', () => trayHost.icons())
+  ipcMain.handle('bar:tray-click', (_event, id, button) => trayHost.click(String(id || ''), String(button || 'left')))
+  ipcMain.handle('bar:close', async (_event, key) => {
+    const found = await bar.target(String(key))
+    if (!found) return { ok: false }
+    const confirmed = await confirm.ask(found.title)
+    if (!confirmed) return { ok: false, cancelled: true }
+    return bar.closeWindow(found.hwnd)
+  })
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  // Starting NetShell again just brings the launcher up.
+  app.on('second-instance', showOverlay)
+
+  app.whenReady().then(() => {
+    app.setAppUserModelId('com.netshell.launcher')
+    registerIpc()
+    createOverlay()
+    // In shell mode the bar is the taskbar; a tray icon would only add a NetShell entry to
+    // NetShell's own notification area. Windowed mode keeps it for access from Explorer's tray.
+    if (WINDOWED) createTray()
+    else activateShell()
+    screen.on('display-metrics-changed', layout)
+    screen.on('display-added', layout)
+    screen.on('display-removed', layout)
+    // Controllers are forwarded to a virtual Xbox pad for games; without one the bridge simply
+    // has nothing to do.
+    // Each pad brings its own saved light profile. The global values remain the fallback for a
+    // controller that has not been configured yet.
+    gamepad.onController((key) => {
+      leds
+        .get(key)
+        .then((setting) => {
+          if (gamepad.status().key === key) gamepad.setLeds(setting)
+        })
+        .catch(() => {})
+      triggers
+        .get()
+        .then((setting) => {
+          if (gamepad.status().key === key) gamepad.setTriggers(setting)
+        })
+        .catch(() => {})
+    })
+    const bridge = gamepad.start()
+    if (bridge.failure) console.warn(`Controller bridge off: ${bridge.failure}`)
+    else console.log('Controller bridge ready')
+    // The stick, triggers and shoulders drive the desktop mouse and shortcuts from the same pad
+    // state (pointer.js). A fullscreen game in front, or the launcher's own switch, turns it off.
+    const mapped = pointer.start({
+      launcherOpen: () => Boolean(overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible()),
+      // The keyboard owns the sticks and buttons while it is up, so the mouse mapping stands down.
+      keyboardOpen: () => keyboard.isOpen(),
+    })
+    if (mapped.failure) console.warn(`Controller pointer off: ${mapped.failure}`)
+    else console.log('Controller pointer ready')
+    // GridShell opens its launcher from the controller's Start/Menu button. The same edge-trigger
+    // lives here, and is suppressed over a fullscreen game so the game keeps that button.
+    controller.start({
+      onStart: () => {
+        const open = Boolean(overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible())
+        if (!open && !WINDOWED && fullscreen.isFullscreenOnPrimary()) return
+        toggleOverlay()
+      },
+    })
+    console.log('Controller Start button ready')
+    // The on-screen keyboard types into whatever window has focus, so the launcher is put away
+    // first: its own overlay would otherwise be the window holding focus.
+    keyboard.start({ beforeOpen: hideOverlay })
+    console.log('On-screen keyboard ready')
+    if (!globalShortcut.register(TOGGLE_SHORTCUT, toggleOverlay)) {
+      console.warn(`Could not register ${TOGGLE_SHORTCUT}; use the tray icon instead.`)
+    }
+    if (!globalShortcut.register(KEYBOARD_SHORTCUT, () => keyboard.toggle())) {
+      console.warn(`Could not register ${KEYBOARD_SHORTCUT}; use Select+Y on the controller.`)
+    }
+    for (const [kind, accelerator] of Object.entries(STATUS_SHORTCUTS)) {
+      if (!globalShortcut.register(accelerator, () => openStatusPanel(kind))) {
+        console.warn(`Could not register ${accelerator} for ${kind} controls.`)
+      }
+    }
+    console.log(`NetShell ready${WINDOWED ? ' (windowed mode)' : ''}`)
+  })
+
+  app.on('before-quit', () => {
+    quitting = true
+  })
+
+  app.on('will-quit', () => {
+    clearDesktopWatch()
+    shellActive = false
+    destroyTray()
+    globalShortcut.unregisterAll()
+    winkey.stop()
+    bar.stop()
+    keyboard.stop()
+    pointer.stop()
+    controller.stop()
+    gamepad.stop()
+    // The fake desktop goes away with the shell, before Windows' own taskbar is restored.
+    progman.stop()
+    // The tray host is ours; remove it before looking Explorer's taskbar back up.
+    trayHost.stop()
+    // Windows' bar comes back the way the user had it.
+    taskbar.release()
+    windowList.stop()
+  })
+}

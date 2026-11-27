@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'"
+    />
+    <title>NetShell quick controls</title>
+    <script src="../ui-scale.js"></script>
+    <link rel="stylesheet" href="../theme.css" />
+    <link rel="stylesheet" href="status.css" />
+    <link rel="stylesheet" href="../responsive.css" />
+  </head>
+  <body>
+    <section class="status-panel" role="dialog" aria-labelledby="status-title">
+      <header class="status-head">
+        <div class="status-heading">
+          <span id="status-icon" class="icon" aria-hidden="true">tune</span>
+          <h1 id="status-title">Quick controls</h1>
+        </div>
+        <button id="status-close" class="icon-button" type="button" title="Close" aria-label="Close quick controls">
+          <span class="icon" aria-hidden="true">close</span>
+        </button>
+      </header>
+
+      <main class="status-body">
+        <section id="audio-pane" class="status-pane" hidden>
+          <div class="status-row">
+            <span class="status-label">Output</span>
+            <span id="audio-status" class="status-pill">Checking…</span>
+          </div>
+          <div class="range-row">
+            <span class="status-label">Volume</span>
+            <input id="audio-volume" class="status-range" type="range" min="0" max="100" step="1" value="100" aria-label="Output volume" />
+            <span id="audio-level" class="status-value">—</span>
+          </div>
+          <div class="action-row">
+            <button id="audio-mute" class="status-button" type="button">Mute</button>
+            <span id="audio-device" class="status-note"></span>
+          </div>
+          <div id="audio-devices" class="device-list"></div>
+        </section>
+
+        <section id="wifi-pane" class="status-pane" hidden>
+          <div class="status-row">
+            <span class="status-label">Wi-Fi</span>
+            <span id="wifi-status" class="status-pill">Checking…</span>
+          </div>
+          <label class="switch-row" for="wifi-radio">
+            <span>Wireless radio</span>
+            <input id="wifi-radio" type="checkbox" />
+          </label>
+          <div class="action-row">
+            <button id="wifi-scan" class="status-button primary" type="button">
+              <span class="icon" aria-hidden="true">refresh</span>Scan
+            </button>
+            <span id="wifi-note" class="status-note"></span>
+          </div>
+          <div id="wifi-list" class="device-list"></div>
+          <div id="wifi-password" class="password-box" hidden>
+            <p id="wifi-password-title" class="status-note"></p>
+            <div class="password-row">
+              <input id="wifi-password-input" type="password" autocomplete="off" placeholder="Network password" aria-label="Network password" />
+              <button id="wifi-password-connect" class="status-button primary" type="button">Connect</button>
+              <button id="wifi-password-cancel" class="status-button" type="button">Cancel</button>
+            </div>
+            <p id="wifi-password-error" class="status-error" hidden></p>
+          </div>
+        </section>
+
+        <section id="bluetooth-pane" class="status-pane" hidden>
+          <div class="status-row">
+            <span class="status-label">Bluetooth</span>
+            <span id="bluetooth-status" class="status-pill">Checking…</span>
+          </div>
+          <label class="switch-row" for="bluetooth-radio">
+            <span>Bluetooth radio</span>
+            <input id="bluetooth-radio" type="checkbox" />
+          </label>
+          <div class="action-row">
+            <button id="bluetooth-scan" class="status-button primary" type="button">
+              <span class="icon" aria-hidden="true">search</span>Find devices
+            </button>
+            <span id="bluetooth-note" class="status-note"></span>
+          </div>
+          <div id="bluetooth-list" class="device-list"></div>
+        </section>
+      </main>
+
+      <footer class="status-foot">
+        <span class="status-hint"><kbd>Esc</kbd> close · <kbd>Tab</kbd>/D-pad navigate · A select</span>
+        <button id="open-settings" class="status-button" type="button">Full settings</button>
+      </footer>
+    </section>
+    <script src="../theme.js"></script>
+    <script src="status.js"></script>
+  </body>
+</html>

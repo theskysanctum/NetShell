@@ -1,0 +1,318 @@
+# NetShell
+
+A controller-friendly app and web launcher for Windows, built with Electron and plain web tech
+(HTML, CSS, JS — no framework).
+
+It lives in the notification area and draws an overlay with three tabs: **Apps**, the programs you
+add by hand; **Web**, GridShell's built-in sites plus the websites you keep there; and **Gaming**,
+the launchers NetShell finds on the PC. Shipped tiles and user-added tiles are separate, unlabelled
+grids. Pick a tile and the overlay gets out of the way, so that window comes up in front. The overlay is transparent — your desktop and its icons show
+through it.
+
+While NetShell runs, Windows' own taskbar has its auto-hide trigger disabled and is hidden outright,
+so it cannot slide up when the pointer reaches the bottom edge. The taskbar's previous state is put
+back when NetShell quits. The Windows key opens NetShell rather than the Start menu; Win+<key>
+combinations (Win+E and the like) still reach Windows.
+
+NetShell draws its own bar along the bottom edge. A left click brings an app up maximised; a second
+click puts it away. A right click asks first: a small dialog names the window, and its buttons close
+it or leave it alone (`Escape` cancels). Only one question is ever on screen, and the window is asked
+to close rather than killed, so it can still prompt to save. Windows of the same program share one
+button, which shows how many there are; windows opened from the Web tab never share, so each site
+keeps a button that is only its own, and it carries the site's own icon rather than the browser's.
+Every button has a picture, whether or not the app was ever added to the Apps tab: the icon the
+window itself shows (which is where Electron apps such as Freebuff keep their logo, since their .exe
+has none), then the executable's icon from Windows, and when neither exists the program's initial on
+a grey tile — never a blank one. A window whose program is in the Apps tab wears that tile's name and
+logo instead, so a launcher entry names and pictures what it starts: RetroBat's entry covers the
+EmulationStation window one folder beneath its own, and no deeper, so a games tree installed under a
+Steam or Epic entry keeps each game's own name and icon. Web tab windows keep their own site name
+and icon. The strip is updated in place rather than redrawn, so a title change
+or an icon that arrives late does not make it blink, and if the bar window is closed while NetShell
+runs it puts itself back. The bar reserves its strip the way a real taskbar does, so maximised windows stop above it, and it gets out of the way
+entirely while a fullscreen window (a game, a video, `F11`) is in front — only once the foreground
+has stayed fullscreen across a second check, so a window that passes through it cannot make the bar
+blink out and back. Exclusive-fullscreen frontends can leave Windows with no foreground window at
+all, so a lone window filling the display counts the same way, while the desktop and Windows' own
+surfaces never do. The real bar, and the space it had, are put back exactly as they were when
+NetShell quits. The Wi-Fi, Bluetooth and speaker controls sit at the right of the bar: clicking one
+opens compact quick controls above the bar, scrolling over the speaker adjusts the output volume,
+and right-click mutes it. Wi-Fi and Bluetooth have a right-click menu for their radio and settings.
+Windows' own volume tray icon is left out of NetShell's notification area so it does not appear
+twice.
+
+The launcher, bar, quick controls, keyboard and close dialog all scale from the short side of the
+display, with 28px body text and a 24px floor for secondary copy, so they stay legible on a
+television at 10–20 feet. The launcher and settings reflow for portrait displays, and every window
+repositions itself when the display is rotated or its resolution or scaling changes; the bar grows
+with the display instead of staying a desktop-sized strip.
+
+## Run it
+
+```bash
+npm install
+npm start
+```
+
+`npm run dev` runs the launcher in a small normal window instead — use that while developing. It
+starts hidden; the tray icon or the shortcut brings it up.
+
+## Using it
+
+| Action | How |
+| --- | --- |
+| Show / hide the launcher | The Windows key, `Ctrl` + `Alt` + `Space`, or click the tray icon |
+| Switch tab | **Apps** / **Web** / **Gaming**, beside the search box |
+| Open an app or site | Click its tile, or `Enter` on the selected one |
+| Switch windows | Click a button on NetShell's bar at the bottom |
+| Filter the list | Type once the launcher is up — names and addresses both match |
+| Move between tiles | `←` `→` `↑` `↓` (follows the grid columns) |
+| Clear the filter | `Esc` (a second `Esc` hides the launcher) |
+| Put the launcher away | `Esc`, `Alt` + `F4`, or the tray icon |
+| Add something | The `+` button, top right: a file picker in Apps, a form in Web |
+| Remove a tile | Hover it, click `×` |
+| Use the desktop from the controller | Left stick moves, R2/L2 click, right stick scrolls, L1/R1 go back and forward in Brave |
+| Type something | `Ctrl` + `Alt` + `K`, or hold *Select/Back* and press *Y* |
+| Power options | The power button, top right |
+| Open settings | The gear button, top right, or tray menu → *Settings…* |
+| Audio quick controls | Click the speaker, or `Ctrl` + `Alt` + `Shift` + `V` |
+| Wi-Fi quick controls | Click the Wi-Fi icon, or `Ctrl` + `Alt` + `Shift` + `W` |
+| Bluetooth quick controls | Click the Bluetooth icon, or `Ctrl` + `Alt` + `Shift` + `B` |
+| Quit NetShell | Tray menu → *Quit NetShell* (windowed or Explorer-shell mode); windowed mode also has power button → *Exit NetShell* |
+| Switch shell | Settings → **Advanced** → *Switch to Explorer* / *Switch to NetShell*: hands the taskbar back and forth |
+
+Settings → **Advanced** has one handoff action: **Switch shell**. It toggles the taskbar between
+NetShell and Explorer without quitting NetShell. While Explorer has the shell, NetShell stays in the
+tray and on `Ctrl` + `Alt` + `Space`, so **Advanced** can switch back. In windowed mode the button
+is disabled, because Explorer is already the shell.
+
+The Web tab starts with GridShell's built-in sites and the Apps tab with NetShell's permanent
+entries; your own websites and programs go in the second grid. Websites are still typed in and
+programs are picked by hand. Hover a user-added tile to edit its name, address or program path and
+its icon, or to remove it.
+
+## Gaming
+
+The **Gaming** tab is a fixed set of tiles: RetroBat, Steam, Heroic and Playnite, kept
+alphabetical. Epic and GOG games are opened through Heroic, so neither launcher has a tile. A tile is live when that launcher is on the PC — found at a usual
+install place, or added to the Apps tab (a RetroBat under `D:\Games` is there because it is in Apps,
+and it keeps the name and logo that entry has). One that is not installed yet stays on the tab,
+dimmed and showing its initial, and works once the launcher is there. Only the launchers are listed,
+not the games inside them, and another launcher is one more line in `electron/gaming.js`.
+
+## One window per address
+
+Each site opens through Chromium's app mode (`--app=<url>`): its own window, no tabs, no address
+bar. The window's AppUserModelID is derived from the address up front, so clicking a site that is
+already open focuses that window instead of starting a second one. A different address gets its own
+window.
+
+## Controllers
+
+Windows exposes PlayStation and Switch controllers as plain HID devices, while games only read
+XInput, so NetShell bridges the two: **SDL3** reads whichever controller is connected and its state
+is pushed into a **virtual Xbox 360 pad** created through **ViGEmBus**. A game then sees an ordinary
+Xbox controller.
+
+The SDL3 build is Gridshell's custom one, compiled with the dynamic **libusb** backend. That is what
+lets it see wired Nintendo Switch 1 and Switch 2 controllers, which SDL's official Windows binaries
+cannot enumerate. Joy-Cons are combined into one pad, and the bundled community
+**GameControllerDB** adds mappings for third-party Switch pads and other controllers that SDL does
+not recognise on its own.
+
+NetShell also does the desktop mapping itself, which is what replaces JoyXoff: the left stick moves
+the pointer, R2 and L2 hold the left and right mouse buttons, the right stick scrolls, and a
+DualShock/DualSense touchpad drags the pointer and clicks like a laptop trackpad. L1/R1 send
+`Alt` + `←`/`→` only while Brave is the foreground app, on every controller; they do nothing in
+other apps. Input is sent with `SendInput`, so it is ordinary mouse and keyboard input to whatever
+has focus. The pointer has a radial stick deadzone and a cursor response curve for drift and fine
+control, and the triggers learn their resting pressure with release hysteresis. A fullscreen window
+in front — a game, a video, `F11` — switches it off, the same test the bar uses to step aside, and
+a held button is let go first so a trigger held when a game comes up cannot leave the desktop
+dragging. The switch, speed, deadzone and curve are in **Settings → Input** (the gear button, top
+right). If JoyXoff is still running both will act on the pad, so only one of them should be left on.
+
+The virtual pad exists only while a real controller is connected, so nothing shows up as a phantom
+second pad when you are not using one. Plugging in a different controller takes over from the first,
+and a controller on a cable is preferred over one connected over Bluetooth when both are present.
+
+A controller is picked up whenever it appears: while none is attached the bridge resets SDL's input
+backend every few seconds, so a pad plugged in after NetShell started — or plugged back in — shows up
+within a moment, with no restart. The virtual pad goes away with the controller it was made for.
+
+If the physical pad should not appear alongside the virtual one (DirectInput and HID apps see both),
+HidHide from Nefarius can hide it from everything else; the launcher's own executable then has to be
+white-listed so the bridge keeps reading it. Without HidHide the bridge still works, controllers are
+just listed twice.
+
+This needs the ViGEmBus 1.22.0 driver installed — it is a kernel driver, so NetShell does not ship
+or install it. `SDL3.dll`, `libusb-1.0.dll`, `ViGEmClient.dll` and the GameControllerDB file are
+vendored in `vendor/` with their licences and loaded through `koffi`, so no build tools are needed.
+
+| Controller | SDL3 button | XInput button |
+| --- | --- | --- |
+| Cross / B (Switch) | SOUTH | A |
+| Circle / A (Switch) | EAST | B |
+| Square / Y (Switch) | WEST | X |
+| Triangle / X (Switch) | NORTH | Y |
+
+Sticks and both triggers are forwarded; stick Y is flipped because SDL and XInput disagree on which
+way is up. Rumble from the virtual pad is not sent back to the physical controller. On a
+Nintendo-layout Switch controller the on-screen keyboard swaps its hint labels to match the pad's
+physical A/B/X/Y buttons; a third-party pad whose mapping already matches its labels keeps the
+normal wording.
+
+SDL numbers every joystick it can see, and the virtual pad is one of them, so left to itself it
+lights the real controller as player 2 (red lightbar, two dots). The launcher therefore owns the
+lights: SDL is told not to touch the player LEDs before its input starts, and `lightPad()` in
+`electron/gamepad.js` writes the DualSense's own output report to set the lightbar colour and the
+player dots — player 1 is a single centre dot. USB uses report `0x02`; Bluetooth uses `0x31` with
+the sequence/tag header and Sony's CRC32. Pads that are not a DualSense use SDL's colour handling.
+
+The lightbar colour and the dot pattern are chosen in **Settings → Controller**: a colour picker
+and five dots that toggle the pattern (centre dot alone is player 1). Each controller gets its own
+saved values in `leds.json`, keyed by its vendor/product and serial number (or model name when the
+pad exposes no serial), so swapping pads swaps their lights; the values saved before this change
+remain the fallback for a controller with no profile yet. Changes apply as the controls move, and
+the **Reset controller lights** button restores that controller to the blue centre-dot default.
+
+DualSense adaptive triggers are in the same pane. **Off**, **Rigid**, **Pulse** and **Full click**
+are DS4Windows' static trigger-motor presets; Full click also has a strength slider. The effect is
+written to both triggers in the same USB or Bluetooth report as the lights, and saved in
+`triggers.json`. It is deliberately static: NetShell presents an Xbox pad to games, so game-driven
+adaptive-trigger effects are not forwarded, and a game that talks to the physical DualSense
+directly can take the motors back. Other controllers ignore the setting.
+
+Later DualSense revisions (hardware generation 0x04 and up) wire the outer two player LEDs
+together and the inner two together, so only symmetrical patterns can light at all. The launcher
+reads the generation from the pad's version feature report (`0x20`) and, on such a pad, treats
+each click as selecting the pair and says why under the dots; an earlier pad keeps all five dots
+independent. Only the lightbar itself is full-range colour on every revision.
+
+The light report is sent half a second after the pad is picked up (and again two seconds later):
+written at the very moment SDL opens the device it is dropped, and colour and dots must travel in
+the same report or the pad ignores them. The trigger effect is sent when the pad connects or the
+setting changes; later light-only reports leave it running.
+
+## On-screen keyboard
+
+Adopted from GridShell's `OnScreenKeyboardWindow`: a PS3-XMB-style key grid in a dark rounded
+panel, with the text typed so far and a caret above it. It types into whatever window has focus and
+never takes focus itself (`focusable: false`, shown inactive), so it works system-wide, not only
+inside NetShell; the launcher is put away when it opens, so focus falls back to the app in front.
+Every key goes out through `SendInput` — characters as Unicode, so a keycap types what it says
+whatever the keyboard layout — and the window ignores the mouse, so a click can never take focus
+away from the app being typed into.
+
+| Control | Does |
+| --- | --- |
+| D-pad | Move the selection |
+| A | Type the selected key |
+| X | Backspace |
+| Y | Space |
+| R3 | Shift — tap for one key, double-tap to lock |
+| Right stick | Drag the keyboard around the screen |
+| B, or *Done* | Close it |
+
+Ctrl, Alt and Win are keys on the bottom row: switch one on, then a letter or digit, and the
+combination is sent as a shortcut (Ctrl+C, Alt+Tab, Win+E) rather than typed. Shift's symbol is
+printed in the corner of each key that has one. While the keyboard is open the controller pointer is
+paused, so the sticks move only the keyboard and the selection.
+
+## Settings
+
+The gear button, top right, opens a two-pane settings sheet over the launcher: sections on the
+left, their controls on the right. **Input** holds the controller pointer switch and speed and the
+keyboard shortcut; **Controller** shows what pad is connected, remembers the lightbar colour and
+player dots for each controller, and configures the DualSense trigger effect; **Theme** sets the
+UI font, accent colour and how much the launcher dims the desktop behind it;
+**About** shows the version and the shortcuts. The sheet closes with its back button, `Esc`, or by
+hiding the launcher, and the tray's *Settings…* item opens it directly. Audio, Wi-Fi and Bluetooth
+opened from the bar close the launcher when you press Back or `Esc`; opened from Settings or the
+tray they return to the grid. The theme is saved to `settings.json` beside the other NetShell stores.
+
+The bar's quick controls are their own small popover: the speaker has a slider and mute, Wi-Fi has
+the radio, scan list and password prompt, and Bluetooth has the radio and paired/nearby devices.
+`Esc` closes the panel, the D-pad moves through it, A selects and B closes. Wi-Fi and Bluetooth
+right-click menus offer the radio toggle, quick controls and full settings.
+
+## How it is put together
+
+```
+electron/main.js      tray icon, the overlay window, IPC, power actions
+electron/preload.js   contextBridge API exposed to the launcher page
+electron/apps.js      the website store, built-in GridShell sites and launching, one window per address
+electron/programs.js  the Apps store, icon extraction and launching
+electron/gaming.js   the launchers the Gaming tab lists, and launching them
+electron/bar.js       NetShell's own taskbar window and its window list
+electron/confirm.js   the one-at-a-time "close this window?" question
+electron/fullscreen.js  detection for a fullscreen window in front
+electron/brave.js      foreground-process check for Brave-only page navigation
+scripts/windows.ps1   long-lived helper: lists, focuses, maximises, minimises and closes windows
+scripts/winkey.ps1    keyboard hook: bare Windows key to NetShell, Win+<key> to Windows
+electron/leds.js      the saved lightbar colour and player dot pattern, per controller
+electron/triggers.js  the saved DualSense adaptive-trigger preset
+electron/settings.js  the saved UI font, accent colour and backdrop dimming
+electron/status.js     the compact quick-control window above the bar
+electron/pointer.js   the controller-driven pointer, clicks, scroll and shortcuts
+electron/keyboard.js  the on-screen keyboard window, its controller loop and its typing
+electron/keyboard-preload.js  the keyboard page's small typing API
+electron/sendinput.js the one SendInput wrapper: pointer movement, keys, Unicode text
+src/keyboard          the on-screen keyboard page (GridShell's PS3-style layout)
+electron/taskbar.js   hides Windows' bar while NetShell runs
+electron/winkey.js    keeps the Windows key for NetShell
+electron/gamepad.js   SDL3 controller reading and the ViGEmBus virtual Xbox pad
+src/desktop           the Apps/Web grid, search, clock, add/edit form, settings menu and power menu
+src/bar               NetShell's taskbar strip and its window buttons
+src/status            the compact audio, Wi-Fi and Bluetooth quick controls
+src/fonts             GridShell's Roboto, Exo 2, Rajdhani and Orbitron fonts, Material Symbols and their licences
+assets/tray.png       tray icon
+vendor                SDL3.dll, libusb-1.0.dll, ViGEmClient.dll, hidapi.dll, GameControllerDB and licences
+```
+
+Windows can't enumerate other processes' windows from Node, so `scripts/windows.ps1` stays alive in
+the background and answers one request per line, returning JSON. Before opening a site the launcher
+asks it for windows, so an already-open site window can be focused instead.
+
+Text uses **Exo 2** by default, with **Roboto**, **Rajdhani** and **Orbitron** available. Missing
+characters fall back to Roboto. The fonts and the **Material Symbols** icons are kept in `src/fonts`
+with their licences, so the launcher draws its own chrome without a network. Every site gets its icon fetched — `/favicon.ico` first, then whatever the page itself
+declares (`<link rel="icon">`, `shortcut icon`, `apple-touch-icon`), then `/apple-touch-icon.png`,
+`/favicon.png` and `/favicon.svg`, and only then Google's and DuckDuckGo's icon services — and kept
+as a data URL in `favicon-cache.json`, so the tile and the site's window button both draw it
+offline afterwards. A site with no icon to be had (one behind a verification page, say) gets its
+initial on a grey tile rather than a blank one. Every icon in NetShell — tiles, bar buttons — is
+drawn in black and white, whatever colours the artwork has.
+Nothing waits for that fetch: the grid opens with whatever is cached and each tile fills itself in
+when its icon arrives. Icons older than a week are fetched again in the background, so a site that
+changes its icon catches up, and the old one stays up until the new one lands. A globe glyph stands
+in only when nothing has been fetched yet.
+
+## Limits
+
+- Primary monitor only.
+- The store still reads `entries` from `apps.json`; program entries written by older versions are
+  ignored rather than shown.
+- Not packaged as an installer: run it with `npm start`, or point a shortcut at it and put that
+  shortcut in your Startup folder to have it running after sign-in.
+- NetShell's bar registers itself with the shell as an appbar, so the work area shrinks by its
+  height and maximised windows stop above it; the strip is given back when NetShell quits. Windows'
+  taskbar auto-hide is disabled while NetShell owns that edge, then restored on quit.
+- Programs are added through a file picker (`.exe`, `.lnk`, `.bat`, `.cmd`); the name field is
+  optional and falls back to the file's own name. A Store/UWP app has to be reached through a
+  shortcut; adding one by AppUserModelID is not wired up yet.
+- A bar button for a window whose program has no readable path or icon shows the program's initial
+  rather than nothing; it does not need to have been added to the Apps tab.
+- The launcher shortcut is `Ctrl` + `Alt` + `Space`; if another program already owns it, the tray
+  icon still works.
+- Only one controller is forwarded at a time, and rumble is not passed back to it.
+- The pointer maps the sticks, triggers and shoulders; L1/R1 are the only per-button keyboard
+  bindings, and they send `Alt` + `←`/`→` only while Brave is in front. The pointer is off while a
+  fullscreen window is in front.
+- The on-screen keyboard types into the focused window; an app running as administrator ignores it,
+  as it ignores every unelevated program's input. It is controller-only and has no IME or accent
+  composition.
+- Site icons are cached in `favicon-cache.json` and refreshed once they are a week old; without a
+  connection on a first run the globe stands in, and the next launch with a connection fills them in.
+- Without the ViGEmBus driver the launcher still runs; it just logs that the controller bridge is
+  off and leaves controllers to whatever else handles them.

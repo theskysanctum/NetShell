@@ -1,0 +1,84 @@
+/* The question a right click on the bar asks before a window is closed. */
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: flex;
+  align-items: stretch;
+  padding: 8px;
+  background: transparent;
+  -webkit-app-region: drag;
+}
+
+.dialog {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.97);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  color: #ededed;
+}
+
+.question {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 550;
+  letter-spacing: 0.1px;
+}
+
+/* The window about to go, so it is clear which one is meant. */
+.name {
+  margin: 0;
+  overflow: hidden;
+  color: #9d9d9d;
+  font-size: 12.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: auto;
+  -webkit-app-region: no-drag;
+}
+
+.button {
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #e0e0e0;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background 110ms ease, border-color 110ms ease;
+}
+
+.button:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 1px;
+}
+
+.button.danger {
+  border-color: rgba(255, 106, 106, 0.4);
+  background: rgba(255, 106, 106, 0.16);
+  color: #ffd9d9;
+}
+
+.button.danger:hover {
+  background: rgba(255, 106, 106, 0.26);
+}

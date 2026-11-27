@@ -1,0 +1,80 @@
+'use strict'
+
+const fsp = require('node:fs/promises')
+const path = require('node:path')
+const { app } = require('electron')
+
+// The launcher's own look: its UI font, the accent colour used for selection and buttons, how
+// much the overlay dims the desktop behind it, and the launcher button's GridShell-style glyph or
+// custom image. They are saved next to the other NetShell stores.
+const DEFAULTS = {
+  uiFont: 'gaming',
+  accent: '#f2f2f2',
+  dim: 0.35,
+  startIcon: 'grid_view',
+  startIconImage: '',
+  startIconImageName: '',
+}
+
+// GridShell's UiFontChoice: Gaming = Exo 2, Default = Roboto, plus Rajdhani and Orbitron.
+// Existing 'default' and 'custom' values become the gaming default when read.
+const UI_FONTS = new Set(['gaming', 'roboto', 'rajdhani', 'orbitron'])
+// GridShell's curated gallery: Apps, Grid and Dashboard (e5c3, e9b0, e871).
+const START_ICONS = new Set(['apps', 'grid_view', 'dashboard'])
+const MAX_ICON_CHARS = 400000
+
+let cache = null
+// Preference writes are serialized: a fast accent/font/dim sequence must merge into the latest
+// saved values instead of two calls both starting from the same older object.
+let writeQueue = Promise.resolve()
+
+function filePath() {
+  return path.join(app.getPath('userData'), 'settings.json')
+}
+
+function clean(input) {
+  const uiFont = String((input && input.uiFont) || '')
+  const accent = String((input && input.accent) || '').toLowerCase()
+  const dim = Number(input && input.dim)
+  const startIcon = String((input && input.startIcon) || '')
+  const image = String((input && input.startIconImage) || '')
+  const startIconImage =
+    /^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(image) && image.length <= MAX_ICON_CHARS ? image : ''
+  return {
+    uiFont: UI_FONTS.has(uiFont) ? uiFont : DEFAULTS.uiFont,
+    accent: /^#[0-9a-f]{6}$/.test(accent) ? accent : DEFAULTS.accent,
+    dim: Number.isFinite(dim) ? Math.max(0.1, Math.min(0.6, Math.round(dim * 100) / 100)) : DEFAULTS.dim,
+    startIcon: START_ICONS.has(startIcon) ? startIcon : DEFAULTS.startIcon,
+    startIconImage,
+    startIconImageName: startIconImage ? String((input && input.startIconImageName) || '').slice(0, 120) : '',
+  }
+}
+
+async function get() {
+  if (cache) return cache
+  try {
+    cache = clean(JSON.parse(await fsp.readFile(filePath(), 'utf8')))
+  } catch {
+    cache = { ...DEFAULTS }
+  }
+  return cache
+}
+
+function set(input) {
+  const run = writeQueue.then(async () => {
+    const next = clean({ ...(await get()), ...input })
+    cache = next
+    try {
+      await fsp.mkdir(path.dirname(filePath()), { recursive: true })
+      await fsp.writeFile(filePath(), `${JSON.stringify(next, null, 2)}\n`, 'utf8')
+    } catch {
+      // The choice still applies for this session even if it cannot be written.
+    }
+    return next
+  })
+  // Keep the queue usable after a failed read/write while still returning that failure to the caller.
+  writeQueue = run.catch(() => {})
+  return run
+}
+
+module.exports = { get, set, DEFAULTS }

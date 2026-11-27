@@ -1,0 +1,139 @@
+/* GridShell's UI fonts and Material Symbols are kept next to the app (src/fonts) so the launcher
+   looks the same without a network. Licences sit beside them. */
+@font-face {
+  font-family: 'NetShell Roboto';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('fonts/Roboto.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'NetShell Exo 2';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('fonts/Exo2.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'NetShell Rajdhani';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/Rajdhani.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'NetShell Orbitron';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('fonts/Orbitron.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('fonts/inter-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Material Symbols Outlined';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('fonts/material-symbols.woff2') format('woff2');
+}
+
+:root {
+  --bg: #000000;
+  --panel: rgba(0, 0, 0, 0.96);
+  --stroke: rgba(255, 255, 255, 0.1);
+  --stroke-soft: rgba(255, 255, 255, 0.06);
+  --text: #f4f4f4;
+  --muted: #9b9b9b;
+  /* How much the launcher dims the desktop behind it; Settings → Theme changes this. */
+  --scrim: 0.35;
+
+  /* Black chrome, accent only for what is selected or focused. GridShell's accent is a solid
+     color; its outline is the same color at 85% and its glow at 48%, never a translucent wash. */
+  --accent: #f2f2f2;
+  --accent-secondary: #747474;
+  --accent-line: #cdcdcd;
+  --accent-glow: rgba(116, 116, 116, 0.85);
+  --accent-ink: #0a0a0a;
+
+  --font: "NetShell Exo 2", "NetShell Roboto", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+input {
+  font: inherit;
+  color: inherit;
+}
+
+/* A Material Symbols glyph: the span's text is the icon's name (a ligature), e.g. "search". */
+.icon {
+  display: inline-block;
+  direction: ltr;
+  font-family: 'Material Symbols Outlined';
+  font-size: 20px;
+  font-style: normal;
+  font-weight: normal;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  letter-spacing: normal;
+  line-height: 1;
+  white-space: nowrap;
+  font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.13);
+  border-radius: 99px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.24);
+}

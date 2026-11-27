@@ -1,0 +1,17 @@
+{
+  "name": "netshell",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A tray-based, controller-friendly app and web launcher for Windows, built with Electron and web tech",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --windowed"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0"
+  },
+  "dependencies": {
+    "koffi": "^3.3.8"
+  }
+}

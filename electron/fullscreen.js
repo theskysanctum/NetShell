@@ -1,0 +1,144 @@
+'use strict'
+
+const koffi = require('koffi')
+const { screen } = require('electron')
+
+// A window that covers the whole display is fullscreen — a game, a video, a browser's F11 — and
+// NetShell's bar gets out of its way. A maximised window stops at the work area, which is the
+// screen minus the bar, so it does not count as fullscreen.
+const FS_RECT = koffi.struct('FS_RECT', { left: 'int32', top: 'int32', right: 'int32', bottom: 'int32' })
+const FS_INT = koffi.struct('FS_INT', { value: 'int32' })
+
+// Screen-sized surfaces that belong to Windows rather than to an app: the desktop, the taskbar,
+// the lock screen. They are never a reason for the bar to step aside.
+const SHELL_CLASSES = new Set([
+  'Progman',
+  'WorkerW',
+  'Shell_TrayWnd',
+  'Shell_SecondaryTrayWnd',
+  'Windows.UI.Core.CoreWindow',
+  'ApplicationManager_DesktopShellWindow',
+  'MultitaskingViewFrame',
+])
+
+const GW_HWNDNEXT = 2
+const DWMWA_CLOAKED = 14
+const WALK_LIMIT = 400
+
+let api = null
+
+function load() {
+  if (api) return api
+  const user32 = koffi.load('user32.dll')
+  api = {
+    foreground: user32.func('uint64 GetForegroundWindow()'),
+    rect: user32.func('int GetWindowRect(uint64 hWnd, _Out_ FS_RECT *rect)'),
+    top: user32.func('uint64 GetTopWindow(uint64 hWnd)'),
+    next: user32.func('uint64 GetWindow(uint64 hWnd, uint32 command)'),
+    visible: user32.func('int IsWindowVisible(uint64 hWnd)'),
+    className: user32.func('int GetClassNameW(uint64 hWnd, _Out_ uint16 *name, int limit)'),
+    cloaked: null,
+  }
+  try {
+    const dwmapi = koffi.load('dwmapi.dll')
+    api.cloaked = dwmapi.func(
+      'int DwmGetWindowAttribute(uint64 hWnd, uint32 attribute, _Out_ FS_INT *value, uint32 size)',
+    )
+  } catch {
+    // Without it a cloaked window is treated like a visible one; the class list still keeps
+    // Windows' own surfaces out of the check.
+  }
+  return api
+}
+
+function displayRect() {
+  // Electron works in DIPs; the shell's window rectangles are pixels.
+  const display = screen.getPrimaryDisplay()
+  const scale = display.scaleFactor || 1
+  const left = Math.round(display.bounds.x * scale)
+  const top = Math.round(display.bounds.y * scale)
+  return {
+    left,
+    top,
+    right: left + Math.round(display.bounds.width * scale),
+    bottom: top + Math.round(display.bounds.height * scale),
+  }
+}
+
+function covers(windows, hWnd, display) {
+  const bounds = { left: 0, top: 0, right: 0, bottom: 0 }
+  if (!windows.rect(hWnd, bounds)) return false
+  const slack = 2 // a fullscreen window can be a pixel or two off the display's edges
+  return (
+    bounds.left <= display.left + slack &&
+    bounds.top <= display.top + slack &&
+    bounds.right >= display.right - slack &&
+    bounds.bottom >= display.bottom - slack
+  )
+}
+
+function className(windows, hWnd) {
+  try {
+    const name = new Uint16Array(256)
+    const length = windows.className(hWnd, name, name.length)
+    if (!(length > 0)) return ''
+    return String.fromCharCode(...name.slice(0, length))
+  } catch {
+    return ''
+  }
+}
+
+function isCloaked(windows, hWnd) {
+  if (!windows.cloaked) return false
+  try {
+    const value = { value: 0 }
+    return windows.cloaked(hWnd, DWMWA_CLOAKED, value, 4) === 0 && value.value !== 0
+  } catch {
+    return false
+  }
+}
+
+// The window that fills the display while Windows reports no foreground window at all. Exclusive
+// fullscreen frontends — EmulationStation is one — draw over the whole screen and can leave
+// Windows without a foreground window, so the window filling the display is what the user sees.
+// Only that: the desktop and Windows' own surfaces are skipped, and a merely maximised window
+// stops short of the display's bottom edge.
+function screenFillingWindow() {
+  try {
+    const windows = load()
+    const display = displayRect()
+    let hWnd = windows.top(0)
+    for (let seen = 0; hWnd && seen < WALK_LIMIT; seen += 1) {
+      if (
+        windows.visible(hWnd) &&
+        !SHELL_CLASSES.has(className(windows, hWnd)) &&
+        !isCloaked(windows, hWnd) &&
+        covers(windows, hWnd, display)
+      ) {
+        return hWnd
+      }
+      hWnd = windows.next(hWnd, GW_HWNDNEXT)
+    }
+    return 0
+  } catch {
+    return 0
+  }
+}
+
+function isFullscreenOnPrimary() {
+  try {
+    const windows = load()
+    const foreground = windows.foreground()
+    // Fullscreen is a question about what is in front: with no foreground window there is only a
+    // window filling the screen to go on, and no window at all means the desktop has the screen.
+    if (!foreground) return Boolean(screenFillingWindow())
+    // The desktop covers the display but is not an app asking for room. This is just as true for
+    // NetShell's own Progman as for Explorer's.
+    if (SHELL_CLASSES.has(className(windows, foreground))) return false
+    return covers(windows, foreground, displayRect())
+  } catch {
+    return false
+  }
+}
+
+module.exports = { isFullscreenOnPrimary, screenFillingWindow }
