@@ -160,7 +160,9 @@ let triggerTimer = null
 
 function matches(item, query) {
   if (tab === 'web') return item.name.toLowerCase().includes(query) || item.url.toLowerCase().includes(query)
-  return item.name.toLowerCase().includes(query)
+  // A program's tile shows its shorter label, so searching for what is on the tile finds it.
+  const label = String(item.label || '').toLowerCase()
+  return item.name.toLowerCase().includes(query) || label.includes(query)
 }
 
 const nameCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
@@ -190,8 +192,10 @@ function applyFilter() {
   const query = input.value.trim().toLowerCase()
   const groups = groupsForTab()
   const pick = (list) => (query ? list.filter((item) => matches(item, query)) : list)
-  // Defaults keep their shipped order; user-added tiles stay alphabetical.
-  defaultVisible = tab === 'gaming' ? alphabetical(pick(groups.defaults)) : pick(groups.defaults)
+  // The Web tab's built-in sites and the gaming roster read A to Z; the Apps tab keeps its shipped
+  // order, and user-added tiles are alphabetical on every tab.
+  const sortDefaults = tab === 'web' || tab === 'gaming'
+  defaultVisible = sortDefaults ? alphabetical(pick(groups.defaults)) : pick(groups.defaults)
   addedVisible = alphabetical(pick(groups.added))
   programsVisible = tab === 'apps' ? pick(apps.filter((program) => program.shipped)) : []
   render()
@@ -320,7 +324,9 @@ function appIconNode(program) {
 }
 
 function appTile(program) {
-  const tile = tileShell(program, program.name)
+  // NetShell's own programs carry a short label for the tile; the full name is kept for messages.
+  const label = program.label || program.name
+  const tile = tileShell(program, label)
 
   const iconWrap = document.createElement('span')
   iconWrap.className = 'tile-icon'
@@ -328,7 +334,7 @@ function appTile(program) {
 
   const name = document.createElement('span')
   name.className = 'tile-name'
-  name.textContent = program.name
+  name.textContent = label
 
   tile.append(iconWrap, name)
   if (!program.permanent) {

@@ -18,6 +18,8 @@ const PROGRAMS = [
   {
     id: 'netshell-setup',
     name: 'NetShell Setup',
+    // The rail is narrow and already NetShell's own, so its tiles drop the prefix.
+    label: 'Config',
     folder: 'netshell-setup',
     description: 'First run: platform folders, emulator detection, BIOS and RetroAchievements wiring',
     glyph: 'settings',
@@ -25,6 +27,7 @@ const PROGRAMS = [
   {
     id: 'netshell-roms',
     name: 'NetShell ROMs',
+    label: 'ROMs',
     folder: 'netshell-roms',
     description: "Browses the platform folders and launches a pick with that platform's emulator",
     glyph: 'sports_esports',
@@ -32,6 +35,7 @@ const PROGRAMS = [
   {
     id: 'netshell-store',
     name: 'NetShell Store',
+    label: 'Store',
     folder: 'netshell-store',
     description: 'Installs emulators and tools from plain URLs, then wires them',
     glyph: 'storefront',
@@ -39,6 +43,7 @@ const PROGRAMS = [
   {
     id: 'netshell-downloads',
     name: 'NetShell Downloads',
+    label: 'Downloads',
     folder: 'netshell-downloads',
     description: 'An aria2 queue for links, magnets and torrents that files ROMs into the platform folders',
     glyph: 'download',
@@ -95,6 +100,7 @@ function available(base, { packaged = isPackaged() } = {}) {
     present.push({
       id: program.id,
       name: program.name,
+      label: program.label,
       description: program.description,
       // Each program has its own glyph, since there is no executable to take an icon from.
       glyph: program.glyph,

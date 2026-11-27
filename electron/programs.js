@@ -132,6 +132,7 @@ async function list() {
     programs.push({
       id: program.id,
       name: program.name,
+      label: program.label,
       target: program.target,
       description: program.description,
       glyph: program.glyph,
