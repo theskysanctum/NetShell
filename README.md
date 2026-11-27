@@ -328,6 +328,9 @@ to run, and cloning the others beside it changes nothing here.
 | `theskysanctum/NetShell` (this one) | The launcher: tray icon, overlay, bar, windows, controllers, on-screen keyboard |
 | `theskysanctum/netshell-core` | The shared, dependency-free CommonJS core: platform table, core map, emulator detection and config writers |
 | `theskysanctum/netshell-setup` | First run: creates the `<ROM root>/<slug>` folders, detects emulators, wires BIOS and RetroAchievements |
+| `theskysanctum/netshell-roms` | The library: scans those platform folders and launches a pick with the platform's emulator |
+| `theskysanctum/netshell-store` | Installs emulators and tools from plain URLs (GitHub releases or pinned links) and wires them |
+| `theskysanctum/netshell-downloads` | An aria2c queue for links, magnets and torrents, filing finished ROMs into the platform folders |
 
 The core is the only thing programs share, and it travels by being **vendored**:
 `netshell-core/tools/sync-to-app.sh <app>` copies it into the program at
