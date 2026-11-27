@@ -8,3 +8,7 @@ out/
 # Sibling program repositories, checked out side by side and sometimes inside this folder.
 # Each has its own history, tags and remote; none of them is tracked here and none is a submodule.
 netshell-*/
+
+# The one netshell-* folder that belongs here: the core this app runs on, vendored by
+# netshell-core/tools/sync-to-app.sh. The Gaming tab's ROM library needs it.
+!vendor/netshell-core/

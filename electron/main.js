@@ -21,6 +21,7 @@ const confirm = require('./confirm')
 const controller = require('./controller')
 const fullscreen = require('./fullscreen')
 const gaming = require('./gaming')
+const roms = require('./roms')
 const gamepad = require('./gamepad')
 const keyboard = require('./keyboard')
 const leds = require('./leds')
@@ -578,6 +579,14 @@ function registerIpc() {
   ipcMain.handle('shell:gaming', () => gaming.list())
   ipcMain.handle('shell:launch-game', async (_event, id) => {
     const result = await gaming.launch(String(id))
+    if (result && result.ok) hideOverlay()
+    return result
+  })
+  // The Gaming tab's ROM grid: what is in the NetShell ROM root, one platform at a time (see
+  // roms.js).
+  ipcMain.handle('shell:roms', () => roms.scan())
+  ipcMain.handle('shell:launch-rom', (_event, slug, romPath) => {
+    const result = roms.launch(String(slug || ''), String(romPath || ''))
     if (result && result.ok) hideOverlay()
     return result
   })

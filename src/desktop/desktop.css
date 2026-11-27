@@ -209,6 +209,78 @@ body.closing::before {
   pointer-events: none;
 }
 
+/* The Gaming tab's ROM library: a column of platforms, and the chosen platform's games in the
+   grid beside it, so picking a platform changes the grid instead of opening another window. */
+.roms {
+  display: grid;
+  grid-template-columns: minmax(168px, 216px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  margin-top: 36px;
+}
+
+.roms[hidden] {
+  display: none;
+}
+
+.rom-platforms {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 56vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.rom-platforms[hidden] {
+  display: none;
+}
+
+.rom-platform {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  border-radius: 9px;
+  padding: 8px 12px;
+  color: #cfcfcf;
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.rom-platform:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.rom-platform[aria-selected='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.rom-platform-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rom-count {
+  flex: none;
+  color: var(--muted, rgba(255, 255, 255, 0.55));
+  font-size: 11px;
+}
+
+.rom-platform[aria-selected='true'] .rom-count {
+  color: rgba(10, 10, 10, 0.62);
+}
+
+.rom-library {
+  min-width: 0;
+}
+
+.rom-library .grid {
+  margin: 0;
+}
+
 /* NetShell's own programs: one column down the centre right of the launcher. Held outside the
    scrolling grid so they stay where they are while the apps move past them. */
 .programs {

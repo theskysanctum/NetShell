@@ -6,6 +6,10 @@ const gridEl = document.getElementById('grid')
 const defaultGridEl = document.getElementById('default-grid')
 const programsEl = document.getElementById('programs')
 const emptyEl = document.getElementById('empty')
+const romsEl = document.getElementById('roms')
+const romPlatformsEl = document.getElementById('rom-platforms')
+const romGamesEl = document.getElementById('rom-games')
+const romsNoteEl = document.getElementById('roms-note')
 const powerButton = document.getElementById('power')
 const powerMenu = document.getElementById('power-menu')
 const addButton = document.getElementById('add')
@@ -139,6 +143,10 @@ let games = []
 let defaultVisible = []
 let addedVisible = []
 let programsVisible = []
+let romState = { root: '', platforms: [] }
+let romPlatform = ''
+let romsLoaded = false
+let romsLoading = false
 let loaded = false
 let editing = null
 let tab = 'apps' // the Apps tab is the launcher's front page
@@ -389,6 +397,7 @@ function gameTile(game) {
 }
 
 function render() {
+  renderRoms()
   defaultGridEl.textContent = ''
   gridEl.textContent = ''
   programsEl.textContent = ''
@@ -434,6 +443,127 @@ function render() {
   appendTiles(programsVisible, programsEl)
   // The grid keeps clear of the rail: it sits in the right margin, outside the scrolling area.
   document.body.classList.toggle('has-programs', !programsEl.hidden)
+}
+
+// The Gaming tab's ROM library: a column of platforms, and the chosen platform's games in the grid
+// beside it. The scan is the launcher's own (electron/roms.js), so the tab works with only the
+// launcher installed.
+
+async function loadRoms() {
+  if (!api || typeof api.roms !== 'function' || romsLoading) return
+  romsLoading = true
+  try {
+    romState = await api.roms()
+  } catch {
+    romState = { root: '', platforms: [] }
+  }
+  romsLoading = false
+  romsLoaded = true
+  // Keep the platform that was picked; fall back to the first one when it has gone.
+  if (!romState.platforms.some((platform) => platform.slug === romPlatform)) {
+    romPlatform = romState.platforms.length > 0 ? romState.platforms[0].slug : ''
+  }
+  renderRoms()
+}
+
+function romPlatformButton(platform) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'rom-platform'
+  button.setAttribute('role', 'tab')
+  button.setAttribute('aria-selected', String(platform.slug === romPlatform))
+  button.title = platform.emulator
+    ? `${platform.name} — ${platform.emulator}`
+    : `${platform.name} — no emulator set up`
+
+  const name = document.createElement('span')
+  name.className = 'rom-platform-name'
+  name.textContent = platform.name
+
+  const count = document.createElement('span')
+  count.className = 'rom-count'
+  count.textContent = String(platform.count)
+
+  button.append(name, count)
+  button.addEventListener('click', () => {
+    romPlatform = platform.slug
+    romsNoteEl.hidden = true
+    renderRoms()
+  })
+  return button
+}
+
+// A ROM has no icon of its own, so its tile wears the game's initial, the way a launcher that is not
+// installed here does.
+function romTile(platform, game) {
+  const tile = tileShell(game, `${game.title} — ${platform.name}`)
+
+  const iconWrap = document.createElement('span')
+  iconWrap.className = 'tile-icon'
+  const globe = document.createElement('span')
+  globe.className = 'globe'
+  const initial = document.createElement('span')
+  initial.className = 'tile-initial'
+  initial.textContent = (game.title.trim().charAt(0) || '?').toUpperCase()
+  globe.append(initial)
+  iconWrap.append(globe)
+
+  const name = document.createElement('span')
+  name.className = 'tile-name'
+  name.textContent = game.title
+
+  tile.append(iconWrap, name)
+  // No emulator for the platform yet: the tile stays readable and says why it cannot start.
+  if (!platform.emulator) tile.classList.add('missing')
+  tile.addEventListener('click', async () => {
+    const result = await api.launchRom(platform.slug, game.path)
+    if (result && result.ok === false) {
+      romsNoteEl.hidden = false
+      romsNoteEl.textContent = result.error
+    }
+  })
+  return tile
+}
+
+function renderRoms() {
+  romsEl.hidden = tab !== 'gaming' || !romsLoaded
+  if (romsEl.hidden) return
+
+  const query = input.value.trim().toLowerCase()
+  const platform = romState.platforms.find((item) => item.slug === romPlatform) || romState.platforms[0]
+
+  romPlatformsEl.textContent = ''
+  romPlatformsEl.hidden = romState.platforms.length === 0
+  if (!romPlatformsEl.hidden) {
+    const buttons = document.createDocumentFragment()
+    romState.platforms.forEach((item) => buttons.append(romPlatformButton(item)))
+    romPlatformsEl.append(buttons)
+  }
+
+  romGamesEl.textContent = ''
+  if (!platform) {
+    romGamesEl.hidden = true
+    romsNoteEl.hidden = false
+    romsNoteEl.textContent = `No ROMs in ${romState.root || 'the ROM root'} yet — a folder per platform with games in it is all it takes.`
+    return
+  }
+
+  const games = query
+    ? platform.games.filter((game) => game.title.toLowerCase().includes(query))
+    : platform.games
+
+  romGamesEl.hidden = games.length === 0
+  romsNoteEl.hidden = games.length > 0
+  if (games.length === 0) {
+    romsNoteEl.textContent = query
+      ? `No ${platform.name} games match "${input.value.trim()}"`
+      : `No ${platform.name} games`
+    return
+  }
+
+  const tiles = document.createDocumentFragment()
+  games.forEach((game) => tiles.append(romTile(platform, game)))
+  romGamesEl.append(tiles)
 }
 
 async function launchProgram(program) {
@@ -1854,6 +1984,7 @@ function switchTab(next) {
   input.placeholder = tab === 'apps' ? 'Search apps' : tab === 'web' ? 'Search web apps' : 'Search games'
   // The Gaming tab's list is built in (electron/gaming.js), so there is nothing to add there.
   addWrap.hidden = tab === 'gaming'
+  if (tab === 'gaming' && !romsLoaded) loadRoms()
   const addLabel = tab === 'apps' ? 'Add a program' : 'Add a website'
   addButton.title = addLabel
   addButton.setAttribute('aria-label', addLabel)

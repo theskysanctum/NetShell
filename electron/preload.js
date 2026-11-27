@@ -74,6 +74,8 @@ contextBridge.exposeInMainWorld('netshell', {
   launchProgram: (id) => ipcRenderer.invoke('shell:launch-program', id),
   gaming: () => ipcRenderer.invoke('shell:gaming'),
   launchGame: (id) => ipcRenderer.invoke('shell:launch-game', id),
+  roms: () => ipcRenderer.invoke('shell:roms'),
+  launchRom: (slug, romPath) => ipcRenderer.invoke('shell:launch-rom', slug, romPath),
   action: (name) => ipcRenderer.invoke('shell:action', name),
   hide: () => ipcRenderer.invoke('shell:hide'),
 })
