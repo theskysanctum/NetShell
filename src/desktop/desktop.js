@@ -4,6 +4,7 @@ const api = window.netshell
 const input = document.getElementById('search')
 const gridEl = document.getElementById('grid')
 const defaultGridEl = document.getElementById('default-grid')
+const programsEl = document.getElementById('programs')
 const emptyEl = document.getElementById('empty')
 const powerButton = document.getElementById('power')
 const powerMenu = document.getElementById('power-menu')
@@ -137,6 +138,7 @@ let apps = []
 let games = []
 let defaultVisible = []
 let addedVisible = []
+let programsVisible = []
 let loaded = false
 let editing = null
 let tab = 'apps' // the Apps tab is the launcher's front page
@@ -175,8 +177,9 @@ function groupsForTab() {
     }
   }
   if (tab === 'apps') {
+    // NetShell's own programs have their own rail beside the grid, so the grid holds the rest.
     return {
-      defaults: apps.filter((program) => program.permanent),
+      defaults: apps.filter((program) => program.permanent && !program.shipped),
       added: apps.filter((program) => !program.permanent),
     }
   }
@@ -190,6 +193,7 @@ function applyFilter() {
   // Defaults keep their shipped order; user-added tiles stay alphabetical.
   defaultVisible = tab === 'gaming' ? alphabetical(pick(groups.defaults)) : pick(groups.defaults)
   addedVisible = alphabetical(pick(groups.added))
+  programsVisible = tab === 'apps' ? pick(apps.filter((program) => program.shipped)) : []
   render()
 }
 
@@ -309,7 +313,8 @@ function appIconNode(program) {
     image.src = program.icon
     wrap.append(image)
   } else {
-    wrap.append(icon('apps'))
+    // A program with no icon of its own draws its glyph, which NetShell's own programs set.
+    wrap.append(icon(program.glyph || 'apps'))
   }
   return wrap
 }
@@ -380,8 +385,11 @@ function gameTile(game) {
 function render() {
   defaultGridEl.textContent = ''
   gridEl.textContent = ''
+  programsEl.textContent = ''
   defaultGridEl.hidden = true
   gridEl.hidden = true
+  programsEl.hidden = true
+  document.body.classList.remove('has-programs')
 
   if (!api) {
     emptyEl.hidden = false
@@ -395,7 +403,7 @@ function render() {
     return
   }
 
-  if (!defaultVisible.length && !addedVisible.length) {
+  if (!defaultVisible.length && !addedVisible.length && !programsVisible.length) {
     emptyEl.hidden = false
     if (input.value.trim()) {
       const what = tab === 'web' ? 'web apps' : tab === 'gaming' ? 'gaming apps' : 'apps'
@@ -417,6 +425,9 @@ function render() {
   }
   appendTiles(defaultVisible, defaultGridEl)
   appendTiles(addedVisible, gridEl)
+  appendTiles(programsVisible, programsEl)
+  // The grid keeps clear of the rail: it sits in the right margin, outside the scrolling area.
+  document.body.classList.toggle('has-programs', !programsEl.hidden)
 }
 
 async function launchProgram(program) {

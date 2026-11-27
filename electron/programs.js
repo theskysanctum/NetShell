@@ -134,6 +134,7 @@ async function list() {
       name: program.name,
       target: program.target,
       description: program.description,
+      glyph: program.glyph,
       icon: '',
       permanent: true,
       shipped: true,

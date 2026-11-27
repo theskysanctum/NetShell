@@ -31,7 +31,8 @@ body::before {
    scrim fades up, and slides back out over 260ms when it is put away. */
 .home-header,
 .home,
-.settings {
+.settings,
+.programs {
   transition: transform 320ms cubic-bezier(0.33, 1, 0.68, 1);
 }
 
@@ -44,6 +45,12 @@ body.closing .settings {
   transform: translateX(-100vw);
 }
 
+/* The programs rail is held in place by its own centring transform, so it slides on both axes. */
+body.booting .programs,
+body.closing .programs {
+  transform: translate(-100vw, -50%);
+}
+
 body.booting::before,
 body.closing::before {
   opacity: 0;
@@ -51,7 +58,8 @@ body.closing::before {
 
 body.closing .home-header,
 body.closing .home,
-body.closing .settings {
+body.closing .settings,
+body.closing .programs {
   transition-duration: 260ms;
   transition-timing-function: cubic-bezier(0.32, 0, 0.67, 0);
 }
@@ -199,6 +207,38 @@ body.closing::before {
   background: var(--accent);
   content: '';
   pointer-events: none;
+}
+
+/* NetShell's own programs: one column down the centre right of the launcher. Held outside the
+   scrolling grid so they stay where they are while the apps move past them. */
+.programs {
+  position: fixed;
+  top: 50%;
+  right: clamp(20px, 3vw, 56px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 132px;
+  transform: translateY(-50%);
+}
+
+.programs[hidden] {
+  display: none;
+}
+
+.programs .tile {
+  flex: none;
+  height: clamp(84px, 16vh, 104px);
+}
+
+.programs .tile-name {
+  font-size: 11px;
+}
+
+/* While the rail is on screen the grid stops short of it instead of running underneath. */
+body.has-programs .home {
+  padding-right: calc(clamp(20px, 3vw, 56px) + 158px);
 }
 
 .tile {
@@ -661,7 +701,8 @@ body.closing::before {
 /* Settings: a two-pane sheet over the launcher. The left pane is the section list; the right pane
    scrolls on its own, so a long section never moves the navigation. */
 body.settings-open .home-header,
-body.settings-open .home {
+body.settings-open .home,
+body.settings-open .programs {
   display: none;
 }
 

@@ -20,35 +20,57 @@ const PROGRAMS = [
     name: 'NetShell Setup',
     folder: 'netshell-setup',
     description: 'First run: platform folders, emulator detection, BIOS and RetroAchievements wiring',
+    glyph: 'settings',
   },
   {
     id: 'netshell-roms',
     name: 'NetShell ROMs',
     folder: 'netshell-roms',
     description: "Browses the platform folders and launches a pick with that platform's emulator",
+    glyph: 'sports_esports',
   },
   {
     id: 'netshell-store',
     name: 'NetShell Store',
     folder: 'netshell-store',
     description: 'Installs emulators and tools from plain URLs, then wires them',
+    glyph: 'storefront',
   },
   {
     id: 'netshell-downloads',
     name: 'NetShell Downloads',
     folder: 'netshell-downloads',
     description: 'An aria2 queue for links, magnets and torrents that files ROMs into the platform folders',
+    glyph: 'download',
   },
 ]
 
-/** Where the sibling programs live: one folder above the launcher's own app directory. */
-function siblingBase() {
+/** The launcher's own app directory. */
+function appBase() {
   const { app } = require('electron')
-  return path.join(app.getAppPath(), '..')
+  return app.getAppPath()
+}
+
+/** Where a program checked out beside the launcher lives: one folder above its app directory. */
+function siblingBase() {
+  return path.join(appBase(), '..')
+}
+
+/** The places a program may have been checked out: inside the launcher's folder, then beside it. */
+function bases(base) {
+  if (base !== undefined) return [base]
+  return [appBase(), siblingBase()]
 }
 
 function directoryFor(program, base) {
   return path.join(base, program.folder)
+}
+
+/** The program's folder wherever it was checked out, or '' when it is not on this PC at all. */
+function locate(program, base) {
+  return bases(base)
+    .map((root) => directoryFor(program, root))
+    .find(isReady) || ''
 }
 
 /** A program is runnable when its own package.json is there; an empty folder is not enough. */
@@ -61,19 +83,27 @@ function isReady(directory) {
 }
 
 /** The programs present on this machine, as the Apps tab's permanent entries. */
-function available(base = siblingBase(), { packaged = isPackaged() } = {}) {
+function available(base, { packaged = isPackaged() } = {}) {
   // A packaged launcher has no Electron runtime to lend a program, so these tiles could never
   // start anything: showing them would be a row of buttons that only relaunch NetShell.
   if (packaged) return []
 
-  return PROGRAMS.filter((program) => isReady(directoryFor(program, base))).map((program) => ({
-    id: program.id,
-    name: program.name,
-    description: program.description,
-    target: directoryFor(program, base),
-    permanent: true,
-    shipped: true,
-  }))
+  const present = []
+  for (const program of PROGRAMS) {
+    const directory = locate(program, base)
+    if (!directory) continue
+    present.push({
+      id: program.id,
+      name: program.name,
+      description: program.description,
+      // Each program has its own glyph, since there is no executable to take an icon from.
+      glyph: program.glyph,
+      target: directory,
+      permanent: true,
+      shipped: true,
+    })
+  }
+  return present
 }
 
 function isShipped(id) {
@@ -114,8 +144,8 @@ function launch(id, options = {}) {
   const program = PROGRAMS.find((candidate) => candidate.id === id)
   if (program === undefined) return { ok: false, error: 'That is not a NetShell program.' }
 
-  const directory = directoryFor(program, options.base ?? siblingBase())
-  if (!isReady(directory)) {
+  const directory = locate(program, options.base)
+  if (!directory) {
     return { ok: false, error: `${program.name} is not installed beside the launcher.` }
   }
 
@@ -128,4 +158,4 @@ function launch(id, options = {}) {
   return { ok: true }
 }
 
-module.exports = { PROGRAMS, available, isShipped, launch, runtime, siblingBase, directoryFor, isReady }
+module.exports = { PROGRAMS, available, isShipped, launch, runtime, appBase, siblingBase, bases, directoryFor, locate, isReady }
