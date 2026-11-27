@@ -27,7 +27,7 @@ body::before {
   transition: opacity 280ms cubic-bezier(0.33, 1, 0.68, 1);
 }
 
-/* GridShell's panel entrance and exit: the whole launcher slides in from the left while its
+/* NetShell's panel entrance and exit: the whole launcher slides in from the left while its
    scrim fades up, and slides back out over 260ms when it is put away. */
 .home-header,
 .home,
@@ -216,7 +216,7 @@ body.closing::before {
   box-shadow: 0 3px 16px rgba(0, 0, 0, 0.4);
 }
 
-/* GridShell's selection cue: a thin accent ring whose gradient turns once every 4s while its
+/* NetShell's selection cue: a thin accent ring whose gradient turns once every 4s while its
    brightness breathes between 35% and full over 1.2s. */
 .tile::after {
   content: '';
@@ -830,7 +830,7 @@ body.settings-open .home {
   font-size: 17px;
 }
 
-/* GridShell's curated start-button gallery: Apps, Grid and Dashboard. */
+/* NetShell's curated start-button gallery: Apps, Grid and Dashboard. */
 .start-icons {
   display: flex;
   gap: 8px;

@@ -13,7 +13,7 @@ const windowList = require('./windows')
 let cache = null
 let store = null
 
-// GridShell's built-in Web tab. These are not written to the user's site store: they ship with
+// NetShell's built-in Web tab. These are not written to the user's site store: they ship with
 // NetShell, cannot be removed, and are shown apart from the sites the user adds.
 const DEFAULT_WEBSITES = [
   { id: 'youtube', name: 'YouTube', url: 'https://www.youtube.com/' },
@@ -110,7 +110,7 @@ async function getStore() {
         ? parsed.entries
         : []
     const normalized = entries.filter(isSite).map(siteEntry)
-    // An older store may already hold a site that is now one of GridShell's defaults. The default
+    // An older store may already hold a site that is now one of NetShell's defaults. The default
     // tile wins, so the duplicate is dropped instead of appearing in both grids.
     const kept = normalized.filter((entry) => !isDefaultUrl(entry.url))
     // A valid JSON store can still be null (or a primitive); hasOwnProperty would throw on null.

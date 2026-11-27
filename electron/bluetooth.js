@@ -5,7 +5,7 @@ const path = require('node:path')
 const koffi = require('koffi')
 
 // Classic Bluetooth device APIs from bthprops.cpl plus the native Radio Manager COM class. This
-// is the same surface GridShell uses; no PowerShell, .NET runtime or Settings page is involved.
+// is the same surface NetShell uses; no PowerShell, .NET runtime or Settings page is involved.
 const CLSID_BLUETOOTH_MEDIA_MANAGER = {
   Data1: 0xafd198ac,
   Data2: 0x5f30,

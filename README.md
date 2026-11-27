@@ -4,7 +4,7 @@ A controller-friendly app and web launcher for Windows, built with Electron and 
 (HTML, CSS, JS — no framework).
 
 It lives in the notification area and draws an overlay with three tabs: **Apps**, the programs you
-add by hand; **Web**, GridShell's built-in sites plus the websites you keep there; and **Gaming**,
+add by hand; **Web**, NetShell's built-in sites plus the websites you keep there; and **Gaming**,
 the launchers NetShell finds on the PC. Shipped tiles and user-added tiles are separate, unlabelled
 grids. Pick a tile and the overlay gets out of the way, so that window comes up in front. The overlay is transparent — your desktop and its icons show
 through it.
@@ -86,7 +86,7 @@ NetShell and Explorer without quitting NetShell. While Explorer has the shell, N
 tray and on `Ctrl` + `Alt` + `Space`, so **Advanced** can switch back. In windowed mode the button
 is disabled, because Explorer is already the shell.
 
-The Web tab starts with GridShell's built-in sites and the Apps tab with NetShell's permanent
+The Web tab starts with NetShell's built-in sites and the Apps tab with NetShell's permanent
 entries; your own websites and programs go in the second grid. Websites are still typed in and
 programs are picked by hand. Hover a user-added tile to edit its name, address or program path and
 its icon, or to remove it.
@@ -114,7 +114,7 @@ XInput, so NetShell bridges the two: **SDL3** reads whichever controller is conn
 is pushed into a **virtual Xbox 360 pad** created through **ViGEmBus**. A game then sees an ordinary
 Xbox controller.
 
-The SDL3 build is Gridshell's custom one, compiled with the dynamic **libusb** backend. That is what
+The SDL3 build is NetShell's custom one, compiled with the dynamic **libusb** backend. That is what
 lets it see wired Nintendo Switch 1 and Switch 2 controllers, which SDL's official Windows binaries
 cannot enumerate. Joy-Cons are combined into one pad, and the bundled community
 **GameControllerDB** adds mappings for third-party Switch pads and other controllers that SDL does
@@ -196,8 +196,8 @@ setting changes; later light-only reports leave it running.
 
 ## On-screen keyboard
 
-Adopted from GridShell's `OnScreenKeyboardWindow`: a PS3-XMB-style key grid in a dark rounded
-panel, with the text typed so far and a caret above it. It types into whatever window has focus and
+A PS3-XMB-style key grid in a dark rounded panel, with the text typed so far and a caret above
+it. It types into whatever window has focus and
 never takes focus itself (`focusable: false`, shown inactive), so it works system-wide, not only
 inside NetShell; the launcher is put away when it opens, so focus falls back to the app in front.
 Every key goes out through `SendInput` — characters as Unicode, so a keycap types what it says
@@ -241,7 +241,7 @@ right-click menus offer the radio toggle, quick controls and full settings.
 ```
 electron/main.js      tray icon, the overlay window, IPC, power actions
 electron/preload.js   contextBridge API exposed to the launcher page
-electron/apps.js      the website store, built-in GridShell sites and launching, one window per address
+electron/apps.js      the website store, built-in NetShell sites and launching, one window per address
 electron/programs.js  the Apps store, icon extraction and launching
 electron/gaming.js   the launchers the Gaming tab lists, and launching them
 electron/bar.js       NetShell's own taskbar window and its window list
@@ -258,14 +258,14 @@ electron/pointer.js   the controller-driven pointer, clicks, scroll and shortcut
 electron/keyboard.js  the on-screen keyboard window, its controller loop and its typing
 electron/keyboard-preload.js  the keyboard page's small typing API
 electron/sendinput.js the one SendInput wrapper: pointer movement, keys, Unicode text
-src/keyboard          the on-screen keyboard page (GridShell's PS3-style layout)
+src/keyboard          the on-screen keyboard page (NetShell's PS3-style layout)
 electron/taskbar.js   hides Windows' bar while NetShell runs
 electron/winkey.js    keeps the Windows key for NetShell
 electron/gamepad.js   SDL3 controller reading and the ViGEmBus virtual Xbox pad
 src/desktop           the Apps/Web grid, search, clock, add/edit form, settings menu and power menu
 src/bar               NetShell's taskbar strip and its window buttons
 src/status            the compact audio, Wi-Fi and Bluetooth quick controls
-src/fonts             GridShell's Roboto, Exo 2, Rajdhani and Orbitron fonts, Material Symbols and their licences
+src/fonts             NetShell's Roboto, Exo 2, Rajdhani and Orbitron fonts, Material Symbols and their licences
 assets/tray.png       tray icon
 vendor                SDL3.dll, libusb-1.0.dll, ViGEmClient.dll, hidapi.dll, GameControllerDB and licences
 ```

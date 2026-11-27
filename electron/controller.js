@@ -2,7 +2,7 @@
 
 const gamepad = require('./gamepad')
 
-// SDL3's START/MENU button, the same one GridShell uses for ToggleMenu. It is edge-triggered so
+// SDL3's START/MENU button, the same one NetShell uses for ToggleMenu. It is edge-triggered so
 // holding the button opens the launcher once instead of flickering it every poll.
 const START_BUTTON = 6
 const POLL_MS = 50

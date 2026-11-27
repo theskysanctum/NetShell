@@ -1,4 +1,4 @@
-/* GridShell's UI fonts and Material Symbols are kept next to the app (src/fonts) so the launcher
+/* NetShell's UI fonts and Material Symbols are kept next to the app (src/fonts) so the launcher
    looks the same without a network. Licences sit beside them. */
 @font-face {
   font-family: 'NetShell Roboto';
@@ -58,7 +58,7 @@
   /* How much the launcher dims the desktop behind it; Settings → Theme changes this. */
   --scrim: 0.35;
 
-  /* Black chrome, accent only for what is selected or focused. GridShell's accent is a solid
+  /* Black chrome, accent only for what is selected or focused. NetShell's accent is a solid
      color; its outline is the same color at 85% and its glow at 48%, never a translucent wash. */
   --accent: #f2f2f2;
   --accent-secondary: #747474;

@@ -5,7 +5,7 @@ const path = require('node:path')
 const { app } = require('electron')
 
 // The launcher's own look: its UI font, the accent colour used for selection and buttons, how
-// much the overlay dims the desktop behind it, and the launcher button's GridShell-style glyph or
+// much the overlay dims the desktop behind it, and the launcher button's NetShell-style glyph or
 // custom image. They are saved next to the other NetShell stores.
 const DEFAULTS = {
   uiFont: 'gaming',
@@ -16,10 +16,10 @@ const DEFAULTS = {
   startIconImageName: '',
 }
 
-// GridShell's UiFontChoice: Gaming = Exo 2, Default = Roboto, plus Rajdhani and Orbitron.
+// NetShell's UiFontChoice: Gaming = Exo 2, Default = Roboto, plus Rajdhani and Orbitron.
 // Existing 'default' and 'custom' values become the gaming default when read.
 const UI_FONTS = new Set(['gaming', 'roboto', 'rajdhani', 'orbitron'])
-// GridShell's curated gallery: Apps, Grid and Dashboard (e5c3, e9b0, e871).
+// NetShell's curated gallery: Apps, Grid and Dashboard (e5c3, e9b0, e871).
 const START_ICONS = new Set(['apps', 'grid_view', 'dashboard'])
 const MAX_ICON_CHARS = 400000
 

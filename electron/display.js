@@ -2,7 +2,7 @@
 
 const koffi = require('koffi')
 
-// Windows display modes through user32, the same Win32 surface GridShell uses. No .NET and no
+// Windows display modes through user32, the same Win32 surface NetShell uses. No .NET and no
 // Settings page: the panels call these directly.
 const DEVMODE = koffi.struct('NETSHELL_DEVMODE', {
   dmDeviceName: koffi.array('uint16', 32),
@@ -508,7 +508,7 @@ function setResolution(deviceName, width, height, refresh) {
 }
 
 // Makes a monitor primary by moving the desktop origin to it, then committing every position in
-// one pass. This mirrors GridShell's SetPrimary.
+// one pass. This mirrors NetShell's SetPrimary.
 function setPrimary(deviceName) {
   const list = monitors()
   const target = list.find((monitor) => monitor.deviceName === deviceName)

@@ -178,7 +178,7 @@ function sameReport(a, b) {
 }
 
 function load() {
-  // The Gridshell SDL build loads libusb dynamically. Put vendor next to it on PATH so that
+  // The NetShell SDL build loads libusb dynamically. Put vendor next to it on PATH so that
   // LoadLibrary finds libusb-1.0.dll when a wired Switch controller is first opened.
   const currentPath = process.env.PATH || ''
   if (!currentPath.split(path.delimiter).includes(VENDOR)) {
@@ -280,7 +280,7 @@ function applyHints(api) {
   api.SDL_SetHint('SDL_JOYSTICK_HIDAPI_SWITCH_PLAYER_LED', '0')
 }
 
-// Gridshell's custom SDL build includes libusb for wired Switch controllers, but SDL's built-in
+// NetShell's custom SDL build includes libusb for wired Switch controllers, but SDL's built-in
 // mappings only cover Nintendo's own hardware. This community database adds third-party Switch
 // pads and many other controllers; mappings reset with SDL_Quit, so load them after every init.
 function addMappings(api) {

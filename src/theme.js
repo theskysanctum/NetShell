@@ -1,14 +1,14 @@
 'use strict'
 
 // The one place every NetShell window gets its accent and font from. The surfaces themselves are
-// black; the accent is only for selection, focus and the keyboard caret, the way GridShell uses it.
+// black; the accent is only for selection, focus and the keyboard caret, the way NetShell uses it.
 ;(() => {
   const DEFAULT_ACCENT = '#f2f2f2'
   const DEFAULT_FONT = 'gaming'
   const SYSTEM_FALLBACK = '"Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif'
   const ROBOTO = `"NetShell Roboto", ${SYSTEM_FALLBACK}`
 
-  // GridShell's UiFontResolver, translated to CSS. Roboto remains an explicit fallback so a
+  // NetShell's UiFontResolver, translated to CSS. Roboto remains an explicit fallback so a
   // missing glyph in another face lands on the default instead of tofu.
   const FONT_STACKS = {
     gaming: `"NetShell Exo 2", ${ROBOTO}`,
@@ -22,7 +22,7 @@
     return match ? [parseInt(match[1], 16), parseInt(match[2], 16), parseInt(match[3], 16)] : null
   }
 
-  // GridShell derives every other accent shade by multiplying the chosen color, rather than
+  // NetShell derives every other accent shade by multiplying the chosen color, rather than
   // layering it at partial opacity. 0.48 is its secondary/glow color, and 0.82-0.88 its outline.
   function shade(hex, factor) {
     const rgb = parts(hex) || [255, 255, 255]

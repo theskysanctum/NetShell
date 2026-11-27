@@ -1,7 +1,7 @@
 'use strict'
 
 // The desktop pointer and a few shortcuts, from a controller: the job JoyXoff used to do through
-// the virtual pad, done by NetShell itself. GridShell's ControllerMouseInput is the model.
+// the virtual pad, done by NetShell itself.
 //
 // The left stick moves the cursor, R2 and L2 hold the left and right mouse buttons, the right stick
 // scrolls, L1/R1 go back and forward with Alt+Left / Alt+Right while Brave is in front, and a

@@ -2,7 +2,7 @@
 
 const koffi = require('koffi')
 
-// Windows Core Audio through COM, called directly with koffi. This is the same API GridShell
+// Windows Core Audio through COM, called directly with koffi. This is the same API NetShell
 // wraps; no PowerShell, .NET, or Windows Settings page is involved.
 const AUDIO_GUID = koffi.struct('NETSHELL_AUDIO_GUID', {
   Data1: 'uint32',

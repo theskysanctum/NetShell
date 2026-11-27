@@ -16,7 +16,7 @@ body {
   border-top: var(--bar-gap, 2px) solid var(--accent);
 }
 
-/* GridShell's launcher button: a rounded square with the selected Material glyph in the accent
+/* NetShell's launcher button: a rounded square with the selected Material glyph in the accent
    colour, a soft secondary-colour glow, and a custom image when one is chosen. */
 .launcher-button {
   display: grid;
@@ -167,7 +167,7 @@ body {
   object-fit: contain;
 }
 
-/* Wi-Fi, Bluetooth and the clock live at the right edge, like GridShell's status area. */
+/* Wi-Fi, Bluetooth and the clock live at the right edge, like NetShell's status area. */
 .bar-status {
   display: flex;
   flex: none;

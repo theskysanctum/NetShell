@@ -1,6 +1,6 @@
 'use strict'
 
-// The on-screen keyboard page: it draws GridShell's key grid, keeps the selection, shift, caps and
+// The on-screen keyboard page: it draws NetShell's key grid, keeps the selection, shift, caps and
 // modifier state, and hands every key to the main process to be typed into the focused window. All
 // navigation arrives as actions from electron/keyboard.js, since the window itself never has focus.
 
@@ -32,7 +32,7 @@ function charKey(char, shifted) {
   return { label: char, shift: shifted || '', action: 'char', char }
 }
 
-// GridShell's layout, row for row: symbol row on its own, then numbers, qwerty, home, letters, the
+// NetShell's layout, row for row: symbol row on its own, then numbers, qwerty, home, letters, the
 // lone Up key, and the modifiers + space + arrow cluster. The indents keep the stagger of a real
 // keyboard and line Up over Down.
 const LAYOUT = [

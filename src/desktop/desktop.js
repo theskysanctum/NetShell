@@ -752,8 +752,8 @@ let settingsVisible = false
 let section = 'input'
 let settingsOrigin = 'launcher'
 
-// The saved look: GridShell's UI font choice, an accent colour, backdrop dimming, and the
-// GridShell-style start button glyph or custom image.
+// The saved look: NetShell's UI font choice, an accent colour, backdrop dimming, and the
+// NetShell-style start button glyph or custom image.
 const DEFAULT_PREFS = {
   uiFont: 'gaming',
   accent: '#f2f2f2',
@@ -935,7 +935,7 @@ function buildAccents() {
   }
 }
 
-// GridShell's three curated glyphs, in its order. Choosing one drops a custom image.
+// NetShell's three curated glyphs, in its order. Choosing one drops a custom image.
 function buildStartIcons() {
   for (const choice of START_ICONS) {
     const button = document.createElement('button')
@@ -1988,7 +1988,7 @@ let motionFrame = 0
 if (api && typeof api.onShown === 'function') {
   api.onShown(() => {
     // Wait for the shown window's first frame, so the parked state is what the transition starts
-    // from; then removing it plays GridShell's 320ms slide back in.
+    // from; then removing it plays NetShell's 320ms slide back in.
     cancelAnimationFrame(motionFrame)
     motionFrame = requestAnimationFrame(() => {
       document.body.classList.remove('booting', 'closing')

@@ -668,7 +668,7 @@ if (!app.requestSingleInstanceLock()) {
     })
     if (mapped.failure) console.warn(`Controller pointer off: ${mapped.failure}`)
     else console.log('Controller pointer ready')
-    // GridShell opens its launcher from the controller's Start/Menu button. The same edge-trigger
+    // NetShell opens its launcher from the controller's Start/Menu button. The same edge-trigger
     // lives here, and is suppressed over a fullscreen game so the game keeps that button.
     controller.start({
       onStart: () => {

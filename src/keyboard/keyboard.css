@@ -17,7 +17,7 @@ body {
   cursor: default;
 }
 
-/* The dark rounded panel from GridShell's keyboard, with a thin accent edge. */
+/* The dark rounded panel from NetShell's keyboard, with a thin accent edge. */
 .panel {
   padding: 14px 16px 10px;
   background: rgba(0, 0, 0, 0.96);
@@ -48,7 +48,7 @@ body {
   height: 19px;
   margin: 0 1px;
   background: var(--accent);
-  /* GridShell's caret fades out and back over one second, not a hard on/off blink. */
+  /* NetShell's caret fades out and back over one second, not a hard on/off blink. */
   animation: blink 1s ease-in-out infinite;
 }
 
@@ -98,7 +98,7 @@ body {
   font-weight: 500;
 }
 
-/* The space bar, wide like a real one (GridShell uses the same trick). */
+/* The space bar, wide like a real one (NetShell uses the same trick). */
 .key.wide {
   width: 160px;
 }

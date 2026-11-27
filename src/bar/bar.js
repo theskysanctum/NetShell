@@ -38,7 +38,7 @@ function initialOf(title) {
   return (String(title || '').trim().charAt(0) || '?').toUpperCase()
 }
 
-// GridShell's start button swaps between a curated Material glyph and a custom image. An image
+// NetShell's start button swaps between a curated Material glyph and a custom image. An image
 // wins when one is saved; otherwise the chosen glyph is shown.
 function applyLauncher() {
   const image = typeof prefs.startIconImage === 'string' ? prefs.startIconImage : ''

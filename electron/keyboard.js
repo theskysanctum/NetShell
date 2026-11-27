@@ -1,12 +1,12 @@
 'use strict'
 
 // The on-screen keyboard: a controller-navigable key grid that types into whatever window has
-// focus. Adopted from GridShell's OnScreenKeyboardWindow, which follows the PS3 XMB keyboard: a
+// focus. It follows the PS3 XMB keyboard: a
 // large staggered key grid, a text preview with a caret above it, and a hint line. The window never
 // takes focus (focusable: false, shown inactive), ignores the mouse, and every key goes out through
 // SendInput, so it works system-wide instead of only inside NetShell.
 //
-// Controls, as GridShell's: D-pad moves, A types the selected key, X is backspace, Y is space, R3 is
+// Controls: D-pad moves, A types the selected key, X is backspace, Y is space, R3 is
 // shift (tap for one key, double-tap to lock), the right stick moves the window around, and B closes
 // it. Select/Back + Y opens it from anywhere, and so does Ctrl+Alt+K.
 
@@ -87,7 +87,7 @@ function create() {
     minimizable: false,
     maximizable: false,
     fullscreenable: false,
-    // Never takes focus from the window the text is going to, the way GridShell's WS_EX_NOACTIVATE
+    // Never takes focus from the window the text is going to, the way NetShell's WS_EX_NOACTIVATE
     // keyboard does not.
     focusable: false,
     webPreferences: {
