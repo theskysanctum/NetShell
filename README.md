@@ -243,6 +243,7 @@ electron/main.js      tray icon, the overlay window, IPC, power actions
 electron/preload.js   contextBridge API exposed to the launcher page
 electron/apps.js      the website store, built-in NetShell sites and launching, one window per address
 electron/programs.js  the Apps store, icon extraction and launching
+electron/netshell-programs.js  NetShell's own programs, shipped as permanent Apps tiles
 electron/gaming.js   the launchers the Gaming tab lists, and launching them
 electron/bar.js       NetShell's own taskbar window and its window list
 electron/confirm.js   the one-at-a-time "close this window?" question

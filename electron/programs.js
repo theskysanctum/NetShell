@@ -6,6 +6,7 @@ const { randomUUID } = require('node:crypto')
 const { app, dialog } = require('electron')
 
 const { launchMaximized } = require('./launch-maximized')
+const netshellPrograms = require('./netshell-programs')
 const { permanentApps } = require('./required-apps')
 
 // Programs are added by hand: pick an executable (or a Start Menu shortcut) once, and it is kept
@@ -124,6 +125,21 @@ async function list() {
   const current = await getStore()
   const permanent = permanentApps()
   const programs = []
+
+  // NetShell's own programs first: they ship with the launcher and are started with its Electron,
+  // so they have no executable to take an icon from and their tile draws a glyph instead.
+  for (const program of netshellPrograms.available()) {
+    programs.push({
+      id: program.id,
+      name: program.name,
+      target: program.target,
+      description: program.description,
+      icon: '',
+      permanent: true,
+      shipped: true,
+    })
+  }
+
   for (const program of permanent) {
     const base64 = await iconBase64(program)
     programs.push({
@@ -197,7 +213,7 @@ async function pickTarget(parent) {
 }
 
 async function update(id, input) {
-  if (permanentApps().some((program) => program.id === id)) {
+  if (permanentApps().some((program) => program.id === id) || netshellPrograms.isShipped(id)) {
     return { ok: false, error: 'That app is permanent.' }
   }
   const current = await getStore()
@@ -231,7 +247,7 @@ async function update(id, input) {
 }
 
 async function remove(id) {
-  if (permanentApps().some((program) => program.id === id)) {
+  if (permanentApps().some((program) => program.id === id) || netshellPrograms.isShipped(id)) {
     return { ok: false, error: 'That app is permanent.' }
   }
   const current = await getStore()
@@ -244,6 +260,8 @@ async function remove(id) {
 }
 
 async function launch(id) {
+  if (netshellPrograms.isShipped(id)) return netshellPrograms.launch(id)
+
   const current = await getStore()
   const program = [...permanentApps(), ...current.programs].find((item) => item.id === id)
   if (!program) return { ok: false, error: 'Program not found' }
