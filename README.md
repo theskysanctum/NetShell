@@ -316,3 +316,30 @@ in only when nothing has been fetched yet.
   connection on a first run the globe stands in, and the next launch with a connection fills them in.
 - Without the ViGEmBus driver the launcher still runs; it just logs that the controller bridge is
   off and leaves controllers to whatever else handles them.
+
+## Repositories
+
+Every NetShell program is its own repository, with its own history, tags and release. None of them
+is a submodule and none is copied into another, so a checkout of this launcher needs nothing else
+to run, and cloning the others beside it changes nothing here.
+
+| Repository | What it is |
+| --- | --- |
+| `theskysanctum/NetShell` (this one) | The launcher: tray icon, overlay, bar, windows, controllers, on-screen keyboard |
+| `theskysanctum/netshell-core` | The shared, dependency-free CommonJS core: platform table, core map, emulator detection and config writers |
+| `theskysanctum/netshell-setup` | First run: creates the `<ROM root>/<slug>` folders, detects emulators, wires BIOS and RetroAchievements |
+
+The core is the only thing programs share, and it travels by being **vendored**:
+`netshell-core/tools/sync-to-app.sh <app>` copies it into the program at
+`vendor/netshell-core`, writes `CORE_VERSION` (version plus a hash of the copied files) and
+gives `--check` to report drift. That copy is committed with the program, so each repository
+stands alone and no program ever waits on another at runtime. What that costs, and why a package
+feed was rejected instead, is in `netshell-core/VENDORING.md`.
+
+Two consequences worth knowing before adding a program:
+
+- `netshell-*/` is ignored here, so working copies checked out inside this folder never become part
+  of the launcher's history.
+- A program's pinned core is whatever it vendored and committed — not "the newest" — so a fix
+  reaches a program when that program is synced and released, and `--check` in its checks catches a
+  copy that was hand-edited or drifted.
