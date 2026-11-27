@@ -9,10 +9,3 @@ path = %ProgramFiles%\BraveSoftware\Brave-Browser\Application\brave.exe
 path = %ProgramFiles(x86)%\BraveSoftware\Brave-Browser\Application\brave.exe
 path = %LOCALAPPDATA%\BraveSoftware\Brave-Browser\Application\brave.exe
 path = %LOCALAPPDATA%\Programs\BraveSoftware\Brave-Browser\Application\brave.exe
-
-[Wallpaper Engine]
-required = true
-reason = Permanent Apps tile.
-path = %ProgramFiles(x86)%\Steam\steamapps\common\wallpaper_engine\wallpaper64.exe
-path = %ProgramFiles%\Steam\steamapps\common\wallpaper_engine\wallpaper64.exe
-path = %ProgramFiles(x86)%\Steam\steamapps\common\wallpaper_engine\wallpaper32.exe
