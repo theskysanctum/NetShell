@@ -6,6 +6,7 @@ const { BrowserWindow, app, screen } = require('electron')
 const appStore = require('./apps')
 const favicons = require('./favicons')
 const programs = require('./programs')
+const netshellPrograms = require('./netshell-programs')
 const fullscreen = require('./fullscreen')
 const appbar = require('./taskbar')
 const ui = require('./ui')
@@ -61,7 +62,12 @@ function place() {
   const rect = appbar.reserve(handle(), height()) || barBounds()
   const area = screen.getPrimaryDisplay().workArea
   const gap = Math.max(0, Math.round(rect.y - (area.y + area.height)))
-  barWin.setBounds({ ...rect, y: rect.y - gap, height: rect.height + gap })
+  // The shell may also commit a shorter strip than the one asked for, which leaves a sliver of
+  // desktop under the bar. Take the window down to the screen edge as well, so the strip is always
+  // filled even when the committed rectangle stops short of it.
+  const display = screen.getPrimaryDisplay().bounds
+  const tail = Math.max(0, Math.round(display.y + display.height - (rect.y + rect.height)))
+  barWin.setBounds({ ...rect, y: rect.y - gap, height: rect.height + gap + tail })
   if (gap !== lastGap) {
     lastGap = gap
     if (!barWin.webContents.isLoading()) barWin.webContents.send('bar:gap', gap)
@@ -293,11 +299,24 @@ async function build() {
     // A window whose program was added to the Apps tab wears that tile's name and logo, so the
     // button says what the user calls the thing rather than what the window calls itself.
     const app = group.web ? null : appFor(group, entries)
+    // NetShell's own programs share the launcher's Electron, so no path in them matches an Apps
+    // entry: the process the rail started says which program it is, and the window title covers
+    // one started by hand. Either way the button wears the glyph that program's tile wears.
+    const shipped =
+      app === null && !group.web
+        ? netshellPrograms.forWindow({
+            pid: group.windows[0].pid,
+            title: group.windows[0].title,
+            exe: group.exe,
+          })
+        : null
+    const named = app ?? shipped
     items.push({
       key: group.key,
-      title: (app && app.name) || (group.windows.length === 1 ? group.windows[0].title : appName(group)),
+      title: (named && named.name) || (group.windows.length === 1 ? group.windows[0].title : appName(group)),
       count: group.windows.length,
-      icon: (app && app.icon) || (await pictureFor(group, sites)),
+      icon: (app && app.icon) || (shipped ? '' : await pictureFor(group, sites)),
+      glyph: (app && app.glyph) || (shipped && shipped.glyph) || '',
       active: Boolean(group.foreground),
       web: group.web,
     })

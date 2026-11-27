@@ -108,6 +108,15 @@ body {
   color: #a0a0a0;
 }
 
+/* A program NetShell ships draws its glyph where a picture would go, the same one its tile wears.
+   It takes the icon's own size, which scales with the rest of the bar. */
+.bar-glyph {
+  width: var(--icon, 18px);
+  height: var(--icon, 18px);
+  line-height: var(--icon, 18px);
+  text-align: center;
+}
+
 /* The initial a button falls back to when there is no artwork at all. */
 .bar-letter {
   display: grid;

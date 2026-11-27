@@ -17,7 +17,7 @@ const { spawn } = require('node:child_process')
 const PROGRAMS = [
   {
     id: 'netshell-setup',
-    name: 'NetShell Setup',
+    name: 'NetShell Config',
     // The rail is narrow and already NetShell's own, so its tiles drop the prefix.
     label: 'Config',
     folder: 'netshell-setup',
@@ -49,6 +49,10 @@ const PROGRAMS = [
     glyph: 'download',
   },
 ]
+
+// The programs the rail started, by the pid of the process it spawned. A window's owner is that
+// process, so this names a program exactly instead of guessing from what its window calls itself.
+const spawned = new Map()
 
 /** The launcher's own app directory. */
 function appBase() {
@@ -145,6 +149,41 @@ function runtime({ execPath = process.execPath, packaged = isPackaged() } = {}) 
   return { ok: true, execPath: candidate }
 }
 
+/**
+ * Which program a window belongs to, when it is one of ours.
+ *
+ * All four run on the launcher's own Electron, so every window's executable is electron.exe and no
+ * path in it names the program. The window title does: each program sets its window to its own
+ * name, which is how the bar can wear the same glyph as the program's tile.
+ */
+function matchWindow({ title, exe } = {}) {
+  const binary = path.basename(String(exe || '')).toLowerCase().replace(/\.exe$/, '')
+  if (binary !== 'electron') return null
+
+  const wanted = String(title || '').trim().toLowerCase()
+  if (wanted.length === 0) return null
+
+  return PROGRAMS.find((program) => {
+    const full = program.name.toLowerCase()
+    return wanted === full || wanted.startsWith(`${full} —`) || wanted.startsWith(`${full} -`)
+  }) || null
+}
+
+/** The program the rail started as this pid, or null when that process is not one of ours. */
+function spawnedProgram(pid) {
+  const id = spawned.get(Number(pid))
+  if (id === undefined) return null
+  return PROGRAMS.find((program) => program.id === id) || null
+}
+
+/**
+ * The program behind a window: the one this launcher started it as, else the one whose name the
+ * window carries. A pid is exact, so the title is only the fallback for programs started by hand.
+ */
+function forWindow({ pid = 0, title = '', exe = '' } = {}) {
+  return spawnedProgram(pid) || matchWindow({ title, exe })
+}
+
 /** Starts a shipped program with this Electron runtime, detached from the launcher's life. */
 function launch(id, options = {}) {
   const program = PROGRAMS.find((candidate) => candidate.id === id)
@@ -159,9 +198,31 @@ function launch(id, options = {}) {
   if (!electron.ok) return { ok: false, error: `${program.name} cannot start: ${electron.error}.` }
 
   const child = spawn(electron.execPath, [directory], { detached: true, stdio: 'ignore' })
+  if (Number.isInteger(child.pid)) {
+    spawned.set(child.pid, program.id)
+    // Windows reuses pids, so the entry goes when the program does rather than naming a stranger's
+    // window later on.
+    child.on('exit', () => spawned.delete(child.pid))
+    child.on('error', () => spawned.delete(child.pid))
+  }
   child.unref()
 
-  return { ok: true }
+  return { ok: true, pid: child.pid ?? 0 }
 }
 
-module.exports = { PROGRAMS, available, isShipped, launch, runtime, appBase, siblingBase, bases, directoryFor, locate, isReady }
+module.exports = {
+  PROGRAMS,
+  available,
+  isShipped,
+  matchWindow,
+  spawnedProgram,
+  forWindow,
+  launch,
+  runtime,
+  appBase,
+  siblingBase,
+  bases,
+  directoryFor,
+  locate,
+  isReady,
+}

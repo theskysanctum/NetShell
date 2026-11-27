@@ -274,15 +274,21 @@ setInterval(() => {
 }, 2000)
 refreshTray()
 
+// A program NetShell ships draws its Material glyph here too, with no picture or initial behind it:
+// the button and the program's tile then wear the same mark.
 function setIcon(entry, item) {
-  const next = item.icon || ''
-  if (next !== entry.icon) {
+  const glyph = String(item.glyph || '')
+  const next = glyph ? '' : String(item.icon || '')
+  if (next !== entry.icon || glyph !== entry.glyph) {
     entry.icon = next
+    entry.glyph = glyph
     if (next && entry.img.getAttribute('src') !== next) entry.img.setAttribute('src', next)
+    if (glyph && entry.glyphEl.textContent !== glyph) entry.glyphEl.textContent = glyph
     entry.img.hidden = !next
-    entry.letter.hidden = Boolean(next)
+    entry.glyphEl.hidden = !glyph
+    entry.letter.hidden = Boolean(next || glyph)
   }
-  if (!next) {
+  if (!next && !glyph) {
     const text = initialOf(item.title)
     if (entry.letter.textContent !== text) entry.letter.textContent = text
   }
@@ -307,6 +313,10 @@ function createEntry(item) {
   img.alt = ''
   img.hidden = true
 
+  const glyphEl = document.createElement('span')
+  glyphEl.className = 'bar-glyph icon'
+  glyphEl.hidden = true
+
   const letter = document.createElement('span')
   letter.className = 'bar-letter'
   letter.hidden = true
@@ -315,9 +325,9 @@ function createEntry(item) {
   label.className = 'bar-title'
   label.textContent = item.title
 
-  button.append(img, letter, label)
+  button.append(img, glyphEl, letter, label)
   // Nothing is known about the picture yet, so the first update always sets it.
-  const entry = { button, label, img, letter, count: null, icon: null }
+  const entry = { button, label, img, glyphEl, letter, count: null, icon: null, glyph: null }
   setIcon(entry, item)
   return entry
 }
