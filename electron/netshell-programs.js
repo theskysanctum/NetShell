@@ -61,7 +61,11 @@ function isReady(directory) {
 }
 
 /** The programs present on this machine, as the Apps tab's permanent entries. */
-function available(base = siblingBase()) {
+function available(base = siblingBase(), { packaged = isPackaged() } = {}) {
+  // A packaged launcher has no Electron runtime to lend a program, so these tiles could never
+  // start anything: showing them would be a row of buttons that only relaunch NetShell.
+  if (packaged) return []
+
   return PROGRAMS.filter((program) => isReady(directoryFor(program, base))).map((program) => ({
     id: program.id,
     name: program.name,
@@ -76,20 +80,52 @@ function isShipped(id) {
   return PROGRAMS.some((program) => program.id === id)
 }
 
+function isPackaged() {
+  const { app } = require('electron')
+  return Boolean(app && app.isPackaged)
+}
+
+/**
+ * The Electron runtime a program can be started with, or why there is none.
+ *
+ * A program is an app folder handed to Electron as its first argument. A packaged NetShell is the
+ * opposite of that: its own executable is a self-contained app that ignores extra paths, so starting
+ * a program with it would only relaunch the launcher. So the runtime has to be an unpackaged one,
+ * and it has to actually be Electron rather than some renamed launcher binary.
+ */
+function runtime({ execPath = process.execPath, packaged = isPackaged() } = {}) {
+  if (packaged) {
+    return { ok: false, error: 'this launcher is packaged, so it has no Electron runtime to start a program with' }
+  }
+
+  const candidate = String(execPath || '')
+  if (candidate.length === 0) return { ok: false, error: 'there is no Electron runtime to start it with' }
+
+  const name = path.basename(candidate).toLowerCase().replace(/\.exe$/, '')
+  if (name !== 'electron') {
+    return { ok: false, error: `${path.basename(candidate)} is not an Electron runtime, so it would start itself instead of the program` }
+  }
+
+  return { ok: true, execPath: candidate }
+}
+
 /** Starts a shipped program with this Electron runtime, detached from the launcher's life. */
-function launch(id, { base = siblingBase(), execPath = process.execPath } = {}) {
+function launch(id, options = {}) {
   const program = PROGRAMS.find((candidate) => candidate.id === id)
   if (program === undefined) return { ok: false, error: 'That is not a NetShell program.' }
 
-  const directory = directoryFor(program, base)
+  const directory = directoryFor(program, options.base ?? siblingBase())
   if (!isReady(directory)) {
     return { ok: false, error: `${program.name} is not installed beside the launcher.` }
   }
 
-  const child = spawn(execPath, [directory], { detached: true, stdio: 'ignore' })
+  const electron = runtime(options)
+  if (!electron.ok) return { ok: false, error: `${program.name} cannot start: ${electron.error}.` }
+
+  const child = spawn(electron.execPath, [directory], { detached: true, stdio: 'ignore' })
   child.unref()
 
   return { ok: true }
 }
 
-module.exports = { PROGRAMS, available, isShipped, launch, siblingBase, directoryFor, isReady }
+module.exports = { PROGRAMS, available, isShipped, launch, runtime, siblingBase, directoryFor, isReady }
