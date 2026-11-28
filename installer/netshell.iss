@@ -70,7 +70,7 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#ElectronExe}"; Parameters: 
 ; the installer's page stays up until the programs are in.
 ; skipifdoesntexist covers the silent install and the failed download: there is nothing to run and
 ; nothing to complain about, so no message box stops the install for a file that was never fetched.
-Filename: "{tmp}\ninite-essentials.exe"; Parameters: "/silent /disableautoupdate /allusers"; StatusMsg: "Installing the usual programs — this part takes a few minutes…"; Flags: waituntilterminated skipifdoesntexist; Tasks: essentials; Check: NiniteDownloaded
+Filename: "{tmp}\nninite-essentials.exe"; Parameters: "/silent /disableautoupdate /allusers"; StatusMsg: "Installing the usual programs — this part takes a few minutes…"; Flags: waituntilterminated skipifdoesntexist; Tasks: essentials; Check: NiniteDownloaded
 Filename: "{app}\{#ElectronExe}"; Parameters: "."; WorkingDir: "{app}"; Description: "Start {#AppName}"; Flags: nowait postinstall skipifsilent
 
 [Code]
@@ -91,11 +91,27 @@ begin
   Result := ExpandConstant('{tmp}\ninite-essentials.exe');
 end;
 
+{ A file is only treated as the Ninite installer when it really is one. The bundle address answers
+  with a web page as well as with the program, and starting the page would fail with a "corrupted
+  and unreadable" message box after everything else had already installed. Every Windows program
+  starts with MZ and that page starts with "<!DOCTYPE", so the first two bytes tell them apart. }
+function ValidNinite(const Path: String): Boolean;
+var
+  Head: AnsiString;
+begin
+  Result := False;
+  if not FileExists(Path) then
+    Exit;
+  if not LoadStringFromFile(Path, Head) then
+    Exit;
+  Result := (Length(Head) >= 2) and (Head[1] = 'M') and (Head[2] = 'Z');
+end;
+
 { Is there a Ninite installer to run? The download can be skipped or can fail, and then the
   essentials simply do not install. }
 function NiniteDownloaded: Boolean;
 begin
-  Result := FileExists(NiniteFile);
+  Result := ValidNinite(NiniteFile);
 end;
 
 { The bundle is fetched on the way from Ready to Install, so the wizard's own download page carries
@@ -104,13 +120,24 @@ function DownloadNinite: Boolean;
 begin
   Result := True;
   NinitePage.Clear;
-  { Ninite builds the installer for the bundle in this address, so its hash is not known here and
-    the page verifies only that the whole file arrived. }
-  NinitePage.Add('{#NiniteUrl}', 'ninite-essentials.exe', '');
+  { The bundle address shows the bundle; ninite.exe behind it is the installer that carries it.
+    Ninite builds that installer per address, so its hash is not known here and the page verifies
+    only that the whole file arrived — ValidNinite then checks that it is a program at all. }
+  NinitePage.Add('{#NiniteUrl}ninite.exe', 'ninite-essentials.exe', '');
   NinitePage.Show;
   try
     try
       NinitePage.Download;
+      { A bundle address that answers with a page rather than the program arrives as a small HTML
+        file, which must never be started. Throw it away so the run below finds nothing to run. }
+      if not ValidNinite(NiniteFile) then
+      begin
+        DeleteFile(NiniteFile);
+        SuppressibleMsgBox(
+          'Ninite answered with a web page instead of the installer, so the essentials were not'
+          + ' downloaded. NetShell will install without them.' + #13#10 + #13#10
+          + 'Run this installer again later to add them.', mbError, MB_OK, IDOK);
+      end;
     except
       if NinitePage.AbortedByUser then
         Result := False
