@@ -38,8 +38,9 @@ function framePixels(step, colour, crossed) {
         for (let sx = 0; sx < samples; sx += 1) {
           const dx = x + (sx + 0.5) / samples - centre
           const dy = y + (sy + 0.5) / samples - centre
-          // A crossed dot has a see-through line through its middle, running past both edges.
-          if (crossed && Math.abs(dy) <= 1 && Math.abs(dx) <= radius + 4) continue
+          // The lined dot has a see-through line standing through it, running past its top and
+          // bottom edges.
+          if (crossed && Math.abs(dx) <= 1 && Math.abs(dy) <= radius + 4) continue
           const distance = Math.sqrt(dx * dx + dy * dy)
           if (distance <= radius + RING) edge += 1
           if (distance <= radius) dot += 1
@@ -121,8 +122,8 @@ function animated(images) {
   return Buffer.concat([riff, chunk('anih', anih), frames])
 }
 
-// Two shapes: the plain dot for the arrow, and the same dot with a line through it for text and for
-// links.
+// Two shapes: the plain dot for the arrow, and the same dot with a vertical line through it for text
+// and for links.
 function build(accent, shape) {
   const colour = accentColour(accent)
   const crossed = shape === 'crossed'

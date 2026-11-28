@@ -249,11 +249,11 @@ html.netshell-pointer * {
   animation: netshell-dot-breathe 1.2s ease-in-out infinite;
 }
 
-/* Text fields and links carry the same line through the middle as their system cursors do: a
-   see-through gap cut across the dot. */
+/* Text fields and links carry the same standing line as their system cursors do: a see-through gap
+   cut through the dot from its top edge to its bottom. */
 #netshell-dot.is-crossed i {
   --netshell-dot-cut: linear-gradient(
-    to bottom,
+    to right,
     #000 0,
     #000 calc(50% - 1px),
     transparent calc(50% - 1px),
