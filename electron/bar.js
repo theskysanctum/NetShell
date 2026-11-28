@@ -366,6 +366,15 @@ async function programIcon(group) {
   return picture
 }
 
+// NetShell's own programs are separate apps that share one Electron binary, and so is any other
+// Electron app started from the rail or by hand: the executable says nothing about which program a
+// window belongs to, and keying a group on it folded all of them into one button wearing whichever
+// name came first. The process is the program: every window of one Electron app shares its pid, and
+// no two programs do.
+function sharedRuntime(item) {
+  return String(item.process || '').toLowerCase() === 'electron'
+}
+
 // One button per app. Windows of the same program share it, except web app windows: each site is
 // its own thing, so those keep a button each.
 function groupWindows(items, focusedPid, focusedHwnd) {
@@ -374,7 +383,11 @@ function groupWindows(items, focusedPid, focusedHwnd) {
   for (const item of items) {
     const web = windowList.isWebApp(item)
     const exe = String(item.exe || '').toLowerCase()
-    const key = web ? `web:${item.hwnd}` : `app:${exe || String(item.process || '').toLowerCase() || item.hwnd}`
+    const key = web
+      ? `web:${item.hwnd}`
+      : sharedRuntime(item)
+        ? `electron:${item.pid}`
+        : `app:${exe || String(item.process || '').toLowerCase() || item.hwnd}`
     let group = byKey.get(key)
     if (!group) {
       group = {
