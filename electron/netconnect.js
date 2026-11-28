@@ -139,6 +139,13 @@ function probeAddress() {
   })
 }
 
+// How often the address is looked up again: a new lease or a different network changes the address
+// the phone has to reach, and both codes would otherwise keep pointing at the old one.
+const ADDRESS_CHECK_MS = 15000
+let addressTimer = null
+// The address the page and the codes were last drawn with.
+let shownAddress = ''
+
 // Every private IPv4 address, for when there is no route to probe.
 function address() {
   if (routed) return routed
@@ -164,6 +171,18 @@ function listedAddress() {
 
 function page() {
   return `http://${address()}:${PORT}/`
+}
+
+// Look the address up again, and redraw what carries it when it moved. Both codes and the address
+// field are built from it, so the pane is told as well.
+async function refreshAddress() {
+  routed = await probeAddress()
+  const current = address()
+  if (current === shownAddress) return
+  shownAddress = current
+  refreshQr()
+  events.emit('devices', list())
+  console.log(`NetConnect: now http://${current}:${PORT}`)
 }
 
 // Two QRs save typing on the phone: the first downloads the app, the second opens it already paired.
@@ -580,15 +599,19 @@ function start() {
   })
   server.listen(PORT, '0.0.0.0', async () => {
     routed = await probeAddress()
+    shownAddress = address()
     console.log(`NetConnect: http://${address()}:${PORT} · code ${code}`)
     // The address is only settled once the route has been probed, so the QRs are drawn after that.
     refreshQr()
     events.emit('devices', list())
+    if (!addressTimer) addressTimer = setInterval(refreshAddress, ADDRESS_CHECK_MS)
   })
   return { ok: true, port: PORT }
 }
 
 function stop() {
+  clearInterval(addressTimer)
+  addressTimer = null
   for (const peer of [...peers]) peer.drop()
   peers.clear()
   live.clear()
