@@ -48,6 +48,15 @@ const PROGRAMS = [
     description: 'An aria2 queue for links, magnets and torrents that files ROMs into the platform folders',
     glyph: 'download',
   },
+  {
+    id: 'netscapes',
+    name: 'Netscapes',
+    // It has no NetShell prefix to drop, so its tile wears its own name.
+    label: 'Netscapes',
+    folder: 'Netscapes',
+    description: 'Animated desktop wallpapers: web, image, video and application wallpapers, with an editor and a creator',
+    glyph: 'wallpaper',
+  },
 ]
 
 // The programs the rail started, by the pid of the process it spawned. A window's owner is that
