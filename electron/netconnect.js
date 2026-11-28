@@ -172,8 +172,12 @@ function link() {
   return `netconnect://pair?address=${encodeURIComponent(page())}&code=${code}`
 }
 
+// The app comes from its own release rather than from this computer: the code then works on a
+// fresh checkout of the shell, where no APK has been built, and every phone gets the newest build.
+const APP_URL = 'https://github.com/theskysanctum/NetConnect/releases/latest/download/netconnect.apk'
+
 function appLink() {
-  return `${page()}netconnect.apk`
+  return APP_URL
 }
 
 const codes = {

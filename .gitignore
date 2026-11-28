@@ -23,5 +23,6 @@ netshell-*/
 # netshell-core/tools/sync-to-app.sh. The Gaming tab's ROM library needs it.
 !vendor/netshell-core/
 
-# Built by scripts/build-android.sh and served by the shell, not tracked
+# The app is built in the NetConnect repo and downloaded from its release; a copy dropped here
+# for local testing stays out of the tree.
 src/netconnect/netconnect.apk
