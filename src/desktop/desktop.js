@@ -132,8 +132,8 @@ const backdropDimValue = document.getElementById('backdrop-dim-value')
 const controllerStatus = document.getElementById('controller-status')
 const aboutVersion = document.getElementById('about-version')
 const aboutElectron = document.getElementById('about-electron')
-const switchShell = document.getElementById('switch-shell')
-const switchShellNote = document.getElementById('switch-shell-note')
+const loginShell = document.getElementById('login-shell')
+const loginShellNote = document.getElementById('login-shell-note')
 const startIconsEl = document.getElementById('start-icons')
 const startImagePreview = document.getElementById('start-image-preview')
 const startImageName = document.getElementById('start-image-name')
@@ -188,11 +188,14 @@ let audioState = { output: { devices: [], level: 0, mute: false }, input: { devi
 let powerState = { battery: null, plans: [], active: '' }
 let powerActionsBuilt = false
 let windowedMode = false
-let shellState = 'netshell'
+// Whether Windows starts NetShell at sign-in, read from this user's own shell setting.
+let loginShellActive = false
 
 const POWER_ACTIONS = [
   { id: 'lock', label: 'Lock' },
   { id: 'sleep', label: 'Sleep' },
+  // The way out of shell mode: ending the session is what brings the desktop's own shell back.
+  { id: 'signout', label: 'Sign out' },
   { id: 'restart', label: 'Restart' },
   { id: 'shutdown', label: 'Shut down', danger: true },
 ]
@@ -1338,7 +1341,7 @@ const SECTIONS = {
   power: { title: 'Power', subtitle: 'Battery, power plans and shut down actions.' },
   devices: { title: 'Devices', subtitle: 'The NetConnect phone app, and the phones paired with this computer.' },
   api: { title: 'API', subtitle: 'Keys for the services NetShell talks to.' },
-  advanced: { title: 'Advanced', subtitle: 'Windows shell handoff.' },
+  advanced: { title: 'Advanced', subtitle: 'The shell Windows starts at sign-in.' },
   about: { title: 'About', subtitle: 'Version and shortcuts.' },
 }
 let settingsVisible = false
@@ -1618,16 +1621,33 @@ async function loadPrefs() {
   renderTheme()
 }
 
-function renderShellSetting() {
-  if (!switchShell) return
-  switchShell.disabled = windowedMode
-  const active = shellState === 'netshell' && !windowedMode
-  switchShell.textContent = active ? 'Switch to Explorer' : 'Switch to NetShell'
-  switchShellNote.textContent = windowedMode
-    ? 'NetShell is running in a window; Explorer is already the shell.'
-    : active
-      ? "NetShell is the shell. Switch back to Explorer's taskbar; NetShell keeps running so you can switch back."
-      : 'Explorer is the shell. Switch NetShell back into the taskbar; the launcher stays available.'
+// The shell Windows starts at sign-in. It is the user's own setting, so the button says what will
+// happen at the next sign-in rather than what is on screen now.
+function renderLoginShell(state) {
+  if (!loginShell) return
+  loginShellActive = Boolean(state && state.active)
+  loginShell.disabled = false
+  const value = String((state && state.value) || '')
+  const command = String((state && state.command) || '')
+  loginShell.textContent = loginShellActive ? 'Start Explorer at sign-in' : 'Start NetShell at sign-in'
+  loginShell.title = loginShellActive ? 'Restore Windows Explorer as the shell' : 'Start NetShell when this PC signs in'
+  if (loginShellActive) {
+    loginShellNote.textContent = `Windows starts NetShell when you sign in: ${command}. Explorer never runs, so the bar, the tray and the desktop host are the shell from the start.`
+  } else if (value) {
+    loginShellNote.textContent = `Windows starts "${value}" when you sign in. Starting NetShell replaces that command with its own.`
+  } else {
+    loginShellNote.textContent =
+      'Windows starts Explorer when you sign in. Starting NetShell instead makes it the shell from sign-in: the bar, the tray and the desktop host come up with it and no Explorer runs.'
+  }
+}
+
+async function refreshLoginShell() {
+  if (!api || typeof api.loginShell !== 'function') return
+  try {
+    renderLoginShell(await api.loginShell())
+  } catch {
+    // the pane keeps what it was last shown
+  }
 }
 
 async function loadInfo() {
@@ -1644,8 +1664,7 @@ async function loadInfo() {
       powerActionsBuilt = false
       buildPowerActions()
     }
-    shellState = info && info.shell === 'explorer' ? 'explorer' : 'netshell'
-    renderShellSetting()
+    await refreshLoginShell()
     // The launcher covers the whole screen, so its content is held above the bar by this much.
     const barHeight = Math.max(0, Math.round(Number(info && info.barHeight) || 0))
     document.documentElement.style.setProperty('--bar-height', `${barHeight}px`)
@@ -2634,23 +2653,24 @@ apiForm.addEventListener('submit', async (event) => {
 })
 for (const tab of settingsTabs) tab.addEventListener('click', () => showSection(tab.dataset.section))
 
-async function toggleShellMode() {
-  if (!api || typeof api.switchShell !== 'function' || switchShell.disabled) return
-  const next = shellState === 'netshell' ? 'explorer' : 'netshell'
-  switchShell.disabled = true
-  switchShellNote.textContent = next === 'explorer' ? 'Switching to Windows Explorer…' : 'Switching to NetShell…'
+async function toggleLoginShell() {
+  if (!api || typeof api.setLoginShell !== 'function' || loginShell.disabled) return
+  const next = loginShellActive ? 'explorer' : 'netshell'
+  loginShell.disabled = true
+  loginShellNote.textContent = next === 'netshell' ? 'Writing the sign-in shell…' : 'Restoring Explorer…'
   try {
-    const result = await api.switchShell()
-    if (result && result.mode) shellState = result.mode
-    else if (result && result.ok) shellState = next
-    if (result && !result.ok) switchShellNote.textContent = result.error || 'The shell could not be switched.'
+    const result = await api.setLoginShell(next)
+    renderLoginShell(result)
+    if (!result || !result.ok) {
+      loginShellNote.textContent = 'Windows would not take that change; the shell at sign-in is unchanged.'
+    }
   } catch {
-    switchShellNote.textContent = 'The shell could not be switched.'
+    loginShell.disabled = false
+    loginShellNote.textContent = 'Windows would not take that change; the shell at sign-in is unchanged.'
   }
-  renderShellSetting()
 }
 
-switchShell.addEventListener('click', toggleShellMode)
+loginShell.addEventListener('click', toggleLoginShell)
 accentCustom.addEventListener('input', () => savePrefsSoon({ accent: accentCustom.value }))
 backdropDim.addEventListener('input', () => savePrefsSoon({ dim: Number(backdropDim.value) / 100 }))
 

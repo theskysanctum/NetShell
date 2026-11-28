@@ -37,6 +37,7 @@ const power = require('./power')
 const pointer = require('./pointer')
 const preferences = require('./settings')
 const programs = require('./programs')
+const shellStartup = require('./shell-startup')
 const netconnect = require('./netconnect')
 const progman = require('./progman')
 const taskbar = require('./taskbar')
@@ -309,10 +310,6 @@ function createTray() {
     { label: 'Show launcher', click: showOverlay },
     { label: 'Hide launcher', click: hideOverlay },
   ]
-  // While Explorer owns the shell, this is the way back without remembering the shortcut.
-  if (!WINDOWED && !shellActive) {
-    template.push({ label: 'Switch to NetShell', click: () => activateShell() })
-  }
   template.push(
     { label: 'Settings…', click: () => showSettings('wifi', 'tray') },
     { type: 'separator' },
@@ -322,9 +319,9 @@ function createTray() {
   tray.on('click', toggleOverlay)
 }
 
-// NetShell's own taskbar, tray host and Windows-key hook are the parts that make it the shell.
-// They can be put away and brought back while the launcher and controller bridges keep running,
-// so Advanced → Switch shell can hand the desktop back and forth without restarting the app.
+// NetShell's own taskbar, tray host and Windows-key hook are the parts that make it the shell. They
+// come up when the app starts and stay for the session; whether Windows also starts NetShell at
+// sign-in is a separate, per-user setting (see shell-startup.js).
 function clearDesktopWatch() {
   if (!desktopWatch) return
   clearInterval(desktopWatch)
@@ -333,7 +330,7 @@ function clearDesktopWatch() {
 }
 
 function activateShell() {
-  if (WINDOWED || shellActive) return { ok: true, mode: 'netshell' }
+  if (WINDOWED || shellActive) return
   destroyTray()
   status.close()
   hideOverlay()
@@ -377,46 +374,11 @@ function activateShell() {
   winkey.start(toggleOverlay)
   shellActive = true
   console.log('Shell: switched to NetShell')
-  return { ok: true, mode: 'netshell' }
-}
-
-async function deactivateShell() {
-  if (WINDOWED || !shellActive) return { ok: true, mode: 'explorer' }
-  status.close()
-  hideOverlay()
-  clearDesktopWatch()
-  bar.stop()
-  winkey.stop()
-  trayHost.stop()
-  progman.stop()
-  // This puts Explorer's taskbar back and restores its original auto-hide flags.
-  taskbar.release()
-  shellActive = false
-  // If Explorer was not running there is no taskbar for taskbar.release() to show.
-  if (!(await explorerRunning())) spawnDetached('explorer.exe', [])
-  createTray()
-  console.log('Shell: switched to Explorer')
-  return { ok: true, mode: 'explorer' }
-}
-
-function toggleShell() {
-  if (WINDOWED) return { ok: false, error: 'NetShell is running in a window.' }
-  return shellActive ? deactivateShell() : Promise.resolve(activateShell())
 }
 
 function spawnDetached(file, args) {
   const child = spawn(file, args, { detached: true, stdio: 'ignore' })
   child.unref()
-}
-
-// Explorer can be stopped while NetShell runs. Starting it only when it is missing avoids opening
-// a File Explorer window just because the shell handoff was used on a normal desktop.
-function explorerRunning() {
-  return new Promise((resolve) => {
-    execFile('tasklist', ['/FI', 'IMAGENAME eq explorer.exe', '/NH'], { windowsHide: true }, (error, stdout) => {
-      resolve(!error && /explorer\.exe/i.test(String(stdout || '')))
-    })
-  })
 }
 
 // A custom image is resized once and stored as a data URL, so the launcher never needs access
@@ -454,19 +416,28 @@ function pickIcon() {
   return pickImage('Choose an icon', 'Use icon', 256)
 }
 
+// Ending the session is the way out of shell mode: signing out leaves Explorer (or whatever is set
+// to start at sign-in) to come back, where quitting NetShell would leave no shell at all.
+const POWER_COMMANDS = {
+  signout: { verb: 'Sign out', args: ['/l'] },
+  restart: { verb: 'Restart', args: ['/r', '/t', '0'] },
+  shutdown: { verb: 'Shut down', args: ['/s', '/t', '0'] },
+}
+
 function confirmPowerAction(action) {
-  const verb = action === 'restart' ? 'Restart' : 'Shut down'
+  const command = POWER_COMMANDS[action]
+  if (!command) return { ok: false, error: `Unknown action: ${action}` }
   const choice = dialog.showMessageBoxSync({
     type: 'warning',
-    buttons: ['Cancel', verb],
+    buttons: ['Cancel', command.verb],
     defaultId: 0,
     cancelId: 0,
     title: 'NetShell',
-    message: `${verb} this PC now?`,
+    message: `${command.verb} this PC now?`,
     detail: 'Open apps will lose unsaved work.',
   })
   if (choice !== 1) return { ok: false, cancelled: true }
-  spawnDetached('shutdown.exe', [action === 'restart' ? '/r' : '/s', '/t', '0'])
+  spawnDetached('shutdown.exe', command.args)
   return { ok: true }
 }
 
@@ -478,6 +449,7 @@ function systemAction(action) {
     case 'sleep':
       spawnDetached('rundll32.exe', ['powrprof.dll,SetSuspendState', '0,1,0'])
       return { ok: true }
+    case 'signout':
     case 'restart':
     case 'shutdown':
       return confirmPowerAction(action)
@@ -595,9 +567,12 @@ function registerIpc() {
     windowed: WINDOWED,
     // The launcher keeps its content clear of the bar by this much; the bar claims no work area.
     barHeight: WINDOWED ? 0 : bar.height(),
-    shell: shellActive ? 'netshell' : 'explorer',
   }))
-  ipcMain.handle('shell:switch-shell', () => toggleShell())
+  // The shell Windows starts at sign-in, in this user's own settings (see shell-startup.js).
+  ipcMain.handle('shell:login-shell', () => shellStartup.status())
+  ipcMain.handle('shell:set-login-shell', (_event, mode) =>
+    String(mode) === 'netshell' ? shellStartup.enable() : shellStartup.disable(),
+  )
   ipcMain.handle('shell:action', (_event, action) => systemAction(String(action)))
   ipcMain.handle('shell:hide', () => hideOverlay())
   ipcMain.handle('shell:show-settings', (_event, section) => {

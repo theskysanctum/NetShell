@@ -78,13 +78,16 @@ starts hidden; the tray icon or the shortcut brings it up.
 | Audio quick controls | Click the speaker, or `Ctrl` + `Alt` + `Shift` + `V` |
 | Wi-Fi quick controls | Click the Wi-Fi icon, or `Ctrl` + `Alt` + `Shift` + `W` |
 | Bluetooth quick controls | Click the Bluetooth icon, or `Ctrl` + `Alt` + `Shift` + `B` |
-| Quit NetShell | Tray menu → *Quit NetShell* (windowed or Explorer-shell mode); windowed mode also has power button → *Exit NetShell* |
-| Switch shell | Settings → **Advanced** → *Switch to Explorer* / *Switch to NetShell*: hands the taskbar back and forth |
+| Quit NetShell | Windowed mode: tray menu → *Quit NetShell*, or power button → *Exit NetShell*; as the shell, power button → *Sign out* |
+| Shell at sign-in | Settings → **Advanced** → *Start NetShell at sign-in*: Windows starts NetShell as the shell instead of Explorer |
 
-Settings → **Advanced** has one handoff action: **Switch shell**. It toggles the taskbar between
-NetShell and Explorer without quitting NetShell. While Explorer has the shell, NetShell stays in the
-tray and on `Ctrl` + `Alt` + `Space`, so **Advanced** can switch back. In windowed mode the button
-is disabled, because Explorer is already the shell.
+Settings → **Advanced** holds **Shell at sign-in**. Starting NetShell writes the command NetShell
+itself would run into this account's own `HKCU\Software\Microsoft\Windows NT\CurrentVersion\Winlogon\Shell`,
+which Windows runs instead of Explorer at sign-in. The machine's own shell is untouched and no
+administrator rights are needed, so it applies to this user only and takes effect at the next
+sign-in; the button then reads *Start Explorer at sign-in* and deletes the value again. Whether or
+not NetShell is the registered shell, it takes the taskbar, the notification area and the desktop
+host while it runs.
 
 The Web tab starts with NetShell's built-in sites and the Apps tab with NetShell's permanent
 entries; your own websites and programs go in the second grid. Websites are still typed in and

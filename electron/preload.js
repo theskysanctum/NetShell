@@ -66,7 +66,8 @@ contextBridge.exposeInMainWorld('netshell', {
   setPowerPlan: (id) => ipcRenderer.invoke('shell:power-plan', id),
   controller: () => ipcRenderer.invoke('shell:controller'),
   info: () => ipcRenderer.invoke('shell:info'),
-  switchShell: () => ipcRenderer.invoke('shell:switch-shell'),
+  loginShell: () => ipcRenderer.invoke('shell:login-shell'),
+  setLoginShell: (mode) => ipcRenderer.invoke('shell:set-login-shell', mode),
   // The tray's Settings item and the bar's status buttons ask the page to show the menu, and
   // hiding the launcher closes it.
   onOpenSettings: (callback) =>

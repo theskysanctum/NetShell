@@ -773,14 +773,19 @@
 
           <section class="settings-pane" data-pane="advanced" hidden>
             <div class="setting-field">
-              <span class="setting-label">Windows shell</span>
-              <p id="switch-shell-note" class="setting-note">
-                NetShell is the shell. Switch back to Explorer's taskbar; NetShell keeps running so you can
-                switch back.
+              <span class="setting-label">Shell at sign-in</span>
+              <p id="login-shell-note" class="setting-note">
+                Windows starts Explorer when you sign in. Starting NetShell instead makes it the shell from
+                sign-in: the bar, the tray and the desktop host come up with it and no Explorer runs.
               </p>
               <div class="setting-actions">
-                <button id="switch-shell" class="setting-button danger" type="button" title="Switch to Windows Explorer">
-                  Switch to Explorer
+                <button
+                  id="login-shell"
+                  class="setting-button danger"
+                  type="button"
+                  title="Start NetShell when this PC signs in"
+                >
+                  Start NetShell at sign-in
                 </button>
               </div>
             </div>
