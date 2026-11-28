@@ -200,12 +200,9 @@ const APP_RELEASE = 'https://api.github.com/repos/theskysanctum/NetConnect/relea
 // gets the build already on disk, and a newer one replaces that build behind it for the next phone.
 const APP_CHECK_MS = 10 * 60 * 1000
 
-function appLink() {
-  return APP_URL
-}
-
-// ...but the phone downloads it from this computer. A phone on the same Wi-Fi often has no route to
-// the internet at all, and the code the shell shows has to work on the network it was shown on.
+// The phone downloads it from this computer rather than from GitHub: a phone on the same Wi-Fi often
+// has no route to the internet at all, and the code the shell shows has to work on the network it
+// was shown on.
 function appCachePath() {
   return path.join(app.getPath('userData'), 'netconnect.apk')
 }
@@ -259,53 +256,42 @@ async function latestAppTag() {
 }
 
 async function downloadApp(tag) {
+  const release = tag ?? (await latestAppTag())
   const response = await fetch(APP_URL, { redirect: 'follow' })
   if (!response.ok) throw new Error(`GitHub answered HTTP ${response.status}`)
   const bytes = Buffer.from(await response.arrayBuffer())
   if (bytes.length < 1024) throw new Error('the downloaded file is too small to be the app')
   const cached = appCachePath()
   fs.mkdirSync(path.dirname(cached), { recursive: true })
-  // Another phone may be reading the old file right now: the new one lands beside it and moves into
-  // place in one step, so nobody ever reads half an APK. The temporary name is unique per download,
-  // because a leftover half-written file must never be the one that gets renamed into place.
+  // Another phone may be reading the old file right now: the new one lands beside it under a name of
+  // its own and moves into place in one step, so nobody ever reads half an APK.
   const incoming = `${cached}.${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}.incoming`
   fs.writeFileSync(incoming, bytes)
   try {
     fs.renameSync(incoming, cached)
   } catch (error) {
-    try {
-      fs.rmSync(incoming, { force: true })
-    } catch {
-      // the rename is what failed; the leftover file is the lesser problem
-    }
+    fs.rmSync(incoming, { force: true })
     throw error
   }
-  writeAppMeta({ tag: tag ?? '', checkedAt: Date.now(), bytes: bytes.length })
-  console.log(`NetConnect: app ${tag ? `${tag} ` : ''}written to ${cached}`)
+  writeAppMeta({ tag: release ?? '', checkedAt: Date.now() })
+  console.log(`NetConnect: app ${release ? `${release} ` : ''}written to ${cached}`)
   return cached
 }
 
 let fetchingApp = null
 
 /**
- * Downloads the app once for everyone waiting. The first-run refresh and a phone's request can want
- * a download in the same moment; sharing one promise means one download, one temporary file, and no
- * chance of finishing another writer's half-written APK.
+ * Downloads the app once for everyone waiting: the first-run refresh and a phone's request can want
+ * a download in the same moment, and sharing one promise means one download, one temporary file and
+ * no chance of finishing another writer's half-written APK.
  */
 function downloadOnce(tag) {
   if (fetchingApp === null) {
-    fetchingApp = (async () => downloadApp(tag === undefined ? await latestAppTag() : tag))().finally(() => {
+    fetchingApp = downloadApp(tag).finally(() => {
       fetchingApp = null
     })
   }
   return fetchingApp
-}
-
-/** The app on disk, downloaded only when nothing usable is there yet. */
-function appFile() {
-  const cached = cachedApp()
-  if (cached !== null) return Promise.resolve(cached)
-  return downloadOnce(undefined)
 }
 
 let checkingApp = null
@@ -316,9 +302,9 @@ let checkingApp = null
  */
 function refreshApp() {
   if (checkingApp !== null) return checkingApp
-  const meta = readAppMeta()
   const here = cachedApp()
-  if (here !== null && meta.checkedAt && Date.now() - meta.checkedAt < APP_CHECK_MS) return Promise.resolve(here)
+  const meta = readAppMeta()
+  if (here !== null && Date.now() - (meta.checkedAt || 0) < APP_CHECK_MS) return Promise.resolve(here)
 
   checkingApp = (async () => {
     try {
@@ -344,7 +330,7 @@ async function serveApp(response) {
   try {
     // What is on disk goes out immediately; looking for a newer build happens alongside it and
     // reaches the next phone instead of holding up this one.
-    const file = await appFile()
+    const file = cachedApp() ?? (await downloadOnce())
     refreshApp().catch((error) => console.log(`NetConnect: could not refresh the app: ${error.message}`))
     const bytes = fs.readFileSync(file)
     response.writeHead(200, {
@@ -427,7 +413,6 @@ function state() {
     port: PORT,
     code,
     link: link(),
-    appLink: appLink(),
     // What the "Get the app" code opens, so the pane can show it in words as well.
     download: appDownload(),
     qr: codes.pair.image,

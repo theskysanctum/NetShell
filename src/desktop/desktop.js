@@ -3141,7 +3141,7 @@ if (api && typeof api.onHidden === 'function') api.onHidden(() => closeSettings(
 // --- Devices: NetConnect, the phone app this computer serves on the network --------------------
 
 let linkList = []
-let linkInfo = { address: '', port: 0, code: '', appLink: '' }
+let linkInfo = { address: '', port: 0, code: '' }
 
 function showQr(image, source) {
   if (!image) return
@@ -3153,7 +3153,7 @@ function renderLinkInfo() {
   if (netAddress) netAddress.value = linkInfo.address ? `http://${linkInfo.address}:${linkInfo.port}/` : ''
   // The download address is typed or pasted when the phone's camera cannot scan the code. It points
   // at this computer rather than GitHub, so the phone only needs the network it is already on.
-  if (netAppUrl) netAppUrl.value = linkInfo.download || linkInfo.appLink || ''
+  if (netAppUrl) netAppUrl.value = linkInfo.download || ''
   if (netCode) netCode.textContent = linkInfo.code || '------'
   // One QR downloads the app, the other opens it with the address and the current code, so both are
   // redrawn whenever the address or the code changes.
