@@ -22,3 +22,6 @@ netshell-*/
 # The one netshell-* folder that belongs here: the core this app runs on, vendored by
 # netshell-core/tools/sync-to-app.sh. The Gaming tab's ROM library needs it.
 !vendor/netshell-core/
+
+# Built by scripts/build-android.sh and served by the shell, not tracked
+src/netconnect/netconnect.apk

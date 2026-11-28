@@ -533,7 +533,11 @@ async function press(key) {
   // click never leaves a window floating. The poll can still name a window that has only just been
   // minimised as the foreground one, and minimising it again would look like the click did nothing.
   const info = await windowList.state(target)
-  const putAway = info.maximized && !info.minimized && (Boolean(group.foreground) || raisedByUs)
+  // A borderless fullscreen window — a game, a fullscreen video — is up on the screen without being
+  // maximised, so it is put away like any other window that already has the screen; the next click
+  // brings it back without maximising it out of that mode.
+  const up = info.maximized || info.fullscreen
+  const putAway = up && !info.minimized && (Boolean(group.foreground) || raisedByUs)
   const result = putAway ? await windowList.minimize(target) : await windowList.maximize(target)
   setTimeout(refresh, 400)
   return result

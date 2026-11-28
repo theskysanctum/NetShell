@@ -8,6 +8,8 @@ const path = require('node:path')
 const { spawn } = require('node:child_process')
 const { app } = require('electron')
 
+const fullscreen = require('./fullscreen')
+
 const PENDING_LIMIT = 8
 
 // Windows' own input window and Settings are normal top-level windows, so without this
@@ -196,6 +198,9 @@ async function foldOthers(keep) {
 async function maximize(hwnd) {
   const handle = String(hwnd || '')
   if (!handle) return { ok: false }
+  // A borderless fullscreen window already has the screen. Maximising it would resize it — which is
+  // how a game drops to the desktop, or closes — so it is only raised.
+  if (fullscreen.fillsDisplay(handle)) return ack(`focus:${handle}`)
   await foldOthers(handle)
   return ack(`maximize:${handle}`)
 }
@@ -238,6 +243,9 @@ async function watchOnce() {
     // is where the user left it.
     if (item.pid === process.pid || item.minimized || item.maximized) continue
     if (refused.has(item.hwnd)) continue
+    // Borderless fullscreen windows — most games, video players, emulators — are neither minimised
+    // nor maximised, so without this the watch keeps maximising them and taking their focus away.
+    if (fullscreen.fillsDisplay(item.hwnd)) continue
     await maximize(item.hwnd)
     const after = await state(item.hwnd)
     if (!after.maximized) refused.add(item.hwnd)
@@ -291,7 +299,7 @@ async function icon(hwnd) {
 // Whether a window is currently put away or filling the screen.
 async function state(hwnd) {
   const handle = String(hwnd || '')
-  const idle = { ok: false, minimized: false, maximized: false }
+  const idle = { ok: false, minimized: false, maximized: false, fullscreen: false }
   if (!handle) return idle
   try {
     const response = await request(`state:${handle}`, 5000)
@@ -299,6 +307,9 @@ async function state(hwnd) {
       ok: Boolean(response.ok),
       minimized: Boolean(response.minimized),
       maximized: Boolean(response.maximized),
+      // A borderless fullscreen window is up on the screen without being maximised, which the bar
+      // needs to know: a click on its button should put it away, not resize it.
+      fullscreen: fullscreen.fillsDisplay(handle),
     }
   } catch {
     return idle

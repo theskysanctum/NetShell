@@ -1,0 +1,653 @@
+'use strict'
+
+// NetConnect: the shell serves a small phone app on this network and talks to it over a WebSocket.
+// The phone opens http://<this computer>:8787, installs the page to its home screen, and pairs with
+// the six-digit code shown in Settings → Devices. Nothing outside this network is involved.
+
+const crypto = require('node:crypto')
+const dgram = require('node:dgram')
+const fs = require('node:fs')
+const http = require('node:http')
+const os = require('node:os')
+const path = require('node:path')
+const { EventEmitter } = require('node:events')
+const { app, clipboard } = require('electron')
+const QRCode = require('qrcode')
+
+const sendinput = require('./sendinput')
+
+const PORT = 8787
+const WEB_ROOT = path.join(__dirname, '..', 'src', 'netconnect')
+const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
+const MAX_TEXT = 64 * 1024
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
+  '.json': 'application/json',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  // The phone app itself, so it can be downloaded from the same address it talks to.
+  '.apk': 'application/vnd.android.package-archive',
+}
+
+// The keys a phone may name, and the virtual-key code Windows gives each one. Letters and digits
+// are worked out from the name itself.
+const VK = {
+  backspace: 0x08,
+  tab: 0x09,
+  enter: 0x0d,
+  shift: 0x10,
+  ctrl: 0x11,
+  alt: 0x12,
+  escape: 0x1b,
+  space: 0x20,
+  pageup: 0x21,
+  pagedown: 0x22,
+  end: 0x23,
+  home: 0x24,
+  arrowleft: 0x25,
+  left: 0x25,
+  arrowup: 0x26,
+  up: 0x26,
+  arrowright: 0x27,
+  right: 0x27,
+  arrowdown: 0x28,
+  down: 0x28,
+  delete: 0x2e,
+  win: 0x5b,
+  menu: 0x5d,
+}
+
+const MOUSE_BUTTONS = {
+  left: { down: sendinput.FLAGS.leftDown, up: sendinput.FLAGS.leftUp },
+  right: { down: sendinput.FLAGS.rightDown, up: sendinput.FLAGS.rightUp },
+}
+
+const events = new EventEmitter()
+const peers = new Set()
+// The connection each paired phone has open right now, by device id.
+const live = new Map()
+
+let server = null
+let code = ''
+let devices = []
+
+function storePath() {
+  return path.join(app.getPath('userData'), 'netconnect.json')
+}
+
+function load() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(storePath(), 'utf8'))
+    if (Array.isArray(raw.devices)) {
+      devices = raw.devices.filter((device) => device && device.id && device.token)
+    }
+  } catch {
+    devices = []
+  }
+}
+
+function save() {
+  try {
+    fs.mkdirSync(path.dirname(storePath()), { recursive: true })
+    fs.writeFileSync(storePath(), JSON.stringify({ devices }, null, 2))
+  } catch (error) {
+    events.emit('warn', `could not save the paired phones: ${error.message}`)
+  }
+}
+
+function newCode() {
+  // Six digits, never a leading zero, and a fresh one every time a phone pairs.
+  code = String(crypto.randomInt(100000, 1000000))
+  refreshQr()
+  return code
+}
+
+// Adapters a phone cannot reach: virtual machines, VPNs and other host-only networks.
+const VIRTUAL = /virtualbox|vmware|hyper-?v|vethernet|tailscale|zerotier|loopback|bluetooth|wsl|docker|npcap/i
+
+// The address the network actually routes through, so a virtual adapter or a VPN cannot win. A
+// UDP socket is connected without sending a packet; its local address is the one in use.
+let routed = ''
+
+function probeAddress() {
+  return new Promise((resolve) => {
+    const probe = dgram.createSocket('udp4')
+    let settled = false
+    const finish = (value) => {
+      if (settled) return
+      settled = true
+      try {
+        probe.close()
+      } catch {
+        // already closed
+      }
+      resolve(value)
+    }
+    probe.on('error', () => finish(''))
+    probe.connect(53, '8.8.8.8', () => {
+      try {
+        finish(probe.address().address)
+      } catch {
+        finish('')
+      }
+    })
+    setTimeout(() => finish(''), 800)
+  })
+}
+
+// Every private IPv4 address, for when there is no route to probe.
+function address() {
+  if (routed) return routed
+  return listedAddress()
+}
+
+function listedAddress() {
+  const all = []
+  for (const [name, list] of Object.entries(os.networkInterfaces())) {
+    for (const item of list || []) {
+      if (item.family !== 'IPv4' || item.internal) continue
+      if (/^169\.254\./.test(item.address)) continue
+      all.push({ name, address: item.address })
+    }
+  }
+  const candidates = all.filter((item) => !VIRTUAL.test(item.name))
+  if (!candidates.length) candidates.push(...all)
+  const pick =
+    candidates.find((item) => /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(item.address)) ||
+    candidates[0]
+  return pick ? pick.address : '127.0.0.1'
+}
+
+function page() {
+  return `http://${address()}:${PORT}/`
+}
+
+// Two QRs save typing on the phone: the first downloads the app, the second opens it already paired.
+// A browser that opens the paired link reads the code from its own URL instead.
+function link() {
+  return `netconnect://pair?address=${encodeURIComponent(page())}&code=${code}`
+}
+
+function appLink() {
+  return `${page()}netconnect.apk`
+}
+
+const codes = {
+  pair: { link: '', image: '', busy: false },
+  app: { link: '', image: '', busy: false },
+}
+
+// Drawing is asynchronous and only changes when the address or the code does; the pane is told when
+// a new image is ready, because it may be showing the previous one or nothing yet.
+function draw(name, wanted) {
+  const entry = codes[name]
+  if (!wanted || wanted === entry.link || entry.busy) return
+  entry.busy = true
+  QRCode.toString(wanted, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' })
+    .then((svg) => {
+      entry.image = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`
+      entry.link = wanted
+      events.emit('devices', list())
+    })
+    .catch((error) => events.emit('warn', `could not draw a code: ${error.message}`))
+    .finally(() => {
+      entry.busy = false
+    })
+}
+
+function refreshQr() {
+  draw('pair', link())
+  draw('app', appLink())
+}
+
+function list() {
+  return devices.map((device) => ({
+    id: device.id,
+    name: device.name,
+    paired: true,
+    reachable: live.has(device.id),
+    address: live.get(device.id) ? live.get(device.id).address : '',
+  }))
+}
+
+function state() {
+  return {
+    address: address(),
+    port: PORT,
+    code,
+    link: link(),
+    appLink: appLink(),
+    qr: codes.pair.image,
+    appQr: codes.app.image,
+    devices: list(),
+  }
+}
+
+function clamp(value, min, max) {
+  const number = Math.round(Number(value) || 0)
+  return number < min ? min : number > max ? max : number
+}
+
+function vkOf(name) {
+  const key = String(name || '').toLowerCase()
+  if (key in VK) return VK[key]
+  if (/^[a-z0-9]$/.test(key)) return key.toUpperCase().charCodeAt(0)
+  return 0
+}
+
+// One warning is enough: if input cannot be injected (an unusual session, koffi not loading), every
+// gesture would otherwise repeat the same message.
+let inputFailed = false
+
+function inject(action) {
+  try {
+    action()
+  } catch (error) {
+    if (inputFailed) return
+    inputFailed = true
+    events.emit('warn', `could not send input to Windows: ${error.message}`)
+  }
+}
+
+// --- WebSocket, as much of it as this needs: text frames in, text frames out -------------------
+
+function frameText(text) {
+  const payload = Buffer.from(text, 'utf8')
+  const length = payload.length
+  let header
+  if (length < 126) {
+    header = Buffer.from([0x81, length])
+  } else if (length < 65536) {
+    header = Buffer.alloc(4)
+    header[0] = 0x81
+    header[1] = 126
+    header.writeUInt16BE(length, 2)
+  } else {
+    header = Buffer.alloc(10)
+    header[0] = 0x81
+    header[1] = 127
+    header.writeBigUInt64BE(BigInt(length), 2)
+  }
+  return Buffer.concat([header, payload])
+}
+
+function controlFrame(opcode, payload) {
+  const length = payload.length
+  const header = length < 126 ? Buffer.from([0x80 | opcode, length]) : Buffer.from([0x80 | opcode, 126, length >> 8, length & 0xff])
+  return Buffer.concat([header, payload])
+}
+
+class Peer {
+  constructor(socket) {
+    this.socket = socket
+    this.buffer = Buffer.alloc(0)
+    this.fragments = null
+    this.device = null
+    this.address = String(socket.remoteAddress || '').replace(/^::ffff:/, '')
+    socket.setNoDelay(true)
+    socket.on('data', (chunk) => this.read(chunk))
+    socket.on('error', () => this.drop())
+    socket.on('close', () => this.drop())
+  }
+
+  read(chunk) {
+    this.buffer = Buffer.concat([this.buffer, chunk])
+    while (this.buffer.length >= 2) {
+      const buffer = this.buffer
+      const fin = (buffer[0] & 0x80) !== 0
+      const opcode = buffer[0] & 0x0f
+      const masked = (buffer[1] & 0x80) !== 0
+      let length = buffer[1] & 0x7f
+      let offset = 2
+      if (length === 126) {
+        if (buffer.length < 4) return
+        length = buffer.readUInt16BE(2)
+        offset = 4
+      } else if (length === 127) {
+        if (buffer.length < 10) return
+        length = Number(buffer.readBigUInt64BE(2))
+        offset = 10
+      }
+      if (length > MAX_TEXT) {
+        this.drop()
+        return
+      }
+      const mask = masked ? buffer.subarray(offset, offset + 4) : null
+      if (masked) offset += 4
+      if (buffer.length < offset + length) return
+      const payload = Buffer.from(buffer.subarray(offset, offset + length))
+      if (mask) {
+        for (let index = 0; index < payload.length; index += 1) payload[index] ^= mask[index % 4]
+      }
+      this.buffer = buffer.subarray(offset + length)
+      if (opcode === 0x8) {
+        this.drop()
+        return
+      }
+      if (opcode === 0x9) {
+        this.write(controlFrame(0x0a, payload))
+        continue
+      }
+      if (opcode === 0x0a) continue
+      if (opcode === 0x1) {
+        if (fin) this.message(payload.toString('utf8'))
+        else this.fragments = [payload]
+      } else if (opcode === 0x0 && this.fragments) {
+        this.fragments.push(payload)
+        if (fin) {
+          const text = Buffer.concat(this.fragments).toString('utf8')
+          this.fragments = null
+          this.message(text)
+        }
+      }
+    }
+  }
+
+  write(buffer) {
+    if (this.socket.destroyed || !this.socket.writable) return
+    this.socket.write(buffer)
+  }
+
+  send(message) {
+    this.write(frameText(JSON.stringify(message)))
+  }
+
+  message(text) {
+    let message
+    try {
+      message = JSON.parse(text)
+    } catch {
+      return
+    }
+    if (!message || typeof message.t !== 'string') return
+    handle(this, message)
+  }
+
+  drop() {
+    if (!this.socket.destroyed) this.socket.destroy()
+    if (!peers.delete(this)) return
+    if (this.device && live.get(this.device.id) === this) {
+      live.delete(this.device.id)
+      events.emit('devices', list())
+    }
+  }
+}
+
+// --- What a phone may ask for -----------------------------------------------------------------
+
+function handle(peer, message) {
+  if (message.t === 'pair') {
+    if (String(message.code || '').trim() !== code) {
+      peer.send({ t: 'denied', reason: 'That code is not the one on the computer.' })
+      return
+    }
+    const device = {
+      id: crypto.randomUUID(),
+      name: String(message.name || 'Phone').slice(0, 40) || 'Phone',
+      token: crypto.randomBytes(24).toString('hex'),
+    }
+    devices.push(device)
+    save()
+    peer.device = device
+    live.set(device.id, peer)
+    // The code is spent: a screenshot of it cannot pair a second phone.
+    newCode()
+    peer.send({ t: 'paired', token: device.token, id: device.id, host: os.hostname(), code })
+    events.emit('devices', list())
+    return
+  }
+
+  if (message.t === 'hello') {
+    const token = String(message.token || '')
+    const device = devices.find((item) => item.token === token)
+    if (!device) {
+      peer.send({ t: 'expired' })
+      return
+    }
+    peer.device = device
+    live.set(device.id, peer)
+    peer.send({ t: 'welcome', id: device.id, host: os.hostname() })
+    events.emit('devices', list())
+    return
+  }
+
+  if (!peer.device) {
+    peer.send({ t: 'denied', reason: 'Pair with the computer first.' })
+    return
+  }
+
+  // The phone as a trackpad and a keyboard. Everything here goes through SendInput, so it reaches
+  // whatever has the focus, the launcher included.
+  if (message.t === 'move') {
+    const dx = clamp(message.dx, -400, 400)
+    const dy = clamp(message.dy, -400, 400)
+    if (dx || dy) inject(() => sendinput.move(dx, dy))
+    return
+  }
+
+  if (message.t === 'mouse') {
+    const button = MOUSE_BUTTONS[String(message.button || 'left')]
+    if (!button) return
+    inject(() => sendinput.mouse(message.down ? button.down : button.up))
+    return
+  }
+
+  if (message.t === 'click') {
+    const button = MOUSE_BUTTONS[String(message.button || 'left')]
+    if (!button) return
+    inject(() => {
+      sendinput.mouse(button.down)
+      sendinput.mouse(button.up)
+    })
+    return
+  }
+
+  if (message.t === 'wheel') {
+    const amount = clamp(message.amount, -1800, 1800)
+    if (amount) inject(() => sendinput.wheel(amount))
+    return
+  }
+
+  if (message.t === 'type') {
+    const text = String(message.text || '').slice(0, 4000)
+    if (text) inject(() => sendinput.typeText(text))
+    return
+  }
+
+  if (message.t === 'key') {
+    const key = vkOf(message.key)
+    if (key) inject(() => sendinput.pressOnce(key))
+    return
+  }
+
+  if (message.t === 'combo') {
+    const key = vkOf(message.key)
+    const modifiers = (Array.isArray(message.modifiers) ? message.modifiers : []).map(vkOf).filter(Boolean)
+    if (key) inject(() => sendinput.press(key, modifiers))
+    return
+  }
+
+  if (message.t === 'ping') {
+    events.emit('ping', { name: peer.device.name })
+    return
+  }
+
+  if (message.t === 'clip') {
+    const text = String(message.text || '').slice(0, MAX_TEXT)
+    if (!text) return
+    clipboard.writeText(text)
+    events.emit('clipboard', { device: { name: peer.device.name }, text })
+    return
+  }
+
+  if (message.t === 'clip-get') {
+    peer.send({ t: 'clip', text: clipboard.readText().slice(0, MAX_TEXT) })
+    return
+  }
+
+  if (message.t === 'notify') {
+    events.emit('notify', {
+      title: String(message.title || peer.device.name).slice(0, 64),
+      text: String(message.text || '').slice(0, 200),
+    })
+    return
+  }
+
+  if (message.t === 'forget') {
+    const id = peer.device.id
+    devices = devices.filter((item) => item.id !== id)
+    save()
+    peer.device = null
+    live.delete(id)
+    peer.send({ t: 'expired' })
+    events.emit('devices', list())
+  }
+}
+
+// --- HTTP: the app itself ---------------------------------------------------------------------
+
+function serve(request, response) {
+  let url
+  try {
+    url = new URL(request.url || '/', 'http://localhost')
+  } catch {
+    response.writeHead(400)
+    response.end('Bad request')
+    return
+  }
+  const name = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.replace(/^\/+/, ''))
+  const file = path.join(WEB_ROOT, name)
+  const type = TYPES[path.extname(file).toLowerCase()]
+  if (!type || path.relative(WEB_ROOT, file).startsWith('..')) {
+    response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
+    response.end('Not found')
+    return
+  }
+  fs.readFile(file, (error, data) => {
+    if (error) {
+      response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
+      response.end('Not found')
+      return
+    }
+    response.writeHead(200, {
+      'Content-Type': type,
+      'Content-Length': data.length,
+      // The phone keeps its own copy for offline use; a new build is picked up on the next load.
+      'Cache-Control': 'no-cache',
+    })
+    response.end(data)
+  })
+}
+
+function upgrade(request, socket) {
+  let pathname = '/'
+  try {
+    pathname = new URL(request.url || '/', 'http://localhost').pathname
+  } catch {
+    socket.destroy()
+    return
+  }
+  const key = request.headers['sec-websocket-key']
+  if (pathname !== '/ws' || !key) {
+    socket.destroy()
+    return
+  }
+  const accept = crypto.createHash('sha1').update(key + WS_GUID).digest('base64')
+  socket.write(
+    `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
+  )
+  peers.add(new Peer(socket))
+}
+
+// --- Lifecycle --------------------------------------------------------------------------------
+
+function start() {
+  if (server) return { ok: true, port: PORT }
+  load()
+  newCode()
+  server = http.createServer(serve)
+  server.on('upgrade', upgrade)
+  server.on('error', (error) => {
+    events.emit('warn', error.code === 'EADDRINUSE' ? `port ${PORT} is already in use` : error.message)
+  })
+  server.listen(PORT, '0.0.0.0', async () => {
+    routed = await probeAddress()
+    console.log(`NetConnect: http://${address()}:${PORT} · code ${code}`)
+    // The address is only settled once the route has been probed, so the QRs are drawn after that.
+    refreshQr()
+    events.emit('devices', list())
+  })
+  return { ok: true, port: PORT }
+}
+
+function stop() {
+  for (const peer of [...peers]) peer.drop()
+  peers.clear()
+  live.clear()
+  if (server) {
+    server.close()
+    server = null
+  }
+}
+
+function rotateCode() {
+  newCode()
+  events.emit('devices', list())
+  return state()
+}
+
+function removeDevice(id) {
+  const device = devices.find((item) => item.id === String(id || ''))
+  if (!device) return state()
+  devices = devices.filter((item) => item !== device)
+  const peer = live.get(device.id)
+  if (peer) {
+    peer.send({ t: 'expired' })
+    peer.device = null
+    peer.drop()
+  }
+  live.delete(device.id)
+  save()
+  events.emit('devices', list())
+  return state()
+}
+
+function sendClipboard(text) {
+  const value = String(text || '').slice(0, MAX_TEXT)
+  if (!value) return 0
+  let sent = 0
+  for (const device of devices) {
+    const peer = live.get(device.id)
+    if (!peer) continue
+    peer.send({ t: 'clip', text: value })
+    sent += 1
+  }
+  return sent
+}
+
+function ping() {
+  let sent = 0
+  for (const device of devices) {
+    const peer = live.get(device.id)
+    if (!peer) continue
+    peer.send({ t: 'ping' })
+    sent += 1
+  }
+  return sent
+}
+
+module.exports = {
+  start,
+  stop,
+  state,
+  list,
+  rotateCode,
+  removeDevice,
+  sendClipboard,
+  ping,
+  on: (event, listener) => events.on(event, listener),
+}

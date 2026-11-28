@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">NetConnect</string>
+  <string name="setup_title">NetConnect</string>
+  <string name="setup_hint">Address of the computer</string>
+  <string name="connect">Connect</string>
+  <string name="unreachable">Could not reach the computer. Check the address, and that NetShell is running on the same Wi-Fi.</string>
+  <string name="default_address">http://192.168.4.104:8787/</string>
+</resources>

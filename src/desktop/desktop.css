@@ -1526,3 +1526,49 @@ kbd {
   font-size: 13px;
   opacity: 0.65;
 }
+
+/* Settings → Devices: the NetConnect address and its one-time pairing code. */
+.link-inline {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.link-inline .setting-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.link-code {
+  font-size: 26px;
+  letter-spacing: 8px;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+/* Settings → Devices: one QR downloads the app, one opens it with the address and the code. */
+.net-qr-row {
+  display: flex;
+  gap: 64px;
+  margin-top: 16px;
+  margin-bottom: 4px;
+}
+
+.net-qr-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.net-qr {
+  flex: none;
+  width: 132px;
+  height: 132px;
+  padding: 6px;
+  background: #ffffff;
+  border-radius: 8px;
+}

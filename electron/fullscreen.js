@@ -145,6 +145,19 @@ function isFullscreenOnPrimary() {
   }
 }
 
+// Whether this window fills the display without being maximised: a borderless fullscreen game, a
+// video player, an emulator. Such a window already has the screen, and resizing or restacking it
+// takes it out of that mode, so the shell leaves it exactly as it is.
+function fillsDisplay(hWnd) {
+  const handle = Number(hWnd) || 0
+  if (!handle) return false
+  try {
+    return covers(load(), handle, displayRect())
+  } catch {
+    return false
+  }
+}
+
 // The window in front, for the bar: a fullscreen window in front makes it step aside.
 function foregroundWindow() {
   try {
@@ -154,4 +167,4 @@ function foregroundWindow() {
   }
 }
 
-module.exports = { isFullscreenOnPrimary, screenFillingWindow, foregroundWindow }
+module.exports = { isFullscreenOnPrimary, screenFillingWindow, foregroundWindow, fillsDisplay }

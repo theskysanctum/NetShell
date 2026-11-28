@@ -100,6 +100,12 @@ const linkNote = document.getElementById('link-note')
 const linkCopy = document.getElementById('link-copy')
 const linkPing = document.getElementById('link-ping')
 const linkClipNote = document.getElementById('link-clip-note')
+const netAddress = document.getElementById('net-address')
+const netCopy = document.getElementById('net-copy')
+const netQr = document.getElementById('net-qr')
+const netAppQr = document.getElementById('net-app-qr')
+const netCode = document.getElementById('net-code')
+const netNewCode = document.getElementById('net-new-code')
 const ledColour = document.getElementById('led-colour')
 const ledDots = document.getElementById('led-dots')
 const ledNote = document.getElementById('led-note')
@@ -1327,7 +1333,7 @@ const SECTIONS = {
   audio: { title: 'Audio', subtitle: 'Output, input, volume and mute.' },
   display: { title: 'Display', subtitle: 'Monitors, resolution and the primary display.' },
   power: { title: 'Power', subtitle: 'Battery, power plans and shut down actions.' },
-  devices: { title: 'Devices', subtitle: 'Phones and computers on the network, and their pairings.' },
+  devices: { title: 'Devices', subtitle: 'The NetConnect phone app, and the phones paired with this computer.' },
   api: { title: 'API', subtitle: 'Keys for the services NetShell talks to.' },
   advanced: { title: 'Advanced', subtitle: 'Windows shell handoff.' },
   about: { title: 'About', subtitle: 'Version and shortcuts.' },
@@ -2959,16 +2965,32 @@ if (api && typeof api.onOpenSettings === 'function') {
 }
 if (api && typeof api.onHidden === 'function') api.onHidden(() => closeSettings())
 
-// --- Devices: KDE Connect's LAN protocol, spoken by NetShell itself ---------------------------
+// --- Devices: NetConnect, the phone app this computer serves on the network --------------------
 
 let linkList = []
+let linkInfo = { address: '', port: 0, code: '' }
+
+function showQr(image, source) {
+  if (!image) return
+  image.hidden = !source
+  if (source && image.src !== source) image.src = source
+}
+
+function renderLinkInfo() {
+  if (netAddress) netAddress.value = linkInfo.address ? `http://${linkInfo.address}:${linkInfo.port}/` : ''
+  if (netCode) netCode.textContent = linkInfo.code || '------'
+  // One QR downloads the app, the other opens it with the address and the current code, so both are
+  // redrawn whenever the address or the code changes.
+  showQr(netQr, linkInfo.qr)
+  showQr(netAppQr, linkInfo.appQr)
+}
 
 function renderLinkDevices() {
   if (!linkDevices) return
   linkDevices.textContent = ''
   linkNote.textContent = linkList.length
     ? ''
-    : 'No devices yet. Open KDE Connect on a phone, or start NetShell on another computer on this network.'
+    : 'No phones paired yet. Open the address above on a phone and type the code.'
   for (const device of linkList) {
     const row = document.createElement('div')
     row.className = 'link-device'
@@ -2977,22 +2999,19 @@ function renderLinkDevices() {
     name.textContent = device.name
     const state = document.createElement('span')
     state.className = 'link-device-state'
-    // A device waiting to pair shows the code both ends must read the same.
-    if (device.code) state.textContent = `Code ${device.code}`
-    else if (device.paired) state.textContent = device.reachable ? 'Paired' : 'Paired, away'
-    else state.textContent = device.reachable ? 'Not paired' : 'Unpaired'
+    state.textContent = device.reachable ? 'Connected' : 'Paired, away'
     row.append(name, state)
-    if (device.reachable) {
-      const button = document.createElement('button')
-      button.type = 'button'
-      button.className = 'site-secondary'
-      button.textContent = device.paired ? 'Unpair' : 'Pair'
-      button.addEventListener('click', async () => {
-        await api.linkPair(device.id, !device.paired)
-        await refreshLinkDevices()
-      })
-      row.append(button)
-    }
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'site-secondary'
+    button.textContent = 'Forget'
+    button.addEventListener('click', async () => {
+      linkInfo = (await api.linkRemove(device.id)) || linkInfo
+      linkList = linkInfo.devices || []
+      renderLinkInfo()
+      renderLinkDevices()
+    })
+    row.append(button)
     linkDevices.append(row)
   }
 }
@@ -3000,36 +3019,52 @@ function renderLinkDevices() {
 async function refreshLinkDevices() {
   if (!api || typeof api.linkDevices !== 'function') return
   try {
-    linkList = (await api.linkDevices()) || []
+    linkInfo = (await api.linkState()) || linkInfo
+    linkList = linkInfo.devices || []
   } catch {
     linkList = []
   }
+  renderLinkInfo()
   renderLinkDevices()
 }
 
 if (api && typeof api.linkDevices === 'function') {
-  api.onLinkDevices((devices) => {
-    linkList = devices || []
-    renderLinkDevices()
-  })
-  api.onLinkPairRequest(() => refreshLinkDevices())
+  // The list carries the phones, and each change can also rotate the pairing code, so the whole
+  // state is read again rather than the list alone.
+  api.onLinkDevices(() => refreshLinkDevices())
   api.onLinkClipboard((clip) => {
     if (linkClipNote) linkClipNote.textContent = `Clipboard from ${clip.device.name}: ${String(clip.text).slice(0, 80)}`
   })
+  if (netCopy) {
+    netCopy.addEventListener('click', () => {
+      netAddress.select()
+      // A selection copy needs no clipboard permission in the launcher window.
+      if (document.execCommand('copy')) {
+        netCopy.textContent = 'Copied'
+        window.setTimeout(() => {
+          netCopy.textContent = 'Copy'
+        }, 1400)
+      }
+    })
+  }
+  if (netNewCode) {
+    netNewCode.addEventListener('click', async () => {
+      linkInfo = (await api.linkNewCode()) || linkInfo
+      linkList = linkInfo.devices || []
+      renderLinkInfo()
+      renderLinkDevices()
+    })
+  }
   if (linkCopy) {
     linkCopy.addEventListener('click', async () => {
       const sent = await api.linkClipboard()
-      linkClipNote.textContent = sent
-        ? `Sent to ${sent} device${sent === 1 ? '' : 's'}.`
-        : 'No paired device is connected.'
+      linkClipNote.textContent = sent ? `Sent to ${sent} phone${sent === 1 ? '' : 's'}.` : 'No phone is connected.'
     })
   }
   if (linkPing) {
     linkPing.addEventListener('click', async () => {
       const sent = await api.linkPing()
-      linkClipNote.textContent = sent
-        ? `Pinged ${sent} device${sent === 1 ? '' : 's'}.`
-        : 'No paired device is connected.'
+      linkClipNote.textContent = sent ? `Pinged ${sent} phone${sent === 1 ? '' : 's'}.` : 'No phone is connected.'
     })
   }
   api.onOpenSettings(() => refreshLinkDevices())
