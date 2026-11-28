@@ -25,6 +25,7 @@ const fullscreen = require('./fullscreen')
 const gaming = require('./gaming')
 const games = require('./games')
 const roms = require('./roms')
+const gamingPaths = require('./gaming-paths')
 const gamepad = require('./gamepad')
 const keyboard = require('./keyboard')
 const leds = require('./leds')
@@ -645,6 +646,27 @@ function registerIpc() {
   // Box art and years for the ROM grid, cached in this app's userData (see roms.js).
   ipcMain.handle('shell:rom-art', (_event, slug, ids) => {
     return roms.art(String(slug || ''), Array.isArray(ids) ? ids.map(String) : [])
+  })
+  // Where the games are read from and where emulators are installed, with the drive pools beside
+  // them (see gaming-paths.js). A change drops the scan's cache, so the next answer is the new
+  // folders rather than the one the tab last drew.
+  ipcMain.handle('gaming:paths', () => gamingPaths.describe())
+  ipcMain.handle('gaming:choose-path', async (_event, kind) => {
+    const picked = await gamingPaths.choose(String(kind || ''), overlayWin)
+    if (!picked.ok) return picked
+    const applied = gamingPaths.apply(String(kind || ''), picked.folder)
+    if (applied.ok) roms.invalidate()
+    return applied
+  })
+  ipcMain.handle('gaming:set-path', (_event, kind, folder) => {
+    const applied = gamingPaths.apply(String(kind || ''), String(folder || ''))
+    if (applied.ok) roms.invalidate()
+    return applied
+  })
+  ipcMain.handle('gaming:remove-pool', (_event, folder) => {
+    const result = gamingPaths.removePool(String(folder || ''))
+    roms.invalidate()
+    return result
   })
   // The Games tab's own entries: PC games, emulated games and web games added by hand (see
   // games.js). Each returns the whole list so the grid can be redrawn from one answer.

@@ -134,6 +134,13 @@ const aboutVersion = document.getElementById('about-version')
 const aboutElectron = document.getElementById('about-electron')
 const loginShell = document.getElementById('login-shell')
 const loginShellNote = document.getElementById('login-shell-note')
+const gamingRomsRoot = document.getElementById('gaming-roms-root')
+const gamingEmulatorsRoot = document.getElementById('gaming-emulators-root')
+const gamingRomsChange = document.getElementById('gaming-roms-change')
+const gamingEmulatorsChange = document.getElementById('gaming-emulators-change')
+const gamingPools = document.getElementById('gaming-pools')
+const gamingPoolAdd = document.getElementById('gaming-pool-add')
+const gamingPathsNote = document.getElementById('gaming-paths-note')
 const startIconsEl = document.getElementById('start-icons')
 const startImagePreview = document.getElementById('start-image-preview')
 const startImageName = document.getElementById('start-image-name')
@@ -190,6 +197,8 @@ let powerActionsBuilt = false
 let windowedMode = false
 // Whether Windows starts NetShell at sign-in, read from this user's own shell setting.
 let loginShellActive = false
+// The folders Games and the emulators are read from, as the Advanced pane last showed them.
+let gamingPathsState = null
 
 const POWER_ACTIONS = [
   { id: 'lock', label: 'Lock' },
@@ -304,6 +313,17 @@ function emulatorDefaults() {
     }
     entry.platforms.push(platform)
     byName.set(platform.emulator, entry)
+  }
+  // An emulator on this PC with no platform of its own still belongs on the row: before the first
+  // game is added, what is installed is the only thing the row can usefully show.
+  for (const emulator of romState.emulators || []) {
+    if (byName.has(emulator.name)) continue
+    byName.set(emulator.name, {
+      id: `emulator:${emulator.name}`,
+      kind: 'emulator',
+      name: emulator.name,
+      platforms: [],
+    })
   }
   return [...byName.values()]
 }
@@ -526,9 +546,12 @@ function gameIconNode(game) {
 function emulatorTile(emulator) {
   const platforms = emulator.platforms.length
   const games = emulator.platforms.reduce((total, platform) => total + platform.count, 0)
+  const idle = platforms === 0
   const tile = tileShell(
     emulator,
-    `${emulator.name} — ${platforms} ${platforms === 1 ? 'platform' : 'platforms'}, ${games} ${games === 1 ? 'game' : 'games'}`,
+    idle
+      ? `${emulator.name} — installed, no games for it yet`
+      : `${emulator.name} — ${platforms} ${platforms === 1 ? 'platform' : 'platforms'}, ${games} ${games === 1 ? 'game' : 'games'}`,
   )
 
   const iconWrap = document.createElement('span')
@@ -544,6 +567,11 @@ function emulatorTile(emulator) {
 
   tile.append(iconWrap, name)
   tile.addEventListener('click', () => {
+    if (idle) {
+      romsNoteEl.hidden = false
+      romsNoteEl.textContent = `${emulator.name} is installed. A game in one of the platform folders it can start will show up here.`
+      return
+    }
     const chosen = emulator.platforms.find((platform) => platform.slug === romPlatform) || emulator.platforms[0]
     romPlatform = chosen.slug
     romsNoteEl.hidden = true
@@ -799,7 +827,8 @@ function renderRoms() {
   if (!platform) {
     romGamesEl.hidden = true
     romsNoteEl.hidden = false
-    romsNoteEl.textContent = `No ROMs in ${romState.root || 'the ROM root'} yet — a folder per platform with games in it is all it takes.`
+    const where = (romState.roots || []).length > 1 ? 'any of the game folders' : romState.root || 'the games folder'
+    romsNoteEl.textContent = `No ROMs in ${where} yet — a folder per platform with games in it is all it takes.`
     return
   }
 
@@ -1341,7 +1370,10 @@ const SECTIONS = {
   power: { title: 'Power', subtitle: 'Battery, power plans and shut down actions.' },
   devices: { title: 'Devices', subtitle: 'The NetConnect phone app, and the phones paired with this computer.' },
   api: { title: 'API', subtitle: 'Keys for the services NetShell talks to.' },
-  advanced: { title: 'Advanced', subtitle: 'The shell Windows starts at sign-in.' },
+  advanced: {
+    title: 'Advanced',
+    subtitle: 'Where games and emulators live, and the shell Windows starts at sign-in.',
+  },
   about: { title: 'About', subtitle: 'Version and shortcuts.' },
 }
 let settingsVisible = false
@@ -1387,6 +1419,7 @@ function showSection(name) {
   if (name === 'display') refreshDisplay()
   if (name === 'power') refreshPower()
   if (name === 'api') refreshApiKeys()
+  if (name === 'advanced') refreshGamingPaths()
 }
 
 // The keys live in the profile (api-keys.js); the fields are the only way in or out.
@@ -1647,6 +1680,85 @@ async function refreshLoginShell() {
     renderLoginShell(await api.loginShell())
   } catch {
     // the pane keeps what it was last shown
+  }
+}
+
+// The folders Games and the emulators are read from. A folder that is not on this PC yet is still
+// shown as chosen: it is where the games will go, and hiding it would look like the setting was lost.
+function renderGamingPaths(state) {
+  if (!state || !gamingRomsRoot) return
+  gamingPathsState = state
+
+  gamingRomsRoot.textContent = state.romsRoot || '—'
+  gamingRomsRoot.classList.toggle('missing', state.romsRootExists === false)
+  gamingEmulatorsRoot.textContent = state.emulatorsRoot || '—'
+  gamingEmulatorsRoot.classList.toggle('missing', state.emulatorsRootExists === false)
+
+  gamingPools.textContent = ''
+  const pools = Array.isArray(state.pools) ? state.pools : []
+  for (const pool of pools) {
+    const row = document.createElement('li')
+    row.className = 'gaming-pool'
+    row.classList.toggle('missing', pool.exists === false)
+
+    const folder = document.createElement('span')
+    folder.className = 'gaming-pool-path'
+    folder.textContent = pool.folder
+
+    const remove = document.createElement('button')
+    remove.type = 'button'
+    remove.className = 'setting-button'
+    remove.textContent = 'Remove'
+    remove.title = `Stop reading ${pool.folder}`
+    remove.addEventListener('click', () => changeGamingPath('remove-pool', pool.folder))
+
+    row.append(folder, remove)
+    gamingPools.append(row)
+  }
+  gamingPools.hidden = pools.length === 0
+
+  gamingPathsNote.hidden = pools.length > 0
+  gamingPathsNote.textContent =
+    'No pools yet. A folder on another drive is read beside the games folder, as one library.'
+}
+
+async function refreshGamingPaths() {
+  if (!api || typeof api.gamingPaths !== 'function') return
+  try {
+    renderGamingPaths(await api.gamingPaths())
+  } catch {
+    // the pane keeps what it was last shown
+  }
+}
+
+// One folder is chosen or dropped, and the library is read again so the tab behind the sheet agrees
+// with the pane the moment the sheet is closed.
+async function changeGamingPath(action, folder) {
+  if (!api) return
+  try {
+    let result = null
+    if (action === 'remove-pool') result = await api.removeGamingPool(folder)
+    else result = await api.chooseGamingPath(action)
+
+    if (!result) return
+    if (result.cancelled) {
+      if (gamingPathsState) renderGamingPaths(gamingPathsState)
+      return
+    }
+    if (!result.ok) {
+      gamingPathsNote.hidden = false
+      gamingPathsNote.textContent = result.error || 'That folder could not be used.'
+      return
+    }
+
+    if (result.paths) renderGamingPaths(result.paths)
+    gamingPathsNote.hidden = false
+    gamingPathsNote.textContent = 'Saved. The game library is being read again.'
+    await loadRoms()
+    if (tab === 'gaming' && gameFilter === 'rom') applyFilter()
+  } catch {
+    gamingPathsNote.hidden = false
+    gamingPathsNote.textContent = 'That folder could not be used.'
   }
 }
 
@@ -2671,6 +2783,9 @@ async function toggleLoginShell() {
 }
 
 loginShell.addEventListener('click', toggleLoginShell)
+gamingRomsChange.addEventListener('click', () => changeGamingPath('roms'))
+gamingEmulatorsChange.addEventListener('click', () => changeGamingPath('emulators'))
+gamingPoolAdd.addEventListener('click', () => changeGamingPath('pool'))
 accentCustom.addEventListener('input', () => savePrefsSoon({ accent: accentCustom.value }))
 backdropDim.addEventListener('input', () => savePrefsSoon({ dim: Number(backdropDim.value) / 100 }))
 

@@ -80,6 +80,7 @@ starts hidden; the tray icon or the shortcut brings it up.
 | Bluetooth quick controls | Click the Bluetooth icon, or `Ctrl` + `Alt` + `Shift` + `B` |
 | Quit NetShell | Windowed mode: tray menu → *Quit NetShell*, or power button → *Exit NetShell*; as the shell, power button → *Sign out* |
 | Shell at sign-in | Settings → **Advanced** → *Start NetShell at sign-in*: Windows starts NetShell as the shell instead of Explorer |
+| Games and emulators | Settings → **Advanced**: the *games folder*, the *emulators folder* and any number of *drive pools* |
 
 Settings → **Advanced** holds **Shell at sign-in**. Starting NetShell writes this account's own
 `HKCU\Software\Microsoft\Windows NT\CurrentVersion\Winlogon\Shell` — no administrator rights, and it
@@ -95,6 +96,14 @@ If the desktop is ever empty at sign-in anyway: `Ctrl` + `Alt` + `Del` → **Tas
 `reg delete "HKCU\Software\Microsoft\Windows NT\CurrentVersion\Winlogon" /v Shell /f` (or regedit)
 puts Windows' own shell back for good. The setting is per-user, so another account on the same PC
 still signs in to Explorer.
+
+Settings → **Advanced** also says where gaming and emulation live: the **games folder** the ROM
+library reads, the **emulators folder** NetShell Store installs into, and any number of **drive
+pools** — more folders on any drive, merged into the same library, so a collection split across
+drives still reads as one list. The launcher searches the emulators folder one level down
+(`Emulators/<emulator>/<program folder>/`), which is how a store install is laid out, so an emulator
+installed by NetShell is found the same way as one installed by hand. The Emulated row lists the
+emulators it finds even before the games folder holds a single game.
 
 The Web tab starts with NetShell's built-in sites and the Apps tab with NetShell's permanent
 entries; your own websites and programs go in the second grid. Websites are still typed in and

@@ -789,6 +789,47 @@
                 </button>
               </div>
             </div>
+
+            <div class="setting-field">
+              <span class="setting-label">Games folder</span>
+              <p class="setting-note">
+                The ROM library under Games reads this folder, one sub-folder per platform. Drive pools
+                below are read as part of the same library.
+              </p>
+              <p id="gaming-roms-root" class="gaming-path">—</p>
+              <div class="setting-actions">
+                <button id="gaming-roms-change" class="setting-button" type="button">
+                  Change folder
+                </button>
+              </div>
+            </div>
+
+            <div class="setting-field">
+              <span class="setting-label">Emulators folder</span>
+              <p class="setting-note">
+                Where NetShell Store installs emulators. The launcher looks here for the emulators it
+                lists on the Emulated row and starts your games with.
+              </p>
+              <p id="gaming-emulators-root" class="gaming-path">—</p>
+              <div class="setting-actions">
+                <button id="gaming-emulators-change" class="setting-button" type="button">
+                  Change folder
+                </button>
+              </div>
+            </div>
+
+            <div class="setting-field">
+              <span class="setting-label">Drive pools</span>
+              <p class="setting-note">
+                More folders to read ROMs from: a folder on another drive, or a whole drive. Each one is
+                merged into the library, so a collection split across drives still reads as one list.
+              </p>
+              <ul id="gaming-pools" class="gaming-pool-list"></ul>
+              <p id="gaming-paths-note" class="setting-note" hidden></p>
+              <div class="setting-actions">
+                <button id="gaming-pool-add" class="setting-button" type="button">Add a folder…</button>
+              </div>
+            </div>
           </section>
 
           <section class="settings-pane" data-pane="about" hidden>

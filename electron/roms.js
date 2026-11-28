@@ -18,19 +18,19 @@
 // run. Without them every non-arcade tile keeps its initial; arcade tiles still get their title
 // snapshot, year and maker, because ArcadeItalia needs no key.
 //
-// Nothing here reads another NetShell program's settings: the ROM root is the folder every one of
-// them defaults to, so a machine set up by NetShell Setup needs no second copy of that choice.
+// Where those folders are is the user's choice, kept in this app's own userData (gaming-paths.js):
+// the games folder, any number of drive pools read as one library, and the emulators folder NetShell
+// Store installs into. Nothing here reads another NetShell program's settings file; the folders are
+// shared, and a program's per-platform emulator registry stays its own.
 
 const fs = require('node:fs')
-const os = require('node:os')
 const apiKeys = require('./api-keys')
+const gamingPaths = require('./gaming-paths')
 const { launchAndMaximize } = require('./launch-maximized')
 const path = require('node:path')
 
 const { app } = require('electron')
 const core = require('../vendor/netshell-core')
-
-const ROM_ROOT = path.join(os.homedir(), 'NetShell', 'ROMs')
 
 // Opening the tab twice in a row should not walk 195 folders twice.
 const CACHE_MS = 10000
@@ -43,28 +43,101 @@ const ART_CONCURRENCY = 4
 let cached = null
 let artCache = null
 
-/** The library, in the shape the Gaming tab draws: platforms sorted by name, each with its games. */
+/**
+ * Every emulator on this PC, including the ones NetShell Store installed under its own folder.
+ *
+ * The core looks in the usual program folders, which is not where NetShell puts an emulator: the
+ * store unpacks one into <emulators>/<emulator>/<program folder>/. Its own folder is searched one
+ * level down, so a RetroArch installed there is found exactly like one installed by hand.
+ */
+function detectEmulators(settings = gamingPaths.read()) {
+  return core.wiring.detectEmulators({ extraRoots: gamingPaths.emulatorRoots(settings) })
+}
+
+function isInside(root, romPath) {
+  const base = path.resolve(root).toLowerCase()
+  const file = path.resolve(romPath).toLowerCase()
+  return file === base || file.startsWith(`${base}${path.sep}`)
+}
+
+/** The folder a ROM was read from, which is the root its platform must be launched against. */
+function rootFor(romPath, roots) {
+  return roots.find((root) => isInside(root, romPath)) || ''
+}
+
+/**
+ * The library, in the shape the Gaming tab draws: platforms sorted by name, each with its games.
+ *
+ * The games folder and every pool are read as one library: a platform that appears in two of them
+ * is listed once with both sets of games, so splitting a collection across drives does not split
+ * it on screen.
+ */
 function scan() {
   if (cached !== null && Date.now() - cached.at < CACHE_MS) return cached.state
 
-  const base = core.library.scan({ romsRoot: ROM_ROOT })
+  const settings = gamingPaths.read()
+  const roots = gamingPaths.romRoots(settings)
+  const found = detectEmulators(settings)
+  const merged = new Map()
+  let coreVersion = null
+  let totalGames = 0
+
+  for (const root of roots) {
+    let base
+    try {
+      base = core.library.scan({ romsRoot: root, found })
+    } catch {
+      // A missing or unreadable pool costs its own games, not the rest of the library.
+      continue
+    }
+    if (coreVersion === null) coreVersion = base.coreVersion
+    totalGames += base.totalGames
+
+    for (const platform of base.platforms) {
+      const entry = merged.get(platform.slug)
+      if (entry === undefined) {
+        merged.set(platform.slug, { ...platform, games: [...platform.games] })
+        continue
+      }
+      entry.games = [...entry.games, ...platform.games]
+      entry.count = entry.games.length
+      if (entry.launcher === null && platform.launcher !== null) entry.launcher = platform.launcher
+    }
+  }
+
   const state = {
-    root: ROM_ROOT,
-    coreVersion: base.coreVersion,
-    totalGames: base.totalGames,
-    platforms: base.platforms.map((platform) => ({
-      slug: platform.slug,
-      name: platform.name,
-      category: platform.category,
-      folder: platform.folder,
-      count: platform.count,
-      emulator: platform.launcher === null ? null : platform.launcher.name,
-      games: platform.games,
+    root: settings.romsRoot,
+    roots,
+    pools: settings.pools,
+    emulatorsRoot: settings.emulatorsRoot,
+    coreVersion,
+    totalGames,
+    // Emulators on this PC, so the Emulated row can list them even before any ROM folder exists.
+    emulators: found.map((emulator) => ({
+      id: emulator.id,
+      name: emulator.name,
+      exePath: emulator.exePath,
     })),
+    platforms: [...merged.values()]
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((platform) => ({
+        slug: platform.slug,
+        name: platform.name,
+        category: platform.category,
+        folder: platform.folder,
+        count: platform.count,
+        emulator: platform.launcher === null ? null : platform.launcher.name,
+        games: platform.games,
+      })),
   }
 
   cached = { at: Date.now(), state }
   return state
+}
+
+/** The settings changed, so the next scan reads the folders it names rather than this answer. */
+function invalidate() {
+  cached = null
 }
 
 /**
@@ -74,7 +147,10 @@ function scan() {
 function launch(slug, romPath) {
   return launchAndMaximize(async () => {
     try {
-      const result = core.library.launch({ romsRoot: ROM_ROOT, slug, romPath })
+      // The core only starts a ROM inside the root it was given, so the ROM's own root is used.
+      const root = rootFor(romPath, gamingPaths.romRoots())
+      if (!root) return { ok: false, error: 'That game is not in one of the game folders.' }
+      const result = core.library.launch({ romsRoot: root, slug, romPath })
       return { ok: true, platform: result.platform, emulator: result.emulator }
     } catch (error) {
       return { ok: false, error: error.message }
@@ -165,4 +241,4 @@ async function art(slug, ids) {
   return found
 }
 
-module.exports = { scan, launch, art, igdbCredentials, ROM_ROOT }
+module.exports = { scan, launch, art, igdbCredentials, invalidate, detectEmulators }

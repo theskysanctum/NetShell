@@ -1086,6 +1086,65 @@ body.settings-open .programs {
   margin-top: 12px;
 }
 
+/* The folders Games and the emulators are read from, shown as the paths themselves: a path is long
+   and worth reading in full, so it wraps rather than being cut off. */
+.gaming-path {
+  margin: 0 0 4px;
+  padding: 9px 11px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.32);
+  color: #dcdcdc;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.gaming-path.missing {
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.gaming-pool-list {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.gaming-pool-list[hidden] {
+  display: none;
+}
+
+.gaming-pool {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px 7px 11px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.32);
+}
+
+.gaming-pool-path {
+  flex: 1;
+  min-width: 0;
+  color: #dcdcdc;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.gaming-pool.missing .gaming-pool-path {
+  color: var(--muted);
+}
+
+.gaming-pool .setting-button {
+  flex: none;
+  padding: 5px 9px;
+  font-size: 11px;
+}
+
 .setting-button {
   display: inline-flex;
   align-items: center;
