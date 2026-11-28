@@ -1,0 +1,76 @@
+name: Installer
+
+# Every commit on main builds the installer and puts it on the releases page, so the download there
+# is always the current launcher rather than something hand-built on one machine.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# A newer commit makes an older build pointless; this keeps one build per branch in flight.
+concurrency:
+  group: installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - name: Check out NetShell
+        uses: actions/checkout@v4
+
+      # The installer lays the launcher down beside the programs that run on its Electron runtime,
+      # and each of those lives in its own repository. They are cloned into the folder next to this
+      # checkout, which is where installer/netshell.iss looks for them (..\netshell-setup and so on).
+      # Their own node_modules are not needed: netshell.iss leaves those out of the install, and the
+      # runtime they start comes from this project's node_modules.
+      - name: Check out the programs that install beside the launcher
+        shell: bash
+        run: |
+          set -e
+          for repo in netshell-setup netshell-roms netshell-store netshell-downloads Netscapes; do
+            echo "::group::$repo"
+            git clone --depth 1 --branch main "https://github.com/theskysanctum/$repo.git" "../$repo"
+            echo "::endgroup::"
+          done
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # The install carries node_modules with it — that is where the Electron runtime the launcher
+      # and its programs start from lives — so the dependencies have to be here before compiling.
+      - name: Install the launcher's dependencies
+        run: npm ci
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) {
+            Write-Host 'Inno Setup is not in the runner image; installing it.'
+            choco install innosetup --yes --no-progress
+            $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          }
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe not found at $iscc" }
+          & $iscc 'installer\netshell.iss'
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Publish the release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: NetShell build ${{ github.run_number }}
+          body: |
+            The NetShell installer, built from ${{ github.sha }} on ${{ github.ref_name }}.
+
+            Run it and it lays the launcher down with the programs that work beside it, and can fetch
+            the Ninite bundle of usual programs in the same pass.
+          files: dist/Netshell-Setup-*.exe
+          fail_on_unmatched_files: true
