@@ -27,13 +27,28 @@ jobs:
       # checkout, which is where installer/netshell.iss looks for them (..\netshell-setup and so on).
       # Their own node_modules are not needed: netshell.iss leaves those out of the install, and the
       # runtime they start comes from this project's node_modules.
+      #
+      # Those repositories are private, and the workflow's own token can only read this one, so a
+      # token that can read them is kept as the SIBLINGS_TOKEN secret. If they are ever made public
+      # the plain clone below is enough and the secret can be removed.
       - name: Check out the programs that install beside the launcher
         shell: bash
+        env:
+          SIBLINGS_TOKEN: ${{ secrets.SIBLINGS_TOKEN }}
         run: |
           set -e
           for repo in netshell-setup netshell-roms netshell-store netshell-downloads Netscapes; do
             echo "::group::$repo"
-            git clone --depth 1 --branch main "https://github.com/theskysanctum/$repo.git" "../$repo"
+            if ! git clone --depth 1 --branch main "https://github.com/theskysanctum/$repo.git" "../$repo"; then
+              rm -rf "../$repo"
+              if [ -n "${SIBLINGS_TOKEN}" ]; then
+                git clone --depth 1 --branch main \
+                  "https://x-access-token:${SIBLINGS_TOKEN}@github.com/theskysanctum/$repo.git" "../$repo"
+              else
+                echo "::error::$repo is private and SIBLINGS_TOKEN is not set. Add a token with read access to the netshell-* repositories and Netscapes in Settings -> Secrets and variables -> Actions, named SIBLINGS_TOKEN, then re-run this job."
+                exit 1
+              fi
+            fi
             echo "::endgroup::"
           done
 
