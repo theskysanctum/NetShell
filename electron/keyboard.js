@@ -122,28 +122,12 @@ function open() {
     sendHint(false)
     runtime.win.showInactive()
     runtime.win.setAlwaysOnTop(true, 'screen-saver')
-    settle()
+    // Settled here rather than at creation: Windows can show a hidden, frameless window at the top
+    // left instead of where it was placed, and only does the right thing once it is on screen.
+    ui.settle(runtime.win, frame)
   }
   if (runtime.win.webContents.isLoading()) runtime.win.webContents.once('did-finish-load', show)
   else show()
-}
-
-// Windows can drop the bounds a hidden, frameless window was given and show it at the top left
-// instead. Re-applying the frame once it is on screen — and once more a moment later — settles it
-// in the middle of the display, where the controller expects to find it.
-function settle() {
-  if (!runtime.win || runtime.win.isDestroyed()) return
-  const area = frame()
-  const place = (height) => {
-    if (!runtime.win || runtime.win.isDestroyed()) return
-    runtime.win.setBounds({ ...area, height })
-  }
-  // A transparent window keeps the surface it was first drawn on until it is resized, so the frame
-  // is applied and then nudged by a pixel and back: that relayout is what moves the painted content
-  // to where the window actually is, instead of leaving it at the top left of the screen.
-  place(area.height)
-  setTimeout(() => place(area.height + 1), 60)
-  setTimeout(() => place(area.height), 140)
 }
 
 function close() {

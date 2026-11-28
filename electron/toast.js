@@ -47,21 +47,6 @@ function frame() {
   }
 }
 
-// Windows can drop the bounds a hidden, frameless window was given and show it at the top left
-// instead, and it only settles once the window is really on screen. Re-applying the frame after the
-// show — and once more a moment later — puts it where it belongs.
-function settle() {
-  if (!win || win.isDestroyed()) return
-  const area = frame()
-  const place = (height) => {
-    if (!win || win.isDestroyed()) return
-    win.setBounds({ ...area, height })
-  }
-  place(area.height)
-  setTimeout(() => place(area.height + 1), 60)
-  setTimeout(() => place(area.height), 140)
-}
-
 function push() {
   if (!win || win.isDestroyed()) return
   win.webContents.send(
@@ -105,7 +90,7 @@ function open() {
     if (!win || win.isDestroyed()) return
     win.setBounds(frame())
     win.showInactive()
-    settle()
+    ui.settle(win, frame)
     push()
   })
   win.on('closed', () => {
