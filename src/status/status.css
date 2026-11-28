@@ -1,4 +1,5 @@
 /* A compact quick-control popover above NetShell's bar. */
+
 html,
 body {
   height: 100%;
@@ -15,10 +16,12 @@ body {
   height: 100%;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  border-radius: 14px;
-  background: rgba(0, 0, 0, 0.97);
-  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-lg, 16px);
+  background:
+    radial-gradient(420px 220px at 100% -10%, var(--accent-soft, transparent), transparent 70%),
+    rgba(4, 4, 6, 0.97);
+  box-shadow: var(--elev-2, 0 20px 55px rgba(0, 0, 0, 0.6));
 }
 
 .status-head {
@@ -26,8 +29,8 @@ body {
   flex: none;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 12px 10px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 12px 12px 11px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 .status-heading {
@@ -45,9 +48,9 @@ body {
 .status-heading h1 {
   overflow: hidden;
   margin: 0;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
-  letter-spacing: 0.1px;
+  letter-spacing: 0.02em;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -58,11 +61,13 @@ body {
   place-items: center;
   width: 30px;
   height: 30px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 9px);
   color: #9b9b9b;
+  transition: background var(--speed, 140ms) ease, color var(--speed, 140ms) ease;
 }
 
 .icon-button:hover {
+  background: rgba(255, 255, 255, 0.07);
   color: var(--text);
 }
 
@@ -73,13 +78,13 @@ body {
 .status-body {
   flex: 1;
   overflow: auto;
-  padding: 12px 16px;
+  padding: 14px 16px;
 }
 
 .status-pane {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 11px;
 }
 
 .status-pane[hidden] {
@@ -101,7 +106,9 @@ body {
 
 .status-label {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .status-pill {
@@ -122,6 +129,7 @@ body {
   margin: 0;
   color: var(--muted);
   font-size: 11.5px;
+  line-height: 1.5;
   text-overflow: ellipsis;
 }
 
@@ -136,36 +144,75 @@ body {
 .status-range {
   min-width: 0;
   flex: 1;
+  height: 4px;
   accent-color: var(--accent);
 }
 
+/* A switch row is a quiet card with a real pill switch, rather than a bare checkbox. */
 .switch-row {
   justify-content: space-between;
-  padding: 8px 10px;
+  padding: 9px 11px;
   border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 9px;
+  border-radius: var(--radius-sm, 9px);
+  background: rgba(255, 255, 255, 0.03);
   color: #d8d8d8;
   font-size: 12.5px;
 }
 
 .switch-row input {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--accent);
+  position: relative;
+  width: 34px;
+  height: 19px;
+  margin: 0;
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+  transition: background var(--speed, 140ms) ease, border-color var(--speed, 140ms) ease;
+}
+
+.switch-row input::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #ededed;
+  transition: transform var(--speed, 140ms) var(--ease, ease);
+}
+
+.switch-row input:checked {
+  background: var(--accent);
+  border-color: transparent;
+}
+
+.switch-row input:checked::after {
+  transform: translateX(15px);
+  background: var(--accent-ink, #0a0a0a);
 }
 
 .status-button {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 29px;
-  padding: 0 11px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.06);
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: var(--radius-sm, 9px);
+  background: rgba(255, 255, 255, 0.05);
   color: #dedede;
   font-size: 12px;
   white-space: nowrap;
+  transition: background var(--speed, 140ms) ease, border-color var(--speed, 140ms) ease,
+    color var(--speed, 140ms) ease;
+}
+
+.status-button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 .status-button:focus-visible,
@@ -176,9 +223,17 @@ body {
   outline-offset: 1px;
 }
 
+/* The pane's main action wears the accent as a gradient of its shades. */
 .status-button.primary {
-  border-color: var(--accent-line);
-  color: var(--accent);
+  border-color: transparent;
+  background: linear-gradient(150deg, var(--shade-200), var(--shade-400));
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.status-button.primary:hover:not(:disabled) {
+  background: linear-gradient(150deg, var(--shade-100), var(--shade-300));
+  border-color: transparent;
 }
 
 .status-button.primary .icon {
@@ -201,8 +256,13 @@ body {
   min-width: 0;
   align-items: center;
   gap: 8px;
-  padding: 7px 4px;
+  padding: 8px 6px;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+}
+
+.device-row:hover {
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .device-row .icon {
@@ -230,10 +290,10 @@ body {
   display: flex;
   flex-direction: column;
   gap: 7px;
-  padding: 9px;
+  padding: 10px;
   border: 1px solid var(--accent-line);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.04);
+  border-radius: var(--radius-sm, 9px);
+  background: var(--accent-soft, rgba(255, 255, 255, 0.04));
 }
 
 .password-box[hidden] {
@@ -248,10 +308,10 @@ body {
 .password-row input {
   min-width: 0;
   flex: 1;
-  height: 29px;
-  padding: 0 9px;
+  height: 30px;
+  padding: 0 10px;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 7px;
+  border-radius: var(--radius-xs, 7px);
   background: #0b0b0b;
   color: var(--text);
   font-size: 12px;
@@ -270,7 +330,7 @@ body {
   justify-content: space-between;
   gap: 8px;
   padding: 10px 12px 12px 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 .status-hint {

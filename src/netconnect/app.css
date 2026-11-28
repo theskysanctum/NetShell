@@ -1,12 +1,24 @@
 :root {
   color-scheme: dark;
-  --bg: #0f1012;
-  --card: #17191d;
-  --line: #262a30;
+  --bg: #08090b;
+  --card: #131519;
+  --card-2: #191c21;
+  --line: rgba(255, 255, 255, 0.09);
   --ink: #f2f3f5;
   --muted: #9aa2ad;
+  /* The phone app keeps its own sky accent, expanded into the family's six shades. */
   --accent: #38bdf8;
   --accent-ink: #04121a;
+  --shade-100: #d6f1fe;
+  --shade-200: #a6e4fd;
+  --shade-300: #6ed1fb;
+  --shade-400: #38bdf8;
+  --shade-500: #2787b0;
+  --shade-600: #18526b;
+  --radius-lg: 18px;
+  --radius: 14px;
+  --radius-sm: 11px;
+  --elev: 0 18px 40px -22px rgba(0, 0, 0, 0.9);
 }
 
 * {
@@ -24,6 +36,7 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -93,13 +106,14 @@ main {
 }
 
 .card {
-  background: var(--card);
+  background: linear-gradient(170deg, var(--card-2), var(--card));
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  box-shadow: var(--elev);
 }
 
 h2 {
@@ -124,13 +138,13 @@ p {
 button {
   font: inherit;
   font-weight: 600;
-  border-radius: 12px;
-  border: 1px solid transparent;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
   padding: 12px 16px;
-  background: #22262c;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03)), var(--card-2);
   color: var(--ink);
   cursor: pointer;
-  transition: transform 90ms ease, background 120ms ease;
+  transition: transform 90ms ease, background 120ms ease, border-color 120ms ease;
 }
 
 button:active {
@@ -138,8 +152,10 @@ button:active {
 }
 
 button.primary {
-  background: var(--accent);
+  border-color: transparent;
+  background: linear-gradient(150deg, var(--shade-300), var(--shade-500));
   color: var(--accent-ink);
+  box-shadow: 0 12px 26px -16px rgba(56, 189, 248, 0.8);
 }
 
 button.ghost {
@@ -163,18 +179,20 @@ input,
 textarea {
   font: inherit;
   width: 100%;
-  background: #101317;
+  background: #0c0e12;
   color: var(--ink);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 12px 14px;
   resize: vertical;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
 input:focus,
 textarea:focus {
-  outline: 2px solid rgb(56 189 248 / 45%);
-  outline-offset: 1px;
+  outline: none;
+  border-color: var(--shade-400);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
 }
 
 .code-input {
@@ -238,23 +256,26 @@ body.pinged {
   gap: 6px;
   padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
-  background: #0b0d10;
+  background: rgba(6, 7, 9, 0.96);
+  backdrop-filter: blur(12px);
 }
 
 .tab {
   flex: 1;
   padding: 11px 4px;
   font-size: 12px;
+  letter-spacing: 0.02em;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
 }
 
 .tab.on {
-  background: var(--card);
+  background: linear-gradient(170deg, var(--card-2), var(--card));
   border-color: var(--line);
   color: var(--ink);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03);
 }
 
 .pad-buttons {
@@ -283,10 +304,11 @@ body.pinged {
   justify-content: center;
   padding: 12px;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   background:
-    radial-gradient(circle at 50% 40%, rgb(56 189 248 / 6%), transparent 65%),
-    #12151a;
+    radial-gradient(circle at 50% 40%, rgb(56 189 248 / 7%), transparent 65%),
+    linear-gradient(180deg, var(--card-2), var(--card));
+  box-shadow: var(--elev);
   /* The finger is the pointer here: the browser must not pan or zoom the page instead. */
   touch-action: none;
   user-select: none;
@@ -314,9 +336,10 @@ body.pinged {
 
 .mod.on,
 button.on {
-  background: var(--accent);
+  background: linear-gradient(150deg, var(--shade-200), var(--shade-400));
   color: var(--accent-ink);
   border-color: transparent;
+  box-shadow: 0 10px 22px -14px rgba(56, 189, 248, 0.9);
 }
 
 .keys-grid {

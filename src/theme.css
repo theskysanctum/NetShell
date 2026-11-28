@@ -64,7 +64,28 @@
   --accent-secondary: #747474;
   --accent-line: #cdcdcd;
   --accent-glow: rgba(116, 116, 116, 0.85);
+  --accent-soft: rgba(242, 242, 242, 0.14);
   --accent-ink: #0a0a0a;
+
+  /* Six shades of the accent, filled in by theme.js: three lifted with white, the accent, two sunk
+     below it. A primary button is shades 200→400; a selected row's wash is shade-600 at low alpha. */
+  --shade-100: #fdfdfd;
+  --shade-200: #f8f8f8;
+  --shade-300: #f4f4f4;
+  --shade-400: #f2f2f2;
+  --shade-500: #a9a9a9;
+  --shade-600: #6d6d6d;
+
+  /* One corner and one shadow language across every window. */
+  --radius-lg: 16px;
+  --radius: 12px;
+  --radius-sm: 9px;
+  --radius-xs: 7px;
+  --elev-1: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --elev-2: 0 14px 32px -14px rgba(0, 0, 0, 0.85);
+  --elev-3: 0 28px 60px -28px rgba(0, 0, 0, 0.95);
+  --speed: 140ms;
+  --ease: cubic-bezier(0.33, 1, 0.68, 1);
 
   --font: "NetShell Exo 2", "NetShell Roboto", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
@@ -97,11 +118,34 @@ button {
   color: inherit;
   font: inherit;
   cursor: pointer;
+  transition: color var(--speed) var(--ease), background var(--speed) var(--ease),
+    border-color var(--speed) var(--ease), opacity var(--speed) var(--ease);
+}
+
+/* One focus ring for the whole shell, drawn from the accent's outline shade. */
+:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  color: var(--text);
 }
 
 input {
   font: inherit;
   color: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }
 
 /* A Material Symbols glyph: the span's text is the icon's name (a ligature), e.g. "search". */
@@ -122,7 +166,8 @@ input {
 }
 
 ::-webkit-scrollbar {
-  width: 8px;
+  width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-track {
@@ -130,12 +175,15 @@ input {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.13);
+  border: 3px solid transparent;
   border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.26);
+  background-clip: content-box;
 }
 
 /* NetShell's highlight, shared by everything that answers the pointer. It is the ring the grid's

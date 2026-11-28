@@ -72,21 +72,24 @@ body.closing::before {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 22px;
-  padding: 24px 40px 18px;
+  gap: 20px;
+  padding: 22px 40px 16px;
 }
 
+/* The search box is a lit well in the chrome: a hairline, a shallow inner gradient, and the
+   accent's outline only while it holds the keyboard. */
 .search {
   display: flex;
   align-items: center;
   gap: 10px;
   width: min(460px, 42vw);
   padding: 10px 14px;
-  background: rgba(0, 0, 0, 0.78);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02)), rgba(0, 0, 0, 0.72);
   border: 1px solid var(--stroke);
-  border-radius: 11px;
-  box-shadow: 0 3px 16px rgba(0, 0, 0, 0.4);
-  transition: border-color 120ms ease;
+  border-radius: var(--radius);
+  box-shadow: var(--elev-1), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: border-color var(--speed) var(--ease), box-shadow var(--speed) var(--ease),
+    background var(--speed) var(--ease);
 }
 
 .search .icon {
@@ -105,27 +108,55 @@ body.closing::before {
 }
 
 .search input::placeholder {
-  color: #8a8a8a;
+  color: #7f8794;
 }
 
 /* The search box is black like the rest of the chrome; the accent appears only while it is
-   focused. */
+   focused, as an outline plus a soft bloom. */
 .search:focus-within {
   border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-soft), var(--elev-1);
+}
+
+.search .icon-search {
+  color: #6f7683;
+}
+
+.search:focus-within .icon-search {
+  color: var(--accent);
 }
 
 .power-wrap {
   position: relative;
 }
 
-.power-button {
+.power-button,
+.settings-button,
+.add-button {
   display: grid;
   place-items: center;
   width: 34px;
   height: 34px;
-  border-radius: 9px;
-  color: #d4d4d4;
-  transition: background 120ms ease;
+  border-radius: var(--radius-sm);
+  color: #cfd3da;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: inset 0 0 0 1px var(--stroke);
+  transition: background var(--speed) var(--ease), color var(--speed) var(--ease),
+    box-shadow var(--speed) var(--ease), transform var(--speed) var(--ease);
+}
+
+.power-button:hover,
+.settings-button:hover,
+.add-button:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px var(--stroke-strong, rgba(255, 255, 255, 0.18));
+}
+
+.power-button:active,
+.settings-button:active,
+.add-button:active {
+  transform: translateY(1px);
 }
 
 .power-button .icon {
@@ -141,10 +172,10 @@ body.closing::before {
   flex-direction: column;
   gap: 2px;
   padding: 6px;
-  background: #080808;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
-  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.55);
+  background: linear-gradient(180deg, #101014, #08080a);
+  border: 1px solid var(--stroke-strong, rgba(255, 255, 255, 0.14));
+  border-radius: var(--radius);
+  box-shadow: var(--elev-3);
   z-index: 5;
 }
 
@@ -154,9 +185,13 @@ body.closing::before {
 
 .power-item {
   padding: 9px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
   text-align: left;
   font-size: 13px;
+}
+
+.power-item:hover {
+  background: rgba(255, 255, 255, 0.07);
 }
 
 .power-item.danger {
@@ -188,7 +223,8 @@ body.closing::before {
 .grid-rule {
   height: 1px;
   margin: 20px 0;
-  background: var(--accent);
+  background: linear-gradient(90deg, transparent, var(--accent-line) 18%, var(--accent-secondary) 82%, transparent);
+  opacity: 0.7;
 }
 
 .grid-rule[hidden] {
@@ -206,7 +242,7 @@ body.closing::before {
   align-items: start;
   margin-top: 40px;
   padding-top: 20px;
-  border-top: 1px solid var(--accent);
+  border-top: 1px solid var(--stroke-strong, rgba(255, 255, 255, 0.14));
 }
 
 .roms[hidden] {
@@ -237,16 +273,23 @@ body.closing::before {
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   padding: 8px 12px;
   color: #cfcfcf;
   font-size: 12.5px;
   text-align: left;
+  transition: background var(--speed) var(--ease), color var(--speed) var(--ease);
+}
+
+.rom-platform:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
 }
 
 .rom-platform[aria-selected='true'] {
-  background: var(--accent);
+  background: linear-gradient(150deg, var(--shade-200), var(--shade-500));
   color: var(--accent-ink);
+  box-shadow: 0 6px 18px -14px var(--accent-glow);
 }
 
 .rom-platform-name {
@@ -336,10 +379,22 @@ body.has-programs .home {
   height: 100%;
   min-height: 0;
   padding: 16px 10px 12px;
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0.25);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012)), rgba(0, 0, 0, 0.32);
   text-align: center;
-  box-shadow: 0 3px 16px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 3px 16px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.035);
+  transition: background var(--speed) var(--ease), transform var(--speed) var(--ease),
+    box-shadow var(--speed) var(--ease);
+}
+
+.tile:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.02)), rgba(0, 0, 0, 0.34);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px -18px rgba(0, 0, 0, 0.9), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.tile:active {
+  transform: translateY(0);
 }
 
 /* NetShell's selection cue: a thin accent ring whose gradient turns once every 4s while its
@@ -440,10 +495,10 @@ body.has-programs .home {
   flex-direction: column;
   gap: 2px;
   padding: 6px;
-  background: #080808;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
-  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.55);
+  background: linear-gradient(180deg, #101014, #08080a);
+  border: 1px solid var(--stroke-strong, rgba(255, 255, 255, 0.14));
+  border-radius: var(--radius);
+  box-shadow: var(--elev-3);
 }
 
 .add-menu.editing {
@@ -460,9 +515,13 @@ body.has-programs .home {
 
 .add-item {
   padding: 9px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
   text-align: left;
   font-size: 13px;
+}
+
+.add-item:hover {
+  background: rgba(255, 255, 255, 0.07);
 }
 
 .site-form {
@@ -715,27 +774,37 @@ body.has-programs .home {
   display: flex;
   gap: 2px;
   padding: 3px;
-  background: rgba(0, 0, 0, 0.78);
+  background: rgba(0, 0, 0, 0.7);
   border: 1px solid var(--stroke);
-  border-radius: 10px;
-  box-shadow: 0 3px 16px rgba(0, 0, 0, 0.4);
+  border-radius: var(--radius);
+  box-shadow: var(--elev-1);
 }
 
 .tab {
-  padding: 6px 14px;
-  border-radius: 7px;
+  padding: 7px 15px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
   font-size: 12.5px;
   font-weight: 500;
-  transition: background 110ms ease, color 110ms ease;
+  letter-spacing: 0.01em;
+  transition: background var(--speed) var(--ease), color var(--speed) var(--ease);
 }
 
 .tab:hover {
   color: #ededed;
+  background: rgba(255, 255, 255, 0.05);
 }
 
+/* The open tab is filled with three of the accent's shades, so it reads as a lit key rather than a
+   flat block of colour. */
 .tab[aria-selected='true'] {
-  background: var(--accent);
+  background: linear-gradient(150deg, var(--shade-200), var(--shade-500));
+  color: var(--accent-ink);
+  box-shadow: 0 6px 18px -12px var(--accent-glow);
+}
+
+.tab[aria-selected='true']:hover {
+  background: linear-gradient(150deg, var(--shade-100), var(--shade-400));
   color: var(--accent-ink);
 }
 
@@ -759,10 +828,12 @@ body.settings-open .programs {
   inset: 0;
   z-index: 40;
   display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-columns: 252px minmax(0, 1fr);
   /* Its background still covers the screen, but its panes stop above the bar. */
   padding-bottom: var(--bar-height, 0px);
-  background: rgba(0, 0, 0, 0.97);
+  background:
+    radial-gradient(760px 420px at 100% -10%, var(--accent-soft), transparent 68%),
+    rgba(0, 0, 0, 0.97);
   backdrop-filter: blur(18px);
 }
 
@@ -773,10 +844,11 @@ body.settings-open .programs {
 .settings-nav {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 28px 16px;
-  background: rgba(255, 255, 255, 0.02);
+  gap: 3px;
+  padding: 28px 14px;
+  background: rgba(255, 255, 255, 0.025);
   border-right: 1px solid var(--stroke);
+  overflow-y: auto;
 }
 
 .settings-brand {
@@ -793,15 +865,16 @@ body.settings-open .programs {
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
   font-size: 13px;
   text-align: left;
-  transition: background 110ms ease, color 110ms ease;
+  transition: background var(--speed) var(--ease), color var(--speed) var(--ease);
 }
 
 .settings-tab:hover {
   color: #ededed;
+  background: rgba(255, 255, 255, 0.05);
 }
 
 .settings-tab .icon {
@@ -809,7 +882,13 @@ body.settings-open .programs {
 }
 
 .settings-tab[aria-selected='true'] {
-  background: var(--accent);
+  background: linear-gradient(120deg, var(--shade-200), var(--shade-500));
+  color: var(--accent-ink);
+  box-shadow: 0 8px 20px -14px var(--accent-glow);
+}
+
+.settings-tab[aria-selected='true']:hover {
+  background: linear-gradient(120deg, var(--shade-100), var(--shade-400));
   color: var(--accent-ink);
 }
 
@@ -834,9 +913,16 @@ body.settings-open .programs {
   place-items: center;
   width: 34px;
   height: 34px;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   color: #d4d4d4;
-  transition: background 120ms ease;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: inset 0 0 0 1px var(--stroke);
+  transition: background var(--speed) var(--ease), color var(--speed) var(--ease);
+}
+
+.settings-back:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
 }
 
 .settings-back .icon {
@@ -845,8 +931,9 @@ body.settings-open .programs {
 
 .settings-heading h1 {
   margin: 0;
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 600;
+  letter-spacing: 0.005em;
 }
 
 .settings-heading p {
@@ -889,9 +976,20 @@ body.settings-open .programs {
   line-height: 1.5;
 }
 
+/* Each setting is a card rather than a rule between rows: the sheet reads as a column of panels,
+   which is what makes a long section scannable. */
 .setting-field {
-  padding: 18px 0;
-  border-bottom: 1px solid var(--stroke-soft);
+  margin: 0 0 12px;
+  padding: 17px 19px 19px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012)),
+    rgba(0, 0, 0, 0.28);
+  box-shadow: var(--elev-1);
+}
+
+.setting-field:first-child {
+  margin-top: 6px;
 }
 
 .setting-label {
@@ -899,10 +997,12 @@ body.settings-open .programs {
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 9px;
-  color: #e8e8e8;
-  font-size: 12.5px;
-  font-weight: 500;
+  margin-bottom: 10px;
+  color: #eaeaea;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .setting-title {
@@ -926,17 +1026,26 @@ body.settings-open .programs {
 .start-icon {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  border: 1px solid var(--accent-line);
-  border-radius: 9px;
-  color: var(--accent);
-  transition: border-color 110ms ease, background 110ms ease;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--stroke-strong, rgba(255, 255, 255, 0.14));
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.03);
+  transition: border-color var(--speed) var(--ease), background var(--speed) var(--ease),
+    color var(--speed) var(--ease);
+}
+
+.start-icon:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.07);
 }
 
 .start-icon[aria-pressed='true'] {
-  border: 2px solid var(--accent);
-  background: rgba(255, 255, 255, 0.07);
+  border-color: transparent;
+  background: linear-gradient(150deg, var(--shade-200), var(--shade-500));
+  color: var(--accent-ink);
+  box-shadow: 0 8px 20px -14px var(--accent-glow);
 }
 
 .start-icon .icon {
@@ -981,13 +1090,24 @@ body.settings-open .programs {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 8px 11px;
-  border: 1px solid var(--stroke);
-  border-radius: 8px;
+  padding: 8px 13px;
+  border: 1px solid var(--stroke-strong, rgba(255, 255, 255, 0.14));
+  border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.05);
   color: #e8e8e8;
   font-size: 12px;
-  transition: background 110ms ease, border-color 110ms ease;
+  transition: background var(--speed) var(--ease), border-color var(--speed) var(--ease),
+    color var(--speed) var(--ease), transform 90ms ease;
+}
+
+.setting-button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+.setting-button:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .setting-button:disabled {
@@ -1001,9 +1121,16 @@ body.settings-open .programs {
 
 .setting-button.primary {
   border-color: transparent;
-  background: var(--accent);
+  background: linear-gradient(150deg, var(--shade-200), var(--shade-500));
   color: var(--accent-ink);
   font-weight: 600;
+  box-shadow: 0 10px 24px -16px var(--accent-glow);
+}
+
+.setting-button.primary:hover:not(:disabled) {
+  background: linear-gradient(150deg, var(--shade-100), var(--shade-400));
+  border-color: transparent;
+  color: var(--accent-ink);
 }
 
 .setting-button .icon {
@@ -1029,9 +1156,16 @@ body.settings-open .programs {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
+  padding: 9px 11px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.035);
+  transition: background var(--speed) var(--ease), border-color var(--speed) var(--ease);
+}
+
+.network-row:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--stroke-strong, rgba(255, 255, 255, 0.16));
 }
 
 .network-row .icon {
@@ -1058,12 +1192,16 @@ body.settings-open .programs {
 
 .network-connect {
   flex: none;
-  padding: 5px 8px;
-  border-radius: 6px;
-  background: var(--accent);
+  padding: 6px 10px;
+  border-radius: var(--radius-xs);
+  background: linear-gradient(150deg, var(--shade-200), var(--shade-500));
   color: var(--accent-ink);
   font-size: 11.5px;
   font-weight: 600;
+}
+
+.network-connect:hover {
+  background: linear-gradient(150deg, var(--shade-100), var(--shade-400));
 }
 
 .network-actions {
@@ -1116,17 +1254,23 @@ body.settings-open .programs {
 
 .setting-select {
   max-width: 220px;
-  min-height: 28px;
-  padding: 4px 8px;
-  border: 1px solid var(--stroke);
-  border-radius: 6px;
-  background: #121212;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid var(--stroke-strong, rgba(255, 255, 255, 0.14));
+  border-radius: var(--radius-xs);
+  background: #0d0d10;
   color: #e8e8e8;
-  font-size: 11.5px;
+  font-size: 12px;
+  transition: border-color var(--speed) var(--ease), background var(--speed) var(--ease);
 }
 
-.setting-select:focus {
-  outline: 1px solid var(--accent);
+.setting-select:hover {
+  background: #131317;
+  border-color: rgba(255, 255, 255, 0.26);
+}
+
+.setting-select:focus-visible {
+  outline: 2px solid var(--accent-line);
   outline-offset: 1px;
 }
 
@@ -1198,7 +1342,11 @@ body.settings-open .programs {
 }
 
 .setting-switch input:checked + span {
-  background: var(--accent);
+  background: linear-gradient(120deg, var(--shade-200), var(--shade-400));
+}
+
+.setting-switch input:checked + span::after {
+  background: var(--accent-ink);
 }
 
 .setting-switch input:checked + span::after {
@@ -1224,35 +1372,103 @@ body.settings-open .programs {
   height: 34px;
 }
 
+/* The one accent picker in NetShell: the six curated colours, the six shades of whichever is
+   chosen, and a custom colour, all in Settings → Theme. */
 .accent-swatches {
   display: flex;
   flex-wrap: wrap;
-  gap: 9px;
+  gap: 10px;
   margin-bottom: 14px;
 }
 
 .accent-swatch {
-  width: 26px;
-  height: 26px;
-  border: 2px solid transparent;
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border: 0;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
-  transition: transform 110ms ease, border-color 110ms ease;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28), 0 4px 10px -6px rgba(0, 0, 0, 0.9);
+  transition: transform var(--speed) var(--ease), box-shadow var(--speed) var(--ease);
 }
 
 .accent-swatch:hover {
-  transform: scale(1.08);
+  transform: translateY(-1px) scale(1.06);
 }
 
 .accent-swatch[aria-pressed='true'] {
-  border-color: #f4f7ff;
-  box-shadow: none;
+  box-shadow: 0 0 0 2px #08080a, 0 0 0 4px currentColor, 0 6px 16px -8px currentColor;
+}
+
+.accent-swatch[aria-pressed='true']::after {
+  content: 'check';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: rgba(0, 0, 0, 0.72);
+  font-family: 'Material Symbols Outlined';
+  font-size: 16px;
+  font-variation-settings: 'wght' 600;
+}
+
+/* The six shades the chosen accent expands into, left (lightest) to right (darkest). They are the
+   same tokens every button, tab and selection in NetShell draws from. */
+.accent-shades {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 15px;
+}
+
+.shade-chip {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shade-chip i {
+  display: block;
+  height: 30px;
+  border-radius: var(--radius-xs);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+.shade-chip span {
+  color: var(--muted);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .custom-colour {
   display: flex;
   align-items: center;
   gap: 12px;
+  color: var(--muted);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+/* A colour input drawn as a rounded chip with a hairline, not a raw browser swatch. */
+.custom-colour .setting-colour {
+  width: 54px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--stroke-strong, rgba(255, 255, 255, 0.14));
+  border-radius: var(--radius-xs);
+  background: transparent;
+  cursor: pointer;
+}
+
+.custom-colour .setting-colour::-webkit-color-swatch-wrapper {
+  padding: 3px;
+}
+
+.custom-colour .setting-colour::-webkit-color-swatch {
+  border: 0;
+  border-radius: 5px;
 }
 
 .setting-status {

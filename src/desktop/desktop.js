@@ -125,6 +125,7 @@ const triggerStrength = document.getElementById('trigger-strength')
 const triggerStrengthValue = document.getElementById('trigger-strength-value')
 const uiFontSelect = document.getElementById('ui-font')
 const accentSwatches = document.getElementById('accent-swatches')
+const accentShades = document.getElementById('accent-shades')
 const accentCustom = document.getElementById('accent-custom')
 const backdropDim = document.getElementById('backdrop-dim')
 const backdropDimValue = document.getElementById('backdrop-dim-value')
@@ -1469,6 +1470,7 @@ function renderTheme() {
   for (const swatch of accentSwatches.querySelectorAll('.accent-swatch')) {
     swatch.setAttribute('aria-pressed', String(swatch.dataset.accent === prefs.accent))
   }
+  renderShades()
   backdropDim.value = String(Math.round(prefs.dim * 100))
   backdropDimValue.textContent = `${Math.round(prefs.dim * 100)}%`
   renderStartIcon()
@@ -1523,7 +1525,16 @@ function savePrefsSoon(patch) {
   )
 }
 
-const ACCENTS = ['#f2f2f2', '#a78bfa', '#2dd4bf', '#4ade80', '#fbbf24', '#fb7185']
+// One list, kept in src/theme.js beside the tokens it feeds, so every window offers the same six.
+const ACCENTS = (window.NetShell && window.NetShell.ACCENTS) || [
+  '#f2f2f2',
+  '#a78bfa',
+  '#2dd4bf',
+  '#4ade80',
+  '#fbbf24',
+  '#fb7185',
+]
+const SHADE_NAMES = ['100', '200', '300', '400', '500', '600']
 const START_ICONS = [
   { id: 'apps', label: 'Apps' },
   { id: 'grid_view', label: 'Grid' },
@@ -1539,8 +1550,33 @@ function buildAccents() {
     swatch.title = accent
     swatch.setAttribute('aria-label', `Accent colour ${accent}`)
     swatch.style.background = accent
+    // The pressed ring is drawn in currentColor, so the button carries its own shade.
+    swatch.style.color = accent
     swatch.addEventListener('click', () => savePrefs({ accent }))
     accentSwatches.append(swatch)
+  }
+}
+
+// The six shades the chosen accent expands into. They are read back from the tokens theme.js just
+// set, so the strip always shows what the shell is actually drawing with.
+function renderShades() {
+  if (!accentShades) return
+  if (!accentShades.children.length) {
+    for (const name of SHADE_NAMES) {
+      const chip = document.createElement('div')
+      chip.className = 'shade-chip'
+      chip.dataset.shade = name
+      const fill = document.createElement('i')
+      const label = document.createElement('span')
+      label.textContent = name
+      chip.append(fill, label)
+      accentShades.append(chip)
+    }
+  }
+  const style = getComputedStyle(document.documentElement)
+  for (const chip of accentShades.children) {
+    const fill = chip.querySelector('i')
+    if (fill) fill.style.background = style.getPropertyValue(`--shade-${chip.dataset.shade}`).trim()
   }
 }
 

@@ -18,19 +18,21 @@ body {
   flex: 1;
   flex-direction: column;
   gap: 6px;
-  padding: 16px 18px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 14px;
-  background: rgba(0, 0, 0, 0.97);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  padding: 17px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: var(--radius-lg, 16px);
+  background:
+    radial-gradient(280px 160px at 0% 0%, var(--accent-soft, transparent), transparent 72%),
+    rgba(4, 4, 6, 0.97);
+  box-shadow: var(--elev-3, 0 18px 48px rgba(0, 0, 0, 0.55));
   color: #ededed;
 }
 
 .question {
   margin: 0;
   font-size: 14px;
-  font-weight: 550;
-  letter-spacing: 0.1px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
 }
 
 /* The window about to go, so it is clear which one is meant. */
@@ -48,6 +50,7 @@ body {
   justify-content: flex-end;
   gap: 8px;
   margin-top: auto;
+  padding-top: 8px;
   -webkit-app-region: no-drag;
 }
 
@@ -55,13 +58,19 @@ body {
   height: 30px;
   padding: 0 14px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.07);
+  border-radius: var(--radius-sm, 9px);
+  background: rgba(255, 255, 255, 0.06);
   color: #e0e0e0;
   font: inherit;
   font-size: 12.5px;
   cursor: pointer;
-  transition: background 110ms ease, border-color 110ms ease;
+  transition: background var(--speed, 140ms) ease, border-color var(--speed, 140ms) ease,
+    color var(--speed, 140ms) ease;
+}
+
+.button:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.24);
 }
 
 .button:focus-visible {
@@ -71,7 +80,11 @@ body {
 
 .button.danger {
   border-color: rgba(255, 106, 106, 0.4);
-  background: rgba(255, 106, 106, 0.16);
+  background: rgba(255, 106, 106, 0.14);
   color: #ffd9d9;
 }
 
+.button.danger:hover {
+  background: rgba(255, 106, 106, 0.22);
+  border-color: rgba(255, 106, 106, 0.55);
+}
