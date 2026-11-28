@@ -1,5 +1,8 @@
 'use strict'
 
+const fs = require('node:fs')
+const fsp = require('node:fs/promises')
+const path = require('node:path')
 const { execFile } = require('node:child_process')
 const { app } = require('electron')
 
@@ -7,18 +10,59 @@ const { app } = require('electron')
 // machine's own shell, so NetShell can be the shell from sign-in without administrator rights and
 // without changing what every other account on this PC starts.
 //
-// It is the shell NetShell already builds at runtime — its bar, its notification area, its
-// Progman/WorkerW desktop — with nothing of Explorer's behind it, which is the state the app has been
-// simulating since it started hiding Explorer's taskbar.
+// What is registered is a small PowerShell wrapper, not the app. A shell that fails to start leaves a
+// session with no taskbar, no desktop and no way back, so the wrapper starts NetShell, waits for it to
+// say its bar is on screen, and starts Explorer when that never happens: a bad start costs the
+// NetShell shell, never the desktop.
 const KEY = 'HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon'
 const VALUE = 'Shell'
 
-// The command Windows runs at sign-in: this same program, with the app folder when it is an
-// unpackaged checkout started through Electron, the way `electron .` starts it now.
+function scriptPath() {
+  return path.join(app.getPath('userData'), 'shell-start.ps1')
+}
+
+function readyPath() {
+  return path.join(app.getPath('userData'), 'shell-ready.json')
+}
+
+// What the registry holds: the wrapper, run without a profile and with no console window.
 function command() {
-  const exe = `"${process.execPath}"`
-  if (app.isPackaged) return exe
-  return `${exe} "${app.getAppPath().replace(/[\\/]+$/, '')}"`
+  return `powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "${scriptPath()}"`
+}
+
+// PowerShell string literals escape a quote by doubling it.
+function quote(value) {
+  return String(value).replace(/'/g, "''")
+}
+
+function wrapper() {
+  // A packaged NetShell is its own executable; an unpackaged checkout is started the way
+  // `electron .` starts it, with the app folder as the argument.
+  const start = app.isPackaged
+    ? `Start-Process -FilePath '${quote(process.execPath)}' -PassThru`
+    : `Start-Process -FilePath '${quote(process.execPath)}' -ArgumentList '${quote(app.getAppPath().replace(/[\\/]+$/, ''))}' -PassThru`
+  return `# NetShell's sign-in entry point, written by Settings -> Advanced.
+# Windows starts this command instead of Explorer. NetShell writes the ready file once its bar is on
+# screen; if that never happens this starts Explorer, because a session with no shell is a blank
+# screen with no way back.
+$ErrorActionPreference = 'SilentlyContinue'
+$ready = '${quote(readyPath())}'
+$explorer = Join-Path $env:SystemRoot 'explorer.exe'
+
+Remove-Item -LiteralPath $ready -Force
+$shell = ${start}
+
+for ($i = 0; $i -lt 60; $i++) {
+  if (Test-Path -LiteralPath $ready) {
+    if ($shell) { while (-not $shell.HasExited) { Start-Sleep -Milliseconds 1000 } }
+    exit
+  }
+  if ($shell -and $shell.HasExited) { break }
+  Start-Sleep -Milliseconds 500
+}
+
+Start-Process -FilePath $explorer
+`
 }
 
 function reg(args) {
@@ -57,6 +101,8 @@ async function status() {
 // must not read as success.
 async function enable() {
   try {
+    await fsp.mkdir(path.dirname(scriptPath()), { recursive: true })
+    await fsp.writeFile(scriptPath(), wrapper(), 'utf8')
     await reg(['add', KEY, '/v', VALUE, '/t', 'REG_SZ', '/d', command(), '/f'])
   } catch {
     // reported by the status that follows
@@ -73,8 +119,33 @@ async function disable() {
   } catch {
     // there was nothing to remove
   }
+  try {
+    await fsp.rm(scriptPath(), { force: true })
+  } catch {
+    // a leftover wrapper is harmless without a value pointing at it
+  }
+  notReady()
   const next = await status()
   return { ...next, ok: !next.active }
 }
 
-module.exports = { status, enable, disable, command }
+// Told to the wrapper by the app once its bar is actually on screen; until then the wrapper's timeout
+// is what decides. A marker that cannot be written is a start the wrapper should not trust.
+function markReady() {
+  try {
+    fs.mkdirSync(path.dirname(readyPath()), { recursive: true })
+    fs.writeFileSync(readyPath(), `${JSON.stringify({ ready: true, pid: process.pid })}\n`, 'utf8')
+  } catch {
+    // the wrapper starts Explorer instead, which is the safe way to fail
+  }
+}
+
+function notReady() {
+  try {
+    fs.rmSync(readyPath(), { force: true })
+  } catch {
+    // nothing to clear
+  }
+}
+
+module.exports = { status, enable, disable, command, markReady, notReady, scriptPath, readyPath }

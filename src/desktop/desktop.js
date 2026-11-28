@@ -1628,11 +1628,11 @@ function renderLoginShell(state) {
   loginShellActive = Boolean(state && state.active)
   loginShell.disabled = false
   const value = String((state && state.value) || '')
-  const command = String((state && state.command) || '')
   loginShell.textContent = loginShellActive ? 'Start Explorer at sign-in' : 'Start NetShell at sign-in'
   loginShell.title = loginShellActive ? 'Restore Windows Explorer as the shell' : 'Start NetShell when this PC signs in'
   if (loginShellActive) {
-    loginShellNote.textContent = `Windows starts NetShell when you sign in: ${command}. Explorer never runs, so the bar, the tray and the desktop host are the shell from the start.`
+    loginShellNote.textContent =
+      'Windows starts NetShell when you sign in, through a small wrapper: if NetShell does not come up, the wrapper starts Explorer instead, so the session always has a desktop.'
   } else if (value) {
     loginShellNote.textContent = `Windows starts "${value}" when you sign in. Starting NetShell replaces that command with its own.`
   } else {

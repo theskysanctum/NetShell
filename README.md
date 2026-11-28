@@ -81,13 +81,20 @@ starts hidden; the tray icon or the shortcut brings it up.
 | Quit NetShell | Windowed mode: tray menu → *Quit NetShell*, or power button → *Exit NetShell*; as the shell, power button → *Sign out* |
 | Shell at sign-in | Settings → **Advanced** → *Start NetShell at sign-in*: Windows starts NetShell as the shell instead of Explorer |
 
-Settings → **Advanced** holds **Shell at sign-in**. Starting NetShell writes the command NetShell
-itself would run into this account's own `HKCU\Software\Microsoft\Windows NT\CurrentVersion\Winlogon\Shell`,
-which Windows runs instead of Explorer at sign-in. The machine's own shell is untouched and no
-administrator rights are needed, so it applies to this user only and takes effect at the next
-sign-in; the button then reads *Start Explorer at sign-in* and deletes the value again. Whether or
-not NetShell is the registered shell, it takes the taskbar, the notification area and the desktop
-host while it runs.
+Settings → **Advanced** holds **Shell at sign-in**. Starting NetShell writes this account's own
+`HKCU\Software\Microsoft\Windows NT\CurrentVersion\Winlogon\Shell` — no administrator rights, and it
+applies to this user only — so Windows runs NetShell instead of Explorer at sign-in. What it holds is
+a small wrapper in `%APPDATA%\netshell\shell-start.ps1`: it starts NetShell, waits for the bar to say
+it is on screen, and starts Explorer itself if that never happens, so a bad start costs the NetShell
+shell rather than the desktop. The button then reads *Start Explorer at sign-in* and removes the
+value and the wrapper. Whether or not NetShell is the registered shell, it takes the taskbar, the
+notification area and the desktop host while it runs.
+
+If the desktop is ever empty at sign-in anyway: `Ctrl` + `Alt` + `Del` → **Task Manager** →
+**File** → **Run new task** → `explorer.exe` brings the taskbar back, and
+`reg delete "HKCU\Software\Microsoft\Windows NT\CurrentVersion\Winlogon" /v Shell /f` (or regedit)
+puts Windows' own shell back for good. The setting is per-user, so another account on the same PC
+still signs in to Explorer.
 
 The Web tab starts with NetShell's built-in sites and the Apps tab with NetShell's permanent
 entries; your own websites and programs go in the second grid. Websites are still typed in and

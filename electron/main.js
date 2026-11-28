@@ -381,6 +381,40 @@ function spawnDetached(file, args) {
   child.unref()
 }
 
+function explorerRunning() {
+  return new Promise((resolve) => {
+    execFile('tasklist', ['/FI', 'IMAGENAME eq explorer.exe', '/NH'], { windowsHide: true }, (error, stdout) => {
+      resolve(!error && /explorer\.exe/i.test(String(stdout || '')))
+    })
+  })
+}
+
+// A shell that does not come up must not leave the session with no desktop. The sign-in wrapper waits
+// for the ready marker and starts Explorer without one (see shell-startup.js); a failure in here does
+// the same, so the desktop is usable either way.
+async function desktopFallback(reason) {
+  shellStartup.notReady()
+  console.warn(`Shell: ${reason}; starting Explorer so the desktop stays usable`)
+  if (WINDOWED) return
+  if (await explorerRunning()) return
+  spawnDetached('explorer.exe', [])
+}
+
+function startShell() {
+  try {
+    activateShell()
+  } catch (error) {
+    desktopFallback(String((error && error.message) || error) || 'the shell did not start').catch(() => {})
+    return
+  }
+  // The bar is the shell's face: when it exists the start was good and the wrapper is told so. A bar
+  // that never appears is the same failure as one that never started.
+  setTimeout(() => {
+    if (bar.running()) shellStartup.markReady()
+    else desktopFallback('the bar did not come up').catch(() => {})
+  }, 8000)
+}
+
 // A custom image is resized once and stored as a data URL, so the launcher never needs access
 // to a path outside the app and a missing file cannot leave a tile or button blank.
 async function pickImage(title, buttonLabel, maxSize) {
@@ -710,7 +744,7 @@ if (!app.requestSingleInstanceLock()) {
     // In shell mode the bar is the taskbar; a tray icon would only add a NetShell entry to
     // NetShell's own notification area. Windowed mode keeps it for access from Explorer's tray.
     if (WINDOWED) createTray()
-    else activateShell()
+    else startShell()
     screen.on('display-metrics-changed', layout)
     screen.on('display-added', layout)
     screen.on('display-removed', layout)
