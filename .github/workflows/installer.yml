@@ -23,8 +23,9 @@ jobs:
         uses: actions/checkout@v4
 
       # The installer lays the launcher down beside the programs that run on its Electron runtime,
-      # and each of those lives in its own repository. They are cloned into the folder next to this
-      # checkout, which is where installer/netshell.iss looks for them (..\netshell-setup and so on).
+      # and each of those lives in its own repository. netshell.iss reads them as ..\netshell-setup
+      # from installer/, which is the checkout root, so they are cloned into this workspace (the
+      # .gitignore already covers those folders, which is how they sit on a working machine too).
       # Their own node_modules are not needed: netshell.iss leaves those out of the install, and the
       # runtime they start comes from this project's node_modules.
       #
@@ -39,11 +40,11 @@ jobs:
           set -e
           for repo in netshell-setup netshell-roms netshell-store netshell-downloads Netscapes; do
             echo "::group::$repo"
-            if ! git clone --depth 1 --branch main "https://github.com/theskysanctum/$repo.git" "../$repo"; then
-              rm -rf "../$repo"
+            if ! git clone --depth 1 --branch main "https://github.com/theskysanctum/$repo.git" "$repo"; then
+              rm -rf "$repo"
               if [ -n "${SIBLINGS_TOKEN}" ]; then
                 git clone --depth 1 --branch main \
-                  "https://x-access-token:${SIBLINGS_TOKEN}@github.com/theskysanctum/$repo.git" "../$repo"
+                  "https://x-access-token:${SIBLINGS_TOKEN}@github.com/theskysanctum/$repo.git" "$repo"
               else
                 echo "::error::$repo is private and SIBLINGS_TOKEN is not set. Add a token with read access to the netshell-* repositories and Netscapes in Settings -> Secrets and variables -> Actions, named SIBLINGS_TOKEN, then re-run this job."
                 exit 1
