@@ -214,15 +214,26 @@ function scan({ romsRoot, registry = null, found, maxDepth, maxGames } = {}) {
  * emulator, or an emulator that has been uninstalled since.
  */
 function launch({ romsRoot, slug, romPath, registry = null, found } = {}) {
-  const platform = platforms.find(slug)
-  if (platform === null) throw new Error(`"${slug}" is not in the platform table.`)
-
   if (typeof romPath !== 'string' || romPath.length === 0) throw new Error('launch needs a ROM path.')
   const root = path.resolve(String(romsRoot || ''))
   const resolved = path.resolve(romPath)
   if (!resolved.startsWith(`${root}${path.sep}`)) {
     throw new Error(`${path.basename(resolved)} is not in ${root}.`)
   }
+
+  return launchFile({ slug, romPath: resolved, registry, found })
+}
+
+/**
+ * Starts a ROM file the caller picked itself, so there is no root to hold it to: a game added by
+ * hand may sit anywhere, unlike one the grid found in a platform folder.
+ */
+function launchFile({ slug, romPath, registry = null, found } = {}) {
+  const platform = platforms.find(slug)
+  if (platform === null) throw new Error(`"${slug}" is not in the platform table.`)
+
+  if (typeof romPath !== 'string' || romPath.length === 0) throw new Error('launch needs a ROM path.')
+  const resolved = path.resolve(romPath)
   if (!fs.existsSync(resolved)) throw new Error(`${path.basename(resolved)} is not there any more.`)
 
   const launcher = launcherFor(platform.slug, { registry, found: found ?? wiring.detectEmulators() })
@@ -249,4 +260,5 @@ module.exports = {
   buildCommand,
   scan,
   launch,
+  launchFile,
 }

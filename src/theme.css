@@ -137,3 +137,142 @@ input {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.24);
 }
+
+/* NetShell's highlight, shared by everything that answers the pointer. It is the ring the grid's
+   tiles wear: a thin accent border drawn as a conic gradient that turns once every 4s while its
+   brightness breathes between 35% and full. Nothing is lit up with a pale wash behind it. */
+@property --tile-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes tile-ring-spin {
+  to {
+    --tile-angle: 360deg;
+  }
+}
+
+@keyframes tile-ring-breathe {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* The ring is a pseudo-element laid over the control, so each one has to be its own containing
+   block. The grid's edit and remove buttons are already positioned and keep their own. */
+:is(
+  .power-button, .power-item, .rom-platform, .add-button, .add-item, .site-secondary, .site-cancel,
+  .site-danger, .settings-button, .settings-tab, .settings-back, .start-icon, .setting-button,
+  .scrape-candidate, .network-connect, .icon-button, .status-button, .button, .nav-switch,
+  .launcher-button, .bar-item, .bar-tray-button, .bar-status-button, .tab, .game-back, .game-filter
+) {
+  position: relative;
+}
+
+:is(
+  .power-button, .power-item, .rom-platform, .add-button, .add-item, .site-secondary, .site-cancel,
+  .site-danger, .settings-button, .settings-tab, .settings-back, .start-icon, .setting-button,
+  .scrape-candidate, .network-connect, .icon-button, .status-button, .button, .nav-switch,
+  .launcher-button, .bar-item, .bar-tray-button, .bar-status-button, .tab, .game-back, .game-filter,
+  .tile-edit, .tile-remove
+)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 2px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--tile-angle),
+    color-mix(in srgb, var(--accent) 72%, #000) 0deg,
+    var(--accent-secondary) 180deg,
+    color-mix(in srgb, var(--accent) 72%, #000) 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+:is(
+  .power-button, .power-item, .rom-platform, .add-button, .add-item, .site-secondary, .site-cancel,
+  .site-danger, .settings-button, .settings-tab, .settings-back, .start-icon, .setting-button,
+  .scrape-candidate, .network-connect, .icon-button, .status-button, .button, .nav-switch,
+  .launcher-button, .bar-item, .bar-tray-button, .bar-status-button, .tab, .game-back, .game-filter,
+  .tile-edit, .tile-remove
+):hover:not(:disabled)::after,
+:is(
+  .power-button, .power-item, .rom-platform, .add-button, .add-item, .site-secondary, .site-cancel,
+  .site-danger, .settings-button, .settings-tab, .settings-back, .start-icon, .setting-button,
+  .scrape-candidate, .network-connect, .icon-button, .status-button, .button, .nav-switch,
+  .launcher-button, .bar-item, .bar-tray-button, .bar-status-button, .tab, .game-back, .game-filter,
+  .tile-edit, .tile-remove
+):focus-visible::after {
+  opacity: 1;
+  animation: tile-ring-spin 4s linear infinite, tile-ring-breathe 1.2s ease-in-out infinite alternate;
+}
+
+/* NetShell's own pointer. The native pointer is hidden inside these windows and an accent dot takes
+   its place, breathing in the same rhythm as the system cursor the rest of the desktop shows. The
+   dark edge is the one the cursor image carries, so the dot reads on light and dark surfaces alike. */
+/* Only once the dot knows where the pointer is (src/cursor.js adds this class on the first move):
+   hiding the native pointer earlier would leave the window with no pointer at all. */
+html.netshell-pointer,
+html.netshell-pointer body,
+html.netshell-pointer * {
+  cursor: none !important;
+}
+
+#netshell-dot {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2147483647;
+  pointer-events: none;
+  will-change: transform;
+}
+
+#netshell-dot i {
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  background: var(--accent, #f2f2f2);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.9);
+  animation: netshell-dot-breathe 1.2s ease-in-out infinite;
+}
+
+/* Text fields and links carry the same line through the middle as their system cursors do: a
+   see-through gap cut across the dot. */
+#netshell-dot.is-crossed i {
+  --netshell-dot-cut: linear-gradient(
+    to bottom,
+    #000 0,
+    #000 calc(50% - 1px),
+    transparent calc(50% - 1px),
+    transparent calc(50% + 1px),
+    #000 calc(50% + 1px),
+    #000 100%
+  );
+  -webkit-mask-image: var(--netshell-dot-cut);
+  mask-image: var(--netshell-dot-cut);
+}
+
+@keyframes netshell-dot-breathe {
+  0%,
+  100% {
+    transform: scale(0.92);
+    opacity: 0.56;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 0.7;
+  }
+}

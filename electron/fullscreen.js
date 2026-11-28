@@ -4,8 +4,8 @@ const koffi = require('koffi')
 const { screen } = require('electron')
 
 // A window that covers the whole display is fullscreen — a game, a video, a browser's F11 — and
-// NetShell's bar gets out of its way. A maximised window stops at the work area, which is the
-// screen minus the bar, so it does not count as fullscreen.
+// NetShell's bar gets out of its way. The bar claims no work area, so a maximised window covers the
+// display too; it is only maximised, though, and Windows says so with IsZoomed.
 const FS_RECT = koffi.struct('FS_RECT', { left: 'int32', top: 'int32', right: 'int32', bottom: 'int32' })
 const FS_INT = koffi.struct('FS_INT', { value: 'int32' })
 
@@ -36,6 +36,7 @@ function load() {
     top: user32.func('uint64 GetTopWindow(uint64 hWnd)'),
     next: user32.func('uint64 GetWindow(uint64 hWnd, uint32 command)'),
     visible: user32.func('int IsWindowVisible(uint64 hWnd)'),
+    zoomed: user32.func('int IsZoomed(uint64 hWnd)'),
     className: user32.func('int GetClassNameW(uint64 hWnd, _Out_ uint16 *name, int limit)'),
     cloaked: null,
   }
@@ -68,6 +69,9 @@ function displayRect() {
 function covers(windows, hWnd, display) {
   const bounds = { left: 0, top: 0, right: 0, bottom: 0 }
   if (!windows.rect(hWnd, bounds)) return false
+  // A maximised window fills the display now that the work area is the whole screen, but it is a
+  // window the user is working in, not one asking for the screen.
+  if (Number(windows.zoomed(hWnd))) return false
   const slack = 2 // a fullscreen window can be a pixel or two off the display's edges
   return (
     bounds.left <= display.left + slack &&
@@ -141,4 +145,13 @@ function isFullscreenOnPrimary() {
   }
 }
 
-module.exports = { isFullscreenOnPrimary, screenFillingWindow }
+// The window in front, for the bar: a fullscreen window in front makes it step aside.
+function foregroundWindow() {
+  try {
+    return String(load().foreground())
+  } catch {
+    return '0'
+  }
+}
+
+module.exports = { isFullscreenOnPrimary, screenFillingWindow, foregroundWindow }

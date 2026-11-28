@@ -5,6 +5,16 @@ out/
 .cloud-attachments/
 .freebuff/
 
+# Credentials never live in the repository: they are entered in Settings → API and stored in the
+# NetShell profile as userData/api.json (IGDB can also come from NETSHELL_IGDB_CLIENT_ID and
+# NETSHELL_IGDB_CLIENT_SECRET). These patterns are the belt to that brace, in case a copy is ever
+# dropped in here while testing.
+igdb.json
+.env
+.env.*
+!.env.example
+*.dev.vars
+
 # Sibling program repositories, checked out side by side and sometimes inside this folder.
 # Each has its own history, tags and remote; none of them is tracked here and none is a submodule.
 netshell-*/

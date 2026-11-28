@@ -1,16 +1,15 @@
 /* The launcher is a transparent window: the desktop shows through and only the grid's own
    elements are drawn on top. */
-@property --tile-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
+
 
 body {
   display: flex;
   flex-direction: column;
   height: 100%;
   overflow: hidden;
+  /* The launcher fills the screen and the bar floats over its bottom edge; the content stops above
+     it so no tile, rail or menu is ever hidden behind it. */
+  padding-bottom: var(--bar-height, 0px);
   background: transparent;
 }
 
@@ -129,10 +128,6 @@ body.closing::before {
   transition: background 120ms ease;
 }
 
-.power-button:hover {
-  background: rgba(255, 255, 255, 0.09);
-}
-
 .power-button .icon {
   font-size: 18px;
 }
@@ -164,10 +159,6 @@ body.closing::before {
   font-size: 13px;
 }
 
-.power-item:hover {
-  background: rgba(255, 255, 255, 0.07);
-}
-
 .power-item.danger {
   color: #ff9d9d;
 }
@@ -192,31 +183,30 @@ body.closing::before {
   display: none;
 }
 
-/* Shipped tiles and user-added tiles are two grids; the gap holds a thin divider between them. */
-.grid:not([hidden]) + .grid {
-  position: relative;
-  margin-top: 40px;
+/* Shipped tiles and the user's own are divided by one thin line. It is its own element, so it can
+   stay on screen on Applications and Entertainment before anything has been added. */
+.grid-rule {
+  height: 1px;
+  margin: 20px 0;
+  background: var(--accent);
 }
 
-.grid:not([hidden]) + .grid::before {
-  position: absolute;
-  top: -20px;
-  right: 0;
-  left: 0;
-  height: 1px;
-  background: var(--accent);
-  content: '';
-  pointer-events: none;
+.grid-rule[hidden] {
+  display: none;
 }
 
 /* The Gaming tab's ROM library: a column of platforms, and the chosen platform's games in the
-   grid beside it, so picking a platform changes the grid instead of opening another window. */
+   grid beside it, so picking a platform changes the grid instead of opening another window. Its
+   own thin rule separates it from the games grid above, the way added games are separated from
+   the shipped ones. */
 .roms {
   display: grid;
   grid-template-columns: minmax(168px, 216px) minmax(0, 1fr);
   gap: 24px;
   align-items: start;
-  margin-top: 36px;
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid var(--accent);
 }
 
 .roms[hidden] {
@@ -248,10 +238,6 @@ body.closing::before {
   text-align: left;
 }
 
-.rom-platform:hover {
-  background: rgba(255, 255, 255, 0.07);
-}
-
 .rom-platform[aria-selected='true'] {
   background: var(--accent);
   color: var(--accent-ink);
@@ -279,13 +265,35 @@ body.closing::before {
 
 .rom-library .grid {
   margin: 0;
+  /* a ROM tile carries box art, so its rows are a little taller than an app's */
+  grid-auto-rows: 132px;
+}
+
+.rom-library .tile-icon,
+.rom-library .tile-icon .globe {
+  width: 56px;
+  height: 56px;
+}
+
+.rom-library .tile-icon .globe {
+  overflow: hidden;
+}
+
+/* Art is the point of the tile, so it is neither greyed out nor shrunk to an app icon's size. */
+.rom-library .tile-icon .app-icon {
+  width: 100%;
+  height: 100%;
+  filter: none;
+  object-fit: cover;
+  border-radius: 10px;
 }
 
 /* NetShell's own programs: one column down the centre right of the launcher. Held outside the
    scrolling grid so they stay where they are while the apps move past them. */
 .programs {
   position: fixed;
-  top: 50%;
+  /* Centred in the part of the screen the bar leaves free. */
+  top: calc((100% - var(--bar-height, 0px)) / 2);
   right: clamp(20px, 3vw, 56px);
   z-index: 3;
   display: flex;
@@ -357,24 +365,9 @@ body.has-programs .home {
   animation: tile-ring-spin 4s linear infinite, tile-ring-breathe 1.2s ease-in-out infinite alternate;
 }
 
-@keyframes tile-ring-spin {
-  to {
-    --tile-angle: 360deg;
-  }
-}
-
-@keyframes tile-ring-breathe {
-  from {
-    opacity: 0.35;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
 /* A gaming tile whose launcher is not on this PC yet: still on the tab, just dimmed. */
 .tile.missing {
-  opacity: 0.4;
+  opacity: 0.55;
 }
 
 .tile-initial {
@@ -427,10 +420,6 @@ body.has-programs .home {
   transition: background 120ms ease;
 }
 
-.add-button:hover {
-  background: rgba(255, 255, 255, 0.09);
-}
-
 .add-button .icon {
   font-size: 20px;
 }
@@ -468,10 +457,6 @@ body.has-programs .home {
   border-radius: 8px;
   text-align: left;
   font-size: 13px;
-}
-
-.add-item:hover {
-  background: rgba(255, 255, 255, 0.07);
 }
 
 .site-form {
@@ -564,11 +549,6 @@ body.has-programs .home {
   font-size: 12px;
 }
 
-.site-secondary:hover,
-.site-cancel:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-
 .edit-actions .site-submit {
   flex: 1;
 }
@@ -576,10 +556,6 @@ body.has-programs .home {
 .site-danger {
   color: #ffb4b4;
   border-color: rgba(255, 120, 120, 0.28);
-}
-
-.site-danger:hover {
-  background: rgba(255, 90, 90, 0.20);
 }
 
 .site-cancel {
@@ -624,12 +600,10 @@ body.has-programs .home {
 }
 
 .tile-edit:hover {
-  background: rgba(255, 255, 255, 0.14);
   color: #ffffff;
 }
 
 .tile-remove:hover {
-  background: rgba(255, 90, 90, 0.25);
   color: #ffd9d9;
 }
 
@@ -681,10 +655,6 @@ body.has-programs .home {
   border-radius: 9px;
   color: #d4d4d4;
   transition: background 120ms ease;
-}
-
-.settings-button:hover {
-  background: rgba(255, 255, 255, 0.09);
 }
 
 .settings-button .icon {
@@ -784,6 +754,8 @@ body.settings-open .programs {
   z-index: 40;
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
+  /* Its background still covers the screen, but its panes stop above the bar. */
+  padding-bottom: var(--bar-height, 0px);
   background: rgba(0, 0, 0, 0.97);
   backdrop-filter: blur(18px);
 }
@@ -823,7 +795,6 @@ body.settings-open .programs {
 }
 
 .settings-tab:hover {
-  background: rgba(255, 255, 255, 0.05);
   color: #ededed;
 }
 
@@ -860,10 +831,6 @@ body.settings-open .programs {
   border-radius: 9px;
   color: #d4d4d4;
   transition: background 120ms ease;
-}
-
-.settings-back:hover {
-  background: rgba(255, 255, 255, 0.09);
 }
 
 .settings-back .icon {
@@ -961,10 +928,6 @@ body.settings-open .programs {
   transition: border-color 110ms ease, background 110ms ease;
 }
 
-.start-icon:hover {
-  background: rgba(255, 255, 255, 0.06);
-}
-
 .start-icon[aria-pressed='true'] {
   border: 2px solid var(--accent);
   background: rgba(255, 255, 255, 0.07);
@@ -1021,18 +984,12 @@ body.settings-open .programs {
   transition: background 110ms ease, border-color 110ms ease;
 }
 
-.setting-button:hover {
-  border-color: var(--accent-line);
-  background: rgba(255, 255, 255, 0.09);
-}
-
 .setting-button:disabled {
   opacity: 0.45;
   cursor: default;
 }
 
-.setting-button:disabled:hover {
-  border-color: var(--stroke);
+.setting-button:disabled {
   background: rgba(255, 255, 255, 0.05);
 }
 
@@ -1103,10 +1060,6 @@ body.settings-open .programs {
   font-weight: 600;
 }
 
-.network-connect:hover {
-  filter: brightness(1.08);
-}
-
 .network-actions {
   display: flex;
   flex: none;
@@ -1122,9 +1075,7 @@ body.settings-open .programs {
 }
 
 .network-connect.secondary:hover {
-  border-color: var(--accent-line);
   color: #ededed;
-  filter: none;
 }
 
 .network-password {
@@ -1351,4 +1302,192 @@ kbd {
   color: #ededed;
   font: inherit;
   font-size: 11px;
+}
+
+/* Games +: one kind at a time, then only the fields that kind needs. */
+.game-kinds,
+.game-panel,
+.game-web-form,
+#game-rom-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.game-kinds[hidden],
+.game-panel[hidden],
+.game-web-form[hidden],
+#game-rom-panel[hidden] {
+  display: none;
+}
+
+.game-kinds .site-secondary {
+  text-align: left;
+}
+
+.game-back {
+  align-self: flex-start;
+  padding: 2px 4px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.game-back:hover {
+  color: #ededed;
+}
+
+/* The box art a hand-added game shares with the scanned library. */
+.tile-icon .tile-art {
+  width: 44px;
+  height: 44px;
+  border-radius: 5px;
+  object-fit: cover;
+}
+
+/* The scrape list, laid out like GridShell's cover window: a thumb and "Name (Year)". */
+.scrape-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.scrape-panel[hidden] {
+  display: none;
+}
+
+.scrape-head {
+  display: flex;
+  gap: 6px;
+}
+
+.scrape-head .site-input {
+  min-width: 0;
+  flex: 1;
+}
+
+.scrape-results {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.scrape-candidate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  color: #d8d8d8;
+  font-size: 12px;
+  text-align: left;
+}
+
+.scrape-thumb {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.scrape-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scrape-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#art-row .site-secondary {
+  min-width: 0;
+  flex: 1;
+}
+
+/* The art retry with its count, shown on the Games tab while any emulated game has no cover. */
+.art-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.art-note[hidden] {
+  display: none;
+}
+
+.art-note-button {
+  padding: 4px 8px;
+  font-size: 11.5px;
+}
+
+/* Settings → API: one block per service, alphabetically. */
+.api-service {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+}
+
+.api-service legend {
+  padding: 0 6px;
+  color: #ededed;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.setting-input {
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  color: #ededed;
+  font-size: 12.5px;
+}
+
+.setting-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* The Games tab's kind chips, above the tiles. */
+.game-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+}
+
+.game-filters[hidden] {
+  display: none;
+}
+
+.game-filter {
+  padding: 5px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.game-filter:hover {
+  color: #ededed;
+}
+
+.game-filter[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
 }

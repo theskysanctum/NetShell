@@ -8,7 +8,6 @@ const { app } = require('electron')
 
 const favicons = require('./favicons')
 const { bravePath } = require('./required-apps')
-const windowList = require('./windows')
 
 let cache = null
 let store = null
@@ -34,10 +33,6 @@ const DEFAULT_WEBSITES = [
   { id: 'pandora', name: 'Pandora', url: 'https://www.pandora.com/' },
   { id: 'soundcloud', name: 'SoundCloud', url: 'https://soundcloud.com/' },
   { id: 'tidal', name: 'Tidal', url: 'https://tidal.com/' },
-  { id: 'poki', name: 'Poki', url: 'https://poki.com/' },
-  { id: 'crazygames', name: 'CrazyGames', url: 'https://www.crazygames.com/' },
-  { id: 'newgrounds', name: 'Newgrounds', url: 'https://www.newgrounds.com/' },
-  { id: 'itch-io', name: 'itch.io', url: 'https://itch.io/' },
 ]
 
 function builtInId(entry) {
@@ -88,13 +83,15 @@ function isSite(entry) {
 }
 
 // Keep only the fields a site needs; older stores also carried a browser choice, which is gone.
+// A site is either an Entertainment website or a web application from the Applications tab. Older
+// entries carry no section, and they are entertainment websites.
 function siteEntry(entry) {
   return {
     id: entry.id,
     name: entry.name,
     url: entry.url,
-    aumid: String(entry.aumid || ''),
     icon: cleanIcon(entry.icon),
+    section: entry.section === 'apps' ? 'apps' : 'web',
   }
 }
 
@@ -146,93 +143,34 @@ function spawnDetached(file, args) {
   child.unref()
 }
 
-// A --app= window's AppUserModelID is "<browser>.<host>_<path>": the path is kept, the
-// query is not, e.g. brave --app=https://en.wikipedia.org/wiki/Electron gives
-// "Brave.en.wikipedia.org_/wiki/Electron". Knowing it up front means a site window is
-// recognised even when the browser just re-focuses one it already had open.
-function expectedAumid(file, url) {
-  if (!file) return ''
-  const browser = path.basename(file, path.extname(file)).toLowerCase()
-  let parsed
-  try {
-    parsed = new URL(url)
-  } catch {
-    return ''
-  }
-  const pathname = parsed.pathname || '/'
-  return `${browser}.${parsed.host.toLowerCase()}_${pathname}`.toLowerCase()
-}
-
-function delay(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-// A site window that is already open is reused: its handle is raised and maximized instead
-// of the browser being asked for a second window of the same address.
-async function focusWebApp(aumid) {
-  if (!aumid) return false
-  let list
-  try {
-    list = await windowList.webAppWindows()
-  } catch {
-    return false
-  }
-  const open = list.find((item) => item.hwnd && String(item.aumid || '').toLowerCase() === aumid)
-  if (!open) return false
-  const result = await windowList.focus(open.hwnd)
-  if (!result || !result.ok) return false
-  await windowList.maximize(open.hwnd)
-  return true
-}
-
-// After Brave creates a new app window, wait for it to appear and maximize it.
-async function maximizeNewWebApp(aumid) {
-  const deadline = Date.now() + 4000
-  while (Date.now() < deadline) {
-    let list
-    try {
-      list = await windowList.webAppWindows()
-    } catch {
-      return false
-    }
-    const open = list.find((item) => item.hwnd && String(item.aumid || '').toLowerCase() === aumid)
-    if (open) {
-      await windowList.maximize(open.hwnd)
-      return true
-    }
-    await delay(100)
-  }
-  return false
-}
-
 async function build() {
   const current = await getStore()
   // Every site gets its own icon, kept as a data URL: the launcher draws it on the tile and the
-  // bar draws it on the site's window button instead of the browser's icon. The window id is sent
-  // along too, so a running site window can be matched back to its site. This list is never held
+  // bar draws it on the site's window button instead of the browser's icon. This list is never held
   // up by the network: icons that are cached go out with it, and the rest are fetched behind it.
   await favicons.load()
-  const brave = bravePath()
   const defaults = DEFAULT_WEBSITES.map((entry) => ({
     id: builtInId(entry),
     name: entry.name,
     url: entry.url,
-    aumid: expectedAumid(brave, entry.url),
     builtin: true,
     // A site with no icon to be had still gets its initial, so every tile has artwork.
     icon: favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
   }))
-  const added = current.entries
-    .map((entry) => ({
-      id: entry.id,
-      name: entry.name,
-      url: entry.url,
-      aumid: String(entry.aumid || ''),
-      icon: entry.icon || favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+  const listed = (entries) =>
+    entries
+      .map((entry) => ({
+        id: entry.id,
+        name: entry.name,
+        url: entry.url,
+        icon: entry.icon || favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+  // The Applications tab keeps its own web applications, apart from the Entertainment websites.
+  const webApps = listed(current.entries.filter((entry) => entry.section === 'apps'))
+  const added = listed(current.entries.filter((entry) => entry.section !== 'apps'))
   for (const entry of [...DEFAULT_WEBSITES, ...current.entries]) favicons.refresh(entry.url)
-  return { sites: [...defaults, ...added], defaults, added, built: Date.now() }
+  return { sites: [...defaults, ...added, ...webApps], defaults, added, webApps, built: Date.now() }
 }
 
 // Icons arrive after the list has been handed over; whoever is showing the sites is told when one
@@ -270,26 +208,24 @@ async function launch(id) {
   const builtIn = DEFAULT_WEBSITES.find((item) => builtInId(item) === id)
   const entry = builtIn || current.entries.find((item) => item.id === id)
   if (!entry) return { ok: false, error: 'Website not found' }
+  return launchUrl(entry.url)
+}
 
-  // Its own window through Brave's app mode. There is no fallback browser: Brave is required.
+/**
+ * Opens an address in a Brave app window. There is no fallback browser: Brave is required. The Games
+ * tab's web games come through here too, so "open a web app" has one definition in the launcher.
+ *
+ * --app= gives the page with no browser chrome, as a normal window the bar can sit over and the user
+ * can move or resize.
+ */
+async function launchUrl(url) {
   const file = bravePath()
   if (!file) return { ok: false, error: 'Brave Browser is required for web apps.' }
-
-  const aumid = expectedAumid(file, entry.url)
-  if (!builtIn && entry.aumid !== aumid) {
-    // Recorded before the window exists, so a relaunch recognises the window it makes.
-    entry.aumid = aumid
-    await saveStore()
-  }
-
-  if (await focusWebApp(aumid)) return { ok: true }
-
   try {
-    spawnDetached(file, [`--app=${entry.url}`])
+    spawnDetached(file, [`--app=${url}`])
   } catch (error) {
     return { ok: false, error: String(error.message || error) }
   }
-  await maximizeNewWebApp(aumid)
   return { ok: true }
 }
 
@@ -309,6 +245,7 @@ async function addSite(input) {
   }
 
   const name = String((input && input.name) || '').trim() || parsed.hostname.replace(/^www\./, '')
+  const section = input && input.section === 'apps' ? 'apps' : 'web'
   const normalized = parsed.toString()
   const already = current.entries.some((entry) => sameUrl(entry.url, normalized)) || isDefaultUrl(normalized)
   if (already) return { ok: false, error: 'That website is already here.' }
@@ -317,7 +254,7 @@ async function addSite(input) {
     id: randomUUID(),
     url: normalized,
     name,
-    aumid: expectedAumid(bravePath(), normalized),
+    section,
   })
   await saveStore()
   return { ok: true, ...(await getSites()) }
@@ -351,7 +288,6 @@ async function editSite(id, input) {
 
   entry.name = String((input && input.name) || '').trim() || entry.name
   entry.url = normalized
-  entry.aumid = expectedAumid(bravePath(), normalized)
   if (input && Object.prototype.hasOwnProperty.call(input, 'icon')) entry.icon = cleanIcon(input.icon)
   await saveStore()
   return { ok: true, ...(await getSites()) }
@@ -373,6 +309,7 @@ module.exports = {
   getSites,
   onIcons,
   launch,
+  launchUrl,
   addSite,
   editSite,
   removeSite,

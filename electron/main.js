@@ -14,13 +14,16 @@ const {
   Tray,
 } = require('electron')
 
+const apiKeys = require('./api-keys')
 const appList = require('./apps')
 const bar = require('./bar')
 const status = require('./status')
 const confirm = require('./confirm')
 const controller = require('./controller')
+const cursor = require('./cursor')
 const fullscreen = require('./fullscreen')
 const gaming = require('./gaming')
+const games = require('./games')
 const roms = require('./roms')
 const gamepad = require('./gamepad')
 const keyboard = require('./keyboard')
@@ -55,6 +58,8 @@ const page = (...parts) => path.join(__dirname, '..', 'src', ...parts)
 const asset = (...parts) => path.join(app.getAppPath(), 'assets', ...parts)
 
 let overlayWin = null
+// Whether the system-wide pointer has been handed back during this quit.
+let pointerRestored = false
 // A settings request that arrives while the launcher page is still loading is replayed once the
 // page is ready; sending it earlier would be lost and leave the launcher showing its grid.
 let pendingSettings = null
@@ -84,16 +89,16 @@ function logRenderer(win, tag) {
   })
 }
 
-// Windows' own taskbar is auto-hidden while NetShell runs, so the work area is the whole screen.
-// The launcher stops above NetShell's own bar, which keeps the bottom strip.
+// Windows' own taskbar is hidden while NetShell runs and taskbar.js widens the work area to the whole
+// display, so the launcher covers the display: no strip of desktop shows below it while the bar is
+// away. The page keeps its own elements clear of the bar, which floats over the bottom edge.
 function overlayBounds() {
-  const area = screen.getPrimaryDisplay().workArea
-  // Once the bar has claimed its strip, the work area already excludes it; only a bar that could
-  // not reserve space has to be subtracted here.
-  const reserved = !WINDOWED && !bar.reserved() ? bar.height() : 0
+  const display = screen.getPrimaryDisplay()
   if (!WINDOWED) {
-    return { x: area.x, y: area.y, width: area.width, height: Math.max(0, area.height - reserved) }
+    const area = display.bounds
+    return { x: area.x, y: area.y, width: area.width, height: area.height }
   }
+  const area = display.workArea
   const margin = ui.px(80)
   return {
     x: area.x + margin,
@@ -129,7 +134,9 @@ function createOverlay() {
     minimizable: false,
     maximizable: false,
     fullscreenable: false,
-    webPreferences: { preload, contextIsolation: true, nodeIntegration: false },
+    // The launcher is loaded while the window is still hidden; without this Chromium throttles the
+    // page it cannot see, so the first open waits for work that was held back.
+    webPreferences: { preload, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
   })
   logRenderer(overlayWin, 'overlay')
   overlayWin.loadFile(page('desktop', 'index.html'))
@@ -151,6 +158,13 @@ function createOverlay() {
     if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:hidden')
     bar.setStatusPaused(status.isOpen())
   })
+  // The bar rides over the grid, so it follows this window: whichever way the launcher is opened,
+  // hidden or closed, the bar is told the state that is true afterwards, and it cannot be left
+  // thinking the grid is still up.
+  const syncLauncher = () => bar.setLauncherOpen(launcherOpen())
+  overlayWin.on('show', syncLauncher)
+  overlayWin.on('hide', syncLauncher)
+  overlayWin.on('closed', syncLauncher)
   // Closing the window only puts the launcher away: the tray icon keeps NetShell running.
   overlayWin.on('close', (event) => {
     if (quitting) return
@@ -515,10 +529,14 @@ function registerIpc() {
     gamepad.setTriggers(saved)
     return saved
   })
+  ipcMain.handle('shell:api-keys', () => apiKeys.get())
+  ipcMain.handle('shell:set-api-keys', (_event, input) => apiKeys.set(input || {}))
   ipcMain.handle('shell:prefs', () => preferences.get())
   ipcMain.handle('shell:set-prefs', async (_event, input) => {
     const saved = await preferences.set(input || {})
     broadcastPrefs(saved)
+    // The pointer is drawn from the accent, so a new colour is a new cursor file.
+    cursor.apply(saved.accent).catch(() => {})
     return saved
   })
   ipcMain.handle('shell:pick-start-icon', () => pickStartIcon())
@@ -564,6 +582,8 @@ function registerIpc() {
     version: app.getVersion(),
     electron: process.versions.electron,
     windowed: WINDOWED,
+    // The launcher keeps its content clear of the bar by this much; the bar claims no work area.
+    barHeight: WINDOWED ? 0 : bar.height(),
     shell: shellActive ? 'netshell' : 'explorer',
   }))
   ipcMain.handle('shell:switch-shell', () => toggleShell())
@@ -574,7 +594,19 @@ function registerIpc() {
     showSettings(String(section || 'wifi'), 'bar')
     return { ok: true }
   })
-  ipcMain.handle('shell:programs', () => programs.list())
+  // The arrows in the middle of the bar: Back and Forward, sent to whatever window has the keyboard.
+  ipcMain.handle('bar:nav-back', async () => {
+    const result = await bar.navBack()
+    if (result && result.ok) hideOverlay()
+    return result
+  })
+  ipcMain.handle('bar:nav-forward', async () => {
+    const result = await bar.navForward()
+    if (result && result.ok) hideOverlay()
+    return result
+  })
+  // The launcher asks whether each program is still on disk; the bar's own poll does not.
+  ipcMain.handle('shell:programs', () => programs.list(true))
   // The Gaming tab's launchers, found on this PC (see gaming.js).
   ipcMain.handle('shell:gaming', () => gaming.list())
   ipcMain.handle('shell:launch-game', async (_event, id) => {
@@ -587,6 +619,33 @@ function registerIpc() {
   ipcMain.handle('shell:roms', () => roms.scan())
   ipcMain.handle('shell:launch-rom', (_event, slug, romPath) => {
     const result = roms.launch(String(slug || ''), String(romPath || ''))
+    if (result && result.ok) hideOverlay()
+    return result
+  })
+  // Box art and years for the ROM grid, cached in this app's userData (see roms.js).
+  ipcMain.handle('shell:rom-art', (_event, slug, ids) => {
+    return roms.art(String(slug || ''), Array.isArray(ids) ? ids.map(String) : [])
+  })
+  // The Games tab's own entries: PC games, emulated games and web games added by hand (see
+  // games.js). Each returns the whole list so the grid can be redrawn from one answer.
+  ipcMain.handle('games:list', () => games.list())
+  ipcMain.handle('games:platforms', () => games.platforms())
+  ipcMain.handle('games:add-pc', (_event, name) => games.addPc(overlayWin, String(name || '')))
+  ipcMain.handle('games:add-rom', (_event, slug) => games.addRom(overlayWin, String(slug || '')))
+  ipcMain.handle('games:add-web', (_event, input) => games.addWeb(input || {}))
+  ipcMain.handle('games:edit', (_event, id, input) => games.update(String(id), input || {}))
+  ipcMain.handle('games:remove', (_event, id) => games.remove(String(id)))
+  // A cover looked up after the game was added reaches the launcher without a reload.
+  games.onArt(async () => {
+    if (!overlayWin || overlayWin.isDestroyed()) return
+    overlayWin.webContents.send('games:changed', await games.list())
+  })
+  ipcMain.handle('games:refresh-art', (_event, id) => games.refreshArt(String(id)))
+  ipcMain.handle('games:refresh-missing-art', () => games.refreshMissingArt())
+  ipcMain.handle('games:scrape', (_event, id, query) => games.scrape(String(id), String(query || '')))
+  ipcMain.handle('games:apply-art', (_event, id, candidate) => games.applyArt(String(id), candidate || {}))
+  ipcMain.handle('games:launch', async (_event, id) => {
+    const result = await games.launch(String(id))
     if (result && result.ok) hideOverlay()
     return result
   })
@@ -624,7 +683,11 @@ function registerIpc() {
   ipcMain.handle('bar:close', async (_event, key) => {
     const found = await bar.target(String(key))
     if (!found) return { ok: false }
+    // The question opens over the bottom of the screen, so the bar steps aside before it is asked
+    // and stays down until the answer is in.
+    bar.hideForPanel()
     const confirmed = await confirm.ask(found.title)
+    bar.releasePanel()
     if (!confirmed) return { ok: false, cancelled: true }
     return bar.closeWindow(found.hwnd)
   })
@@ -702,11 +765,32 @@ if (!app.requestSingleInstanceLock()) {
         console.warn(`Could not register ${accelerator} for ${kind} controls.`)
       }
     }
+    // The pointer is an accent dot across the whole desktop, drawn from the saved accent.
+    preferences
+      .get()
+      .then((prefs) => cursor.start(prefs.accent))
+      .then((result) => {
+        if (result && !result.ok) {
+          console.warn(`Pointer dot off: ${result.error || 'the window helper would not take it'}`)
+        }
+      })
+      .catch(() => {})
     console.log(`NetShell ready${WINDOWED ? ' (windowed mode)' : ''}`)
   })
 
-  app.on('before-quit', () => {
+  app.on('before-quit', (event) => {
     quitting = true
+    // The pointer is system-wide state and the helper is torn down with this process, so quitting
+    // waits for the desktop's own cursor to be back rather than racing that teardown.
+    if (pointerRestored) return
+    event.preventDefault()
+    cursor
+      .restore()
+      .catch(() => {})
+      .finally(() => {
+        pointerRestored = true
+        app.quit()
+      })
   })
 
   app.on('will-quit', () => {

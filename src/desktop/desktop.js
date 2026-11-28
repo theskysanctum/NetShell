@@ -3,6 +3,11 @@
 const api = window.netshell
 const input = document.getElementById('search')
 const gridEl = document.getElementById('grid')
+const gridRuleEl = document.getElementById('grid-rule')
+const webGamesGrid = document.getElementById('web-games-grid')
+const webGridRuleEl = document.getElementById('web-grid-rule')
+const gameFiltersEl = document.getElementById('game-filters')
+const gameFilterButtons = Array.from(document.querySelectorAll('.game-filter'))
 const defaultGridEl = document.getElementById('default-grid')
 const programsEl = document.getElementById('programs')
 const emptyEl = document.getElementById('empty')
@@ -10,14 +15,53 @@ const romsEl = document.getElementById('roms')
 const romPlatformsEl = document.getElementById('rom-platforms')
 const romGamesEl = document.getElementById('rom-games')
 const romsNoteEl = document.getElementById('roms-note')
+const gamesNoteEl = document.getElementById('games-note')
+const gameForm = document.getElementById('game-form')
+const addPcGame = document.getElementById('add-pc-game')
+const addRomGame = document.getElementById('add-rom-game')
+const addRomPlatform = document.getElementById('add-rom-platform')
+const gameError = document.getElementById('game-error')
+const editPlatformRow = document.getElementById('edit-platform-row')
+const editPlatform = document.getElementById('edit-platform')
 const powerButton = document.getElementById('power')
 const powerMenu = document.getElementById('power-menu')
 const addButton = document.getElementById('add')
 const addWrap = addButton.parentElement
 const addMenu = document.getElementById('add-menu')
 const siteForm = document.getElementById('site-form')
+const gameKinds = document.getElementById('game-kinds')
+const gamePanel = document.getElementById('game-panel')
+const gameBack = document.getElementById('game-back')
+const gameRomPanel = document.getElementById('game-rom-panel')
+const gameWebForm = document.getElementById('game-web-form')
+const gameWebUrl = document.getElementById('game-web-url')
+const gameWebName = document.getElementById('game-web-name')
+const addRomKind = document.getElementById('add-rom-kind')
+const addWebKind = document.getElementById('add-web-kind')
+const artRow = document.getElementById('art-row')
+const editArtLookup = document.getElementById('edit-art-lookup')
+const editScrape = document.getElementById('edit-scrape')
+const scrapePanel = document.getElementById('scrape-panel')
+const scrapeQuery = document.getElementById('scrape-query')
+const scrapeSearch = document.getElementById('scrape-search')
+const scrapeNote = document.getElementById('scrape-note')
+const scrapeResults = document.getElementById('scrape-results')
+const artNote = document.getElementById('art-note')
+const artNoteText = document.getElementById('art-note-text')
+const artNoteButton = document.getElementById('art-note-button')
 const appForm = document.getElementById('app-form')
+const appKinds = document.getElementById('app-kinds')
+const appPanel = document.getElementById('app-panel')
+const appBack = document.getElementById('app-back')
+const programForm = document.getElementById('program-form')
+const addProgramKind = document.getElementById('add-program-kind')
+const addWebappKind = document.getElementById('add-webapp-kind')
+const appError = document.getElementById('app-error')
 const appName = document.getElementById('app-name')
+const webappForm = document.getElementById('webapp-form')
+const webappUrl = document.getElementById('webapp-url')
+const webappName = document.getElementById('webapp-name')
+const webappError = document.getElementById('webapp-error')
 const siteUrl = document.getElementById('site-url')
 const siteName = document.getElementById('site-name')
 const siteError = document.getElementById('site-error')
@@ -44,6 +88,13 @@ const settingsTabs = Array.from(document.querySelectorAll('.settings-tab'))
 const settingsPanes = Array.from(document.querySelectorAll('.settings-pane'))
 const settingsHeading = document.getElementById('settings-heading')
 const settingsSubtitle = document.getElementById('settings-subtitle')
+const apiForm = document.getElementById('api-form')
+const apiNote = document.getElementById('api-note')
+const apiIgdbId = document.getElementById('api-igdb-id')
+const apiIgdbSecret = document.getElementById('api-igdb-secret')
+const apiRealDebridToken = document.getElementById('api-real-debrid-token')
+const apiRetroUsername = document.getElementById('api-retro-username')
+const apiRetroKey = document.getElementById('api-retro-key')
 const ledColour = document.getElementById('led-colour')
 const ledDots = document.getElementById('led-dots')
 const ledNote = document.getElementById('led-note')
@@ -138,18 +189,27 @@ function powerActionList() {
 }
 
 let sites = []
+let webApps = []
 let apps = []
 let games = []
 let defaultVisible = []
+let webVisible = []
 let addedVisible = []
 let programsVisible = []
 let romState = { root: '', platforms: [] }
 let romPlatform = ''
 let romsLoaded = false
 let romsLoading = false
+let romArtToken = 0
+let webGames = []
+let myGames = []
+let platformChoices = null
 let loaded = false
+let artLookupRunning = false
+// The kind chips on the Games tab.
+let gameFilter = 'all'
 let editing = null
-let tab = 'apps' // the Apps tab is the launcher's front page
+let tab = 'gaming' // Games is the launcher's front page
 
 // The pad's lights: a lightbar colour and a five-bit dot pattern, matching electron/leds.js.
 const DEFAULT_LEDS = { colour: '#0000ff', pattern: 0x04 }
@@ -168,6 +228,8 @@ let triggerTimer = null
 
 function matches(item, query) {
   if (tab === 'web') return item.name.toLowerCase().includes(query) || item.url.toLowerCase().includes(query)
+  // A web game and a manually added game both carry an address worth searching.
+  if (item.url) return item.name.toLowerCase().includes(query) || String(item.url).toLowerCase().includes(query)
   // A program's tile shows its shorter label, so searching for what is on the tile finds it.
   const label = String(item.label || '').toLowerCase()
   return item.name.toLowerCase().includes(query) || label.includes(query)
@@ -187,25 +249,64 @@ function groupsForTab() {
     }
   }
   if (tab === 'apps') {
-    // NetShell's own programs have their own rail beside the grid, so the grid holds the rest.
+    // NetShell's own programs have their own rail beside the grid, so the grid holds the rest. The
+    // web applications sit between the permanent programs and the user's own programs.
     return {
       defaults: apps.filter((program) => program.permanent && !program.shipped),
+      web: webApps,
       added: apps.filter((program) => !program.permanent),
     }
   }
-  return { defaults: games, added: [] }
+  // Games is three groups in order: the launchers NetShell knows, the web games it ships, and
+  // whatever was added by hand. Each group gets its own place in the grid.
+  return { defaults: games, web: webGames, added: myGames }
+}
+
+// A catalog launcher carries no kind; everything else does.
+function gameKind(item) {
+  return item.kind || 'launcher'
+}
+
+// The emulators the ROM library can start a game with, one entry per emulator, from the platforms
+// the scan found. A platform with no emulator set up has nothing to start, so it is left out.
+function emulatorDefaults() {
+  const byName = new Map()
+  for (const platform of romState.platforms || []) {
+    if (!platform.emulator) continue
+    const entry = byName.get(platform.emulator) || {
+      id: `emulator:${platform.emulator}`,
+      kind: 'emulator',
+      name: platform.emulator,
+      platforms: [],
+    }
+    entry.platforms.push(platform)
+    byName.set(platform.emulator, entry)
+  }
+  return [...byName.values()]
 }
 
 function applyFilter() {
   const query = input.value.trim().toLowerCase()
   const groups = groupsForTab()
   const pick = (list) => (query ? list.filter((item) => matches(item, query)) : list)
+  // The kind chips narrow the Games tab to one sort of tile.
+  const narrow = (list) =>
+    tab === 'gaming' && gameFilter !== 'all' ? list.filter((item) => gameKind(item) === gameFilter) : list
   // The Web tab's built-in sites and the gaming roster read A to Z; the Apps tab keeps its shipped
   // order, and user-added tiles are alphabetical on every tab.
   const sortDefaults = tab === 'web' || tab === 'gaming'
-  defaultVisible = sortDefaults ? alphabetical(pick(groups.defaults)) : pick(groups.defaults)
-  addedVisible = alphabetical(pick(groups.added))
-  programsVisible = tab === 'apps' ? pick(apps.filter((program) => program.shipped)) : []
+  // Under Emulated the shipped row is the emulators themselves, not the launchers and web games
+  // that belong to the other kinds.
+  defaultVisible =
+    tab === 'gaming' && gameFilter === 'rom'
+      ? alphabetical(pick(emulatorDefaults()))
+      : sortDefaults
+        ? alphabetical(narrow(pick(groups.defaults)))
+        : narrow(pick(groups.defaults))
+  webVisible = alphabetical(narrow(pick(groups.web || [])))
+  addedVisible = alphabetical(narrow(pick(groups.added)))
+  // NetShell's own programs ride in the fixed rail on every tab, clear of the tile groups.
+  programsVisible = pick(apps.filter((program) => program.shipped))
   render()
 }
 
@@ -248,7 +349,15 @@ function iconNode(site) {
 
 function tileFor(item) {
   if (tab === 'web') return siteTile(item)
-  if (tab === 'gaming') return gameTile(item)
+  // A web application is a tile with an address, so it opens the same way a website does.
+  if (tab === 'apps' && item.url) return siteTile(item)
+  if (tab === 'gaming') {
+    if (item.kind === 'emulator') return emulatorTile(item)
+    // A shipped web game is permanent; a web game added by hand is the user's to edit and remove.
+    if (item.kind === 'web') return item.builtin ? webGameTile(item) : myGameTile(item)
+    if (item.kind === 'pc' || item.kind === 'rom') return myGameTile(item)
+    return gameTile(item)
+  }
   return appTile(item)
 }
 
@@ -334,7 +443,8 @@ function appIconNode(program) {
 function appTile(program) {
   // NetShell's own programs carry a short label for the tile; the full name is kept for messages.
   const label = program.label || program.name
-  const tile = tileShell(program, label)
+  const tile = tileShell(program, program.missing ? `${label} — not on this PC` : label)
+  if (program.missing) tile.classList.add('missing')
 
   const iconWrap = document.createElement('span')
   iconWrap.className = 'tile-icon'
@@ -353,7 +463,18 @@ function appTile(program) {
     })
     tile.append(remove)
   }
-  tile.addEventListener('click', () => launchProgram(program))
+  tile.addEventListener('click', () => {
+    // A program whose file is gone cannot start, so the click says so instead of failing quietly.
+    if (program.missing) {
+      showGamesNote(
+        program.permanent
+          ? `${label} is not on this PC.`
+          : `${label} is not on this PC any more — use Edit to point it at the program.`,
+      )
+      return
+    }
+    launchProgram(program)
+  })
   return tile
 }
 
@@ -376,6 +497,37 @@ function gameIconNode(game) {
   return wrap
 }
 
+// An emulator on the Emulated filter: it stands for every platform it can start, and a click picks
+// that emulator's first platform (or the one already chosen) so its games fill the library below.
+function emulatorTile(emulator) {
+  const platforms = emulator.platforms.length
+  const games = emulator.platforms.reduce((total, platform) => total + platform.count, 0)
+  const tile = tileShell(
+    emulator,
+    `${emulator.name} — ${platforms} ${platforms === 1 ? 'platform' : 'platforms'}, ${games} ${games === 1 ? 'game' : 'games'}`,
+  )
+
+  const iconWrap = document.createElement('span')
+  iconWrap.className = 'tile-icon'
+  const globe = document.createElement('span')
+  globe.className = 'globe'
+  globe.append(icon('sports_esports'))
+  iconWrap.append(globe)
+
+  const name = document.createElement('span')
+  name.className = 'tile-name'
+  name.textContent = emulator.name
+
+  tile.append(iconWrap, name)
+  tile.addEventListener('click', () => {
+    const chosen = emulator.platforms.find((platform) => platform.slug === romPlatform) || emulator.platforms[0]
+    romPlatform = chosen.slug
+    romsNoteEl.hidden = true
+    renderRoms()
+  })
+  return tile
+}
+
 // A launcher on the Gaming tab. The set is fixed, so there is nothing to remove; one that is not on
 // this PC yet is dimmed and does nothing until it is installed.
 function gameTile(game) {
@@ -392,17 +544,30 @@ function gameTile(game) {
   name.textContent = game.name
 
   tile.append(iconWrap, name)
-  if (!missing) tile.addEventListener('click', () => launchGame(game))
+  tile.addEventListener('click', () => {
+    if (missing) {
+      showGamesNote(`${game.name} is not installed here.`)
+      return
+    }
+    showGamesNote('')
+    launchGame(game)
+  })
   return tile
 }
 
 function render() {
   renderRoms()
+  renderArtNote()
   defaultGridEl.textContent = ''
+  webGamesGrid.textContent = ''
   gridEl.textContent = ''
   programsEl.textContent = ''
   defaultGridEl.hidden = true
+  webGamesGrid.hidden = true
   gridEl.hidden = true
+  webGridRuleEl.hidden = true
+  gridRuleEl.hidden = true
+  gameFiltersEl.hidden = tab !== 'gaming'
   programsEl.hidden = true
   document.body.classList.remove('has-programs')
 
@@ -418,29 +583,42 @@ function render() {
     return
   }
 
-  if (!defaultVisible.length && !addedVisible.length && !programsVisible.length) {
+  if (!defaultVisible.length && !webVisible.length && !addedVisible.length && !programsVisible.length) {
     emptyEl.hidden = false
     if (input.value.trim()) {
-      const what = tab === 'web' ? 'web apps' : tab === 'gaming' ? 'gaming apps' : 'apps'
+      const what = tab === 'web' ? 'entertainment' : tab === 'gaming' ? 'games' : 'applications'
       emptyEl.textContent = `No matching ${what}`
     } else {
-      // The Gaming roster is fixed, so that tab only ever comes up empty through a search.
-      emptyEl.textContent = tab === 'web' ? 'No web apps yet — add a website with +' : 'No apps yet — add a program with +'
+      emptyEl.textContent =
+        tab === 'web'
+          ? 'No entertainment yet — add a website with +'
+          : tab === 'gaming'
+            ? 'No games yet — add one with +'
+            : 'No applications yet — add a program with +'
     }
     return
   }
 
   emptyEl.hidden = true
-  const appendTiles = (items, target) => {
+  const appendTiles = (items, target, build = tileFor) => {
     if (!items.length) return
     target.hidden = false
     const fragment = document.createDocumentFragment()
-    items.forEach((item) => fragment.append(tileFor(item)))
+    items.forEach((item) => fragment.append(build(item)))
     target.append(fragment)
   }
   appendTiles(defaultVisible, defaultGridEl)
+  webGamesGrid.setAttribute('aria-label', tab === 'apps' ? 'Web applications' : 'Web games')
+  appendTiles(webVisible, webGamesGrid)
   appendTiles(addedVisible, gridEl)
-  appendTiles(programsVisible, programsEl)
+  // One line between the launchers and the web games, one before the user's own. Applications and
+  // Entertainment keep their line even before anything has been added; Games draws it only when
+  // there is something below it.
+  webGridRuleEl.hidden = !(defaultVisible.length && webVisible.length)
+  gridRuleEl.hidden =
+    defaultVisible.length + webVisible.length === 0 || (addedVisible.length === 0 && tab === 'gaming')
+  // The rail holds NetShell's own programs on every tab, so it always draws the program tile.
+  appendTiles(programsVisible, programsEl, appTile)
   // The grid keeps clear of the rail: it sits in the right margin, outside the scrolling area.
   document.body.classList.toggle('has-programs', !programsEl.hidden)
 }
@@ -464,6 +642,8 @@ async function loadRoms() {
     romPlatform = romState.platforms.length > 0 ? romState.platforms[0].slug : ''
   }
   renderRoms()
+  // The Emulated row is drawn from the library, so the grid needs the emulators that just arrived.
+  if (tab === 'gaming' && gameFilter === 'rom') applyFilter()
 }
 
 function romPlatformButton(platform) {
@@ -525,9 +705,58 @@ function romTile(platform, game) {
   return tile
 }
 
+function romInitial(title) {
+  const initial = document.createElement('span')
+  initial.className = 'tile-initial'
+  initial.textContent = (String(title || '').trim().charAt(0) || '?').toUpperCase()
+  return initial
+}
+
+// Art arrives after the grid is drawn: ArcadeItalia and IGDB are network answers, and a tile that
+// waits for one would leave the grid empty on a slow line. The initial stands in until it lands.
+function applyRomArt(tile, game, platform, art) {
+  const globe = tile.querySelector('.globe')
+  if (art.image && globe) {
+    const image = document.createElement('img')
+    image.className = 'app-icon'
+    image.alt = ''
+    image.loading = 'lazy'
+    image.decoding = 'async'
+    image.src = art.image
+    image.addEventListener('error', () => globe.replaceChildren(romInitial(game.title)))
+    globe.replaceChildren(image)
+  }
+
+  const parts = [art.title || game.title, art.year, art.maker].filter(Boolean)
+  tile.title = `${parts.join(' · ')} — ${platform.name}`
+}
+
+async function fillRomArt(platform, tiles) {
+  if (!api || typeof api.romArt !== 'function' || tiles.length === 0) return
+  const token = romArtToken
+
+  let art = {}
+  try {
+    art = await api.romArt(platform.slug, tiles.map(({ game }) => game.id))
+  } catch {
+    return
+  }
+  // A later render (another platform, another search) owns the grid now.
+  if (token !== romArtToken || !art) return
+
+  for (const { game, tile } of tiles) {
+    const found = art[game.id]
+    if (found) applyRomArt(tile, game, platform, found)
+  }
+}
+
 function renderRoms() {
-  romsEl.hidden = tab !== 'gaming' || !romsLoaded
-  if (romsEl.hidden) return
+  // The library is the Emulated view, so the launcher, web and PC filters put it away entirely.
+  const visible = tab === 'gaming' && romsLoaded && (gameFilter === 'all' || gameFilter === 'rom')
+  romsEl.hidden = !visible
+  if (!visible) return
+  // Any art still on its way belongs to the tiles this render is about to replace.
+  romArtToken += 1
 
   const query = input.value.trim().toLowerCase()
   const platform = romState.platforms.find((item) => item.slug === romPlatform) || romState.platforms[0]
@@ -561,16 +790,157 @@ function renderRoms() {
     return
   }
 
-  const tiles = document.createDocumentFragment()
-  games.forEach((game) => tiles.append(romTile(platform, game)))
-  romGamesEl.append(tiles)
+  const tiles = []
+  const fragment = document.createDocumentFragment()
+  for (const game of games) {
+    const tile = romTile(platform, game)
+    tiles.push({ game, tile })
+    fragment.append(tile)
+  }
+  romGamesEl.append(fragment)
+  fillRomArt(platform, tiles)
 }
 
 async function launchProgram(program) {
   if (!api) return
-  await api.launchProgram(program.id)
+  showGamesNote('')
+  const result = await api.launchProgram(program.id)
+  if (result && result.ok === false) {
+    showGamesNote(result.error || `${program.label || program.name} could not start.`)
+  }
   input.value = ''
   applyFilter()
+}
+
+// A web game on the Games tab: the same site icon a Web tile wears, opened by Brave in app mode.
+function webGameTile(game) {
+  const tile = tileShell(game, `${game.name} — ${game.url}`)
+
+  const iconWrap = document.createElement('span')
+  iconWrap.className = 'tile-icon'
+  iconWrap.append(iconNode({ icon: game.icon, url: game.url }))
+
+  const name = document.createElement('span')
+  name.className = 'tile-name'
+  name.textContent = game.name
+
+  tile.append(iconWrap, name)
+  tile.addEventListener('click', () => launchGame(game))
+  return tile
+}
+
+function platformLabel(slug) {
+  const known = (platformChoices || []).find((platform) => platform.slug === slug)
+  return known ? known.name : String(slug || '')
+}
+
+function showGamesNote(message) {
+  gamesNoteEl.hidden = !message
+  gamesNoteEl.textContent = message || ''
+}
+
+// How many emulated games still have no cover, with one button to retry them all: this is the way
+// back for a library added before IGDB was set up.
+function renderArtNote() {
+  const missing = tab === 'gaming' && loaded ? myGames.filter((game) => game.kind !== 'web' && !game.art).length : 0
+  artNote.hidden = missing === 0
+  if (missing === 0) return
+  artNoteText.textContent = missing === 1 ? '1 game has no box art.' : `${missing} games have no box art.`
+  artNoteButton.disabled = artLookupRunning
+  artNoteButton.textContent = artLookupRunning ? 'Looking…' : 'Look up box art'
+}
+
+// A game added by hand: its own icon when the file or the site has one, its initial until art
+// lands, and the edit and remove buttons every entry the user made carries.
+function myGameTile(game) {
+  const detail = game.kind === 'rom' ? platformLabel(game.platform) : game.kind === 'web' ? game.url : game.target
+  const tile = tileShell(game, `${game.name} — ${detail}`)
+
+  const iconWrap = document.createElement('span')
+  iconWrap.className = 'tile-icon'
+  if (game.art && game.art.image) {
+    // The same cover the scanned library shows, so one game looks the same wherever it is listed.
+    const cover = document.createElement('img')
+    cover.className = 'tile-art'
+    cover.alt = ''
+    cover.src = game.art.image
+    iconWrap.append(cover)
+  } else {
+    const globe = document.createElement('span')
+    globe.className = 'globe'
+    if (game.icon) {
+      const image = document.createElement('img')
+      image.className = 'app-icon'
+      image.alt = ''
+      image.src = game.icon
+      globe.append(image)
+    } else {
+      globe.append(romInitial(game.name))
+    }
+    iconWrap.append(globe)
+  }
+
+  const name = document.createElement('span')
+  name.className = 'tile-name'
+  name.textContent = game.name
+
+  tile.append(iconWrap, name)
+  tile.append(tileEdit(game, () => openEdit('game', game)))
+  tile.append(
+    tileRemove(game, async () => {
+      const result = await api.removeGame(game.id)
+      if (result && result.ok) setMyGames(result)
+    }),
+  )
+  tile.addEventListener('click', async () => {
+    showGamesNote('')
+    const result = await api.launchMyGame(game.id)
+    if (result && result.ok === false) showGamesNote(result.error || `${game.name} could not start.`)
+  })
+  return tile
+}
+
+function setMyGames(result) {
+  myGames = Array.isArray(result && result.entries) ? result.entries : []
+  loaded = true
+  applyFilter()
+}
+
+async function loadMyGames() {
+  if (!api || typeof api.myGames !== 'function') return
+  try {
+    setMyGames(await api.myGames())
+  } catch {
+    // the tab keeps whatever it already had; the next open asks again
+  }
+}
+
+async function loadPlatformChoices() {
+  if (platformChoices !== null || !api || typeof api.gamePlatforms !== 'function') return platformChoices || []
+  try {
+    platformChoices = await api.gamePlatforms()
+  } catch {
+    platformChoices = []
+  }
+  return platformChoices
+}
+
+// "mame" is what an arcade zip belongs to, so it is the first thing the add menu offers.
+function preferredPlatformSlug() {
+  const choices = platformChoices || []
+  return choices.some((platform) => platform.slug === 'mame') ? 'mame' : String((choices[0] && choices[0].slug) || '')
+}
+
+function fillPlatformOptions(select, selected) {
+  select.textContent = ''
+  for (const platform of platformChoices || []) {
+    const option = document.createElement('option')
+    option.value = platform.slug
+    option.textContent = platform.name
+    if (platform.slug === selected) option.selected = true
+    select.append(option)
+  }
+  if (platformChoices === null) loadPlatformChoices().then(() => fillPlatformOptions(select, selected))
 }
 
 async function launchGame(game) {
@@ -582,7 +952,10 @@ async function launchGame(game) {
 
 async function launchSite(site) {
   if (!api) return
-  await api.launch(site.id)
+  showGamesNote('')
+  const result = await api.launch(site.id)
+  // Without Brave there is no site window; the note says why rather than the click doing nothing.
+  if (result && result.ok === false) showGamesNote(result.error || `${site.name} could not open.`)
   input.value = ''
   applyFilter()
   input.focus()
@@ -606,8 +979,16 @@ function buildPowerMenu() {
 function setSites(result) {
   const all = Array.isArray(result && result.sites) ? result.sites : []
   const defaults = Array.isArray(result && result.defaults) ? result.defaults : all.filter((site) => site.builtin)
-  const added = Array.isArray(result && result.added) ? result.added : all.filter((site) => !site.builtin)
+  const added = Array.isArray(result && result.added)
+    ? result.added
+    : all.filter((site) => !site.builtin && site.section !== 'apps')
+  const webAppsList = Array.isArray(result && result.webApps)
+    ? result.webApps
+    : all.filter((site) => !site.builtin && site.section === 'apps')
+  // The Entertainment tab draws from `sites`; the Applications tab's web applications are kept
+  // apart so they do not turn up in both grids.
   sites = [...defaults, ...added]
+  webApps = webAppsList
   loaded = true
   applyFilter()
 }
@@ -629,6 +1010,8 @@ async function loadPrograms() {
 
 async function loadGames() {
   if (!api) return
+  loadPlatformChoices()
+  loadMyGames()
   let result
   try {
     result = await api.gaming()
@@ -636,10 +1019,12 @@ async function loadGames() {
     return // keep what is on screen; the next open tries again
   }
   const next = Array.isArray(result && result.games) ? result.games : []
+  const nextWeb = Array.isArray(result && result.webGames) ? result.webGames : []
   // A launcher installed while NetShell ran turns up on the next open; when nothing changed the tab
   // is left as it is, so an open list is not rebuilt.
-  if (JSON.stringify(next) === JSON.stringify(games)) return
+  if (JSON.stringify(next) === JSON.stringify(games) && JSON.stringify(nextWeb) === JSON.stringify(webGames)) return
   games = next
+  webGames = nextWeb
   loaded = true
   applyFilter()
 }
@@ -651,15 +1036,18 @@ function mergeIcons(result) {
   if (!list.length) return
   const byId = new Map(list.map((site) => [site.id, site]))
   let changed = false
-  sites = sites.map((site) => {
-    const next = byId.get(site.id)
-    if (next && next.icon && next.icon !== site.icon) {
-      changed = true
-      return { ...site, icon: next.icon }
-    }
-    return site
-  })
-  if (!changed || tab !== 'web') return
+  const merged = (entries) =>
+    entries.map((site) => {
+      const next = byId.get(site.id)
+      if (next && next.icon && next.icon !== site.icon) {
+        changed = true
+        return { ...site, icon: next.icon }
+      }
+      return site
+    })
+  sites = merged(sites)
+  webApps = merged(webApps)
+  if (!changed || (tab !== 'web' && tab !== 'apps')) return
   applyFilter()
 }
 
@@ -892,6 +1280,7 @@ const SECTIONS = {
   audio: { title: 'Audio', subtitle: 'Output, input, volume and mute.' },
   display: { title: 'Display', subtitle: 'Monitors, resolution and the primary display.' },
   power: { title: 'Power', subtitle: 'Battery, power plans and shut down actions.' },
+  api: { title: 'API', subtitle: 'Keys for the services NetShell talks to.' },
   advanced: { title: 'Advanced', subtitle: 'Windows shell handoff.' },
   about: { title: 'About', subtitle: 'Version and shortcuts.' },
 }
@@ -937,6 +1326,23 @@ function showSection(name) {
   if (name === 'audio') refreshAudio()
   if (name === 'display') refreshDisplay()
   if (name === 'power') refreshPower()
+  if (name === 'api') refreshApiKeys()
+}
+
+// The keys live in the profile (api-keys.js); the fields are the only way in or out.
+async function refreshApiKeys() {
+  if (!api || typeof api.apiKeys !== 'function') return
+  try {
+    const keys = await api.apiKeys()
+    apiIgdbId.value = (keys.igdb && keys.igdb.clientId) || ''
+    apiIgdbSecret.value = (keys.igdb && keys.igdb.clientSecret) || ''
+    apiRealDebridToken.value = (keys.realdebrid && keys.realdebrid.token) || ''
+    apiRetroUsername.value = (keys.retroachievements && keys.retroachievements.username) || ''
+    apiRetroKey.value = (keys.retroachievements && keys.retroachievements.key) || ''
+    apiNote.hidden = true
+  } catch {
+    // the fields keep whatever is in them; saving still reports its own failure
+  }
 }
 
 function openSettings(name, origin = 'launcher') {
@@ -1148,6 +1554,9 @@ async function loadInfo() {
     }
     shellState = info && info.shell === 'explorer' ? 'explorer' : 'netshell'
     renderShellSetting()
+    // The launcher covers the whole screen, so its content is held above the bar by this much.
+    const barHeight = Math.max(0, Math.round(Number(info && info.barHeight) || 0))
+    document.documentElement.style.setProperty('--bar-height', `${barHeight}px`)
   } catch {
     // these are labels only
   }
@@ -1801,10 +2210,24 @@ function closeAddMenu() {
   addMenu.hidden = true
   addMenu.classList.remove('editing')
   appName.value = ''
+  appKinds.hidden = false
+  appPanel.hidden = true
+  programForm.hidden = true
+  webappForm.hidden = true
+  webappUrl.value = ''
+  webappName.value = ''
+  webappError.hidden = true
   editForm.hidden = true
+  scrapePanel.hidden = true
+  scrapeResults.textContent = ''
+  scrapeNote.hidden = true
+  gameWebUrl.value = ''
+  gameWebName.value = ''
   editing = null
   siteError.hidden = true
   siteError.textContent = ''
+  webappError.hidden = true
+  webappError.textContent = ''
   editError.hidden = true
   editError.textContent = ''
 }
@@ -1812,6 +2235,24 @@ function closeAddMenu() {
 function showAddError(message) {
   siteError.textContent = message
   siteError.hidden = !message
+}
+
+// A program add can fail after the picker closes (the same file is already here), so it needs its
+// own line: the site form's error is hidden while the Apps form is on screen.
+function showAppError(message) {
+  appError.textContent = message
+  appError.hidden = !message
+}
+
+function showWebAppError(message) {
+  webappError.textContent = message
+  webappError.hidden = !message
+}
+
+function clearAddErrors() {
+  showAddError('')
+  showAppError('')
+  showWebAppError('')
 }
 
 function showEditError(message) {
@@ -1830,25 +2271,49 @@ function renderEditIcon() {
 }
 
 function openEdit(kind, item) {
-  if (!api || (kind !== 'site' && kind !== 'app')) return
+  if (!api || (kind !== 'site' && kind !== 'app' && kind !== 'game')) return
   editing = { kind, id: item.id, item, icon: String(item.icon || ''), iconChanged: false }
-  showAddError('')
+  clearAddErrors()
   showEditError('')
   appForm.hidden = true
+  webappForm.hidden = true
   siteForm.hidden = true
+  gameForm.hidden = true
+  scrapePanel.hidden = true
+  scrapeResults.textContent = ''
+  scrapeNote.hidden = true
+  scrapeNote.textContent = ''
   editForm.hidden = false
   addMenu.hidden = false
   addMenu.classList.add('editing')
-  editTitle.textContent = kind === 'site' ? 'Edit website' : 'Edit program'
+
+  const isWeb = kind === 'game' && item.kind === 'web'
+  const isPc = kind === 'game' && item.kind === 'pc'
+  const isRom = kind === 'game' && item.kind === 'rom'
+
+  editTitle.textContent =
+    kind === 'site'
+      ? tab === 'apps'
+        ? 'Edit web application'
+        : 'Edit website'
+      : kind === 'game'
+        ? 'Edit game'
+        : 'Edit program'
   editName.value = item.name
-  editUrl.hidden = kind !== 'site'
-  editUrl.value = kind === 'site' ? item.url : ''
-  editTargetRow.hidden = kind !== 'app'
-  editTarget.value = kind === 'app' ? item.target : ''
-  editIconChoose.hidden = false
-  editIconReset.hidden = false
+  editUrl.hidden = kind !== 'site' && !isWeb
+  editUrl.value = kind === 'site' ? item.url : isWeb ? item.url : ''
+  editTargetRow.hidden = kind !== 'app' && !isPc
+  editTarget.value = kind === 'app' ? item.target : isPc ? item.target : ''
+  editPlatformRow.hidden = !isRom
+  if (isRom) fillPlatformOptions(editPlatform, item.platform)
+  artRow.hidden = kind !== 'game'
+  // Retrying the automatic lookup is only offered where there is nothing to replace.
+  editArtLookup.hidden = kind !== 'game' || Boolean(item.art)
+  // A game's icon comes from its file or its site, so the icon buttons are for the other two kinds.
+  editIconChoose.hidden = kind === 'game'
+  editIconReset.hidden = kind === 'game'
   renderEditIcon()
-  if (kind === 'site') editUrl.focus()
+  if (!editUrl.hidden) editUrl.focus()
   else editName.focus()
 }
 
@@ -1857,23 +2322,77 @@ async function saveEditedEntry() {
   const current = editing
   const payload = { name: editName.value }
   if (current.kind === 'site') payload.url = editUrl.value
-  else payload.target = editTarget.value
+  else if (current.kind === 'game') {
+    if (!editUrl.hidden) payload.url = editUrl.value
+    if (!editTargetRow.hidden) payload.target = editTarget.value
+    if (!editPlatformRow.hidden) payload.platform = editPlatform.value
+  } else payload.target = editTarget.value
   if (current.iconChanged) payload.icon = current.icon
   try {
     const result =
       current.kind === 'site'
         ? await api.editSite(current.id, payload)
-        : await api.editProgram(current.id, payload)
+        : current.kind === 'game'
+          ? await api.editGame(current.id, payload)
+          : await api.editProgram(current.id, payload)
     if (!result || !result.ok) {
       showEditError((result && result.error) || 'That entry could not be saved.')
       return
     }
     if (current.kind === 'site') setSites(result)
+    else if (current.kind === 'game') setMyGames(result)
     else setApps(result)
     closeAddMenu()
     input.focus()
   } catch {
     showEditError('That entry could not be saved.')
+  }
+}
+
+// The Games + offers three kinds, one at a time: a PC game opens its picker straight away; an
+// emulated game asks for the platform first (a .chd is eighteen platforms, a .zip every arcade
+// board), a web game asks for its address.
+// The Applications + picks a kind first, like the Games +: one small form at a time, with Back
+// returning to the two choices.
+function resetAppMenu() {
+  appKinds.hidden = false
+  appPanel.hidden = true
+  programForm.hidden = true
+  webappForm.hidden = true
+  showAppError('')
+  showWebAppError('')
+}
+
+function showAppPanel(kind) {
+  appKinds.hidden = true
+  appPanel.hidden = false
+  programForm.hidden = kind !== 'program'
+  webappForm.hidden = kind !== 'web'
+  showAppError('')
+  showWebAppError('')
+  if (kind === 'program') appName.focus()
+  else webappUrl.focus()
+}
+
+function resetGameMenu() {
+  gameKinds.hidden = false
+  gamePanel.hidden = true
+  gameRomPanel.hidden = true
+  gameWebForm.hidden = true
+  gameError.hidden = true
+}
+
+function showGamePanel(kind) {
+  gameKinds.hidden = true
+  gamePanel.hidden = false
+  gameRomPanel.hidden = kind !== 'rom'
+  gameWebForm.hidden = kind !== 'web'
+  gameError.hidden = true
+  if (kind === 'rom') {
+    fillPlatformOptions(addRomPlatform, addRomPlatform.value || preferredPlatformSlug())
+    addRomGame.focus()
+  } else {
+    gameWebUrl.focus()
   }
 }
 
@@ -1885,19 +2404,24 @@ addButton.addEventListener('click', (event) => {
     closeAddMenu()
     return
   }
-  showAddError('')
+  clearAddErrors()
   editing = null
   editForm.hidden = true
   addMenu.classList.remove('editing')
   appForm.hidden = tab !== 'apps'
+  gameForm.hidden = tab !== 'gaming'
   siteForm.hidden = tab !== 'web'
+  gameError.hidden = true
+  // The kind is picked first, so only one small form is ever on screen.
+  if (tab === 'gaming') resetGameMenu()
+  if (tab === 'apps') resetAppMenu()
   addMenu.hidden = false
-  if (tab === 'apps') appName.focus()
-  else siteUrl.focus()
+  if (tab === 'apps') addProgramKind.focus()
+  else if (tab === 'web') siteUrl.focus()
 })
 
 // The name is only a label; leaving it empty uses the file's own name.
-appForm.addEventListener('submit', async (event) => {
+programForm.addEventListener('submit', async (event) => {
   event.preventDefault()
   if (!api) return
   const result = await api.addProgram(appName.value)
@@ -1906,6 +2430,8 @@ appForm.addEventListener('submit', async (event) => {
     closeAddMenu()
     setApps(result)
     input.focus()
+  } else if (result && result.error) {
+    showAppError(result.error)
   }
 })
 
@@ -1981,21 +2507,39 @@ function switchTab(next) {
   tabApps.setAttribute('aria-selected', String(tab === 'apps'))
   tabWeb.setAttribute('aria-selected', String(tab === 'web'))
   tabGaming.setAttribute('aria-selected', String(tab === 'gaming'))
-  input.placeholder = tab === 'apps' ? 'Search apps' : tab === 'web' ? 'Search web apps' : 'Search games'
-  // The Gaming tab's list is built in (electron/gaming.js), so there is nothing to add there.
-  addWrap.hidden = tab === 'gaming'
+  input.placeholder = tab === 'apps' ? 'Search applications' : tab === 'web' ? 'Search entertainment' : 'Search games'
+  // Every tab adds something now: programs, websites, and games (PC, emulated or web).
+  addWrap.hidden = false
   if (tab === 'gaming' && !romsLoaded) loadRoms()
-  const addLabel = tab === 'apps' ? 'Add a program' : 'Add a website'
+  const addLabel = tab === 'apps' ? 'Add an application' : 'Add a website'
   addButton.title = addLabel
   addButton.setAttribute('aria-label', addLabel)
   input.value = ''
   closeAddMenu()
+  // The note belongs to the tab that raised it.
+  showGamesNote('')
   applyFilter()
   input.focus()
 }
 
 settingsButton.addEventListener('click', () => openSettings())
 settingsBack.addEventListener('click', () => leaveSettings())
+
+apiForm.addEventListener('submit', async (event) => {
+  event.preventDefault()
+  if (!api || typeof api.setApiKeys !== 'function') return
+  try {
+    const result = await api.setApiKeys({
+      igdb: { clientId: apiIgdbId.value, clientSecret: apiIgdbSecret.value },
+      realdebrid: { token: apiRealDebridToken.value },
+      retroachievements: { username: apiRetroUsername.value, key: apiRetroKey.value },
+    })
+    apiNote.textContent = result && result.ok ? 'Saved.' : (result && result.error) || 'Those keys could not be saved.'
+  } catch {
+    apiNote.textContent = 'Those keys could not be saved.'
+  }
+  apiNote.hidden = false
+})
 for (const tab of settingsTabs) tab.addEventListener('click', () => showSection(tab.dataset.section))
 
 async function toggleShellMode() {
@@ -2069,16 +2613,214 @@ ledReset.addEventListener('click', async () => {
 siteForm.addEventListener('submit', async (event) => {
   event.preventDefault()
   if (!api) return
-  const result = await api.addSite({ url: siteUrl.value, name: siteName.value })
+  const input = { url: siteUrl.value, name: siteName.value }
+  const result = tab === 'gaming' ? await api.addWebGame(input) : await api.addSite(input)
   if (result && result.ok) {
     siteUrl.value = ''
     siteName.value = ''
     closeAddMenu()
-    setSites(result)
+    if (tab === 'gaming') setMyGames(result)
+    else setSites(result)
     input.focus()
   } else if (result && result.error) {
     showAddError(result.error)
   }
+})
+
+appBack.addEventListener('click', resetAppMenu)
+addProgramKind.addEventListener('click', () => showAppPanel('program'))
+addWebappKind.addEventListener('click', () => showAppPanel('web'))
+
+// A web application is a site from the Applications tab: same store, its own section.
+webappForm.addEventListener('submit', async (event) => {
+  event.preventDefault()
+  if (!api) return
+  const result = await api.addSite({ url: webappUrl.value, name: webappName.value, section: 'apps' })
+  if (result && result.ok) {
+    webappUrl.value = ''
+    webappName.value = ''
+    closeAddMenu()
+    setSites(result)
+    input.focus()
+  } else if (result && result.error) {
+    showWebAppError(result.error)
+  }
+})
+
+// The two pickers behind the Games tab's +. A cancelled dialog comes back as null, which is not an
+// error: the menu simply stays where it was.
+addPcGame.addEventListener('click', async () => {
+  if (!api) return
+  gameError.hidden = true
+  const result = await api.addPcGame('')
+  if (!result) return
+  if (!result.ok) {
+    gameError.textContent = result.error || 'That game could not be added.'
+    gameError.hidden = false
+    return
+  }
+  setMyGames(result)
+  closeAddMenu()
+  input.focus()
+})
+
+addRomGame.addEventListener('click', async () => {
+  if (!api) return
+  gameError.hidden = true
+  const result = await api.addRomGame(addRomPlatform.value)
+  if (!result) return
+  if (!result.ok) {
+    gameError.textContent = result.error || 'That game could not be added.'
+    gameError.hidden = false
+    return
+  }
+  setMyGames(result)
+  closeAddMenu()
+  input.focus()
+})
+
+addRomKind.addEventListener('click', () => showGamePanel('rom'))
+addWebKind.addEventListener('click', () => showGamePanel('web'))
+gameBack.addEventListener('click', resetGameMenu)
+
+gameWebForm.addEventListener('submit', async (event) => {
+  event.preventDefault()
+  if (!api) return
+  gameError.hidden = true
+  const result = await api.addWebGame({ url: gameWebUrl.value, name: gameWebName.value })
+  if (!result) return
+  if (!result.ok) {
+    gameError.textContent = result.error || 'That web game could not be added.'
+    gameError.hidden = false
+    return
+  }
+  setMyGames(result)
+  closeAddMenu()
+  input.focus()
+})
+
+// The manual scrape works the way GridShell's cover window does: a title, a list of candidates with
+// their thumbs, and one pick that is kept for this game alone.
+function renderScrapeCandidates(candidates) {
+  scrapeResults.textContent = ''
+  for (const candidate of candidates) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'scrape-candidate'
+    button.title = candidate.title
+
+    const thumb = document.createElement('span')
+    thumb.className = 'scrape-thumb'
+    if (candidate.image) {
+      const image = document.createElement('img')
+      image.src = candidate.image
+      image.alt = ''
+      image.loading = 'lazy'
+      thumb.append(image)
+    }
+    const label = document.createElement('span')
+    label.className = 'scrape-label'
+    label.textContent = candidate.year ? `${candidate.title} (${candidate.year})` : candidate.title
+
+    button.append(thumb, label)
+    button.addEventListener('click', () => applyScrapedArt(candidate))
+    scrapeResults.append(button)
+  }
+  if (candidates.length === 0) {
+    scrapeNote.textContent = 'No covers found. Try another title.'
+    scrapeNote.hidden = false
+  }
+}
+
+async function runScrape() {
+  if (!api || !editing || editing.kind !== 'game') return
+  scrapeResults.textContent = ''
+  scrapeNote.textContent = 'Searching…'
+  scrapeNote.hidden = false
+  try {
+    const result = await api.scrapeGame(editing.id, scrapeQuery.value)
+    if (!result || !result.ok) {
+      scrapeNote.textContent = (result && result.error) || 'That search failed.'
+      return
+    }
+    scrapeNote.hidden = true
+    renderScrapeCandidates(Array.isArray(result.candidates) ? result.candidates : [])
+  } catch {
+    scrapeNote.textContent = 'That search failed.'
+  }
+}
+
+async function applyScrapedArt(candidate) {
+  if (!api || !editing || editing.kind !== 'game') return
+  scrapeNote.textContent = 'Saving…'
+  scrapeNote.hidden = false
+  try {
+    const result = await api.applyGameArt(editing.id, candidate)
+    if (!result || !result.ok) {
+      scrapeNote.textContent = (result && result.error) || 'That cover could not be saved.'
+      return
+    }
+    // The pick is the end of it, the way the cover window closes on a choice.
+    setMyGames(result)
+    scrapeNote.hidden = true
+    closeAddMenu()
+    input.focus()
+  } catch {
+    scrapeNote.textContent = 'That cover could not be saved.'
+  }
+}
+
+artNoteButton.addEventListener('click', async () => {
+  if (!api || artLookupRunning) return
+  artLookupRunning = true
+  renderArtNote()
+  try {
+    const result = await api.refreshMissingGameArt()
+    if (result && result.entries) setMyGames(result)
+    if (result && result.found === 0) showGamesNote('No box art found for the games still missing it.')
+  } catch {
+    showGamesNote('That lookup failed.')
+  } finally {
+    artLookupRunning = false
+    renderArtNote()
+  }
+})
+
+editArtLookup.addEventListener('click', async () => {
+  if (!api || !editing || editing.kind !== 'game') return
+  const label = editArtLookup.textContent
+  editArtLookup.disabled = true
+  editArtLookup.textContent = 'Looking…'
+  try {
+    const result = await api.refreshGameArt(editing.id)
+    if (!result || !result.ok) {
+      showEditError((result && result.error) || 'That lookup failed.')
+      return
+    }
+    setMyGames(result)
+    closeAddMenu()
+    input.focus()
+  } catch {
+    showEditError('That lookup failed.')
+  } finally {
+    editArtLookup.disabled = false
+    editArtLookup.textContent = label
+  }
+})
+
+editScrape.addEventListener('click', () => {
+  if (!editing || editing.kind !== 'game') return
+  scrapePanel.hidden = false
+  scrapeQuery.value = editName.value.trim() || editing.item.name
+  runScrape()
+})
+
+scrapeSearch.addEventListener('click', runScrape)
+
+scrapeQuery.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter') return
+  event.preventDefault()
+  runScrape()
 })
 
 input.addEventListener('input', applyFilter)
@@ -2117,6 +2859,14 @@ window.addEventListener('focus', () => {
   if (!settingsVisible) input.focus()
 })
 
+for (const button of gameFilterButtons) {
+  button.addEventListener('click', () => {
+    gameFilter = button.dataset.filter || 'all'
+    for (const chip of gameFilterButtons) chip.setAttribute('aria-pressed', String(chip === button))
+    applyFilter()
+  })
+}
+
 tabApps.addEventListener('click', () => switchTab('apps'))
 tabWeb.addEventListener('click', () => switchTab('web'))
 tabGaming.addEventListener('click', () => switchTab('gaming'))
@@ -2131,7 +2881,10 @@ loadTriggerEffects()
 loadPrograms()
 loadSites()
 loadGames()
+loadRoms()
 if (api && typeof api.onSites === 'function') api.onSites((payload) => mergeIcons(payload))
+// A cover looked up in the background after a game was added.
+if (api && typeof api.onGames === 'function') api.onGames((payload) => setMyGames(payload))
 let motionFrame = 0
 if (api && typeof api.onShown === 'function') {
   api.onShown(() => {
@@ -2140,6 +2893,8 @@ if (api && typeof api.onShown === 'function') {
     cancelAnimationFrame(motionFrame)
     motionFrame = requestAnimationFrame(() => {
       document.body.classList.remove('booting', 'closing')
+      // Every open starts on Games, wherever the launcher was left.
+      switchTab('gaming')
       loadInfo()
       loadGames()
     })

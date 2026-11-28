@@ -35,6 +35,8 @@ data/schema/*.schema.json     JSON Schema for both data files
 src/platforms.js              table reader, romFolder, ensureSlugFoldersExist, extension lookup
 src/retroarch-cores.js        core filename lookup (name + _libretro.dll)
 src/emulator-config.js        exe + argument template ({rom} substitution)
+src/library.js                ROM folder walk, launcher resolution, guarded launch
+src/metadata.js               box art and year: ArcadeItalia for arcade, IGDB for the rest
 src/emulator-registry.js      per-app "which emulator for which platform" store
 src/config-file.js            flat/INI/TOML upsert: idempotent, keeps line endings, creates dirs
 src/emulator-wiring.js        detection + BIOS folders, RetroArch system_directory, RetroAchievements
@@ -89,6 +91,12 @@ registry.save(path.join(appData, 'emulators.json'))
 const found = core.wiring.detectEmulators()           // installed emulators, from disk
 core.wiring.wireBios(found[0], { biosRoot, romsRoot }) // [{ file, changed }] - no-op when already set
 core.wiring.applyAchievements({ username, token, emulators: found })
+
+// The library behind a ROM grid: pass the app's own ROM root and registry, get one list back.
+const library = core.library.scan({ romsRoot, registry })  // platforms with games, each with a launcher
+const one = core.library.scan({ romsRoot }).platforms[0]
+core.library.launch({ romsRoot, slug: one.slug, romPath: one.games[0].path, registry })
+core.library.buildCommand(one.launcher, one.games[0].path)  // { emulatorPath, args }, without spawning
 ```
 
 Every call is synchronous and uses `node:` built-ins only, so it works unchanged in the main
@@ -96,6 +104,21 @@ process, in a preload script and in tests. There is no transpile, bundle or inst
 vendored folder is the source.
 
 Each app keeps its registry at its own path under its own app-data folder. Never a shared file.
+
+### Where art and years come from
+
+`src/metadata.js` is the one module that goes to the network, so every call is awaited:
+
+```js
+const art = await core.metadata.lookup({ game, platform, igdb: { clientId, clientSecret } })
+const many = await core.metadata.enrich({ games, platform, igdb, max: 24 })  // a few at a time
+```
+
+A platform in the `Arcade` category is looked up by romset name in ArcadeItalia
+(`adb.arcadeitalia.net/service_scraper.php?ajax=query_mame`), which needs no key and returns a title
+snapshot, year, maker and genre. Everything else goes to IGDB, which needs a Twitch application's
+client id and secret for a `client_credentials` token; without them, `lookup` returns null and the
+app draws its own placeholder. Nothing is cached to disk here — an app caches where it wants.
 
 ## Versioning rules
 

@@ -7,13 +7,65 @@ body {
 
 body {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 8px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 3px 8px;
   overflow: hidden;
   background: rgba(0, 0, 0, 0.94);
-  /* The bar window is extended by the exact work-area gap; this fills that strip. */
-  border-top: var(--bar-gap, 2px) solid var(--accent);
+  /* The accent rule along the top edge of the bar. */
+  border-top: 2px solid var(--accent);
+}
+
+/* The arrows ride on a line of their own, above the window buttons. The separator runs under them,
+   the same accent rule as the one along the top, so the line reads as part of the bar. */
+.bar-arrow-row {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  /* Taller than the arrows, so the separator sits clear underneath them. */
+  height: 36px;
+}
+
+/* Back and Forward, the browser's own shortcuts sent to whichever window has the keyboard. They are
+   always there, so the bar never changes shape. */
+.nav-switch {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  /* The bar's own fill, so the separator passes behind the arrow instead of through it. */
+  background: #050505;
+  color: var(--accent);
+  transition: background 110ms ease;
+}
+
+.nav-switch .icon {
+  font-size: 20px;
+}
+
+.bar-arrow-row::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1px;
+  background: var(--accent);
+}
+
+.bar-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  align-items: center;
+  gap: 6px;
 }
 
 /* NetShell's launcher button: a rounded square with the selected Material glyph in the accent
@@ -28,10 +80,6 @@ body {
   background: #0b0b0b;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
   transition: background 110ms ease;
-}
-
-.launcher-button:hover {
-  background: rgba(255, 255, 255, 0.08);
 }
 
 .launcher-button .icon {
@@ -50,18 +98,19 @@ body {
   display: none;
 }
 
+/* Two rows of window buttons: they wrap at the strip's width, and anything past the second row stays
+   out of sight rather than growing the bar. */
 .bar-items {
   display: flex;
   flex: 1;
   min-width: 0;
-  align-items: center;
+  /* Centred while it fits in two rows, and anchored to the top when more windows arrive, so the
+     third row is cut off below instead of bleeding out of the strip. */
+  align-content: safe center;
+  flex-wrap: wrap;
   gap: 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.bar-items::-webkit-scrollbar {
-  display: none;
+  height: 100%;
+  overflow: hidden;
 }
 
 .bar-item {
@@ -76,10 +125,6 @@ body {
   color: #dcdcdc;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
   transition: background 110ms ease, box-shadow 110ms ease;
-}
-
-.bar-item:hover {
-  background: rgba(255, 255, 255, 0.09);
 }
 
 .bar-item.active {
@@ -166,10 +211,6 @@ body {
   transition: background 110ms ease;
 }
 
-.bar-tray-button:hover {
-  background: rgba(255, 255, 255, 0.1);
-}
-
 .bar-tray-icon {
   width: 16px;
   height: 16px;
@@ -195,7 +236,6 @@ body {
 }
 
 .bar-status-button:hover {
-  background: rgba(255, 255, 255, 0.09);
   color: #e8e8e8;
 }
 

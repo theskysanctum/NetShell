@@ -91,7 +91,8 @@ function startChild() {
   const script = path.join(app.getAppPath(), 'scripts', 'windows.ps1')
   const proc = spawn(
     'powershell.exe',
-    ['-NoProfile', '-NonInteractive', '-NoLogo', '-ExecutionPolicy', 'Bypass', '-File', script],
+    // The helper's last argument is this app's pid: it puts the pointer back if the app vanishes.
+    ['-NoProfile', '-NonInteractive', '-NoLogo', '-ExecutionPolicy', 'Bypass', '-File', script, String(process.pid)],
     { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] },
   )
   child = proc
@@ -160,24 +161,6 @@ async function windows() {
   }
 }
 
-/**
- * Chromium app windows as the helper sees them, unfiltered. The launcher uses these to
- * find a site window that is already open and focus it instead of opening another.
- */
-async function webAppWindows() {
-  const response = await request('poll', 8000)
-  const list = Array.isArray(response.items) ? response.items : []
-  return list
-    .filter((item) => item && typeof item.pid === 'number' && isWebApp(item) && !isShellWindow(item))
-    .map((item) => ({
-      pid: item.pid,
-      hwnd: item.hwnd,
-      aumid: String(item.aumid || ''),
-      title: item.title || '',
-      process: item.process || '',
-    }))
-}
-
 async function ack(command) {
   try {
     const response = await request(command, 5000)
@@ -202,6 +185,15 @@ async function maximize(hwnd) {
 async function minimize(hwnd) {
   const handle = String(hwnd || '')
   return handle ? ack(`minimize:${handle}`) : { ok: false }
+}
+
+// Back and Forward in one named window, for the bar's arrows: the helper brings that window to the
+// front and sends Alt+Left / Alt+Right into it. It answers false when the window would not take the
+// foreground, because a keystroke sent to a window in the background never arrives.
+async function navigate(hwnd, direction) {
+  const handle = String(hwnd || '')
+  if (!handle) return { ok: false }
+  return ack(`nav:${handle}:${direction === 'forward' ? 'forward' : 'back'}`)
 }
 
 async function close(hwnd) {
@@ -240,6 +232,13 @@ async function state(hwnd) {
   }
 }
 
+// Replaces the arrow, text and hand cursors with the given files, in that order; null puts all three
+// back. The helper owns the swap, so it also undoes it when it exits.
+async function systemCursor(files) {
+  const paths = files ? [files[0], files[1], files[2]].map((file) => String(file || '')) : ['', '', '']
+  return ack(`cursor:"${paths.join('|')}"`)
+}
+
 function stop() {
   stopped = true
   failPending(new Error('window helper stopped'))
@@ -257,4 +256,16 @@ function stop() {
   child = null
 }
 
-module.exports = { windows, webAppWindows, isWebApp, focus, maximize, minimize, close, state, icon, stop }
+module.exports = {
+  windows,
+  isWebApp,
+  focus,
+  maximize,
+  minimize,
+  close,
+  navigate,
+  state,
+  icon,
+  systemCursor,
+  stop,
+}

@@ -14,7 +14,6 @@ contextBridge.exposeInMainWorld('netshellBar', {
   statusMenu: (kind) => ipcRenderer.invoke('bar:status-menu', kind),
   onStatusActive: (callback) => ipcRenderer.on('bar:status-active', (_event, kind) => callback(kind)),
   onStatusPaused: (callback) => ipcRenderer.on('bar:status-paused', (_event, paused) => callback(paused)),
-  onGap: (callback) => ipcRenderer.on('bar:gap', (_event, gap) => callback(gap)),
   network: () => ipcRenderer.invoke('shell:system-status'),
   audioLevel: () => ipcRenderer.invoke('shell:audio-level'),
   setAudioVolume: (value) => ipcRenderer.invoke('shell:audio-volume', 0, value),
@@ -24,4 +23,6 @@ contextBridge.exposeInMainWorld('netshellBar', {
   trayClick: (id, button) => ipcRenderer.invoke('bar:tray-click', id, button),
   press: (key) => ipcRenderer.invoke('bar:press', key),
   close: (key) => ipcRenderer.invoke('bar:close', key),
+  navBack: () => ipcRenderer.invoke('bar:nav-back'),
+  navForward: () => ipcRenderer.invoke('bar:nav-forward'),
 })

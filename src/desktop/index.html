@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' data: https://www.google.com https://*.gstatic.com; style-src 'self'; script-src 'self'; font-src 'self'"
+      content="default-src 'self'; img-src 'self' data: https://www.google.com https://*.gstatic.com https://images.igdb.com https://adb.arcadeitalia.net; style-src 'self'; script-src 'self'; font-src 'self'"
     />
     <title>NetShell</title>
     <script src="../ui-scale.js"></script>
@@ -19,7 +19,7 @@
         <input
           id="search"
           type="text"
-          placeholder="Search apps"
+          placeholder="Search games"
           autocomplete="off"
           autocorrect="off"
           spellcheck="false"
@@ -27,9 +27,9 @@
       </div>
 
       <div class="tabs" role="tablist" aria-label="Launcher tabs">
-        <button id="tab-apps" class="tab" type="button" role="tab" aria-selected="true">Apps</button>
-        <button id="tab-web" class="tab" type="button" role="tab" aria-selected="false">Web</button>
-        <button id="tab-gaming" class="tab" type="button" role="tab" aria-selected="false">Gaming</button>
+        <button id="tab-apps" class="tab" type="button" role="tab" aria-selected="false">Applications</button>
+        <button id="tab-gaming" class="tab" type="button" role="tab" aria-selected="true">Games</button>
+        <button id="tab-web" class="tab" type="button" role="tab" aria-selected="false">Entertainment</button>
       </div>
 
       <div class="settings-wrap">
@@ -43,18 +43,86 @@
           <span class="icon" aria-hidden="true">add</span>
         </button>
         <div id="add-menu" class="add-menu" hidden>
-          <form id="app-form" class="site-form" hidden>
-            <input
-              id="app-name"
-              class="site-input"
-              type="text"
-              placeholder="Name (optional)"
-              autocomplete="off"
-              autocorrect="off"
-              spellcheck="false"
-            />
-            <button class="site-submit" type="submit">Choose program…</button>
-          </form>
+          <div id="app-form" class="site-form app-form" hidden>
+            <div id="app-kinds" class="game-kinds">
+              <button id="add-program-kind" class="site-secondary" type="button">Add a program…</button>
+              <button id="add-webapp-kind" class="site-secondary" type="button">Add a web application…</button>
+            </div>
+            <div id="app-panel" class="game-panel" hidden>
+              <button id="app-back" class="game-back" type="button">Back</button>
+              <form id="program-form" class="site-form" hidden>
+                <input
+                  id="app-name"
+                  class="site-input"
+                  type="text"
+                  placeholder="Name (optional)"
+                  autocomplete="off"
+                  autocorrect="off"
+                  spellcheck="false"
+                />
+                <p id="app-error" class="site-error" hidden></p>
+                <button class="site-submit" type="submit">Choose program…</button>
+              </form>
+              <form id="webapp-form" class="site-form" hidden>
+                <input
+                  id="webapp-url"
+                  class="site-input"
+                  type="text"
+                  placeholder="Web application address, e.g. example.com"
+                  autocomplete="off"
+                  autocorrect="off"
+                  spellcheck="false"
+                />
+                <input
+                  id="webapp-name"
+                  class="site-input"
+                  type="text"
+                  placeholder="Name (optional)"
+                  autocomplete="off"
+                  autocorrect="off"
+                  spellcheck="false"
+                />
+                <p id="webapp-error" class="site-error" hidden></p>
+                <button class="site-submit" type="submit">Add web application</button>
+              </form>
+            </div>
+          </div>
+          <div id="game-form" class="site-form game-form" hidden>
+            <div id="game-kinds" class="game-kinds">
+              <button id="add-pc-game" class="site-secondary" type="button">Add a PC game…</button>
+              <button id="add-rom-kind" class="site-secondary" type="button">Add an emulated game…</button>
+              <button id="add-web-kind" class="site-secondary" type="button">Add a web game…</button>
+            </div>
+            <div id="game-panel" class="game-panel" hidden>
+              <button id="game-back" class="game-back" type="button">Back</button>
+              <div id="game-rom-panel" hidden>
+                <select id="add-rom-platform" class="site-input" aria-label="Platform"></select>
+                <button id="add-rom-game" class="site-submit" type="button">Choose game…</button>
+              </div>
+              <form id="game-web-form" class="game-web-form" hidden>
+                <input
+                  id="game-web-url"
+                  class="site-input"
+                  type="text"
+                  placeholder="example.com"
+                  autocomplete="off"
+                  autocorrect="off"
+                  spellcheck="false"
+                />
+                <input
+                  id="game-web-name"
+                  class="site-input"
+                  type="text"
+                  placeholder="Name (optional)"
+                  autocomplete="off"
+                  autocorrect="off"
+                  spellcheck="false"
+                />
+                <button class="site-submit" type="submit">Add web game</button>
+              </form>
+              <p id="game-error" class="site-error" hidden></p>
+            </div>
+          </div>
           <form id="site-form" class="site-form">
             <input
               id="site-url"
@@ -75,7 +143,7 @@
               spellcheck="false"
             />
             <p id="site-error" class="site-error" hidden></p>
-            <button class="site-submit" type="submit">Add</button>
+            <button id="site-submit" class="site-submit" type="submit">Add</button>
           </form>
           <form id="edit-form" class="site-form edit-form" hidden>
             <div class="edit-head">
@@ -111,10 +179,33 @@
               />
               <button id="edit-browse" class="site-secondary" type="button">Browse…</button>
             </div>
+            <div id="edit-platform-row" class="edit-target-row" hidden>
+              <select id="edit-platform" class="site-input" aria-label="Platform"></select>
+            </div>
             <div class="edit-icon-row">
               <span id="edit-icon-preview" class="tile-icon edit-icon-preview"></span>
               <button id="edit-icon-choose" class="site-secondary" type="button">Choose icon…</button>
               <button id="edit-icon-reset" class="site-secondary" type="button">Default icon</button>
+            </div>
+            <div id="art-row" class="edit-target-row" hidden>
+              <button id="edit-art-lookup" class="site-secondary" type="button">Look up art</button>
+              <button id="edit-scrape" class="site-secondary" type="button">Find box art…</button>
+            </div>
+            <div id="scrape-panel" class="scrape-panel" hidden>
+              <div class="scrape-head">
+                <input
+                  id="scrape-query"
+                  class="site-input"
+                  type="text"
+                  placeholder="Game title"
+                  autocomplete="off"
+                  autocorrect="off"
+                  spellcheck="false"
+                />
+                <button id="scrape-search" class="site-secondary" type="button">Search</button>
+              </div>
+              <p id="scrape-note" class="site-error" hidden></p>
+              <div id="scrape-results" class="scrape-results"></div>
             </div>
             <p id="edit-error" class="site-error" hidden></p>
             <div class="edit-actions">
@@ -135,9 +226,24 @@
     </header>
 
     <main class="home">
+      <div id="game-filters" class="game-filters" role="group" aria-label="Game kinds" hidden>
+        <button class="game-filter" type="button" data-filter="all" aria-pressed="true">All</button>
+        <button class="game-filter" type="button" data-filter="pc" aria-pressed="false">PC</button>
+        <button class="game-filter" type="button" data-filter="launcher" aria-pressed="false">Launchers</button>
+        <button class="game-filter" type="button" data-filter="rom" aria-pressed="false">Emulated</button>
+        <button class="game-filter" type="button" data-filter="web" aria-pressed="false">Web</button>
+      </div>
       <div id="default-grid" class="grid" role="listbox" hidden></div>
+      <div id="web-grid-rule" class="grid-rule" role="separator" aria-orientation="horizontal" hidden></div>
+      <div id="web-games-grid" class="grid" role="listbox" aria-label="Web games" hidden></div>
+      <div id="grid-rule" class="grid-rule" role="separator" aria-orientation="horizontal" hidden></div>
       <div id="grid" class="grid" role="listbox" hidden></div>
       <p id="empty" class="empty" hidden></p>
+      <p id="games-note" class="empty" hidden></p>
+      <p id="art-note" class="empty art-note" hidden>
+        <span id="art-note-text"></span>
+        <button id="art-note-button" class="site-secondary art-note-button" type="button">Look up box art</button>
+      </p>
 
       <section id="roms" class="roms" aria-label="ROM library" hidden>
         <div id="rom-platforms" class="rom-platforms" role="tablist" aria-label="Platforms"></div>
@@ -176,6 +282,9 @@
         </button>
         <button class="settings-tab" type="button" data-section="power" aria-selected="false">
           <span class="icon" aria-hidden="true">power_settings_new</span>Power
+        </button>
+        <button class="settings-tab" type="button" data-section="api" aria-selected="false">
+          <span class="icon" aria-hidden="true">key</span>API
         </button>
         <button class="settings-tab" type="button" data-section="advanced" aria-selected="false">
           <span class="icon" aria-hidden="true">tune</span>Advanced
@@ -518,6 +627,72 @@
             </div>
           </section>
 
+          <section class="settings-pane" data-pane="api" hidden>
+            <form id="api-form" class="setting-field">
+              <p class="setting-note">
+                Keys are kept in your NetShell profile, not in the app's folder. IGDB is used for box
+                art; the other two are stored ready for the features that use them.
+              </p>
+
+              <fieldset class="api-service">
+                <legend class="setting-title">IGDB</legend>
+                <p class="setting-note">A Twitch application's Client ID and secret, for box art.</p>
+                <input
+                  id="api-igdb-id"
+                  class="setting-input"
+                  type="text"
+                  placeholder="Client ID"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+                <input
+                  id="api-igdb-secret"
+                  class="setting-input"
+                  type="password"
+                  placeholder="Client secret"
+                  autocomplete="off"
+                />
+              </fieldset>
+
+              <fieldset class="api-service">
+                <legend class="setting-title">Real-Debrid</legend>
+                <p class="setting-note">The API token from your Real-Debrid account page.</p>
+                <input
+                  id="api-real-debrid-token"
+                  class="setting-input"
+                  type="password"
+                  placeholder="API token"
+                  autocomplete="off"
+                />
+              </fieldset>
+
+              <fieldset class="api-service">
+                <legend class="setting-title">RetroAchievements</legend>
+                <p class="setting-note">Your username and the web API key from your profile.</p>
+                <input
+                  id="api-retro-username"
+                  class="setting-input"
+                  type="text"
+                  placeholder="Username"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+                <input
+                  id="api-retro-key"
+                  class="setting-input"
+                  type="password"
+                  placeholder="Web API key"
+                  autocomplete="off"
+                />
+              </fieldset>
+
+              <p id="api-note" class="setting-note" hidden></p>
+              <div class="setting-actions">
+                <button class="setting-button primary" type="submit">Save keys</button>
+              </div>
+            </form>
+          </section>
+
           <section class="settings-pane" data-pane="advanced" hidden>
             <div class="setting-field">
               <span class="setting-label">Windows shell</span>
@@ -564,6 +739,7 @@
     </section>
 
     <script src="../theme.js"></script>
+    <script src="../cursor.js"></script>
     <script src="desktop.js"></script>
   </body>
 </html>

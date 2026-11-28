@@ -16,14 +16,12 @@ const ABE_BOTTOM = 3
 const SW_HIDE = 0
 const SW_SHOW = 5
 
-// A window can claim its strip of the screen the way the real taskbar does: the shell then takes
-// that strip out of the work area, so maximised windows stop at its edge instead of running under
-// it. ABM_NEW registers, QUERYPOS lets the shell adjust the rectangle, SETPOS commits it.
-const ABM_NEW = 0x00000000
-const ABM_REMOVE = 0x00000001
-const ABM_QUERYPOS = 0x00000002
-const ABM_SETPOS = 0x00000003
-const APPBAR_CALLBACK = 0x0401 // WM_APP+1; the shell posts this, Electron ignores it
+// Explorer keeps its strip out of the work area even while its taskbar is hidden, so maximised
+// windows stop above NetShell's bar and a strip of desktop shows when the bar slides away. Instead
+// of claiming a strip of its own, the work area is widened to the whole display: no window has to
+// resize, and the original area is put back when Explorer's bar returns.
+const SPI_GETWORKAREA = 0x0030
+const SPI_SETWORKAREA = 0x002f
 
 const NS_RECT = koffi.struct('NS_RECT', {
   left: 'int32',
@@ -45,7 +43,7 @@ const APPBARDATA = koffi.struct('APPBARDATA', {
 let api = null
 let restoreTo = null // the taskbar's own flags, from before the launcher changed them
 let announced = false
-let reserved = null // the window whose strip is taken out of the work area
+let restoreArea = null // the work area from before it was widened to the display
 
 function load() {
   if (api) return api
@@ -56,6 +54,7 @@ function load() {
     message: shell32.func('int64 SHAppBarMessage(uint32 message, _Inout_ APPBARDATA *data)'),
     visible: user32.func('int IsWindowVisible(uint64 hWnd)'),
     show: user32.func('int ShowWindow(uint64 hWnd, int command)'),
+    settings: user32.func('int SystemParametersInfoW(uint32 action, uint32 param, _Inout_ NS_RECT *rect, uint32 winIni)'),
   }
   return api
 }
@@ -91,9 +90,36 @@ function ensureHidden() {
       }
     }
     if (Number(visible(hWnd))) show(hWnd, SW_HIDE)
+    widenWorkArea()
   } catch {
     // A shell that refuses is left alone; the next refresh tries again.
   }
+}
+
+// Apps read the work area when they maximise, so widening it needs no broadcast — and must not
+// send one: Explorer answers WM_SETTINGCHANGE by claiming its strip again, which put the work area
+// straight back. Widening only when it is narrower keeps this quiet on every poll.
+function widenWorkArea() {
+  const { settings } = load()
+  const current = blank().rc
+  if (!Number(settings(SPI_GETWORKAREA, 0, current, 0))) return
+  const display = screen.getPrimaryDisplay()
+  const scale = display.scaleFactor || 1
+  const bounds = display.bounds
+  const full = {
+    left: Math.round(bounds.x * scale),
+    top: Math.round(bounds.y * scale),
+    right: Math.round((bounds.x + bounds.width) * scale),
+    bottom: Math.round((bounds.y + bounds.height) * scale),
+  }
+  const same =
+    current.left === full.left &&
+    current.top === full.top &&
+    current.right === full.right &&
+    current.bottom === full.bottom
+  if (same) return
+  if (restoreArea === null) restoreArea = { ...current }
+  settings(SPI_SETWORKAREA, 0, full, 0)
 }
 
 function takeOver() {
@@ -125,76 +151,15 @@ function takeOver() {
   }
 }
 
-// Claims the bottom strip for a window and returns the rectangle the shell settled on, in the
-// same units Electron uses for window bounds.
-function reserve(hWnd, heightDip) {
-  try {
-    const { message } = load()
-    const display = screen.getPrimaryDisplay()
-    const scale = display.scaleFactor || 1
-    const left = Math.round(display.bounds.x * scale)
-    const bottom = Math.round((display.bounds.y + display.bounds.height) * scale)
-
-    if (reserved !== hWnd) {
-      const join = blank()
-      join.hWnd = hWnd
-      join.uCallbackMessage = APPBAR_CALLBACK
-      if (!Number(message(ABM_NEW, join))) return null
-      reserved = hWnd
-    }
-
-    const place = blank()
-    place.hWnd = hWnd
-    place.uEdge = ABE_BOTTOM
-    const strip = {
-      left,
-      top: bottom - Math.round(heightDip * scale),
-      right: left + Math.round(display.bounds.width * scale),
-      bottom,
-    }
-    place.rc = { ...strip }
-    message(ABM_QUERYPOS, place)
-    message(ABM_SETPOS, place)
-    // The shell shrinks the requested rectangle to keep clear of another bar — Windows' own taskbar
-    // briefly keeps its strip around a fullscreen app, for one — and still snaps this one to the
-    // edge. Asking again once the strip is committed gives the rectangle actually settled on, so
-    // the window is not left floating above the edge it reserved.
-    if (place.rc.top > strip.top) {
-      place.rc = { ...strip }
-      message(ABM_QUERYPOS, place)
-    }
-
-    return {
-      x: Math.round(place.rc.left / scale),
-      y: Math.round(place.rc.top / scale),
-      width: Math.round((place.rc.right - place.rc.left) / scale),
-      height: Math.round((place.rc.bottom - place.rc.top) / scale),
-    }
-  } catch (error) {
-    console.warn(`Taskbar: could not reserve space (${String((error && error.message) || error)})`)
-    return null
-  }
-}
-
-function releaseReservation() {
-  if (reserved === null) return
-  try {
-    const { message } = load()
-    const data = blank()
-    data.hWnd = reserved
-    message(ABM_REMOVE, data)
-  } catch {
-    // The shell drops the reservation when the window goes away.
-  } finally {
-    reserved = null
-  }
-}
-
-function reserving() {
-  return reserved !== null
-}
-
 function release() {
+  if (restoreArea) {
+    try {
+      load().settings(SPI_SETWORKAREA, 0, restoreArea, 0)
+    } catch {
+      // The bar's strip is not worth failing a quit over.
+    }
+    restoreArea = null
+  }
   if (restoreTo === null) return
   try {
     const { message, show } = load()
@@ -213,4 +178,4 @@ function release() {
   }
 }
 
-module.exports = { takeOver, release, ensureHidden, reserve, releaseReservation, reserving }
+module.exports = { takeOver, release, ensureHidden }

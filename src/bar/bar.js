@@ -13,6 +13,8 @@ const wifiIcon = document.getElementById('wifi-icon')
 const bluetoothButton = document.getElementById('bluetooth')
 const bluetoothIcon = document.getElementById('bluetooth-icon')
 const clockEl = document.getElementById('bar-clock')
+const navBack = document.getElementById('nav-back')
+const navForward = document.getElementById('nav-forward')
 
 let prefs = {}
 let volume = { level: 0, mute: false }
@@ -20,12 +22,6 @@ let volumeBusyUntil = 0
 let volumeWheelTimer = null
 let statusPaused = false
 let activeStatus = ''
-
-function applyBarGap(gap) {
-  // The strip is always at least 2px: it covers the work-area seam when Windows leaves one, and
-  // remains the bar's accent separator when a taller bar leaves none.
-  document.documentElement.style.setProperty('--bar-gap', `${Math.max(2, Number(gap) || 0)}px`)
-}
 
 // Every button is kept and updated in place. Rebuilding the strip would decode every icon again and
 // make it blink, so a payload only ever changes what actually differs.
@@ -356,18 +352,29 @@ function updateEntry(entry, item) {
   setIcon(entry, item)
 }
 
+navBack.addEventListener('click', () => {
+  if (api && typeof api.navBack === 'function') api.navBack()
+})
+
+navForward.addEventListener('click', () => {
+  if (api && typeof api.navForward === 'function') api.navForward()
+})
+
 function apply(items) {
   const seen = new Set()
-  items.forEach((item, index) => {
+  for (const item of items) {
     seen.add(item.key)
     let entry = entries.get(item.key)
     if (!entry) {
       entry = createEntry(item)
       entries.set(item.key, entry)
+      // A new app joins at the end and keeps its place. The list arrives in z-order, so following it
+      // moved the buttons under the pointer whenever a window was raised — a click could land on a
+      // different app than the one the user aimed at.
+      itemsEl.append(entry.button)
     }
     updateEntry(entry, item)
-    if (itemsEl.children[index] !== entry.button) itemsEl.insertBefore(entry.button, itemsEl.children[index] || null)
-  })
+  }
   for (const [key, entry] of entries) {
     if (seen.has(key)) continue
     entry.button.remove()
@@ -389,8 +396,5 @@ if (api) {
   if (api.onTray) api.onTray(renderTray)
   if (api.onStatusActive) api.onStatusActive(applyStatusActive)
   if (api.onStatusPaused) api.onStatusPaused(applyStatusPaused)
-  if (api.onGap) api.onGap(applyBarGap)
-  api.onWindows((payload) => {
-    apply(Array.isArray(payload && payload.items) ? payload.items : [])
-  })
+  api.onWindows((payload) => apply(Array.isArray(payload && payload.items) ? payload.items : []))
 }

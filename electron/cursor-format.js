@@ -1,0 +1,134 @@
+'use strict'
+
+// The bytes of NetShell's pointer: an animated cursor (.ani) whose frames are a breathing accent
+// dot. It is built here, away from the file system and the shell helper, so the format can be
+// checked on its own.
+
+// The image is 32x32 with the dot's middle on the hotspot, so the click point is the dot itself.
+const SIZE = 32
+const RING = 1 // dark edge, in pixels, that keeps the dot legible on any background
+const FRAMES = 8 // one breath
+const JIFFIES = 9 // 9/60 s a frame: a breath every 1.2 s, the rhythm the pages animate at
+const RADIUS = 7 // half the dot's width at rest
+const GROWTH = 1.2 // how much wider the breath makes it
+const OPACITY = 0.7 // the dot is 30% transparent
+
+function accentColour(accent) {
+  const match = /^#([0-9a-f]{6})$/i.exec(String(accent || ''))
+  if (!match) return [242, 242, 242]
+  const value = parseInt(match[1], 16)
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255]
+}
+
+// One frame of the breath: the dot brightens and grows a little. It never wanders, so the point
+// being clicked stays the point under the dot.
+function framePixels(step, colour, crossed) {
+  const breath = (1 - Math.cos(step * Math.PI * 2)) / 2
+  const radius = RADIUS + GROWTH * breath
+  const alpha = OPACITY * (0.8 + 0.2 * breath)
+  const [red, green, blue] = colour
+  const centre = SIZE / 2
+  const samples = 4 // per axis, so the round edge is smooth at cursor size
+  const pixels = Buffer.alloc(SIZE * SIZE * 4)
+  for (let y = 0; y < SIZE; y += 1) {
+    for (let x = 0; x < SIZE; x += 1) {
+      let edge = 0
+      let dot = 0
+      for (let sy = 0; sy < samples; sy += 1) {
+        for (let sx = 0; sx < samples; sx += 1) {
+          const dx = x + (sx + 0.5) / samples - centre
+          const dy = y + (sy + 0.5) / samples - centre
+          // A crossed dot has a see-through line through its middle, running past both edges.
+          if (crossed && Math.abs(dy) <= 1 && Math.abs(dx) <= radius + 4) continue
+          const distance = Math.sqrt(dx * dx + dy * dy)
+          if (distance <= radius + RING) edge += 1
+          if (distance <= radius) dot += 1
+        }
+      }
+      if (!edge) continue
+      const cover = edge / (samples * samples)
+      // How much of this pixel is accent rather than the dark edge around it.
+      const accentShare = dot / edge
+      const index = ((SIZE - 1 - y) * SIZE + x) * 4 // DIB rows run bottom-up
+      pixels[index] = Math.round(blue * accentShare)
+      pixels[index + 1] = Math.round(green * accentShare)
+      pixels[index + 2] = Math.round(red * accentShare)
+      pixels[index + 3] = Math.round(255 * cover * alpha)
+    }
+  }
+  return pixels
+}
+
+// 1bpp mask rows, each padded to four bytes.
+function maskBytes() {
+  return SIZE * Math.ceil(SIZE / 32) * 4
+}
+
+function bitmap(pixels) {
+  const header = Buffer.alloc(40)
+  header.writeUInt32LE(40, 0) // biSize
+  header.writeInt32LE(SIZE, 4) // biWidth
+  header.writeInt32LE(SIZE * 2, 8) // biHeight: the colour image plus its mask
+  header.writeUInt16LE(1, 12) // biPlanes
+  header.writeUInt16LE(32, 14) // biBitCount
+  header.writeUInt32LE(pixels.length + maskBytes(), 20) // biSizeImage
+  return Buffer.concat([header, pixels, Buffer.alloc(maskBytes())])
+}
+
+// One cursor image: directory, entry with the hotspot, then the bitmap.
+function image(pixels) {
+  const directory = Buffer.alloc(6)
+  directory.writeUInt16LE(2, 2) // type 2: a cursor
+  directory.writeUInt16LE(1, 4) // one image
+  const entry = Buffer.alloc(16)
+  entry[0] = SIZE // 0 would mean 256
+  entry[1] = SIZE
+  entry.writeUInt16LE(SIZE / 2, 4) // x hotspot
+  entry.writeUInt16LE(SIZE / 2, 6) // y hotspot
+  const data = bitmap(pixels)
+  entry.writeUInt32LE(data.length, 8)
+  entry.writeUInt32LE(22, 12) // straight after directory and entry
+  return Buffer.concat([directory, entry, data])
+}
+
+function chunk(id, data) {
+  const head = Buffer.alloc(8)
+  head.write(id, 0, 'ascii')
+  head.writeUInt32LE(data.length, 4)
+  return data.length % 2 ? Buffer.concat([head, data, Buffer.alloc(1)]) : Buffer.concat([head, data])
+}
+
+// An .ani holding the frames, laid out the way Windows' own animated cursors are: one header, then
+// a framelist holding an icon chunk per frame. AF_ICON (bit 0) marks each frame as a complete cursor
+// file. A rate chunk is left out on purpose — JifRate in the header already gives the speed.
+function animated(images) {
+  const anih = Buffer.alloc(36)
+  anih.writeUInt32LE(36, 0) // cbSize
+  anih.writeUInt32LE(images.length, 4) // cFrames
+  anih.writeUInt32LE(images.length, 8) // cSteps
+  anih.writeUInt32LE(32, 20) // cBitCount
+  anih.writeUInt32LE(1, 24) // cPlanes
+  anih.writeUInt32LE(JIFFIES, 28) // JifRate
+  anih.writeUInt32LE(1, 32) // flags
+  const frames = chunk(
+    'LIST',
+    Buffer.concat([Buffer.from('fram', 'ascii'), ...images.map((frame) => chunk('icon', frame))]),
+  )
+  const riff = Buffer.alloc(12)
+  riff.write('RIFF', 0, 'ascii')
+  riff.writeUInt32LE(4 + 8 + 36 + frames.length, 4)
+  riff.write('ACON', 8, 'ascii')
+  return Buffer.concat([riff, chunk('anih', anih), frames])
+}
+
+// Two shapes: the plain dot for the arrow, and the same dot with a line through it for text and for
+// links.
+function build(accent, shape) {
+  const colour = accentColour(accent)
+  const crossed = shape === 'crossed'
+  const images = []
+  for (let i = 0; i < FRAMES; i += 1) images.push(image(framePixels(i / FRAMES, colour, crossed)))
+  return animated(images)
+}
+
+module.exports = { build }

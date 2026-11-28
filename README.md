@@ -29,13 +29,13 @@ EmulationStation window one folder beneath its own, and no deeper, so a games tr
 Steam or Epic entry keeps each game's own name and icon. Web tab windows keep their own site name
 and icon. The strip is updated in place rather than redrawn, so a title change
 or an icon that arrives late does not make it blink, and if the bar window is closed while NetShell
-runs it puts itself back. The bar reserves its strip the way a real taskbar does, so maximised windows stop above it, and it gets out of the way
+runs it puts itself back. The bar claims no work area of its own, so maximised windows run
+underneath it and nothing on screen resizes when it hides or comes back, and it gets out of the way
 entirely while a fullscreen window (a game, a video, `F11`) is in front — only once the foreground
 has stayed fullscreen across a second check, so a window that passes through it cannot make the bar
 blink out and back. Exclusive-fullscreen frontends can leave Windows with no foreground window at
 all, so a lone window filling the display counts the same way, while the desktop and Windows' own
-surfaces never do. The real bar, and the space it had, are put back exactly as they were when
-NetShell quits. The Wi-Fi, Bluetooth and speaker controls sit at the right of the bar: clicking one
+surfaces never do. The real bar is put back exactly as it was when NetShell quits. The Wi-Fi, Bluetooth and speaker controls sit at the right of the bar: clicking one
 opens compact quick controls above the bar, scrolling over the speaker adjusts the output volume,
 and right-click mutes it. Wi-Fi and Bluetooth have a right-click menu for their radio and settings.
 Windows' own volume tray icon is left out of NetShell's notification area so it does not appear

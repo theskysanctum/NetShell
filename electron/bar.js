@@ -3,7 +3,6 @@
 const path = require('node:path')
 const { BrowserWindow, app, screen } = require('electron')
 
-const appStore = require('./apps')
 const favicons = require('./favicons')
 const programs = require('./programs')
 const netshellPrograms = require('./netshell-programs')
@@ -14,11 +13,19 @@ const windowList = require('./windows')
 
 // NetShell's own taskbar: a strip along the bottom edge that lists the windows that are open and
 // brings one forward when clicked. Windows' own bar is auto-hidden while NetShell runs (see
-// taskbar.js), and this one claims its strip the same way the real bar does: the work area shrinks,
-// so maximised windows stop above it instead of running underneath.
-const BASE_HEIGHT = 46
-const MIN_HEIGHT = 52
+// taskbar.js), but this one claims no work area: it floats over the bottom edge, so maximised
+// windows run underneath and nothing resizes when it hides or comes back.
+// The bar is two lines of window buttons with a rule on a line of its own above them.
+const BASE_HEIGHT = 100
+const MIN_HEIGHT = 124
 const POLL_MS = 1500
+// Auto-hide: the bar slides away once the pointer has been off it, and comes back after the pointer
+// has rested on the bottom edge. The rest is measured in one place so the two delays match.
+const CURSOR_MS = 250
+const HIDE_AFTER_MS = 2000
+const REVEAL_REST_MS = 2000
+const SLIDE_MS = 160
+const EDGE_PX = 3
 
 let barWin = null
 let timer = null
@@ -27,10 +34,21 @@ let listeners = false
 let busy = false
 let lastPayload = ''
 let hiddenForFullscreen = false
+// Something of NetShell's own is open over the bar's strip; while it is, resting on the bottom edge
+// must not bring the bar back up over it.
+let panelHold = false
+// The launcher's grid is open over the whole display; the bar belongs on top of it and stays up.
+let launcherOpenNow = false
+let autoHidden = false
+let awaySince = 0
+let restingSince = 0
+let cursorTimer = null
+let slideTimer = null
+let slideToken = 0
 let statusPaused = false
 let statusActive = ''
-let lastGap = -1
 let lastFocusedWindow = '0' // handle of the foreground window at the last poll
+let focusReturn = '0' // handle of the user's window, the one a click on the bar hands the keyboard back to
 const icons = new Map() // executable path -> data URL, so each icon is read once
 const windowIcons = new Map() // window handle -> data URL of the icon that window shows
 const groups = new Map() // group key -> its windows, from the last poll
@@ -48,30 +66,15 @@ function barBounds() {
   return { x: area.x, y: area.y + area.height - strip, width: area.width, height: strip }
 }
 
-// The window's handle as a number, for the shell's appbar messages.
+// The window's handle as a number, for comparing it against the foreground window.
 function handle() {
   const buffer = barWin.getNativeWindowHandle()
   return buffer.length >= 8 ? buffer.readBigUInt64LE(0) : BigInt(buffer.readUInt32LE(0))
 }
 
-// The shell's own rectangle wins: it owns the work area and may adjust the strip it gives us.
-// Windows rounds the reserved strip to the work area, which can leave a couple of desktop pixels
-// exposed above the bar. Extend the window by exactly that gap so an accent line can cover it.
 function place() {
   if (!barWin || barWin.isDestroyed()) return
-  const rect = appbar.reserve(handle(), height()) || barBounds()
-  const area = screen.getPrimaryDisplay().workArea
-  const gap = Math.max(0, Math.round(rect.y - (area.y + area.height)))
-  // The shell may also commit a shorter strip than the one asked for, which leaves a sliver of
-  // desktop under the bar. Take the window down to the screen edge as well, so the strip is always
-  // filled even when the committed rectangle stops short of it.
-  const display = screen.getPrimaryDisplay().bounds
-  const tail = Math.max(0, Math.round(display.y + display.height - (rect.y + rect.height)))
-  barWin.setBounds({ ...rect, y: rect.y - gap, height: rect.height + gap + tail })
-  if (gap !== lastGap) {
-    lastGap = gap
-    if (!barWin.webContents.isLoading()) barWin.webContents.send('bar:gap', gap)
-  }
+  barWin.setBounds(barBounds())
 }
 
 function layout() {
@@ -96,6 +99,156 @@ function show() {
   barWin.setAlwaysOnTop(true, 'screen-saver')
   if (typeof barWin.showInactive === 'function') barWin.showInactive()
   else barWin.show()
+  keepOnTop()
+}
+
+// The bar belongs over everything, including apps that mark themselves topmost.
+// Windows can bury a topmost window when another one is raised, so the claim is made again on every
+// poll; moveTop changes the z-order without taking focus from what is being used.
+function keepOnTop() {
+  if (!barWin || barWin.isDestroyed() || !barWin.isVisible()) return
+  barWin.setAlwaysOnTop(true, 'screen-saver')
+  if (typeof barWin.moveTop === 'function') barWin.moveTop()
+}
+
+// The bar leaves by sliding off the bottom edge and comes back the same way; it is hidden only once
+// it is out of sight, so the movement is seen rather than jumped.
+function slideTo(targetY, done) {
+  if (!barWin || barWin.isDestroyed()) return
+  const token = ++slideToken
+  // Only the vertical position moves. A window pushed past the screen edge reports a taller frame
+  // afterwards, and feeding that height back on the next frame grew the window as it went: the page
+  // was resized mid-slide and its buttons jumped to a new row height.
+  const base = barBounds()
+  const startY = barWin.getBounds().y
+  const started = Date.now()
+  clearInterval(slideTimer)
+  slideTimer = setInterval(() => {
+    if (token !== slideToken || !barWin || barWin.isDestroyed()) {
+      clearInterval(slideTimer)
+      slideTimer = null
+      return
+    }
+    const progress = Math.min(1, (Date.now() - started) / SLIDE_MS)
+    const eased = 1 - (1 - progress) * (1 - progress)
+    barWin.setBounds({ ...base, y: Math.round(startY + (targetY - startY) * eased) })
+    if (progress < 1) return
+    clearInterval(slideTimer)
+    slideTimer = null
+    if (done) done()
+  }, 16)
+}
+
+// Out of the way: slide down and hide. Nothing was reserved, so nothing changes behind it.
+function autoHide() {
+  if (!barWin || barWin.isDestroyed() || autoHidden) return
+  autoHidden = true
+  awaySince = 0
+  if (hiddenForFullscreen) return
+  slideTo(barBounds().y + height() + 2, () => {
+    if (!barWin || barWin.isDestroyed()) return
+    barWin.hide()
+  })
+}
+
+// NetShell's own windows — the Wi-Fi, Bluetooth and Audio quick controls, and the question before a
+// window is closed — open over the bottom of the screen, where the bar floats. The bar gets out of
+// their way at once instead of covering them, then comes back the usual way, by the pointer resting
+// on the bottom edge.
+function hideForPanel() {
+  panelHold = true
+  if (!barWin || barWin.isDestroyed() || autoHidden) return
+  autoHidden = true
+  awaySince = 0
+  restingSince = 0
+  clearInterval(slideTimer)
+  slideTimer = null
+  if (hiddenForFullscreen) return
+  barWin.hide()
+}
+
+// The quick controls or the close question are gone: the pointer resting on the bottom edge may bring
+// the bar back again. It still never comes up on its own.
+function releasePanel() {
+  panelHold = false
+}
+
+// The launcher is open over the whole display. The bar is part of that picture — it rides over the
+// grid so its buttons stay reachable — and it goes back to its own rules once the grid is gone.
+// The launcher's window drives this: main calls in on its show, hide and close, so the flag follows
+// the window rather than a request that might never send its opposite.
+function setLauncherOpen(open) {
+  const next = Boolean(open)
+  if (next === launcherOpenNow) return
+  launcherOpenNow = next
+  if (!next) {
+    // Back to the bar's own rules: it stays until the pointer has been away from it for a moment.
+    awaySince = Date.now()
+    return
+  }
+  // Up at once, inside the grid, whatever kept it down before — an auto-hide leaves the window below
+  // the edge, so it is placed back in its strip before it is shown.
+  autoHidden = false
+  hiddenForFullscreen = false
+  awaySince = 0
+  restingSince = 0
+  place()
+  show()
+}
+
+function reveal() {
+  if (!barWin || barWin.isDestroyed() || !autoHidden || panelHold) return
+  autoHidden = false
+  restingSince = 0
+  if (hiddenForFullscreen) return
+  // The bar comes back from below the edge and slides up into its place.
+  const base = barBounds()
+  const target = base.y
+  barWin.setBounds({ ...base, y: target + base.height + 2 })
+  show()
+  slideTo(target)
+  refresh()
+}
+
+// Where the pointer is decides both halves of the auto-hide: away from the bar for a while puts it
+// down, resting on the bottom edge for a while brings it back.
+function cursorTick() {
+  if (!barWin || barWin.isDestroyed()) return
+  const now = Date.now()
+  const point = screen.getCursorScreenPoint()
+  const bottom = screen.getPrimaryDisplay().bounds.y + screen.getPrimaryDisplay().bounds.height
+  // The grid is open: the bar sits over it, so neither the pointer being off the bar nor a
+  // fullscreen window behind the launcher may put it away.
+  if (launcherOpenNow) {
+    restingSince = 0
+    awaySince = 0
+    // A quick control opened from the bar still owns the bottom of the screen.
+    if (panelHold) return
+    if (!barWin.isVisible()) show()
+    return
+  }
+  if (autoHidden) {
+    // The bar stays down while NetShell's own panel has the bottom of the screen.
+    if (panelHold || point.y < bottom - EDGE_PX) {
+      restingSince = 0
+      return
+    }
+    if (!restingSince) restingSince = now
+    else if (now - restingSince >= REVEAL_REST_MS) reveal()
+    return
+  }
+  restingSince = 0
+  if (hiddenForFullscreen || !barWin.isVisible()) {
+    awaySince = 0
+    return
+  }
+  const bounds = barWin.getBounds()
+  if (point.y >= bounds.y && point.y <= bounds.y + bounds.height) {
+    awaySince = 0
+    return
+  }
+  if (!awaySince) awaySince = now
+  else if (now - awaySince >= HIDE_AFTER_MS) autoHide()
 }
 
 function create() {
@@ -107,8 +260,10 @@ function create() {
     backgroundColor: '#00000000',
     skipTaskbar: true,
     alwaysOnTop: true,
-    // Clicking the bar must not take focus from the window the click is meant for.
-    focusable: false,
+    // The window has to be one Windows will activate. A bar created unfocusable is sent the release
+    // of a click but never its press, so none of its buttons ever fired; the focus a click takes is
+    // handed straight back (see the focus handler below), so typing carries on where it was.
+    focusable: true,
     resizable: false,
     movable: false,
     minimizable: false,
@@ -119,17 +274,20 @@ function create() {
       preload: path.join(__dirname, 'bar-preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      // A bar that is never focused and always covered by its own windows is treated as a
+      // background page, and Chromium then holds its frames back: the window sat as a black strip
+      // until something else made it repaint.
+      backgroundThrottling: false,
     },
   })
   barWin.setAlwaysOnTop(true, 'screen-saver')
   place()
   barWin.loadFile(path.join(__dirname, '..', 'src', 'bar', 'index.html'))
   barWin.webContents.on('did-finish-load', () => {
+    place()
     barWin.webContents.send('bar:status-paused', statusPaused)
     barWin.webContents.send('bar:status-active', statusActive)
-    barWin.webContents.send('bar:gap', Math.max(0, lastGap))
   })
-  show()
   barWin.on('closed', () => {
     barWin = null
     // The bar is meant to be on screen while NetShell runs: if something closed it, it comes back.
@@ -142,8 +300,25 @@ function create() {
       start()
     }, 1000)
   })
-  // Ready only once the shell has taken the strip, so the window never sits over a maximised app.
-  barWin.on('ready-to-show', place)
+  // A click activates the bar so the page receives it; the keyboard goes back to the window the
+  // user was working in as soon as that click is over.
+  barWin.on('focus', () => {
+    const back = focusReturn && focusReturn !== '0' ? focusReturn : ''
+    if (!back || back === String(handle())) return
+    setTimeout(() => {
+      if (!barWin || barWin.isDestroyed() || !barWin.isFocused()) return
+      Promise.resolve(windowList.focus(back)).catch(() => {})
+    }, 60)
+  })
+  // Shown only once the page has painted: a transparent window shown before its first frame keeps
+  // presenting an empty (black) surface until something else forces a repaint.
+  barWin.once('ready-to-show', () => {
+    place()
+    show()
+  })
+  // A page that never paints must not leave the bar invisible.
+  const fallback = setTimeout(show, 1500)
+  barWin.once('closed', () => clearTimeout(fallback))
 }
 
 // The icon a window draws for itself, read once per window. The handle alone is not a safe key —
@@ -206,14 +381,13 @@ function groupWindows(items, focusedPid, focusedHwnd) {
         key,
         exe: item.exe || '',
         process: item.process || '',
-        aumid: item.aumid || '',
         windows: [],
         foreground: null,
         web,
       }
       byKey.set(key, group)
     }
-    group.windows.push({ hwnd: item.hwnd, title: item.title, pid: item.pid, aumid: item.aumid || '' })
+    group.windows.push({ hwnd: item.hwnd, title: item.title, pid: item.pid })
     // A pid is not enough: a browser's web app and its regular window share one, so another
     // Chromium window could make this group look focused and turn the click into a minimise.
     const isFocused = focused && focused !== '0' ? String(item.hwnd) === focused : item.pid === focusedPid
@@ -265,25 +439,14 @@ function appFor(group, entries) {
   return inFolder
 }
 
-// What a button shows: the site's icon for a web app window, else what the window itself draws
-// (where Electron apps keep their logo), else the executable's icon, else the program's initial.
-async function pictureFor(group, sites) {
-  if (group.web) {
-    const aumid = String(group.aumid || '').toLowerCase()
-    const site = aumid ? sites.find((entry) => String(entry.aumid || '').toLowerCase() === aumid) : null
-    if (site) return site.icon || favicons.peek(site.url) || favicons.letter(site.url, site.name)
-  }
+// What a button shows for anything that is not a site: what the window itself draws (where Electron
+// apps keep their logo), else the executable's icon, else the program's initial.
+async function pictureFor(group) {
   return (await windowIcon(group.windows[0])) || (await programIcon(group))
 }
 
 async function build() {
   const found = await windowList.windows()
-  let sites = []
-  try {
-    sites = (await appStore.getSites()).sites
-  } catch {
-    // the site list is only needed for icons; the bar still lists the windows
-  }
   let entries = []
   try {
     entries = (await programs.list()).programs
@@ -292,6 +455,8 @@ async function build() {
   }
   // The launcher and this bar are not apps; nothing in their list is the user's work.
   lastFocusedWindow = String(found.focusedWindow || '0')
+  const workWindow = found.items.find((item) => String(item.hwnd) === lastFocusedWindow)
+  if (workWindow && !isNetshellWindow(workWindow)) focusReturn = lastFocusedWindow
   const mine = found.items.filter((item) => item.pid !== process.pid)
   const list = groupWindows(mine, found.focused, found.focusedWindow)
   const items = []
@@ -313,9 +478,11 @@ async function build() {
     const named = app ?? shipped
     items.push({
       key: group.key,
-      title: (named && named.name) || (group.windows.length === 1 ? group.windows[0].title : appName(group)),
+      title:
+        (named && named.name) ||
+        (group.windows.length === 1 ? group.windows[0].title : appName(group)),
       count: group.windows.length,
-      icon: (app && app.icon) || (shipped ? '' : await pictureFor(group, sites)),
+      icon: (app && app.icon) || (shipped ? '' : await pictureFor(group)),
       glyph: (app && app.glyph) || (shipped && shipped.glyph) || '',
       active: Boolean(group.foreground),
       web: group.web,
@@ -345,6 +512,9 @@ async function currentGroup(key) {
 
 // Left click: maximise what is behind the button, minimise it if it already has the foreground.
 async function press(key) {
+  // The click decides on the foreground as it is now: a grouping from up to a second and a half ago
+  // can still name the window that has just been covered, and the click would then put away the app
+  // the user is looking at instead of raising the one whose button they pressed.
   const group = await currentGroup(key)
   if (!group || group.windows.length === 0) return { ok: false }
   const current = group.foreground
@@ -359,11 +529,11 @@ async function press(key) {
     lastUsed.get(group.key) === target && (lastFocusedWindow === '0' || lastFocusedWindow === String(handle()))
   lastUsed.set(group.key, target)
 
-  let putAway = Boolean(group.foreground)
-  if (!putAway && raisedByUs) {
-    const info = await windowList.state(target)
-    putAway = info.maximized && !info.minimized
-  }
+  // A window that is put away always comes back maximised. The poll can still name a window that has
+  // only just been minimised as the foreground one, and minimising it again would look like the
+  // click did nothing at all.
+  const info = await windowList.state(target)
+  const putAway = !info.minimized && (Boolean(group.foreground) || (raisedByUs && info.maximized))
   const result = putAway ? await windowList.minimize(target) : await windowList.maximize(target)
   setTimeout(refresh, 400)
   return result
@@ -381,6 +551,45 @@ async function target(key) {
   return { hwnd: picked.hwnd, title: picked.title }
 }
 
+// The arrows in the middle of the bar are the browser's Back and Forward shortcuts, aimed at one
+// window: the one the user was working in. Aiming is what makes them work — every keystroke goes to
+// the foreground window, the click lands on the bar, and so the window holding the keyboard when the
+// key is made need not be the window the user meant.
+async function navTarget() {
+  try {
+    const found = await windowList.windows()
+    const focused = String(found.focusedWindow || '0')
+    const item = found.items.find((entry) => String(entry.hwnd) === focused)
+    if (item && !isNetshellWindow(item)) return focused
+  } catch {
+    // The helper may be restarting: the window the last poll saw is the next best answer.
+  }
+  return lastFocusedWindow && lastFocusedWindow !== '0' ? lastFocusedWindow : ''
+}
+
+// NetShell's own windows are Electron's. They hold the keyboard when the launcher or the bar is
+// clicked, and a Back sent there goes nowhere.
+function isNetshellWindow(item) {
+  return String(item.exe || '').toLowerCase() === String(process.execPath || '').toLowerCase()
+}
+
+async function navKey(direction) {
+  const target = await navTarget()
+  if (!target) return { ok: false }
+  const result = await windowList.navigate(target, direction)
+  // The window navigates, so its title can change; the bar picks that up shortly after.
+  setTimeout(refresh, 300)
+  return result
+}
+
+function navBack() {
+  return navKey('back')
+}
+
+function navForward() {
+  return navKey('forward')
+}
+
 // Right click: close the window behind the button, once the user has said yes. The handle is the
 // one the question named, so a window that changed in the meantime is never the one closed.
 async function closeWindow(hwnd) {
@@ -392,7 +601,7 @@ async function closeWindow(hwnd) {
 }
 
 // A fullscreen app owns the screen, so the bar steps aside until that window is gone from the
-// foreground. Its reserved strip stays claimed, so nothing else resizes around it meanwhile.
+// foreground. Nothing was reserved, so no window resizes while it is away.
 //
 // Hiding waits for a second poll: a foreground that is fullscreen for a moment only — an alt-tab,
 // a dialog on top of a game — would otherwise make the bar blink out and back.
@@ -401,18 +610,23 @@ let fullscreenPolls = 0
 
 function syncVisibility() {
   if (!barWin || barWin.isDestroyed()) return
-  const full = fullscreen.isFullscreenOnPrimary()
+  // The launcher is a fullscreen window of NetShell's own: only another program's fullscreen window
+  // makes the bar step aside.
+  const full = !launcherOpenNow && fullscreen.isFullscreenOnPrimary()
   fullscreenPolls = full ? fullscreenPolls + 1 : 0
   const hide = full && fullscreenPolls >= HIDE_AFTER_POLLS
   if (hide === hiddenForFullscreen) return
   hiddenForFullscreen = hide
-  if (hide) barWin.hide()
-  else {
-    // The display can have changed while the bar was away, and the shell may have kept a strip for
-    // itself meanwhile: the bar goes back to the edge it reserved before it is shown again.
-    place()
-    show()
+  // An auto-hidden bar stays down until the pointer brings it back, whichever way it went down.
+  if (hide) {
+    if (!autoHidden) barWin.hide()
+    return
   }
+  if (autoHidden) return
+  // The display can have changed while the bar was away: it goes back to the bottom edge before it
+  // is shown again.
+  place()
+  show()
 }
 
 // The bar asks for nothing: it is pushed a fresh list whenever the set of windows changes.
@@ -421,6 +635,7 @@ async function refresh() {
   // The shell can put its bar back (a display change, say); it is not wanted while NetShell runs.
   appbar.ensureHidden()
   syncVisibility()
+  keepOnTop()
   if (busy) return
   if (barWin.webContents.isLoading()) return
   busy = true
@@ -446,6 +661,7 @@ function start() {
     screen.on('display-removed', layout)
   }
   if (!timer) timer = setInterval(refresh, POLL_MS)
+  if (!cursorTimer) cursorTimer = setInterval(cursorTick, CURSOR_MS)
   refresh()
 }
 
@@ -466,6 +682,10 @@ function setStatusPaused(paused) {
 // Keep the matching status button lit while its quick controls are open.
 function setStatusActive(kind) {
   statusActive = String(kind || '')
+  // The controls that just opened sit above the bar's strip: it must not be in front of them, and it
+  // stays down until they are closed.
+  if (statusActive) hideForPanel()
+  else releasePanel()
   if (barWin && !barWin.isDestroyed() && !barWin.webContents.isLoading()) {
     barWin.webContents.send('bar:status-active', statusActive)
   }
@@ -475,6 +695,14 @@ function stop() {
   if (timer) {
     clearInterval(timer)
     timer = null
+  }
+  if (cursorTimer) {
+    clearInterval(cursorTimer)
+    cursorTimer = null
+  }
+  if (slideTimer) {
+    clearInterval(slideTimer)
+    slideTimer = null
   }
   if (recreateTimer) {
     clearTimeout(recreateTimer)
@@ -486,9 +714,6 @@ function stop() {
     screen.removeListener('display-added', layout)
     screen.removeListener('display-removed', layout)
   }
-  // Giving the strip back before the window goes away keeps the work area correct even if the
-  // shell would not clean up by itself.
-  appbar.releaseReservation()
   if (barWin && !barWin.isDestroyed()) barWin.destroy()
   barWin = null
 }
@@ -501,10 +726,16 @@ module.exports = {
   target,
   closeWindow,
   sendTray,
+  navBack,
+  navForward,
+  autoHidden: () => autoHidden,
+  reveal,
+  hideForPanel,
+  releasePanel,
+  setLauncherOpen,
   setStatusPaused,
   setStatusActive,
   build,
   groupWindows,
   pictureFor,
-  reserved: () => appbar.reserving(),
 }

@@ -121,7 +121,18 @@ function sameTarget(a, b) {
   return String(a || '').toLowerCase() === String(b || '').toLowerCase()
 }
 
-async function list() {
+async function targetExists(target) {
+  try {
+    await fsp.stat(target)
+    return true
+  } catch {
+    return false
+  }
+}
+
+// `check` asks whether each program's file is still on this PC. It costs a stat per program, so the
+// bar's poll leaves it off and only the launcher's own list asks.
+async function list(check = false) {
   const current = await getStore()
   const permanent = permanentApps()
   const programs = []
@@ -163,6 +174,15 @@ async function list() {
       icon: program.icon || (base64 ? `data:image/png;base64,${base64}` : ''),
     })
   }
+
+  if (check) {
+    await Promise.all(
+      programs.map(async (program) => {
+        // NetShell's own programs have no file of their own to look for.
+        if (!program.shipped) program.missing = !(await targetExists(program.target))
+      }),
+    )
+  }
   return { programs }
 }
 
@@ -180,6 +200,11 @@ async function add(parent, name) {
     return { ok: false, cancelled: true, ...(await list()) }
   }
   const target = result.filePaths[0]
+  // The same file twice would be two tiles that launch the same thing.
+  const already =
+    current.programs.some((program) => sameTarget(program.target, target)) ||
+    permanentApps().some((program) => program.target && sameTarget(program.target, target))
+  if (already) return { ok: false, error: 'That program is already here.' }
   const chosen = String(name || '').trim()
   const program = {
     id: randomUUID(),

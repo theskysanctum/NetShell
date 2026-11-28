@@ -17,8 +17,28 @@ const FLAGS = {
 
 const INPUT_MOUSE = 0
 const INPUT_KEYBOARD = 1
+const KEYEVENTF_EXTENDEDKEY = 0x0001
 const KEYEVENTF_KEYUP = 0x0002
 const KEYEVENTF_UNICODE = 0x0004
+
+// The keys a real keyboard reports with the extended flag: the arrows, the six navigation keys and
+// the Windows keys. Sent without it they arrive as their numpad twins, and a browser ignores them —
+// Alt+Left is Back only when the Left is the extended key.
+const EXTENDED_KEYS = new Set([
+  0x21, // Page Up
+  0x22, // Page Down
+  0x23, // End
+  0x24, // Home
+  0x25, // Left
+  0x26, // Up
+  0x27, // Right
+  0x28, // Down
+  0x2d, // Insert
+  0x2e, // Delete
+  0x5b, // Left Windows
+  0x5c, // Right Windows
+  0x5d, // Menu
+])
 
 const MOUSEINPUT = koffi.struct('SENDINPUT_MOUSEINPUT', {
   dx: 'int32',
@@ -90,9 +110,10 @@ function wheel(amount) {
 }
 
 function keyInput(vk, flags, scan) {
+  const extended = EXTENDED_KEYS.has(vk) ? KEYEVENTF_EXTENDEDKEY : 0
   return {
     type: INPUT_KEYBOARD,
-    u: { ki: { wVk: vk, wScan: scan || 0, dwFlags: flags || 0, time: 0, dwExtraInfo: null } },
+    u: { ki: { wVk: vk, wScan: scan || 0, dwFlags: (flags || 0) | extended, time: 0, dwExtraInfo: null } },
   }
 }
 

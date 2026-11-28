@@ -158,6 +158,18 @@ public class NsWindows {
     private static extern void keybd_event(byte virtualKey, byte scanCode, uint flags, UIntPtr extraInfo);
 
     [DllImport("user32.dll")]
+    private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool attach);
+
+    [DllImport("user32.dll")]
+    private static extern bool BringWindowToTop(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern void SwitchToThisWindow(IntPtr hWnd, bool altTab);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    [DllImport("user32.dll")]
     private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
 
     [StructLayout(LayoutKind.Sequential)]
@@ -197,16 +209,46 @@ public class NsWindows {
         if (hWnd == IntPtr.Zero) return false;
         if (IsIconic(hWnd)) ShowWindow(hWnd, 9); // SW_RESTORE
         IntPtr front = GetForegroundWindow();
-        if (front == hWnd) return true;
+        // Being the foreground window is not the same as being on top: the bar and the launcher sit
+        // above it, and an app that was maximised behind one is still where the user cannot see it.
+        if (front == hWnd)
+        {
+            BringWindowToTop(hWnd);
+            return true;
+        }
 
         // A background helper cannot normally take the foreground from a Chromium window. A
         // synthetic Alt tap gives this thread the recent input Windows wants, without clicking
         // or otherwise disturbing the foreground app.
         keybd_event(0x12, 0, 0, UIntPtr.Zero); // VK_MENU
         keybd_event(0x12, 0, 2, UIntPtr.Zero); // KEYEVENTF_KEYUP
-        SetForegroundWindow(hWnd);
+
+        // The foreground window's thread owns the input state Windows checks before it hands the
+        // foreground over. Sharing it for the length of the call is what makes the click work when
+        // NetShell's own bar is the foreground window — the case a bare SetForegroundWindow loses.
+        uint frontPid = 0;
+        uint frontThread = GetWindowThreadProcessId(front, out frontPid);
+        uint selfThread = GetCurrentThreadId();
+        bool attached = frontThread != 0 && frontThread != selfThread &&
+            AttachThreadInput(selfThread, frontThread, true);
+        try {
+            BringWindowToTop(hWnd);
+            SetForegroundWindow(hWnd);
+        }
+        finally {
+            if (attached) AttachThreadInput(selfThread, frontThread, false);
+        }
+
         // Activation is posted, not immediate. Report what the user will actually see, so the
         // bar does not hide the launcher on a no-op.
+        for (int attempt = 0; attempt < 30; attempt++) {
+            if (GetForegroundWindow() == hWnd) return true;
+            Thread.Sleep(10);
+        }
+
+        // Last resort: the switch Alt+Tab itself uses, for a window Windows still will not hand
+        // over — a click that does nothing leaves the user alt-tabbing to get the window back.
+        SwitchToThisWindow(hWnd, true);
         for (int attempt = 0; attempt < 30; attempt++) {
             if (GetForegroundWindow() == hWnd) return true;
             Thread.Sleep(10);
@@ -222,6 +264,9 @@ public class NsWindows {
         if (hWnd == IntPtr.Zero) return false;
         if (IsIconic(hWnd)) ShowWindow(hWnd, 9); // SW_RESTORE comes before maximising
         ShowWindow(hWnd, 3); // SW_MAXIMIZE
+        // Maximising a window that is already maximised changes nothing, so it stays behind the
+        // window in front of it; the raise is what the click is for.
+        BringWindowToTop(hWnd);
         return Focus(handle);
     }
 
@@ -244,6 +289,32 @@ public class NsWindows {
         return hWnd != IntPtr.Zero && IsZoomed(hWnd);
     }
 
+    // Back and Forward, sent to one named window: the arrows in NetShell's bar act on the window
+    // the user was working in, not on whatever holds the keyboard when the click lands. Windows
+    // delivers keystrokes to the foreground window's queue and nowhere else, so the window is
+    // brought forward first — a window that will not come forward is reported instead of
+    // half-sent, because a keystroke sent into the background silently never arrives.
+    public static bool Navigate(long handle, bool forward)
+    {
+        IntPtr hWnd = new IntPtr(handle);
+        if (hWnd == IntPtr.Zero) return false;
+        if (GetForegroundWindow() != hWnd && !Focus(handle)) return false;
+        if (GetForegroundWindow() != hWnd) return false;
+
+        const byte VK_MENU = 0x12;
+        byte key = forward ? (byte)0x27 : (byte)0x25; // VK_RIGHT / VK_LEFT
+        // Alt down first, on its own: a browser reads Alt+Left as Back only once Alt is already
+        // down, and the arrow has to carry the extended flag a real keyboard gives it.
+        keybd_event(VK_MENU, 0, 0, UIntPtr.Zero);
+        Thread.Sleep(12);
+        keybd_event(key, 0, 1, UIntPtr.Zero); // KEYEVENTF_EXTENDEDKEY
+        Thread.Sleep(12);
+        keybd_event(key, 0, 3, UIntPtr.Zero); // KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP
+        Thread.Sleep(12);
+        keybd_event(VK_MENU, 0, 2, UIntPtr.Zero); // KEYEVENTF_KEYUP
+        return true;
+    }
+
     // Closing is asked for, not forced: the window gets WM_CLOSE and can still prompt to save.
     public static bool Close(long handle)
     {
@@ -251,19 +322,117 @@ public class NsWindows {
         if (hWnd == IntPtr.Zero) return false;
         return PostMessageW(hWnd, 0x0010, IntPtr.Zero, IntPtr.Zero); // WM_CLOSE
     }
+
+    [DllImport("user32.dll", EntryPoint = "LoadCursorFromFileW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr LoadCursorFromFileW(string path);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetSystemCursor(IntPtr cursor, uint id);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SystemParametersInfoW(uint action, uint param, IntPtr value, uint winIni);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr LoadCursorW(IntPtr instance, IntPtr name);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr CopyImage(IntPtr image, uint type, int cx, int cy, uint flags);
+
+    private const uint IMAGE_CURSOR = 2;
+    // The three pointers NetShell draws: the arrow, the text I-beam and the link hand (OCR_NORMAL,
+    // OCR_IBEAM, OCR_HAND). Replacing these changes the pointer every window draws.
+    private static readonly uint[] PointerIds = new uint[] { 32512, 32513, 32649 };
+    // What each of them looked like before the first replacement, kept as our own copy. Reloading the
+    // cursor scheme does not reliably undo a replaced pointer; handing the exact one back does.
+    private static IntPtr[] savedPointers = new IntPtr[3];
+
+    public static bool RememberPointers()
+    {
+        for (int i = 0; i < PointerIds.Length; i++)
+        {
+            IntPtr current = LoadCursorW(IntPtr.Zero, new IntPtr((int)PointerIds[i]));
+            if (current != IntPtr.Zero) savedPointers[i] = CopyImage(current, IMAGE_CURSOR, 0, 0, 0);
+        }
+        return true;
+    }
+
+    public static bool SetPointerAt(int index, string path)
+    {
+        if (index < 0 || index >= PointerIds.Length) return false;
+        IntPtr cursor = LoadCursorFromFileW(path);
+        if (cursor == IntPtr.Zero) return false;
+        // SetSystemCursor takes the handle over, so it must not be freed here.
+        return SetSystemCursor(cursor, PointerIds[index]);
+    }
+
+    public static bool RestorePointerAt(int index)
+    {
+        if (index < 0 || index >= PointerIds.Length) return false;
+        IntPtr saved = savedPointers[index];
+        // Nothing remembered (a helper that has just started): the user's own scheme is reloaded.
+        if (saved == IntPtr.Zero) return SystemParametersInfoW(0x0057, 0, IntPtr.Zero, 0);
+        IntPtr copy = CopyImage(saved, IMAGE_CURSOR, 0, 0, 0);
+        if (copy == IntPtr.Zero) return SystemParametersInfoW(0x0057, 0, IntPtr.Zero, 0);
+        return SetSystemCursor(copy, PointerIds[index]);
+    }
+
+    public static bool RestorePointers()
+    {
+        bool ok = true;
+        for (int i = 0; i < PointerIds.Length; i++)
+        {
+            if (!RestorePointerAt(i)) ok = false;
+        }
+        return ok;
+    }
+
+
 }
 '@
 
 $stdin = [Console]::In
 $stdout = [Console]::Out
+# Whether the pointer is currently NetShell's dot, so it is put back however this process ends.
+$pointerSet = $false
+
+# The app that owns this helper. NetShell's own stdin can stay open after NetShell is gone (other
+# processes of its hold the pipe), so input ending is not a reliable sign that the app has exited.
+# The read below is timed, and this pid is checked whenever nothing arrives, so the pointer cannot
+# outlive the app whether it quit or was killed.
+$parentPid = 0
+if ($args.Length -gt 0) { [void][int]::TryParse([string]$args[0], [ref]$parentPid) }
+
+# A closed input pipe is a terminating error rather than an empty line, so it is caught here: the
+# pointer goes back before this process leaves, whatever made it leave.
+trap { if ($pointerSet) { [void][NsWindows]::RestorePointers() }; exit 0 }
+
+# Input is read in pieces with a timeout rather than one blocking line at a time: a blocked read
+# would never notice the app disappearing.
+$pending = ''
+$buffer = New-Object byte[] 8192
+$inStream = [Console]::OpenStandardInput()
+$reading = $null
 
 while ($true) {
-    $line = $stdin.ReadLine()
-    if ($null -eq $line) { break }
-    $line = $line.Trim()
+    if ($null -eq $reading) { $reading = $inStream.ReadAsync($buffer, 0, $buffer.Length) }
+    if (-not $reading.Wait(500)) {
+        if ($parentPid -gt 0 -and -not (Get-Process -Id $parentPid -ErrorAction SilentlyContinue)) { break }
+        continue
+    }
+    $count = $reading.Result
+    $reading = $null
+    if ($count -le 0) { break }
+    $pending += [System.Text.Encoding]::UTF8.GetString($buffer, 0, $count)
+    $breakAt = $pending.IndexOf("`n")
+    if ($breakAt -lt 0) { continue }
+    $line = $pending.Substring(0, $breakAt).Trim()
+    $pending = $pending.Substring($breakAt + 1)
     if ($line -eq '') { continue }
 
-    if ($line -eq 'quit') { break }
+    if ($line -eq 'quit') {
+        if ($pointerSet) { [void][NsWindows]::RestorePointers() }
+        break
+    }
 
     # "<command> <requestId>" - the id is echoed back so late replies are ignored by the client.
     $parts = $line -split '\s+', 2
@@ -363,6 +532,17 @@ while ($true) {
         }
         $stdout.WriteLine(($reply | ConvertTo-Json -Compress))
     }
+    elseif ($command -like 'nav:*') {
+        # "nav:<handle>:<back|forward>"
+        $split = $command.Substring(4) -split ':', 2
+        $handle = [int64]0
+        if ($split.Length -gt 0) { [void][int64]::TryParse($split[0], [ref]$handle) }
+        $ok = $false
+        if ($handle -ne 0 -and $split.Length -gt 1) {
+            $ok = [NsWindows]::Navigate($handle, ($split[1] -eq 'forward'))
+        }
+        $stdout.WriteLine((@{ type = 'ack'; id = $requestId; ok = $ok } | ConvertTo-Json -Compress))
+    }
     elseif ($command -like 'close:*') {
         $handle = [int64]0
         [void][int64]::TryParse($command.Substring(6), [ref]$handle)
@@ -372,9 +552,31 @@ while ($true) {
         }
         $stdout.WriteLine((@{ type = 'ack'; id = $requestId; ok = $ok } | ConvertTo-Json -Compress))
     }
+    elseif ($command -like 'cursor:*') {
+        # "cursor:<arrow>|<text>|<hand>" - the paths are quoted because they may contain spaces, and an
+        # empty one puts that pointer back. All three empty puts the whole scheme back.
+        $paths = @($command.Substring(7).Trim().Trim('"') -split '\|')
+        $ok = $true
+        $set = $false
+        if (-not $pointerSet -and ($paths | Where-Object { $_ -ne '' })) { [void][NsWindows]::RememberPointers() }
+        for ($i = 0; $i -lt 3; $i++) {
+            $file = if ($i -lt $paths.Length) { $paths[$i].Trim() } else { '' }
+            if ($file -eq '') {
+                if (-not [NsWindows]::RestorePointerAt($i)) { $ok = $false }
+            }
+            elseif ([NsWindows]::SetPointerAt($i, $file)) { $set = $true }
+            else { $ok = $false }
+        }
+        $pointerSet = $set
+        $stdout.WriteLine((@{ type = 'ack'; id = $requestId; ok = $ok } | ConvertTo-Json -Compress))
+    }
     else {
         $stdout.WriteLine((@{ type = 'error'; id = $requestId; message = 'unknown command' } | ConvertTo-Json -Compress))
     }
 
     $stdout.Flush()
 }
+
+# The helper was asked to leave (or its input closed): the desktop gets its own pointer back, so a
+# NetShell that dies cannot leave the dot behind until the next sign-in.
+if ($pointerSet) { [void][NsWindows]::RestorePointers() }
