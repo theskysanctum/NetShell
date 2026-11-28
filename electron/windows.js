@@ -6,7 +6,7 @@
 
 const path = require('node:path')
 const { spawn } = require('node:child_process')
-const { app, screen } = require('electron')
+const { app } = require('electron')
 
 const PENDING_LIMIT = 8
 
@@ -216,15 +216,13 @@ async function minimize(hwnd) {
   return handle ? ack(`minimize:${handle}`) : { ok: false }
 }
 
-// A window restored by hand goes straight back up: a window is full screen or put away, and nothing
-// is left floating in the middle of the screen. A window that already fills the screen (a game in
-// its own borderless full screen) is not a floating window and is left alone, a dialog is part of
-// the app that opened it, and a window that refuses to maximise is not asked again.
+// A window that is up but not full screen goes straight back up: restored by hand, dragged down, or
+// opened small, it ends the same way as everything else NetShell puts on the screen. A window that
+// is put away is left where it is — minimised is a place the user chose — and one that refuses to
+// maximise is not asked again, so a fixed-size window cannot turn the watch into a busy loop.
 const WATCH_MS = 700
-const WATCH_TRIES = 2
 
 let watchTimer = null
-const floatingSeen = new Map() // hwnd -> polls spent floating in a row
 const refused = new Set() // hwnds that would not maximise
 
 async function watchOnce() {
@@ -234,29 +232,16 @@ async function watchOnce() {
   } catch {
     return
   }
-  const display = screen.getPrimaryDisplay()
-  const area = display.workAreaSize || display.size
   const live = new Set(list.items.map((item) => item.hwnd))
   for (const item of list.items) {
-    if (item.pid === process.pid || item.owned || item.minimized || item.maximized) {
-      floatingSeen.delete(item.hwnd)
-      continue
-    }
+    // NetShell's own bar, launcher and notifications are not apps on the screen; a put-away window
+    // is where the user left it.
+    if (item.pid === process.pid || item.minimized || item.maximized) continue
     if (refused.has(item.hwnd)) continue
-    if (item.width >= area.width && item.height >= area.height) {
-      floatingSeen.delete(item.hwnd)
-      continue
-    }
-    const count = (floatingSeen.get(item.hwnd) || 0) + 1
-    floatingSeen.set(item.hwnd, count)
-    // A window caught mid-restore is not a window the user left floating; it gets one more look.
-    if (count < WATCH_TRIES) continue
-    floatingSeen.delete(item.hwnd)
     await maximize(item.hwnd)
     const after = await state(item.hwnd)
     if (!after.maximized) refused.add(item.hwnd)
   }
-  for (const hwnd of [...floatingSeen.keys()]) if (!live.has(hwnd)) floatingSeen.delete(hwnd)
   for (const hwnd of [...refused]) if (!live.has(hwnd)) refused.delete(hwnd)
 }
 
@@ -272,7 +257,6 @@ function stopWatch() {
   if (!watchTimer) return
   clearInterval(watchTimer)
   watchTimer = null
-  floatingSeen.clear()
   refused.clear()
 }
 
