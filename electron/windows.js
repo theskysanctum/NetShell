@@ -6,7 +6,7 @@
 
 const path = require('node:path')
 const { spawn } = require('node:child_process')
-const { app } = require('electron')
+const { app, screen } = require('electron')
 
 const PENDING_LIMIT = 8
 
@@ -155,6 +155,11 @@ async function windows() {
         process: String(item.process || ''),
         exe: String(item.exe || ''),
         aumid: String(item.aumid || ''),
+        width: Number(item.width) || 0,
+        height: Number(item.height) || 0,
+        owned: Boolean(item.owned),
+        minimized: Boolean(item.minimized),
+        maximized: Boolean(item.maximized),
       })),
     focused: Number(response.focused) || 0,
     focusedWindow: String(response.focusedWindow || 0),
@@ -170,21 +175,105 @@ async function ack(command) {
   }
 }
 
-// Brings one window forward without resizing it, for a site that is already open.
-async function focus(hwnd) {
-  const handle = String(hwnd || '')
-  return handle ? ack(`focus:${handle}`) : { ok: false }
+// Only one window holds the screen. Before a window comes up, the window that was maximized goes
+// away; every other window is left exactly as it is, floating windows included.
+async function foldOthers(keep) {
+  let list
+  try {
+    list = await windows()
+  } catch {
+    return
+  }
+  for (const item of list.items) {
+    if (item.hwnd === keep || item.pid === process.pid) continue
+    if (!item.maximized || item.minimized) continue
+    await ack(`minimize:${item.hwnd}`)
+  }
 }
 
-// NetShell's bar: a click maximises, a second click minimises, a right click closes.
+// NetShell's bar: a click brings a window up full screen, a second click puts it away, a right click
+// closes it. A window is never restored to a floating size, on the way up or down.
 async function maximize(hwnd) {
   const handle = String(hwnd || '')
-  return handle ? ack(`maximize:${handle}`) : { ok: false }
+  if (!handle) return { ok: false }
+  await foldOthers(handle)
+  return ack(`maximize:${handle}`)
+}
+
+// Bringing a window forward is the same promise as a click: it comes back full screen, never floating.
+// One that is already up full screen is only raised, so the keyboard hand-back to the window behind
+// the bar cannot fight the click that is putting another window up at that same moment.
+async function focus(hwnd) {
+  const handle = String(hwnd || '')
+  if (!handle) return { ok: false }
+  const info = await state(handle)
+  if (info.maximized && !info.minimized) return ack(`focus:${handle}`)
+  return maximize(handle)
 }
 
 async function minimize(hwnd) {
   const handle = String(hwnd || '')
   return handle ? ack(`minimize:${handle}`) : { ok: false }
+}
+
+// A window restored by hand goes straight back up: a window is full screen or put away, and nothing
+// is left floating in the middle of the screen. A window that already fills the screen (a game in
+// its own borderless full screen) is not a floating window and is left alone, a dialog is part of
+// the app that opened it, and a window that refuses to maximise is not asked again.
+const WATCH_MS = 700
+const WATCH_TRIES = 2
+
+let watchTimer = null
+const floatingSeen = new Map() // hwnd -> polls spent floating in a row
+const refused = new Set() // hwnds that would not maximise
+
+async function watchOnce() {
+  let list
+  try {
+    list = await windows()
+  } catch {
+    return
+  }
+  const display = screen.getPrimaryDisplay()
+  const area = display.workAreaSize || display.size
+  const live = new Set(list.items.map((item) => item.hwnd))
+  for (const item of list.items) {
+    if (item.pid === process.pid || item.owned || item.minimized || item.maximized) {
+      floatingSeen.delete(item.hwnd)
+      continue
+    }
+    if (refused.has(item.hwnd)) continue
+    if (item.width >= area.width && item.height >= area.height) {
+      floatingSeen.delete(item.hwnd)
+      continue
+    }
+    const count = (floatingSeen.get(item.hwnd) || 0) + 1
+    floatingSeen.set(item.hwnd, count)
+    // A window caught mid-restore is not a window the user left floating; it gets one more look.
+    if (count < WATCH_TRIES) continue
+    floatingSeen.delete(item.hwnd)
+    await maximize(item.hwnd)
+    const after = await state(item.hwnd)
+    if (!after.maximized) refused.add(item.hwnd)
+  }
+  for (const hwnd of [...floatingSeen.keys()]) if (!live.has(hwnd)) floatingSeen.delete(hwnd)
+  for (const hwnd of [...refused]) if (!live.has(hwnd)) refused.delete(hwnd)
+}
+
+/** Starts the watch that puts a window restored by hand back up full screen. */
+function startWatch() {
+  if (watchTimer) return
+  watchTimer = setInterval(() => {
+    watchOnce().catch(() => {})
+  }, WATCH_MS)
+}
+
+function stopWatch() {
+  if (!watchTimer) return
+  clearInterval(watchTimer)
+  watchTimer = null
+  floatingSeen.clear()
+  refused.clear()
 }
 
 // Back and Forward in one named window, for the bar's arrows: the helper brings that window to the
@@ -241,6 +330,7 @@ async function systemCursor(files) {
 
 function stop() {
   stopped = true
+  stopWatch()
   failPending(new Error('window helper stopped'))
   if (!child) return
   try {
@@ -262,6 +352,8 @@ module.exports = {
   focus,
   maximize,
   minimize,
+  startWatch,
+  stopWatch,
   close,
   navigate,
   state,

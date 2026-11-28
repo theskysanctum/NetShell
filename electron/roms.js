@@ -24,6 +24,7 @@
 const fs = require('node:fs')
 const os = require('node:os')
 const apiKeys = require('./api-keys')
+const { launchAndMaximize } = require('./launch-maximized')
 const path = require('node:path')
 
 const { app } = require('electron')
@@ -66,14 +67,19 @@ function scan() {
   return state
 }
 
-/** Starts one ROM with the emulator the core resolves for its platform. */
+/**
+ * Starts one ROM with the emulator the core resolves for its platform, then brings the emulator's
+ * window up full screen like every other window NetShell opens.
+ */
 function launch(slug, romPath) {
-  try {
-    const result = core.library.launch({ romsRoot: ROM_ROOT, slug, romPath })
-    return { ok: true, platform: result.platform, emulator: result.emulator }
-  } catch (error) {
-    return { ok: false, error: error.message }
-  }
+  return launchAndMaximize(async () => {
+    try {
+      const result = core.library.launch({ romsRoot: ROM_ROOT, slug, romPath })
+      return { ok: true, platform: result.platform, emulator: result.emulator }
+    } catch (error) {
+      return { ok: false, error: error.message }
+    }
+  })
 }
 
 function igdbCredentials() {

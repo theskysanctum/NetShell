@@ -39,6 +39,9 @@ public class NsWindows {
     private static extern int GetWindowLongW(IntPtr hWnd, int index);
 
     [DllImport("user32.dll")]
+    private static extern IntPtr GetWindow(IntPtr hWnd, uint command);
+
+    [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
 
     [DllImport("user32.dll")]
@@ -289,6 +292,14 @@ public class NsWindows {
         return hWnd != IntPtr.Zero && IsZoomed(hWnd);
     }
 
+    // A dialog belongs to the window that opened it. That window is part of its app, not an app on
+    // the screen of its own, so it is not something the shell puts full screen.
+    public static bool Owned(long handle)
+    {
+        IntPtr hWnd = new IntPtr(handle);
+        return hWnd != IntPtr.Zero && GetWindow(hWnd, 4) != IntPtr.Zero; // GW_OWNER
+    }
+
     // Back and Forward, sent to one named window: the arrows in NetShell's bar act on the window
     // the user was working in, not on whatever holds the keyboard when the click lands. Windows
     // delivers keystrokes to the foreground window's queue and nowhere else, so the window is
@@ -454,6 +465,9 @@ while ($true) {
                 height  = [int]$w[5]
                 process = $proc.ProcessName
                 exe     = $proc.Path
+                owned   = [bool][NsWindows]::Owned([int64]$w[0])
+                minimized = [bool][NsWindows]::Minimized([int64]$w[0])
+                maximized = [bool][NsWindows]::Maximized([int64]$w[0])
             }
         }
         $payload = @{

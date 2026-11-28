@@ -37,8 +37,10 @@ const power = require('./power')
 const pointer = require('./pointer')
 const preferences = require('./settings')
 const programs = require('./programs')
+const link = require('./link')
 const progman = require('./progman')
 const taskbar = require('./taskbar')
+const toast = require('./toast')
 const trayHost = require('./tray')
 const ui = require('./ui')
 const windowList = require('./windows')
@@ -531,6 +533,13 @@ function registerIpc() {
   })
   ipcMain.handle('shell:api-keys', () => apiKeys.get())
   ipcMain.handle('shell:set-api-keys', (_event, input) => apiKeys.set(input || {}))
+  ipcMain.handle('shell:link-devices', () => link.list())
+  ipcMain.handle('shell:link-pair', (_event, id, accept) => link.pair(String(id || ''), Boolean(accept)))
+  // With no text the computer's own clipboard goes, which is what the Devices button offers.
+  ipcMain.handle('shell:link-clipboard', (_event, text) =>
+    link.sendClipboard(typeof text === 'string' && text ? text : require('electron').clipboard.readText()),
+  )
+  ipcMain.handle('shell:link-ping', () => link.ping())
   ipcMain.handle('shell:prefs', () => preferences.get())
   ipcMain.handle('shell:set-prefs', async (_event, input) => {
     const saved = await preferences.set(input || {})
@@ -703,6 +712,26 @@ if (!app.requestSingleInstanceLock()) {
     app.setAppUserModelId('com.netshell.launcher')
     registerIpc()
     createOverlay()
+    // A window restored by hand goes back up full screen: nothing is left floating on the screen.
+    windowList.startWatch()
+    // Phones and other computers on the network: the link announces this shell and listens, and
+    // Settings → Devices is where the pairings are made.
+    const tellOverlay = (channel, payload) => {
+      if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send(channel, payload)
+    }
+    link.on('devices', (devices) => tellOverlay('shell:link-devices', devices))
+    link.on('pair-request', (request) => tellOverlay('shell:link-pair-request', request))
+    link.on('clipboard', (clip) => tellOverlay('shell:link-clipboard', clip))
+    link.on('ping', (ping) => {
+      tellOverlay('shell:link-ping', ping)
+      toast.show({
+        title: 'Ping',
+        text: `${ping.device.name} is looking for you.`,
+        icon: 'notifications_active',
+      })
+    })
+    link.on('warn', (message) => console.warn(`Device link: ${message}`))
+    link.start()
     // In shell mode the bar is the taskbar; a tray icon would only add a NetShell entry to
     // NetShell's own notification area. Windowed mode keeps it for access from Explorer's tray.
     if (WINDOWED) createTray()
@@ -811,5 +840,7 @@ if (!app.requestSingleInstanceLock()) {
     // Windows' bar comes back the way the user had it.
     taskbar.release()
     windowList.stop()
+    link.stop()
+    toast.clear()
   })
 }

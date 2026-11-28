@@ -529,11 +529,11 @@ async function press(key) {
     lastUsed.get(group.key) === target && (lastFocusedWindow === '0' || lastFocusedWindow === String(handle()))
   lastUsed.set(group.key, target)
 
-  // A window that is put away always comes back maximised. The poll can still name a window that has
-  // only just been minimised as the foreground one, and minimising it again would look like the
-  // click did nothing at all.
+  // Only a window that is already up full screen goes away; anything else comes up maximised, so a
+  // click never leaves a window floating. The poll can still name a window that has only just been
+  // minimised as the foreground one, and minimising it again would look like the click did nothing.
   const info = await windowList.state(target)
-  const putAway = !info.minimized && (Boolean(group.foreground) || (raisedByUs && info.maximized))
+  const putAway = info.maximized && !info.minimized && (Boolean(group.foreground) || raisedByUs)
   const result = putAway ? await windowList.minimize(target) : await windowList.maximize(target)
   setTimeout(refresh, 400)
   return result

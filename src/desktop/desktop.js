@@ -95,6 +95,11 @@ const apiIgdbSecret = document.getElementById('api-igdb-secret')
 const apiRealDebridToken = document.getElementById('api-real-debrid-token')
 const apiRetroUsername = document.getElementById('api-retro-username')
 const apiRetroKey = document.getElementById('api-retro-key')
+const linkDevices = document.getElementById('link-devices')
+const linkNote = document.getElementById('link-note')
+const linkCopy = document.getElementById('link-copy')
+const linkPing = document.getElementById('link-ping')
+const linkClipNote = document.getElementById('link-clip-note')
 const ledColour = document.getElementById('led-colour')
 const ledDots = document.getElementById('led-dots')
 const ledNote = document.getElementById('led-note')
@@ -1322,6 +1327,7 @@ const SECTIONS = {
   audio: { title: 'Audio', subtitle: 'Output, input, volume and mute.' },
   display: { title: 'Display', subtitle: 'Monitors, resolution and the primary display.' },
   power: { title: 'Power', subtitle: 'Battery, power plans and shut down actions.' },
+  devices: { title: 'Devices', subtitle: 'Phones and computers on the network, and their pairings.' },
   api: { title: 'API', subtitle: 'Keys for the services NetShell talks to.' },
   advanced: { title: 'Advanced', subtitle: 'Windows shell handoff.' },
   about: { title: 'About', subtitle: 'Version and shortcuts.' },
@@ -2952,4 +2958,82 @@ if (api && typeof api.onOpenSettings === 'function') {
   api.onOpenSettings((name, origin) => openSettings(SECTIONS[name] ? name : undefined, origin || 'tray'))
 }
 if (api && typeof api.onHidden === 'function') api.onHidden(() => closeSettings())
+
+// --- Devices: KDE Connect's LAN protocol, spoken by NetShell itself ---------------------------
+
+let linkList = []
+
+function renderLinkDevices() {
+  if (!linkDevices) return
+  linkDevices.textContent = ''
+  linkNote.textContent = linkList.length
+    ? ''
+    : 'No devices yet. Open KDE Connect on a phone, or start NetShell on another computer on this network.'
+  for (const device of linkList) {
+    const row = document.createElement('div')
+    row.className = 'link-device'
+    const name = document.createElement('span')
+    name.className = 'link-device-name'
+    name.textContent = device.name
+    const state = document.createElement('span')
+    state.className = 'link-device-state'
+    // A device waiting to pair shows the code both ends must read the same.
+    if (device.code) state.textContent = `Code ${device.code}`
+    else if (device.paired) state.textContent = device.reachable ? 'Paired' : 'Paired, away'
+    else state.textContent = device.reachable ? 'Not paired' : 'Unpaired'
+    row.append(name, state)
+    if (device.reachable) {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'site-secondary'
+      button.textContent = device.paired ? 'Unpair' : 'Pair'
+      button.addEventListener('click', async () => {
+        await api.linkPair(device.id, !device.paired)
+        await refreshLinkDevices()
+      })
+      row.append(button)
+    }
+    linkDevices.append(row)
+  }
+}
+
+async function refreshLinkDevices() {
+  if (!api || typeof api.linkDevices !== 'function') return
+  try {
+    linkList = (await api.linkDevices()) || []
+  } catch {
+    linkList = []
+  }
+  renderLinkDevices()
+}
+
+if (api && typeof api.linkDevices === 'function') {
+  api.onLinkDevices((devices) => {
+    linkList = devices || []
+    renderLinkDevices()
+  })
+  api.onLinkPairRequest(() => refreshLinkDevices())
+  api.onLinkClipboard((clip) => {
+    if (linkClipNote) linkClipNote.textContent = `Clipboard from ${clip.device.name}: ${String(clip.text).slice(0, 80)}`
+  })
+  if (linkCopy) {
+    linkCopy.addEventListener('click', async () => {
+      const sent = await api.linkClipboard()
+      linkClipNote.textContent = sent
+        ? `Sent to ${sent} device${sent === 1 ? '' : 's'}.`
+        : 'No paired device is connected.'
+    })
+  }
+  if (linkPing) {
+    linkPing.addEventListener('click', async () => {
+      const sent = await api.linkPing()
+      linkClipNote.textContent = sent
+        ? `Pinged ${sent} device${sent === 1 ? '' : 's'}.`
+        : 'No paired device is connected.'
+    })
+  }
+  api.onOpenSettings(() => refreshLinkDevices())
+  refreshLinkDevices()
+}
+
 input.focus()

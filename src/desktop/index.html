@@ -282,6 +282,9 @@
         <button class="settings-tab" type="button" data-section="power" aria-selected="false">
           <span class="icon" aria-hidden="true">power_settings_new</span>Power
         </button>
+        <button class="settings-tab" type="button" data-section="devices" aria-selected="false">
+          <span class="icon" aria-hidden="true">smartphone</span>Devices
+        </button>
         <button class="settings-tab" type="button" data-section="api" aria-selected="false">
           <span class="icon" aria-hidden="true">key</span>API
         </button>
@@ -623,6 +626,27 @@
                 <span class="setting-title"><span class="icon" aria-hidden="true">power_settings_new</span>Power actions</span>
               </span>
               <div id="power-actions" class="setting-actions"></div>
+            </div>
+          </section>
+
+          <section class="settings-pane" data-pane="devices" hidden>
+            <div class="setting-field">
+              <span class="setting-label">Phones and computers on this network</span>
+              <p class="setting-note">
+                KDE Connect's LAN protocol, spoken by NetShell itself: a phone running KDE Connect,
+                or another NetShell on this network, appears here by itself. Pairing shows the same
+                eight-letter code on both ends before either accepts.
+              </p>
+              <div id="link-devices" class="link-devices"></div>
+              <p id="link-note" class="setting-note">Looking for devices…</p>
+            </div>
+            <div class="setting-field">
+              <span class="setting-label">Clipboard and ping</span>
+              <div class="setting-inline">
+                <button id="link-copy" class="site-secondary" type="button">Send this clipboard</button>
+                <button id="link-ping" class="site-secondary" type="button">Ping my devices</button>
+              </div>
+              <p id="link-clip-note" class="setting-note"></p>
             </div>
           </section>
 

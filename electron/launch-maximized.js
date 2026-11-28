@@ -48,9 +48,10 @@ async function maximizeWhenReady(before, beforeFocused) {
   if (fallback) await windowList.maximize(fallback)
 }
 
-// Launch through the shell, then maximize the window the app created. The watch continues in
-// the background so a launcher click is not held up by an app or game that starts slowly.
-async function launchMaximized(target) {
+// Start something and bring up the window it creates, full screen. `open` does the starting and
+// answers the same { ok, error } its caller expects; the watch then runs behind it, so a launcher
+// click is not held up by an app, a game or a page that starts slowly.
+async function launchAndMaximize(open) {
   let before = null
   let beforeFocused = 0
   try {
@@ -61,16 +62,24 @@ async function launchMaximized(target) {
     // Without a snapshot there is no safe way to identify a new window.
   }
 
-  let failure
+  let result
   try {
-    failure = await shell.openPath(target)
+    result = await open()
   } catch (error) {
     return { ok: false, error: String((error && error.message) || error) }
   }
-  if (failure) return { ok: false, error: failure }
+  if (result && result.ok === false) return result
 
   if (before) maximizeWhenReady(before, beforeFocused).catch(() => {})
-  return { ok: true }
+  return result || { ok: true }
 }
 
-module.exports = { launchMaximized }
+// Launch through the shell, then maximize the window the app created.
+async function launchMaximized(target) {
+  return launchAndMaximize(async () => {
+    const failure = await shell.openPath(target)
+    return failure ? { ok: false, error: failure } : { ok: true }
+  })
+}
+
+module.exports = { launchMaximized, launchAndMaximize }

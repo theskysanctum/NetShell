@@ -7,6 +7,7 @@ const { spawn } = require('node:child_process')
 const { app } = require('electron')
 
 const favicons = require('./favicons')
+const { launchAndMaximize } = require('./launch-maximized')
 const { bravePath } = require('./required-apps')
 
 let cache = null
@@ -215,18 +216,16 @@ async function launch(id) {
  * Opens an address in a Brave app window. There is no fallback browser: Brave is required. The Games
  * tab's web games come through here too, so "open a web app" has one definition in the launcher.
  *
- * --app= gives the page with no browser chrome, as a normal window the bar can sit over and the user
- * can move or resize.
+ * --app= gives the page with no browser chrome, and the window is brought up full screen the way
+ * every other window NetShell opens is: a page is never left floating.
  */
 async function launchUrl(url) {
   const file = bravePath()
   if (!file) return { ok: false, error: 'Brave Browser is required for web apps.' }
-  try {
+  return launchAndMaximize(async () => {
     spawnDetached(file, [`--app=${url}`])
-  } catch (error) {
-    return { ok: false, error: String(error.message || error) }
-  }
-  return { ok: true }
+    return { ok: true }
+  })
 }
 
 async function addSite(input) {

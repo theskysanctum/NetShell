@@ -1497,3 +1497,32 @@ kbd {
   border-color: var(--accent);
   color: var(--accent-ink);
 }
+
+/* Settings → Devices: the phones and computers the link has found, one row each. */
+.link-devices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.link-device {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+}
+
+.link-device-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.link-device-state {
+  font-size: 13px;
+  opacity: 0.65;
+}
