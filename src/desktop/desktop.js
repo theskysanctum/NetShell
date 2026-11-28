@@ -3160,6 +3160,54 @@ function renderLinkInfo() {
   showQr(netAppQr, linkInfo.appQr)
 }
 
+// A time in words, near enough: the pane only has to answer "when was it last here".
+function linkAgo(iso) {
+  const at = Date.parse(String(iso || ''))
+  if (!Number.isFinite(at)) return 'just now'
+  const seconds = Math.max(0, Math.round((Date.now() - at) / 1000))
+  if (seconds < 60) return 'just now'
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`
+  const days = Math.round(hours / 24)
+  return `${days} day${days === 1 ? '' : 's'} ago`
+}
+
+/**
+ * One line that separates "the phone is not here" from "the phone is here but nothing arrives":
+ * when it was last connected, when it last forwarded a notification, and the reason the phone itself
+ * gave for not forwarding — a browser page, or notification access it has not been granted.
+ */
+function describeLinkDevice(device) {
+  const presence = device.reachable
+    ? 'connected now'
+    : device.lastSeen
+      ? `last connected ${linkAgo(device.lastSeen)}`
+      : 'not connected since it was paired'
+  const history = device.lastNotify
+    ? `last notification ${linkAgo(device.lastNotify)}`
+    : 'no notifications received yet'
+
+  let reason = ''
+  if (device.reachable && device.native === false) {
+    reason = 'It is the page in a browser, which cannot read notifications — install and open the NetConnect app once so it can relay them.'
+  } else if (device.reachable && device.notifications === false) {
+    reason = 'The phone has not allowed notification access, so nothing is being forwarded.'
+  } else if (device.reachable && device.native === null) {
+    reason = 'It connected without saying whether it is the app or a browser — reopen NetConnect on the phone so it reports itself.'
+  } else if (device.reachable && device.native === true && device.notifications !== true) {
+    reason = 'The app is here but did not say whether it may read notifications; open its Phone notifications card on the phone.'
+  } else if (!device.reachable) {
+    // The socket is the page's, so only the pad and clipboard need it; the app relays notifications on
+    // its own and keeps doing so while it is closed.
+    reason = 'The page is not connected, so the trackpad, keyboard and clipboard are unavailable; phone notifications still arrive with the app closed.'
+  }
+
+  const sentence = `${presence.charAt(0).toUpperCase()}${presence.slice(1)} · ${history}.`
+  return reason ? `${sentence} ${reason}` : sentence
+}
+
 function renderLinkDevices() {
   if (!linkDevices) return
   linkDevices.textContent = ''
@@ -3187,6 +3235,10 @@ function renderLinkDevices() {
       renderLinkDevices()
     })
     row.append(button)
+    const detail = document.createElement('span')
+    detail.className = 'link-device-detail'
+    detail.textContent = describeLinkDevice(device)
+    row.append(detail)
     linkDevices.append(row)
   }
 }
@@ -3207,6 +3259,13 @@ if (api && typeof api.linkDevices === 'function') {
   // The list carries the phones, and each change can also rotate the pairing code, so the whole
   // state is read again rather than the list alone.
   api.onLinkDevices(() => refreshLinkDevices())
+  // The times above are relative, so the list is redrawn while the pane is open even when the phone
+  // has not changed anything.
+  window.setInterval(() => {
+    const pane = document.querySelector('[data-pane="devices"]')
+    if (!pane || pane.hidden || document.hidden) return
+    refreshLinkDevices()
+  }, 30000)
   api.onLinkClipboard((clip) => {
     if (linkClipNote) linkClipNote.textContent = `Clipboard from ${clip.device.name}: ${String(clip.text).slice(0, 80)}`
   })

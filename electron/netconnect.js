@@ -227,14 +227,36 @@ function refreshQr() {
   draw('app', appLink())
 }
 
+/**
+ * What the phone said about itself when it connected: the installed app or a browser page, and
+ * whether Android lets it read notifications. Kept per connection, so a phone that reconnects as
+ * something else is described as it is now rather than as it once was.
+ */
+function noteConnection(peer, device, message) {
+  device.lastSeen = new Date().toISOString()
+  peer.native = typeof message.native === 'boolean' ? message.native : null
+  peer.notifications = peer.native === false
+    ? null
+    : (typeof message.notifications === 'boolean' ? message.notifications : null)
+}
+
 function list() {
-  return devices.map((device) => ({
-    id: device.id,
-    name: device.name,
-    paired: true,
-    reachable: live.has(device.id),
-    address: live.get(device.id) ? live.get(device.id).address : '',
-  }))
+  return devices.map((device) => {
+    const peer = live.get(device.id)
+    return {
+      id: device.id,
+      name: device.name,
+      paired: true,
+      reachable: peer !== undefined,
+      address: peer ? peer.address : '',
+      // The history, so "nothing received" can be told apart from "it has not been here".
+      lastSeen: device.lastSeen ?? null,
+      lastNotify: device.lastNotify ?? null,
+      // Only while connected: what this connection reported about itself.
+      native: peer ? peer.native ?? null : null,
+      notifications: peer ? peer.notifications ?? null : null,
+    }
+  })
 }
 
 function state() {
@@ -412,11 +434,16 @@ function handle(peer, message) {
       id: crypto.randomUUID(),
       name: String(message.name || 'Phone').slice(0, 40) || 'Phone',
       token: crypto.randomBytes(24).toString('hex'),
+      // Kept on the pairing so Settings → Devices can say when this phone was last here and when it
+      // last forwarded a notification, not only whether it is connected at this instant.
+      lastSeen: null,
+      lastNotify: null,
     }
     devices.push(device)
-    save()
     peer.device = device
     live.set(device.id, peer)
+    noteConnection(peer, device, message)
+    save()
     // The code is spent: a screenshot of it cannot pair a second phone.
     newCode()
     peer.send({ t: 'paired', token: device.token, id: device.id, host: os.hostname(), code })
@@ -433,6 +460,8 @@ function handle(peer, message) {
     }
     peer.device = device
     live.set(device.id, peer)
+    noteConnection(peer, device, message)
+    save()
     peer.send({ t: 'welcome', id: device.id, host: os.hostname() })
     events.emit('devices', list())
     return
@@ -513,6 +542,8 @@ function handle(peer, message) {
   }
 
   if (message.t === 'notify') {
+    peer.device.lastNotify = new Date().toISOString()
+    save()
     events.emit('notify', {
       title: String(message.title || peer.device.name).slice(0, 64),
       text: String(message.text || '').slice(0, 200),
@@ -533,6 +564,74 @@ function handle(peer, message) {
 
 // --- HTTP: the app itself ---------------------------------------------------------------------
 
+/**
+ * A notification posted by the phone's own background listener, rather than over its socket.
+ *
+ * Android only keeps a page's WebSocket alive while the page is on screen, so the installed app posts
+ * each notification here instead: one small request, authenticated with the pairing token, that works
+ * whether or not the app is open. The phone's service is bound by Android whenever a notification is
+ * posted, so nothing has to be kept running for this to arrive.
+ */
+function receiveNotification(request, response) {
+  const refuse = (status, reason) => {
+    response.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' })
+    response.end(reason)
+  }
+
+  if (request.method !== 'POST') {
+    refuse(405, 'POST only')
+    return
+  }
+
+  let body = ''
+  request.setEncoding('utf8')
+  request.on('data', (chunk) => {
+    body += chunk
+    // A notification is a title and a line of text; anything larger is not one.
+    if (body.length > 8000) request.destroy()
+  })
+  request.on('error', () => {
+    try {
+      response.destroy()
+    } catch {
+      // already gone
+    }
+  })
+  request.on('end', () => {
+    let message = null
+    try {
+      message = JSON.parse(body)
+    } catch {
+      message = null
+    }
+    if (message === null || typeof message !== 'object') {
+      refuse(400, 'Expected JSON')
+      return
+    }
+
+    const device = devices.find((item) => item.token === String(message.token || ''))
+    if (device === undefined) {
+      refuse(401, 'That token is not a paired phone')
+      return
+    }
+
+    const title = String(message.title || device.name).slice(0, 64)
+    const text = String(message.text || '').slice(0, 200)
+    if (title.length === 0 && text.length === 0) {
+      refuse(400, 'Nothing to relay')
+      return
+    }
+
+    device.lastSeen = new Date().toISOString()
+    device.lastNotify = device.lastSeen
+    save()
+    events.emit('notify', { title, text })
+    events.emit('devices', list())
+    response.writeHead(204)
+    response.end()
+  })
+}
+
 function serve(request, response) {
   let url
   try {
@@ -540,6 +639,12 @@ function serve(request, response) {
   } catch {
     response.writeHead(400)
     response.end('Bad request')
+    return
+  }
+
+  // The installed app's background listener posts here; everything else is the page.
+  if (url.pathname === '/notify') {
+    receiveNotification(request, response)
     return
   }
   const name = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.replace(/^\/+/, ''))

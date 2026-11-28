@@ -74,6 +74,18 @@ function send(message) {
   return true
 }
 
+// The installed app relays notifications on its own, in the background, so it needs the pairing token
+// the page holds. A browser has no bridge and simply pairs as before.
+function rememberTokenOnPhone(token) {
+  const bridge = window.NetConnect
+  if (!bridge || typeof bridge.rememberToken !== 'function') return
+  try {
+    bridge.rememberToken(String(token || ''))
+  } catch {
+    // An older build without the method still pairs; only background relaying is missing.
+  }
+}
+
 // --- Screens ----------------------------------------------------------------------------------
 //
 // One function per screen. The trackpad and the keyboard share one, because they are used together,
@@ -107,7 +119,8 @@ function connect() {
     retry = 0
     setState('Connected', 'on')
     if (stored.token) {
-      send({ t: 'hello', token: stored.token })
+      rememberTokenOnPhone(stored.token)
+      send({ t: 'hello', token: stored.token, ...announcement() })
       return
     }
     showPair()
@@ -145,17 +158,22 @@ function handle(message) {
       stored.token = message.token
       localStorage.setItem('netconnect-token', message.token)
       localStorage.setItem('netconnect-name', deviceName())
+      rememberTokenOnPhone(message.token)
       // The code has been spent; keeping it in the address bar would only confuse a reload.
       if (location.hash || location.search) history.replaceState(null, '', location.pathname)
       showPaired(message.host)
       say('Paired. The trackpad and keyboard are ready.')
       break
     case 'welcome':
+      // The token the phone's background relay posts with, in case the app lost it (a reinstall of
+      // the page, say) while the app still had it.
+      rememberTokenOnPhone(stored.token)
       showPaired(message.host)
       break
     case 'expired':
       stored.token = ''
       localStorage.removeItem('netconnect-token')
+      rememberTokenOnPhone('')
       showPair('This phone is not paired any more. Pair it again with the code on the computer.')
       // A fresh QR still works even when the phone was holding an old token.
       if (/^\d{6}$/.test(linkedCode)) {
@@ -401,6 +419,22 @@ function notificationAccess() {
   }
 }
 
+/**
+ * What this side can say about itself when it connects: whether an installed app is carrying the page
+ * (a browser has no native half and cannot forward notifications) and whether Android has allowed
+ * notification access. Settings → Devices on the computer repeats it, so a phone that is connected
+ * but silent can be told apart from a phone that never arrives.
+ */
+function announcement() {
+  const native = Boolean(bridge && typeof bridge.notificationsEnabled === 'function')
+  if (!native) return { native: false, notifications: null }
+  try {
+    return { native: true, notifications: bridge.notificationsEnabled() === true }
+  } catch {
+    return { native: true, notifications: null }
+  }
+}
+
 function renderNotifyState() {
   if (!notifyState) return
   const enabled = notificationAccess()
@@ -415,14 +449,10 @@ function renderNotifyState() {
   if (notifyEnable) notifyEnable.hidden = enabled
 }
 
-// The app calls this for each notification it is allowed to read.
-window.netconnectNotification = (note) => {
-  if (!note) return
-  const title = note.app ? `${note.app}: ${note.title || 'Notification'}` : note.title || 'Notification'
-  send({ t: 'notify', title: String(title).slice(0, 64), text: String(note.text || '').slice(0, 200) })
-}
+// The installed app relays notifications itself, in the background, so the page no longer carries a
+// hook for them: all it does is report whether access is granted.
 
-// And this when the phone comes back from the notification-access screen.
+// Called when the phone comes back from the notification-access screen.
 window.netconnectRenderNotifications = renderNotifyState
 
 if (notifyEnable) {
@@ -442,7 +472,7 @@ function pairWith(code) {
     line.textContent = 'The code is six digits.'
     return false
   }
-  if (!send({ t: 'pair', code, name: deviceName() })) return false
+  if (!send({ t: 'pair', code, name: deviceName(), ...announcement() })) return false
   el('pair-button').disabled = true
   setTimeout(() => {
     el('pair-button').disabled = false
@@ -500,6 +530,7 @@ el('forget').addEventListener('click', () => {
   send({ t: 'forget' })
   stored.token = ''
   localStorage.removeItem('netconnect-token')
+  rememberTokenOnPhone('')
   showPair('This phone forgot the computer.')
 })
 
