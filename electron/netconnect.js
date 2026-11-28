@@ -191,12 +191,174 @@ function link() {
   return `netconnect://pair?address=${encodeURIComponent(page())}&code=${code}`
 }
 
-// The app comes from its own release rather than from this computer: the code then works on a
-// fresh checkout of the shell, where no APK has been built, and every phone gets the newest build.
+// The app comes from its own release rather than from a checkout of the shell, where no APK has been
+// built: the newest build is always at this one address.
 const APP_URL = 'https://github.com/theskysanctum/NetConnect/releases/latest/download/netconnect.apk'
+const APP_RELEASE = 'https://api.github.com/repos/theskysanctum/NetConnect/releases/latest'
+
+// How often the release is asked whether it has moved on. A download never waits for that answer: it
+// gets the build already on disk, and a newer one replaces that build behind it for the next phone.
+const APP_CHECK_MS = 10 * 60 * 1000
 
 function appLink() {
   return APP_URL
+}
+
+// ...but the phone downloads it from this computer. A phone on the same Wi-Fi often has no route to
+// the internet at all, and the code the shell shows has to work on the network it was shown on.
+function appCachePath() {
+  return path.join(app.getPath('userData'), 'netconnect.apk')
+}
+
+// Which release the copy on disk came from has to be remembered beside it, or a stale build would
+// look exactly like a fresh one. A copy with no note of its release is fetched again.
+function appMetaPath() {
+  return `${appCachePath()}.json`
+}
+
+function readAppMeta() {
+  try {
+    const meta = JSON.parse(fs.readFileSync(appMetaPath(), 'utf8'))
+    return meta && typeof meta === 'object' ? meta : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeAppMeta(meta) {
+  try {
+    fs.writeFileSync(appMetaPath(), JSON.stringify(meta))
+  } catch (error) {
+    console.log(`NetConnect: could not record the app's release: ${error.message}`)
+  }
+}
+
+/** The app already on disk, if a whole one is there. */
+function cachedApp() {
+  try {
+    return fs.statSync(appCachePath()).size > 1024 ? appCachePath() : null
+  } catch {
+    return null
+  }
+}
+
+/** The tag of the newest release, or null when GitHub cannot be asked. */
+async function latestAppTag() {
+  try {
+    const response = await fetch(APP_RELEASE, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'NetShell' },
+      signal: AbortSignal.timeout(10_000),
+    })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const release = await response.json()
+    return typeof release.tag_name === 'string' && release.tag_name ? release.tag_name : null
+  } catch (error) {
+    console.log(`NetConnect: could not ask GitHub for a newer app: ${error.message}`)
+    return null
+  }
+}
+
+async function downloadApp(tag) {
+  const response = await fetch(APP_URL, { redirect: 'follow' })
+  if (!response.ok) throw new Error(`GitHub answered HTTP ${response.status}`)
+  const bytes = Buffer.from(await response.arrayBuffer())
+  if (bytes.length < 1024) throw new Error('the downloaded file is too small to be the app')
+  const cached = appCachePath()
+  fs.mkdirSync(path.dirname(cached), { recursive: true })
+  // Another phone may be reading the old file right now: the new one lands beside it and moves into
+  // place in one step, so nobody ever reads half an APK. The temporary name is unique per download,
+  // because a leftover half-written file must never be the one that gets renamed into place.
+  const incoming = `${cached}.${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}.incoming`
+  fs.writeFileSync(incoming, bytes)
+  try {
+    fs.renameSync(incoming, cached)
+  } catch (error) {
+    try {
+      fs.rmSync(incoming, { force: true })
+    } catch {
+      // the rename is what failed; the leftover file is the lesser problem
+    }
+    throw error
+  }
+  writeAppMeta({ tag: tag ?? '', checkedAt: Date.now(), bytes: bytes.length })
+  console.log(`NetConnect: app ${tag ? `${tag} ` : ''}written to ${cached}`)
+  return cached
+}
+
+let fetchingApp = null
+
+/**
+ * Downloads the app once for everyone waiting. The first-run refresh and a phone's request can want
+ * a download in the same moment; sharing one promise means one download, one temporary file, and no
+ * chance of finishing another writer's half-written APK.
+ */
+function downloadOnce(tag) {
+  if (fetchingApp === null) {
+    fetchingApp = (async () => downloadApp(tag === undefined ? await latestAppTag() : tag))().finally(() => {
+      fetchingApp = null
+    })
+  }
+  return fetchingApp
+}
+
+/** The app on disk, downloaded only when nothing usable is there yet. */
+function appFile() {
+  const cached = cachedApp()
+  if (cached !== null) return Promise.resolve(cached)
+  return downloadOnce(undefined)
+}
+
+let checkingApp = null
+
+/**
+ * Asks the release for its newest tag and, when that is not the build on disk, replaces it. Never
+ * awaited by a download: the phone asking is already receiving the build that is here.
+ */
+function refreshApp() {
+  if (checkingApp !== null) return checkingApp
+  const meta = readAppMeta()
+  const here = cachedApp()
+  if (here !== null && meta.checkedAt && Date.now() - meta.checkedAt < APP_CHECK_MS) return Promise.resolve(here)
+
+  checkingApp = (async () => {
+    try {
+      const tag = await latestAppTag()
+      if (tag === null) return cachedApp()
+      if (cachedApp() === null || tag !== meta.tag) return await downloadOnce(tag)
+      writeAppMeta({ ...meta, checkedAt: Date.now() })
+      return cachedApp()
+    } finally {
+      checkingApp = null
+    }
+  })()
+
+  return checkingApp
+}
+
+/** The address the "Get the app" code opens: this computer, not GitHub. */
+function appDownload() {
+  return `http://${address()}:${PORT}/netconnect.apk`
+}
+
+async function serveApp(response) {
+  try {
+    // What is on disk goes out immediately; looking for a newer build happens alongside it and
+    // reaches the next phone instead of holding up this one.
+    const file = await appFile()
+    refreshApp().catch((error) => console.log(`NetConnect: could not refresh the app: ${error.message}`))
+    const bytes = fs.readFileSync(file)
+    response.writeHead(200, {
+      'Content-Type': 'application/vnd.android.package-archive',
+      'Content-Length': bytes.length,
+      'Content-Disposition': 'attachment; filename="netconnect.apk"',
+      // Always the newest build this computer has, never a cached one from last month.
+      'Cache-Control': 'no-cache',
+    })
+    response.end(bytes)
+  } catch (error) {
+    response.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' })
+    response.end(`The app could not be fetched from its release: ${error.message}`)
+  }
 }
 
 const codes = {
@@ -224,7 +386,7 @@ function draw(name, wanted) {
 
 function refreshQr() {
   draw('pair', link())
-  draw('app', appLink())
+  draw('app', appDownload())
 }
 
 /**
@@ -266,6 +428,8 @@ function state() {
     code,
     link: link(),
     appLink: appLink(),
+    // What the "Get the app" code opens, so the pane can show it in words as well.
+    download: appDownload(),
     qr: codes.pair.image,
     appQr: codes.app.image,
     devices: list(),
@@ -647,6 +811,12 @@ function serve(request, response) {
     receiveNotification(request, response)
     return
   }
+
+  // The app itself, so a phone needs no internet to install it.
+  if (url.pathname === '/netconnect.apk') {
+    serveApp(response)
+    return
+  }
   const name = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.replace(/^\/+/, ''))
   const file = path.join(WEB_ROOT, name)
   const type = TYPES[path.extname(file).toLowerCase()]
@@ -710,6 +880,8 @@ function start() {
     refreshQr()
     events.emit('devices', list())
     if (!addressTimer) addressTimer = setInterval(refreshAddress, ADDRESS_CHECK_MS)
+    // A new release should reach the first phone that asks, not the second.
+    refreshApp().catch((error) => console.log(`NetConnect: could not refresh the app: ${error.message}`))
   })
   return { ok: true, port: PORT }
 }

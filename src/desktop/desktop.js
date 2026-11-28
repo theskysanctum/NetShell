@@ -3151,8 +3151,9 @@ function showQr(image, source) {
 
 function renderLinkInfo() {
   if (netAddress) netAddress.value = linkInfo.address ? `http://${linkInfo.address}:${linkInfo.port}/` : ''
-  // The download address is typed or pasted when the phone's camera cannot scan the code.
-  if (netAppUrl) netAppUrl.value = linkInfo.appLink || ''
+  // The download address is typed or pasted when the phone's camera cannot scan the code. It points
+  // at this computer rather than GitHub, so the phone only needs the network it is already on.
+  if (netAppUrl) netAppUrl.value = linkInfo.download || linkInfo.appLink || ''
   if (netCode) netCode.textContent = linkInfo.code || '------'
   // One QR downloads the app, the other opens it with the address and the current code, so both are
   // redrawn whenever the address or the code changes.
