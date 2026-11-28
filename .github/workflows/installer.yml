@@ -63,6 +63,23 @@ jobs:
       - name: Install the launcher's dependencies
         run: npm ci
 
+      # Newer npm versions hold back a dependency's install scripts until they are approved, and
+      # electron's script is the one that downloads electron.exe. Without it node_modules/electron is
+      # a package with no runtime inside, so this checks for the binary, runs the package's own
+      # installer when it is missing, and fails here rather than at the end with a tiny setup.
+      - name: Make sure the Electron runtime is really there
+        shell: pwsh
+        run: |
+          $electron = 'node_modules\electron\dist\electron.exe'
+          if (-not (Test-Path $electron)) {
+            Write-Host 'electron.exe is missing after npm ci, running the package installer.'
+            Push-Location node_modules\electron
+            try { node install.js } finally { Pop-Location }
+          }
+          if (-not (Test-Path $electron)) { throw "The Electron runtime is missing: $electron" }
+          Write-Host "electron.exe: $([math]::Round((Get-Item $electron).Length / 1MB)) MB"
+          node -e "require('koffi'); require('qrcode'); console.log('koffi and qrcode load')"
+
       - name: Build the installer
         shell: pwsh
         run: |
@@ -76,6 +93,24 @@ jobs:
           & $iscc 'installer\netshell.iss'
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
           Get-ChildItem dist | Format-Table Name, Length
+
+      # A setup that compiled but came out wrong must not become the download on the releases page,
+      # and a missing file must not read as a green run. The real setup is around 130 MB because it
+      # carries the Electron runtime and the programs beside the launcher; anything far below that is
+      # a stub or a half-written file, so the release stops here instead of publishing it.
+      - name: Check the installer before publishing it
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem dist -Filter 'Netshell-Setup-*.exe' -ErrorAction SilentlyContinue)
+          if ($installers.Count -eq 0) { throw 'The build produced no installer in dist, so there is nothing to release.' }
+          $minimum = 40MB
+          foreach ($file in $installers) {
+            $megabytes = [math]::Round($file.Length / 1MB, 1)
+            if ($file.Length -lt $minimum) {
+              throw "$($file.Name) is only $megabytes MB, far under the 40 MB a real setup weighs. Refusing to publish it."
+            }
+            Write-Host "$($file.Name): $megabytes MB"
+          }
 
       - name: Publish the release
         uses: softprops/action-gh-release@v2
