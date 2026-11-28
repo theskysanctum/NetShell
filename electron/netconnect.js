@@ -345,6 +345,12 @@ function checkApp() {
   return refreshApp(true)
 }
 
+// Looking for a newer build never holds anyone up: a phone waiting for its download already has the
+// build that is here, and a check that fails says so in the pane instead of throwing at them.
+function lookForNewerApp() {
+  refreshApp().catch((error) => console.log(`NetConnect: could not refresh the app: ${error.message}`))
+}
+
 /** The address the "Get the app" code opens: this computer, not GitHub. */
 function appDownload() {
   return `http://${address()}:${PORT}/netconnect.apk`
@@ -353,10 +359,8 @@ function appDownload() {
 // A phone that opens this address in its browser gets a page instead of a bare 503 body: with nothing
 // on disk there is nothing to install, and the fix is one button in the shell.
 function appUnavailablePage(reason) {
-  const why = String(reason || 'no reason was given')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
+  // A network error can carry anything, so it is escaped rather than trusted in markup.
+  const why = String(reason || 'no reason was given').replace(/[&<>]/g, (character) => `&#${character.charCodeAt(0)};`)
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -365,7 +369,6 @@ function appUnavailablePage(reason) {
     <meta name="theme-color" content="#08090b" />
     <title>NetConnect is not ready</title>
     <style>
-      :root { color-scheme: dark; }
       body {
         margin: 0;
         min-height: 100vh;
@@ -375,7 +378,6 @@ function appUnavailablePage(reason) {
         background: #08090b;
         color: #f2f3f5;
         font: 16px/1.55 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-        -webkit-font-smoothing: antialiased;
       }
       main {
         max-width: 30rem;
@@ -412,7 +414,7 @@ async function serveApp(response) {
     // What is on disk goes out immediately; looking for a newer build happens alongside it and
     // reaches the next phone instead of holding up this one.
     const file = cachedApp() ?? (await downloadOnce())
-    refreshApp().catch((error) => console.log(`NetConnect: could not refresh the app: ${error.message}`))
+    lookForNewerApp()
     const bytes = fs.readFileSync(file)
     response.writeHead(200, {
       'Content-Type': 'application/vnd.android.package-archive',
@@ -954,7 +956,7 @@ function start() {
     events.emit('devices', list())
     if (!addressTimer) addressTimer = setInterval(refreshAddress, ADDRESS_CHECK_MS)
     // A new release should reach the first phone that asks, not the second.
-    refreshApp().catch((error) => console.log(`NetConnect: could not refresh the app: ${error.message}`))
+    lookForNewerApp()
   })
   return { ok: true, port: PORT }
 }
