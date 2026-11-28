@@ -350,6 +350,63 @@ function appDownload() {
   return `http://${address()}:${PORT}/netconnect.apk`
 }
 
+// A phone that opens this address in its browser gets a page instead of a bare 503 body: with nothing
+// on disk there is nothing to install, and the fix is one button in the shell.
+function appUnavailablePage(reason) {
+  const why = String(reason || 'no reason was given')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#08090b" />
+    <title>NetConnect is not ready</title>
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 28px;
+        background: #08090b;
+        color: #f2f3f5;
+        font: 16px/1.55 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        max-width: 30rem;
+      }
+      h1 {
+        margin: 0 0 14px;
+        font-size: 1.3rem;
+      }
+      p {
+        margin: 0 0 12px;
+        color: #9aa2ad;
+      }
+      strong {
+        color: #f2f3f5;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>NetConnect is not ready yet</h1>
+      <p>This computer has not got a copy of the app to give you: ${why}.</p>
+      <p>
+        On the computer, open NetShell's <strong>Settings → Devices</strong> and press
+        <strong>Check now</strong>, then load this address again.
+      </p>
+    </main>
+  </body>
+</html>`
+}
+
 async function serveApp(response) {
   try {
     // What is on disk goes out immediately; looking for a newer build happens alongside it and
@@ -366,8 +423,8 @@ async function serveApp(response) {
     })
     response.end(bytes)
   } catch (error) {
-    response.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' })
-    response.end(`The app could not be fetched from its release: ${error.message}`)
+    response.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8' })
+    response.end(appUnavailablePage(error.message))
   }
 }
 
