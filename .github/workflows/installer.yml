@@ -29,27 +29,14 @@ jobs:
       # Their own node_modules are not needed: netshell.iss leaves those out of the install, and the
       # runtime they start comes from this project's node_modules.
       #
-      # Those repositories are private, and the workflow's own token can only read this one, so a
-      # token that can read them is kept as the SIBLINGS_TOKEN secret. If they are ever made public
-      # the plain clone below is enough and the secret can be removed.
+      # Those repositories are public, so they clone without a token of their own.
       - name: Check out the programs that install beside the launcher
         shell: bash
-        env:
-          SIBLINGS_TOKEN: ${{ secrets.SIBLINGS_TOKEN }}
         run: |
           set -e
           for repo in netshell-setup netshell-roms netshell-store netshell-downloads Netscapes; do
             echo "::group::$repo"
-            if ! git clone --depth 1 --branch main "https://github.com/theskysanctum/$repo.git" "$repo"; then
-              rm -rf "$repo"
-              if [ -n "${SIBLINGS_TOKEN}" ]; then
-                git clone --depth 1 --branch main \
-                  "https://x-access-token:${SIBLINGS_TOKEN}@github.com/theskysanctum/$repo.git" "$repo"
-              else
-                echo "::error::$repo is private and SIBLINGS_TOKEN is not set. Add a token with read access to the netshell-* repositories and Netscapes in Settings -> Secrets and variables -> Actions, named SIBLINGS_TOKEN, then re-run this job."
-                exit 1
-              fi
-            fi
+            git clone --depth 1 --branch main "https://github.com/theskysanctum/$repo.git" "$repo"
             echo "::endgroup::"
           done
 
@@ -125,3 +112,27 @@ jobs:
             the Ninite bundle of usual programs in the same pass.
           files: dist/Netshell-Setup-*.exe
           fail_on_unmatched_files: true
+
+      # Every build is a 130 MB installer, and one per commit would fill the releases page with
+      # downloads nobody wants. Only the newest few are kept: older ones go with their tags, and only
+      # releases this workflow made, tagged build-N, are touched.
+      - name: Keep only the newest few builds
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: '3'
+        run: |
+          set -o pipefail
+          tags=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt \
+            --jq 'sort_by(.createdAt) | reverse | .[].tagName' | grep -E '^build-[0-9]+$' || true)
+          if [ -z "$tags" ]; then
+            echo 'No build releases to tidy.'
+            exit 0
+          fi
+          echo "Keeping the newest $KEEP:"
+          echo "$tags" | head -n "$KEEP"
+          echo "$tags" | tail -n "+$((KEEP + 1))" | while read -r tag; do
+            [ -n "$tag" ] || continue
+            echo "Deleting old release $tag"
+            gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+          done
