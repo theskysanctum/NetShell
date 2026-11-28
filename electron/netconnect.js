@@ -239,8 +239,8 @@ function cachedApp() {
   }
 }
 
-/** The tag of the newest release, or null when GitHub cannot be asked. */
-async function latestAppTag() {
+/** The newest release's tag and the digest it publishes for the app, or null when GitHub cannot be asked. */
+async function latestRelease() {
   try {
     const response = await fetch(APP_RELEASE, {
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'NetShell' },
@@ -248,19 +248,27 @@ async function latestAppTag() {
     })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     const release = await response.json()
-    return typeof release.tag_name === 'string' && release.tag_name ? release.tag_name : null
+    const asset = Array.isArray(release.assets) ? release.assets.find((one) => one && one.name === 'netconnect.apk') : null
+    return {
+      tag: typeof release.tag_name === 'string' ? release.tag_name : '',
+      digest: typeof asset?.digest === 'string' ? asset.digest : '',
+    }
   } catch (error) {
     console.log(`NetConnect: could not ask GitHub for a newer app: ${error.message}`)
     return null
   }
 }
 
-async function downloadApp(tag) {
-  const release = tag ?? (await latestAppTag())
+async function downloadApp(release) {
+  const known = release ?? (await latestRelease()) ?? { tag: '', digest: '' }
   const response = await fetch(APP_URL, { redirect: 'follow' })
   if (!response.ok) throw new Error(`GitHub answered HTTP ${response.status}`)
   const bytes = Buffer.from(await response.arrayBuffer())
-  if (bytes.length < 1024) throw new Error('the downloaded file is too small to be the app')
+  // A cut-off download is still an HTTP 200 with a short body, so only the digest the release itself
+  // publishes can tell it from the whole app: nothing replaces the copy on disk until they agree.
+  const digest = `sha256:${crypto.createHash('sha256').update(bytes).digest('hex')}`
+  if (!known.digest) throw new Error('the release publishes no digest for the app, so the download cannot be trusted')
+  if (digest !== known.digest) throw new Error(`the downloaded app hashes to ${digest}, not ${known.digest}`)
   const cached = appCachePath()
   fs.mkdirSync(path.dirname(cached), { recursive: true })
   // Another phone may be reading the old file right now: the new one lands beside it under a name of
@@ -273,8 +281,8 @@ async function downloadApp(tag) {
     fs.rmSync(incoming, { force: true })
     throw error
   }
-  writeAppMeta({ tag: release ?? '', checkedAt: Date.now() })
-  console.log(`NetConnect: app ${release ? `${release} ` : ''}written to ${cached}`)
+  writeAppMeta({ tag: known.tag, checkedAt: Date.now() })
+  console.log(`NetConnect: app ${known.tag ? `${known.tag} ` : ''}verified and written to ${cached}`)
   return cached
 }
 
@@ -285,9 +293,9 @@ let fetchingApp = null
  * a download in the same moment, and sharing one promise means one download, one temporary file and
  * no chance of finishing another writer's half-written APK.
  */
-function downloadOnce(tag) {
+function downloadOnce(release) {
   if (fetchingApp === null) {
-    fetchingApp = downloadApp(tag).finally(() => {
+    fetchingApp = downloadApp(release).finally(() => {
       fetchingApp = null
     })
   }
@@ -308,13 +316,15 @@ function refreshApp() {
 
   checkingApp = (async () => {
     try {
-      const tag = await latestAppTag()
-      if (tag === null) return cachedApp()
-      if (cachedApp() === null || tag !== meta.tag) return await downloadOnce(tag)
+      const release = await latestRelease()
+      if (release === null) return cachedApp()
+      if (cachedApp() === null || release.tag !== meta.tag) return await downloadOnce(release)
       writeAppMeta({ ...meta, checkedAt: Date.now() })
       return cachedApp()
     } finally {
       checkingApp = null
+      // The pane says which build is being served and when it last asked, so it is told.
+      events.emit('devices', list())
     }
   })()
 
@@ -408,6 +418,7 @@ function list() {
 }
 
 function state() {
+  const appMeta = readAppMeta()
   return {
     address: address(),
     port: PORT,
@@ -415,6 +426,9 @@ function state() {
     link: link(),
     // What the "Get the app" code opens, so the pane can show it in words as well.
     download: appDownload(),
+    // Which build this computer serves, and when it last asked the release for a newer one.
+    appBuild: appMeta.tag || '',
+    appCheckedAt: appMeta.checkedAt || 0,
     qr: codes.pair.image,
     appQr: codes.app.image,
     devices: list(),

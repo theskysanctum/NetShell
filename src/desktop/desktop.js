@@ -105,6 +105,7 @@ const netCopy = document.getElementById('net-copy')
 const netQr = document.getElementById('net-qr')
 const netAppQr = document.getElementById('net-app-qr')
 const netAppUrl = document.getElementById('net-app-url')
+const netAppBuild = document.getElementById('net-app-build')
 const netAppCopy = document.getElementById('net-app-copy')
 const netCode = document.getElementById('net-code')
 const netNewCode = document.getElementById('net-new-code')
@@ -3154,6 +3155,8 @@ function renderLinkInfo() {
   // The download address is typed or pasted when the phone's camera cannot scan the code. It points
   // at this computer rather than GitHub, so the phone only needs the network it is already on.
   if (netAppUrl) netAppUrl.value = linkInfo.download || ''
+  // The build being handed out, and how fresh the look for a newer one is.
+  if (netAppBuild) netAppBuild.textContent = describeAppBuild(linkInfo)
   if (netCode) netCode.textContent = linkInfo.code || '------'
   // One QR downloads the app, the other opens it with the address and the current code, so both are
   // redrawn whenever the address or the code changes.
@@ -3173,6 +3176,15 @@ function linkAgo(iso) {
   if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`
   const days = Math.round(hours / 24)
   return `${days} day${days === 1 ? '' : 's'} ago`
+}
+
+// Which build this computer would hand a phone, and when it last looked for a newer one.
+function describeAppBuild(info) {
+  const build = info.appBuild ? `Serving NetConnect ${info.appBuild}` : 'No build of NetConnect downloaded yet'
+  const checked = info.appCheckedAt
+    ? `last checked for a newer one ${linkAgo(new Date(info.appCheckedAt).toISOString())}`
+    : 'not checked for a newer one yet'
+  return `${build} · ${checked}.`
 }
 
 /**
