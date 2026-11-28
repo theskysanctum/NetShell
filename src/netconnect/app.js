@@ -534,7 +534,12 @@ el('forget').addEventListener('click', () => {
 })
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible') return
+  if (document.visibilityState !== 'visible') {
+    // A finger that goes away with the page is not still dragging: let go before the socket does.
+    releaseGesture()
+    pointers.clear()
+    return
+  }
   if (!socket || socket.readyState > WebSocket.OPEN) connect()
 })
 

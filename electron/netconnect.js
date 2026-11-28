@@ -75,6 +75,12 @@ let server = null
 let code = ''
 let devices = []
 
+// Wrong pairing codes, by the address that tried them. Six digits is not many, and a socket can send
+// guesses far faster than a finger can type them, so a phone that keeps guessing is made to wait.
+const PAIR_TRIES = 5
+const PAIR_WAIT_MS = 10 * 60 * 1000
+const wrongCodes = new Map()
+
 function storePath() {
   return path.join(app.getPath('userData'), 'netconnect.json')
 }
@@ -104,6 +110,30 @@ function newCode() {
   code = String(crypto.randomInt(100000, 1000000))
   refreshQr()
   return code
+}
+
+/** How long this phone has to wait before another guess, or 0 when it may try now. */
+function pairWait(peer) {
+  const attempt = wrongCodes.get(peer.address)
+  if (!attempt) return 0
+  const now = Date.now()
+  if (attempt.until > now) return attempt.until - now
+  // A failed run that has aged out is forgotten, so an old fumble is not held against the phone.
+  if (now - attempt.at > PAIR_WAIT_MS) wrongCodes.delete(peer.address)
+  return 0
+}
+
+function noteWrongCode(peer) {
+  const now = Date.now()
+  const attempt = wrongCodes.get(peer.address) || { count: 0, at: now, until: 0 }
+  attempt.count += 1
+  attempt.at = now
+  if (attempt.count >= PAIR_TRIES) {
+    attempt.count = 0
+    attempt.until = now + PAIR_WAIT_MS
+    events.emit('warn', `NetConnect: ${PAIR_TRIES} wrong pairing codes from ${peer.address}, which now waits ten minutes`)
+  }
+  wrongCodes.set(peer.address, attempt)
 }
 
 // Adapters a phone cannot reach: virtual machines, VPNs and other host-only networks.
@@ -537,6 +567,18 @@ function inject(action) {
   }
 }
 
+// A phone that goes away mid-drag would otherwise leave its button pressed on this computer for good:
+// the release it would have sent goes into a socket that is already gone. Called wherever a phone
+// stops being allowed to drive the mouse, which is not only when its socket closes.
+function releaseButtons(peer) {
+  for (const name of peer.held) {
+    // Two phones can hold the same button; the last one to let go is the one that releases it.
+    if ([...peers].some((other) => other.held.has(name))) continue
+    inject(() => sendinput.mouse(MOUSE_BUTTONS[name].up))
+  }
+  peer.held.clear()
+}
+
 // --- WebSocket, as much of it as this needs: text frames in, text frames out -------------------
 
 function frameText(text) {
@@ -571,6 +613,8 @@ class Peer {
     this.buffer = Buffer.alloc(0)
     this.fragments = null
     this.device = null
+    // The mouse buttons this phone is holding down right now, so they can be let go for it.
+    this.held = new Set()
     this.address = String(socket.remoteAddress || '').replace(/^::ffff:/, '')
     socket.setNoDelay(true)
     socket.on('data', (chunk) => this.read(chunk))
@@ -654,6 +698,7 @@ class Peer {
   drop() {
     if (!this.socket.destroyed) this.socket.destroy()
     if (!peers.delete(this)) return
+    releaseButtons(this)
     if (this.device && live.get(this.device.id) === this) {
       live.delete(this.device.id)
       events.emit('devices', list())
@@ -665,10 +710,18 @@ class Peer {
 
 function handle(peer, message) {
   if (message.t === 'pair') {
+    const wait = pairWait(peer)
+    if (wait > 0) {
+      const minutes = Math.ceil(wait / 60000)
+      peer.send({ t: 'denied', reason: `Too many wrong codes from this device. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.` })
+      return
+    }
     if (String(message.code || '').trim() !== code) {
+      noteWrongCode(peer)
       peer.send({ t: 'denied', reason: 'That code is not the one on the computer.' })
       return
     }
+    wrongCodes.delete(peer.address)
     const device = {
       id: crypto.randomUUID(),
       name: String(message.name || 'Phone').slice(0, 40) || 'Phone',
@@ -721,9 +774,12 @@ function handle(peer, message) {
   }
 
   if (message.t === 'mouse') {
-    const button = MOUSE_BUTTONS[String(message.button || 'left')]
+    const name = String(message.button || 'left')
+    const button = MOUSE_BUTTONS[name]
     if (!button) return
     inject(() => sendinput.mouse(message.down ? button.down : button.up))
+    if (message.down) peer.held.add(name)
+    else peer.held.delete(name)
     return
   }
 
@@ -794,6 +850,8 @@ function handle(peer, message) {
     const id = peer.device.id
     devices = devices.filter((item) => item.id !== id)
     save()
+    // It stays connected to pair again, but it is not driving anything until it does.
+    releaseButtons(peer)
     peer.device = null
     live.delete(id)
     peer.send({ t: 'expired' })
