@@ -248,11 +248,9 @@ async function latestRelease() {
     })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     const release = await response.json()
-    const asset = Array.isArray(release.assets) ? release.assets.find((one) => one && one.name === 'netconnect.apk') : null
-    return {
-      tag: typeof release.tag_name === 'string' ? release.tag_name : '',
-      digest: typeof asset?.digest === 'string' ? asset.digest : '',
-    }
+    const assets = Array.isArray(release.assets) ? release.assets : []
+    const asset = assets.find((one) => one && one.name === 'netconnect.apk')
+    return { tag: String(release.tag_name || ''), digest: String(asset?.digest || '') }
   } catch (error) {
     console.log(`NetConnect: could not ask GitHub for a newer app: ${error.message}`)
     return null
@@ -260,14 +258,15 @@ async function latestRelease() {
 }
 
 async function downloadApp(release) {
-  const known = release ?? (await latestRelease()) ?? { tag: '', digest: '' }
+  const known = release ?? (await latestRelease())
+  if (!known) throw new Error('the release could not be read, so the download cannot be checked')
+  if (!known.digest) throw new Error('the release publishes no digest for the app, so the download cannot be trusted')
   const response = await fetch(APP_URL, { redirect: 'follow' })
   if (!response.ok) throw new Error(`GitHub answered HTTP ${response.status}`)
   const bytes = Buffer.from(await response.arrayBuffer())
   // A cut-off download is still an HTTP 200 with a short body, so only the digest the release itself
   // publishes can tell it from the whole app: nothing replaces the copy on disk until they agree.
   const digest = `sha256:${crypto.createHash('sha256').update(bytes).digest('hex')}`
-  if (!known.digest) throw new Error('the release publishes no digest for the app, so the download cannot be trusted')
   if (digest !== known.digest) throw new Error(`the downloaded app hashes to ${digest}, not ${known.digest}`)
   const cached = appCachePath()
   fs.mkdirSync(path.dirname(cached), { recursive: true })
@@ -319,7 +318,7 @@ function refreshApp() {
       const release = await latestRelease()
       if (release === null) return cachedApp()
       if (cachedApp() === null || release.tag !== meta.tag) return await downloadOnce(release)
-      writeAppMeta({ ...meta, checkedAt: Date.now() })
+      writeAppMeta({ tag: meta.tag, checkedAt: Date.now() })
       return cachedApp()
     } finally {
       checkingApp = null
