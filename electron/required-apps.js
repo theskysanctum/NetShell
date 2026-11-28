@@ -38,7 +38,17 @@ const BRAVE_PATHS = [
  */
 const INSTALLED_APPS = [
   { id: '7zip', name: '7-Zip', paths: inProgramFiles('7-Zip', '7zFM.exe') },
-  { id: 'audacity', name: 'Audacity', paths: inProgramFiles('Audacity', 'Audacity.exe') },
+  // Audacity 4 installs into a folder named after it and keeps the program in bin under its own
+  // numbered name; older versions keep a plain folder with the program beside the rest.
+  {
+    id: 'audacity',
+    name: 'Audacity',
+    paths: [
+      ...inProgramFiles('Audacity', 'Audacity.exe'),
+      ...inProgramFiles('Audacity *', 'Audacity.exe'),
+      ...inProgramFiles('Audacity *', 'bin', 'Audacity*.exe'),
+    ],
+  },
   {
     id: 'bitwarden',
     name: 'Bitwarden',
@@ -50,7 +60,10 @@ const INSTALLED_APPS = [
   {
     id: 'epic',
     name: 'Epic Games Launcher',
-    paths: inProgramFiles('Epic Games', 'Launcher', 'Portal', 'Binaries', 'Win32', 'EpicGamesLauncher.exe'),
+    paths: [
+      ...inProgramFiles('Epic Games', 'Launcher', 'Portal', 'Binaries', 'Win64', 'EpicGamesLauncher.exe'),
+      ...inProgramFiles('Epic Games', 'Launcher', 'Portal', 'Binaries', 'Win32', 'EpicGamesLauncher.exe'),
+    ],
   },
   // GIMP names its folder after its version and keeps tools beside the app in bin, so the app's own
   // executables are named rather than matched.

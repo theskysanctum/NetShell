@@ -12,6 +12,8 @@
 #define AppPublisher "theskysanctum"
 #define ElectronExe "node_modules\electron\dist\electron.exe"
 ; The Ninite bundle the essentials task downloads and runs silently.
+; The file the bundle is downloaded as, named once so the run entry and the download cannot disagree.
+#define NiniteExe "ninite-essentials.exe"
 #define NiniteUrl "https://ninite.com/.net10-.net4.8.1-.net8-.net9-.netx10-.netx8-.netx9-7zip-adoptjava8-adoptjavax11-adoptjavax17-adoptjavax21-adoptjavax25-adoptjavax8-adoptjdk8-adoptjdkx11-adoptjdkx17-adoptjdkx21-adoptjdkx25-adoptjdkx8-aspnet10-aspnet8-aspnet9-aspnetx10-aspnetx8-aspnetx9-audacity-bitwarden-brave-correttojdk8-correttojdkx11-correttojdkx17-correttojdkx21-correttojdkx25-correttojdkx8-correttojre8-correttojrex8-discord-dockerdesktop-edgewebview2-epic-gimp-git-githubdesktop-greenshot-handbrake-libreoffice-node.js22-node.js24-node.js26-obsstudio-putty-python-python3-pythonx3-steam-telegram-thunderbird-vcredist05-vcredist08-vcredist10-vcredist12-vcredist13-vcredist15-vcredistx05-vcredistx08-vcredistx10-vcredistx12-vcredistx13-vcredistx15-vlc-vscode-vstoruntime-whatsapp-winscp/"
 
 [Setup]
@@ -66,11 +68,13 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#ElectronExe}"; Parameters:
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#ElectronExe}"; Parameters: "."; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-; Ninite in silent mode shows its own progress bar while it works, and this entry waits for it, so
-; the installer's page stays up until the programs are in.
+; The bundle from ninite.com is the free installer: /silent, /allusers and /disableautoupdate are
+; Ninite Pro switches, and handed to the free one it fetches its app list and then quits without
+; installing anything. Started plainly it shows its own progress window and installs the bundle,
+; and this entry waits for it, so the installer's page stays up until the programs are in.
 ; skipifdoesntexist covers the silent install and the failed download: there is nothing to run and
 ; nothing to complain about, so no message box stops the install for a file that was never fetched.
-Filename: "{tmp}\nninite-essentials.exe"; Parameters: "/silent /disableautoupdate /allusers"; StatusMsg: "Installing the usual programs — this part takes a few minutes…"; Flags: waituntilterminated skipifdoesntexist; Tasks: essentials; Check: NiniteDownloaded
+Filename: "{tmp}\{#NiniteExe}"; StatusMsg: "Installing the usual programs — this part takes a few minutes…"; Flags: waituntilterminated skipifdoesntexist; Tasks: essentials; Check: NiniteDownloaded
 Filename: "{app}\{#ElectronExe}"; Parameters: "."; WorkingDir: "{app}"; Description: "Start {#AppName}"; Flags: nowait postinstall skipifsilent
 
 [Code]
@@ -88,7 +92,7 @@ end;
 
 function NiniteFile: String;
 begin
-  Result := ExpandConstant('{tmp}\ninite-essentials.exe');
+  Result := ExpandConstant('{tmp}\{#NiniteExe}');
 end;
 
 { A file is only treated as the Ninite installer when it really is one. The bundle address answers
@@ -123,7 +127,7 @@ begin
   { The bundle address shows the bundle; ninite.exe behind it is the installer that carries it.
     Ninite builds that installer per address, so its hash is not known here and the page verifies
     only that the whole file arrived — ValidNinite then checks that it is a program at all. }
-  NinitePage.Add('{#NiniteUrl}ninite.exe', 'ninite-essentials.exe', '');
+  NinitePage.Add('{#NiniteUrl}ninite.exe', '{#NiniteExe}', '');
   NinitePage.Show;
   try
     try
