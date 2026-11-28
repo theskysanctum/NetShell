@@ -26,3 +26,6 @@ netshell-*/
 # The app is built in the NetConnect repo and downloaded from its release; a copy dropped here
 # for local testing stays out of the tree.
 src/netconnect/netconnect.apk
+
+# Netscapes is its own repo, kept beside this one while it is worked on.
+/Netscapes/
