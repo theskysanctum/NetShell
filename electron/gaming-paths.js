@@ -7,6 +7,11 @@
 // drive, so both are settings. The games side also takes pools — more folders, on any drive — which
 // the library reads as one set, and the emulators side is searched one level down, because that is
 // how NetShell Store lays an install out (Emulators/<emulator>/<program folder>/<exe>).
+//
+// The file is deliberately in the shared NetShell settings folder (%APPDATA%\netshell), not this
+// app's private corner of it: NetShell Store, ROMs, Downloads and Config each copy a paths.js that
+// reads and writes the same file, so the emulators folder chosen here is where the store installs
+// and the games folder chosen here is what the other programs read.
 
 const fs = require('node:fs')
 const os = require('node:os')
@@ -54,23 +59,72 @@ function normalize(settings = {}) {
 }
 
 function file() {
-  return path.join(app.getPath('userData'), 'gaming.json')
+  // The path every NetShell program computes for this file: the same on all of them, since the
+  // shared folder is named, not taken from whichever app is asking.
+  return path.join(app.getPath('appData'), 'netshell', 'gaming.json')
 }
 
-function read() {
+// The folders each program saved before this file existed: the store's installRoot and the romsRoot
+// it wired MAME with, and a romsRoot in the library, the config and the downloads. A key the shared
+// file has not answered yet is taken from the first of those that has one; once written, no key is
+// missing again, so the import happens once per machine and a shared value always wins.
+const LEGACY = [
+  { program: 'NetShell ROMs', file: 'roms.json', keys: { romsRoot: 'romsRoot' } },
+  { program: 'NetShell Downloads', file: 'downloads.json', keys: { romsRoot: 'romsRoot' } },
+  { program: 'NetShell Store', file: 'store.json', keys: { emulatorsRoot: 'installRoot', romsRoot: 'romsRoot' } },
+  { program: 'NetShell Setup', file: 'setup.json', keys: { romsRoot: 'romsRoot' } },
+]
+
+/** The file as written, or an empty object when it has never been written or cannot be read. */
+function stored() {
   try {
-    return normalize(JSON.parse(fs.readFileSync(file(), 'utf8')))
+    const raw = JSON.parse(fs.readFileSync(file(), 'utf8'))
+    return raw !== null && typeof raw === 'object' ? raw : {}
   } catch {
-    // No file yet, or one half-written by a crash: the defaults are what a fresh profile has.
-    return defaults()
+    return {}
   }
 }
 
-function write(next) {
-  const normalized = normalize(next)
+function legacyFolders() {
+  const found = {}
+  for (const entry of LEGACY) {
+    let saved
+    try {
+      saved = JSON.parse(fs.readFileSync(path.join(app.getPath('appData'), entry.program, entry.file), 'utf8'))
+    } catch {
+      continue
+    }
+    for (const [sharedKey, savedKey] of Object.entries(entry.keys)) {
+      const value = saved && typeof saved[savedKey] === 'string' ? saved[savedKey].trim() : ''
+      if (found[sharedKey] === undefined && value.length > 0) found[sharedKey] = value
+    }
+  }
+  return found
+}
+
+function persist(settings) {
   fs.mkdirSync(path.dirname(file()), { recursive: true })
-  fs.writeFileSync(file(), `${JSON.stringify(normalized, null, 2)}\n`, 'utf8')
-  return normalized
+  fs.writeFileSync(file(), `${JSON.stringify(settings, null, 2)}\n`, 'utf8')
+  return settings
+}
+
+function read() {
+  const raw = stored()
+  const missing = ['romsRoot', 'emulatorsRoot'].filter((key) => !String(raw[key] || '').trim())
+  if (missing.length === 0) return normalize(raw)
+
+  const found = legacyFolders()
+  const patch = {}
+  for (const key of missing) {
+    if (found[key] !== undefined) patch[key] = found[key]
+  }
+  if (Object.keys(patch).length === 0) return normalize(raw)
+
+  return persist(normalize({ ...raw, ...patch }))
+}
+
+function write(next) {
+  return persist(normalize(next))
 }
 
 /** Every folder the ROM library reads: the games folder first, then the pools, without repeats. */

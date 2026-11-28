@@ -103,7 +103,12 @@ pools** — more folders on any drive, merged into the same library, so a collec
 drives still reads as one list. The launcher searches the emulators folder one level down
 (`Emulators/<emulator>/<program folder>/`), which is how a store install is laid out, so an emulator
 installed by NetShell is found the same way as one installed by hand. The Emulated row lists the
-emulators it finds even before the games folder holds a single game.
+emulators it finds even before the games folder holds a single game. The choice is the family's,
+not one window's: it is kept in `%APPDATA%\netshell\gaming.json` and NetShell Store installs into
+that emulators folder while NetShell ROMs, Downloads and Config read that games folder and its
+pools, so a collection or an emulator on another drive is used by every one of them. The first run
+takes across whatever folder each of those programs had already saved for itself, so a choice made
+before the setting was shared is kept, and the shared value wins from then on.
 
 The Web tab starts with NetShell's built-in sites and the Apps tab with NetShell's permanent
 entries; your own websites and programs go in the second grid. Websites are still typed in and
