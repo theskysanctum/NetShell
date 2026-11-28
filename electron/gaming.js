@@ -2,22 +2,24 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
-const { app } = require('electron')
+const { app, nativeImage, shell } = require('electron')
 
 const apps = require('./apps')
 const favicons = require('./favicons')
 const { launchMaximized } = require('./launch-maximized')
 const programs = require('./programs')
+const storefronts = require('./storefronts')
 
 const PROGRAM_FILES = process.env.ProgramFiles || 'C:\\Program Files'
 const PROGRAM_FILES_X86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)'
 const LOCAL_APPDATA = process.env.LOCALAPPDATA || ''
 
-// The Gaming tab's tiles are a fixed set, in this order: every launcher here is always on the tab,
-// whether or not it is installed here. One whose executable is found at a usual install place, or
-// in the Apps tab (which is how a launcher installed anywhere else turns up), is live and carries
-// the name and logo that entry has; the rest stay as dimmed tiles. Epic and GOG games are left to
-// Heroic, so neither has a tile of its own. Another launcher is one more line here.
+// The Gaming tab's launchers are a fixed set, in this order: every one here is always on the tab,
+// whether or not it is installed. One whose executable is found at a usual install place, or in the
+// Apps tab (which is how a launcher installed anywhere else turns up), is live and carries the name
+// and logo that entry has. One with a shop address but no client on this PC opens that address
+// instead, so a storefront without its launcher installed is still one click from its games. Another
+// storefront is one more line here.
 const CATALOG = [
   {
     id: 'steam',
@@ -28,6 +30,7 @@ const CATALOG = [
       path.join(PROGRAM_FILES, 'Steam', 'steam.exe'),
       LOCAL_APPDATA && path.join(LOCAL_APPDATA, 'Programs', 'Steam', 'steam.exe'),
     ],
+    url: 'https://store.steampowered.com/',
   },
   {
     id: 'heroic',
@@ -39,7 +42,94 @@ const CATALOG = [
       path.join(PROGRAM_FILES, 'Heroic Games Launcher', 'Heroic.exe'),
       path.join(PROGRAM_FILES_X86, 'Heroic Games Launcher', 'Heroic.exe'),
     ],
+    url: 'https://heroicgameslauncher.com/',
   },
+  {
+    id: 'epic',
+    name: 'Epic Games',
+    names: ['epic games launcher', 'epicgameslauncher', 'epic games'],
+    paths: [
+      path.join(PROGRAM_FILES_X86, 'Epic Games', 'Launcher', 'Portal', 'Binaries', 'Win64', 'EpicGamesLauncher.exe'),
+      path.join(PROGRAM_FILES, 'Epic Games', 'Launcher', 'Portal', 'Binaries', 'Win64', 'EpicGamesLauncher.exe'),
+    ],
+    url: 'https://store.epicgames.com/',
+  },
+  {
+    id: 'gog',
+    name: 'GOG Galaxy',
+    names: ['gog galaxy', 'galaxyclient', 'gog'],
+    paths: [
+      path.join(PROGRAM_FILES_X86, 'GOG Galaxy', 'GalaxyClient.exe'),
+      path.join(PROGRAM_FILES, 'GOG Galaxy', 'GalaxyClient.exe'),
+      LOCAL_APPDATA && path.join(LOCAL_APPDATA, 'Programs', 'GOG Galaxy', 'GalaxyClient.exe'),
+    ],
+    url: 'https://www.gog.com/galaxy',
+  },
+  {
+    id: 'ubisoft',
+    name: 'Ubisoft Connect',
+    names: ['ubisoft connect', 'ubisoftconnect', 'uplay'],
+    paths: [
+      path.join(PROGRAM_FILES_X86, 'Ubisoft', 'Ubisoft Game Launcher', 'UbisoftConnect.exe'),
+      path.join(PROGRAM_FILES, 'Ubisoft', 'Ubisoft Game Launcher', 'UbisoftConnect.exe'),
+    ],
+    url: 'https://ubisoftconnect.com/',
+  },
+  {
+    id: 'ea',
+    name: 'EA app',
+    names: ['ea app', 'ea desktop', 'eadesktop', 'origin'],
+    paths: [
+      path.join(PROGRAM_FILES, 'Electronic Arts', 'EA Desktop', 'EA Desktop', 'EADesktop.exe'),
+      path.join(PROGRAM_FILES_X86, 'Electronic Arts', 'EA Desktop', 'EA Desktop', 'EADesktop.exe'),
+      path.join(PROGRAM_FILES_X86, 'Origin', 'Origin.exe'),
+    ],
+    url: 'https://www.ea.com/ea-app',
+  },
+  {
+    id: 'amazon',
+    name: 'Amazon Games',
+    names: ['amazon games', 'amazon games app', 'amazon games launcher'],
+    paths: [LOCAL_APPDATA && path.join(LOCAL_APPDATA, 'Amazon Games', 'App', 'Amazon Games.exe')],
+    url: 'https://gaming.amazon.com/',
+  },
+  {
+    id: 'itch',
+    name: 'itch.io',
+    names: ['itch', 'itch.io'],
+    paths: [
+      LOCAL_APPDATA && path.join(LOCAL_APPDATA, 'Programs', 'itch', 'itch.exe'),
+      LOCAL_APPDATA && path.join(LOCAL_APPDATA, 'itch', 'itch.exe'),
+    ],
+    url: 'https://itch.io/app',
+  },
+  {
+    id: 'battlenet',
+    name: 'Battle.net',
+    names: ['battle.net', 'battlenet'],
+    paths: [
+      path.join(PROGRAM_FILES_X86, 'Battle.net', 'Battle.net Launcher.exe'),
+      path.join(PROGRAM_FILES, 'Battle.net', 'Battle.net Launcher.exe'),
+    ],
+    url: 'https://download.battle.net/',
+  },
+  {
+    id: 'rockstar',
+    name: 'Rockstar',
+    names: ['rockstar games launcher', 'rockstargameslauncher'],
+    paths: [
+      path.join(PROGRAM_FILES, 'Rockstar Games', 'Launcher', 'Launcher.exe'),
+      path.join(PROGRAM_FILES_X86, 'Rockstar Games', 'Launcher', 'Launcher.exe'),
+    ],
+    url: 'https://socialclub.rockstargames.com/rockstar-games-launcher',
+  },
+  // The adult storefronts are shops and downloaders rather than launchers with a library to read, so
+  // their tile is the shop itself.
+  { id: 'nutaku', name: 'Nutaku', names: ['nutaku'], paths: [], url: 'https://www.nutaku.net/' },
+  { id: 'kagura', name: 'Kagura Games', names: ['kagura games'], paths: [], url: 'https://www.kaguragames.com/' },
+  { id: 'dlsite', name: 'DLsite', names: ['dlsite', 'dlsite nest'], paths: [], url: 'https://www.dlsite.com/' },
+  { id: 'jast', name: 'JAST USA', names: ['jast usa', 'jastusa'], paths: [], url: 'https://jastusa.com/' },
+  { id: 'mangagamer', name: 'MangaGamer', names: ['mangagamer'], paths: [], url: 'https://www.mangagamer.com/' },
 ]
 
 // The web games. They used to sit on the Web tab as websites, but they are games: they live on the
@@ -48,8 +138,128 @@ const WEB_GAMES = [
   { id: 'poki', name: 'Poki', url: 'https://poki.com/' },
   { id: 'crazygames', name: 'CrazyGames', url: 'https://www.crazygames.com/' },
   { id: 'newgrounds', name: 'Newgrounds', url: 'https://www.newgrounds.com/' },
-  { id: 'itch-io', name: 'itch.io', url: 'https://itch.io/' },
 ]
+
+// The games Steam has installed. A launcher tile is not a game, so the Steam library is read from
+// the manifests Steam keeps: every library folder the client knows about, then each game's name and
+// the cover Steam cached for it. A game installed on a second drive turns up the same way.
+const STEAM_LIMIT = 120
+// Steam's own runtimes ride in the same manifests but play nothing.
+const NOT_A_GAME = /(^proton|steam linux runtime|common redistributables|steamworks common)/i
+
+const steamCovers = new Map() // appid -> data URL
+
+function steamClients() {
+  const steam = CATALOG.find((entry) => entry.id === 'steam')
+  const found = []
+  for (const target of steam.paths.map(expand)) {
+    if (!exists(target)) continue
+    const root = path.dirname(target)
+    if (!found.includes(root)) found.push(root)
+  }
+  return found
+}
+
+function vdfPaths(text) {
+  const paths = []
+  const pattern = /"path"\s+"([^"]+)"/g
+  let match
+  while ((match = pattern.exec(text)) !== null) paths.push(match[1].replace(/\\\\/g, '\\'))
+  return paths
+}
+
+// The Steam libraries on this PC: the client's own folder, plus every folder libraryfolders.vdf
+// lists, which is how a game installed on another drive gets here.
+function steamLibraries(clients) {
+  const libraries = []
+  for (const client of clients) {
+    if (!libraries.includes(client)) libraries.push(client)
+    const file = path.join(client, 'steamapps', 'libraryfolders.vdf')
+    let text = ''
+    try {
+      text = fs.readFileSync(file, 'utf8')
+    } catch {
+      continue
+    }
+    for (const library of vdfPaths(text)) if (!libraries.includes(library)) libraries.push(library)
+  }
+  return libraries
+}
+
+function steamManifest(file) {
+  let text = ''
+  try {
+    text = fs.readFileSync(file, 'utf8')
+  } catch {
+    return null
+  }
+  const pick = (key) => {
+    const match = text.match(new RegExp(`"${key}"\\s+"([^"]*)"`))
+    return match ? match[1] : ''
+  }
+  const appid = pick('appid')
+  const name = pick('name')
+  if (!appid || !name) return null
+  if (NOT_A_GAME.test(name) || /^steamworks shared$/i.test(pick('installdir'))) return null
+  return { appid, name }
+}
+
+// Steam's cached cover for a game, shrunk to a tile's size: the portrait cover when the client has
+// it, its wider header when it does not, and a lettered tile only when neither is there.
+function steamCover(client, appid) {
+  if (steamCovers.has(appid)) return steamCovers.get(appid)
+  let url = ''
+  for (const file of ['library_600x900.jpg', 'header.jpg']) {
+    const target = path.join(client, 'appcache', 'librarycache', appid, file)
+    if (!exists(target)) continue
+    try {
+      const image = nativeImage.createFromPath(target)
+      // A tile's cover is a hundred pixels tall on the biggest layout, so this is already sharp and
+      // a whole library of them still crosses the IPC in one go.
+      if (!image.isEmpty()) url = image.resize({ width: 120 }).toDataURL()
+    } catch {
+      url = ''
+    }
+    if (url) break
+  }
+  steamCovers.set(appid, url)
+  return url
+}
+
+// Every installed Steam game, A to Z. Read afresh on each listing, so a game bought or uninstalled
+// while NetShell runs turns up (or goes) on the next open.
+function installedSteamGames() {
+  const clients = steamClients()
+  const games = []
+  const seen = new Set()
+  for (const library of steamLibraries(clients)) {
+    const apps = path.join(library, 'steamapps')
+    let files = []
+    try {
+      files = fs.readdirSync(apps)
+    } catch {
+      continue
+    }
+    for (const file of files.sort()) {
+      if (!/^appmanifest_\d+\.acf$/i.test(file)) continue
+      const manifest = steamManifest(path.join(apps, file))
+      if (!manifest || seen.has(manifest.appid)) continue
+      seen.add(manifest.appid)
+      games.push({
+        id: `steam:${manifest.appid}`,
+        kind: 'store',
+        store: 'Steam',
+        name: manifest.name,
+        // Steam starts a game from its id, so this is the whole of launching one.
+        target: `steam://rungameid/${manifest.appid}`,
+        launch: 'url',
+        cover: clients.length ? steamCover(clients[0], manifest.appid) : '',
+      })
+    }
+  }
+  games.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+  return games.slice(0, STEAM_LIMIT)
+}
 
 // Icons are read once per run: this list is asked for when the launcher opens its page.
 const icons = new Map() // executable -> data URL
@@ -61,6 +271,9 @@ const BUNDLED_LOGOS = {
   steam: path.join(ASSETS, 'steam.svg'),
   heroic: path.join(ASSETS, 'heroic.png'),
 }
+// The storefront marks, one file per catalog id, so a shop can be given its logo by dropping a file
+// in. One without a file here wears its shop's own favicon instead.
+const STORE_LOGOS = path.join(ASSETS, 'store')
 const logos = new Map() // id -> data URL
 
 function expand(value) {
@@ -103,18 +316,34 @@ async function iconOf(target) {
   return url
 }
 
+function logoFile(id) {
+  if (BUNDLED_LOGOS[id]) return BUNDLED_LOGOS[id]
+  const file = path.join(STORE_LOGOS, `${id}.svg`)
+  return exists(file) ? file : ''
+}
+
 function bundledLogo(id) {
-  if (!BUNDLED_LOGOS[id]) return ''
+  const file = logoFile(id)
+  if (!file) return ''
   if (logos.has(id)) return logos.get(id)
   let url = ''
   try {
-    const type = path.extname(BUNDLED_LOGOS[id]).toLowerCase() === '.svg' ? 'image/svg+xml' : 'image/png'
-    url = `data:${type};base64,${fs.readFileSync(BUNDLED_LOGOS[id]).toString('base64')}`
+    const type = path.extname(file).toLowerCase() === '.svg' ? 'image/svg+xml' : 'image/png'
+    url = `data:${type};base64,${fs.readFileSync(file).toString('base64')}`
   } catch {
     url = ''
   }
   logos.set(id, url)
   return url
+}
+
+// A storefront with no bundled mark wears the shop's own icon, fetched the way the web games' are:
+// the cached one now, and a fresh one on the next open when this is the first look.
+function storeFavicon(url, name) {
+  const known = favicons.peek(url)
+  if (known) return known
+  favicons.refresh(url)
+  return favicons.letter(url, name)
 }
 
 // What the last listing found, so pressing a launcher does not rebuild the list (and refresh the web
@@ -132,12 +361,18 @@ async function list() {
   for (const entry of CATALOG) {
     const added = inApps(entry, apps)
     const target = added ? added.target : entry.paths.map(expand).find(exists) || ''
+    const bundled = bundledLogo(entry.id)
+    // Nothing to read an icon from until the launcher is there; then its shop's icon, then its
+    // initial, stands in.
+    const icon =
+      bundled || (target && ((added && added.icon) || (await iconOf(target)))) || (entry.url ? storeFavicon(entry.url, entry.name) : '')
     games.push({
       id: entry.id,
       name: entry.name,
       target,
-      // Nothing to read an icon from until the launcher is there; its initial stands in.
-      icon: bundledLogo(entry.id) || (target && ((added && added.icon) || (await iconOf(target)))) || '',
+      // The shop the tile opens when its client is not installed here.
+      url: entry.url || '',
+      icon,
     })
   }
   // A web game's tile wears the site's icon, fetched the way the Web tab's did.
@@ -153,8 +388,29 @@ async function list() {
   }))
   for (const entry of WEB_GAMES) favicons.refresh(entry.url)
 
-  snapshot = { games, webGames }
+  // The games the stores have installed here, drawn under the launchers: Steam's read from its own
+  // manifests, the rest from wherever each storefront keeps its list.
+  const installed = [...installedSteamGames(), ...(await storefronts.installed())]
+  installed.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+  for (const game of installed) {
+    if (game.cover || game.icon) continue
+    // A store that gives its games a folder and an exe has an icon to read from it.
+    if (game.launch === 'exe' && game.target) game.icon = await iconOf(game.target)
+  }
+
+  snapshot = { games, webGames, installed }
   return snapshot
+}
+
+// A store's own protocol link (steam://, uplay://, com.epicgames.launcher://) is how its games are
+// started, so the launcher is what plays them rather than NetShell finding an exe.
+async function openStoreTarget(target) {
+  try {
+    await shell.openExternal(String(target))
+  } catch {
+    return { ok: false, error: 'That store could not start the game.' }
+  }
+  return { ok: true }
 }
 
 async function launch(id) {
@@ -163,12 +419,23 @@ async function launch(id) {
   if (key.startsWith('web:')) {
     const entry = WEB_GAMES.find((item) => `web:${item.id}` === key)
     if (!entry) return { ok: false, error: 'That web game is not here.' }
-    return apps.launchUrl(entry.url, entry.name, entry.icon)
+    return apps.launchUrl(entry.url)
   }
 
   const found = snapshot || (await list())
+
+  // A game a storefront has installed: its exe is started, or its store is asked to start it.
+  const mine = (found.installed || []).find((item) => item.id === key)
+  if (mine) {
+    if (!mine.target) return { ok: false, error: `${mine.name} is not installed here.` }
+    if (mine.launch === 'url') return openStoreTarget(mine.target)
+    return launchMaximized(mine.target)
+  }
+
   const game = found.games.find((item) => item.id === key)
   if (!game) return { ok: false, error: 'That app is not installed.' }
+  // A storefront with no client on this PC opens its shop, so the tile is never a dead end.
+  if (!game.target && game.url) return apps.launchUrl(game.url)
   // openPath starts the executable, or follows a shortcut; the helper then maximizes its window.
   return launchMaximized(game.target)
 }

@@ -203,11 +203,13 @@ let romsLoading = false
 let romArtToken = 0
 let webGames = []
 let myGames = []
+// The games the storefronts have installed here, drawn with the user's own games below the launchers.
+let storeGames = []
 let platformChoices = null
 let loaded = false
 let artLookupRunning = false
-// The kind chips on the Games tab.
-let gameFilter = 'all'
+// The kind chip pressed on the Games tab: the stores, since there is no "everything" view.
+let gameFilter = 'store'
 let editing = null
 let tab = 'gaming' // Games is the launcher's front page
 
@@ -257,14 +259,18 @@ function groupsForTab() {
       added: apps.filter((program) => !program.permanent),
     }
   }
-  // Games is three groups in order: the launchers NetShell knows, the web games it ships, and
-  // whatever was added by hand. Each group gets its own place in the grid.
-  return { defaults: games, web: webGames, added: myGames }
+  // Games is three groups in order: the launchers and shops NetShell knows, the web games it ships,
+  // and the games themselves — the ones the stores have installed and whatever was added by hand.
+  // Each group gets its own place in the grid.
+  return { defaults: games, web: webGames, added: [...storeGames, ...myGames] }
 }
 
-// A catalog launcher carries no kind; everything else does.
+// A storefront in the catalog carries no kind of its own, so Stores is what it counts as; everything
+// else says what it is. A game a store has installed is a PC game as far as the chips are concerned,
+// so PC shows those and the games added by hand alike.
 function gameKind(item) {
-  return item.kind || 'launcher'
+  if (item.kind === 'store') return 'pc'
+  return item.kind || 'store'
 }
 
 // The emulators the ROM library can start a game with, one entry per emulator, from the platforms
@@ -289,9 +295,9 @@ function applyFilter() {
   const query = input.value.trim().toLowerCase()
   const groups = groupsForTab()
   const pick = (list) => (query ? list.filter((item) => matches(item, query)) : list)
-  // The kind chips narrow the Games tab to one sort of tile.
+  // The kind chips narrow the Games tab to one sort of tile; a chip is always pressed.
   const narrow = (list) =>
-    tab === 'gaming' && gameFilter !== 'all' ? list.filter((item) => gameKind(item) === gameFilter) : list
+    tab === 'gaming' ? list.filter((item) => gameKind(item) === gameFilter) : list
   // The Web tab's built-in sites and the gaming roster read A to Z; the Apps tab keeps its shipped
   // order, and user-added tiles are alphabetical on every tab.
   const sortDefaults = tab === 'web' || tab === 'gaming'
@@ -352,6 +358,7 @@ function tileFor(item) {
   // A web application is a tile with an address, so it opens the same way a website does.
   if (tab === 'apps' && item.url) return siteTile(item)
   if (tab === 'gaming') {
+    if (item.kind === 'store') return storeTile(item)
     if (item.kind === 'emulator') return emulatorTile(item)
     // A shipped web game is permanent; a web game added by hand is the user's to edit and remove.
     if (item.kind === 'web') return item.builtin ? webGameTile(item) : myGameTile(item)
@@ -531,7 +538,9 @@ function emulatorTile(emulator) {
 // A launcher on the Gaming tab. The set is fixed, so there is nothing to remove; one that is not on
 // this PC yet is dimmed and does nothing until it is installed.
 function gameTile(game) {
-  const missing = !game.target
+  // A shop with an address is still worth a click without its client installed: the tile opens the
+  // shop, and only a launcher with neither an exe nor an address is dimmed.
+  const missing = !game.target && !game.url
   const tile = tileShell(game, missing ? `${game.name} — not on this PC` : game.name)
   if (missing) tile.classList.add('missing')
 
@@ -752,7 +761,7 @@ async function fillRomArt(platform, tiles) {
 
 function renderRoms() {
   // The library is the Emulated view, so the launcher, web and PC filters put it away entirely.
-  const visible = tab === 'gaming' && romsLoaded && (gameFilter === 'all' || gameFilter === 'rom')
+  const visible = tab === 'gaming' && romsLoaded && gameFilter === 'rom'
   romsEl.hidden = !visible
   if (!visible) return
   // Any art still on its way belongs to the tiles this render is about to replace.
@@ -810,6 +819,32 @@ async function launchProgram(program) {
   }
   input.value = ''
   applyFilter()
+}
+
+// A game a store has installed: it is on the tab because it is on the PC, so its tile carries the
+// cover the store cached for it (or its icon), and a click asks that store to start it.
+function storeTile(game) {
+  const tile = tileShell(game, `${game.name} — installed in ${game.store || 'Steam'}`)
+
+  const iconWrap = document.createElement('span')
+  iconWrap.className = 'tile-icon'
+  if (game.cover) {
+    const cover = document.createElement('img')
+    cover.className = 'tile-art'
+    cover.alt = ''
+    cover.src = game.cover
+    iconWrap.append(cover)
+  } else {
+    iconWrap.append(gameIconNode(game))
+  }
+
+  const name = document.createElement('span')
+  name.className = 'tile-name'
+  name.textContent = game.name
+
+  tile.append(iconWrap, name)
+  tile.addEventListener('click', () => launchGame(game))
+  return tile
 }
 
 // A web game on the Games tab: the same site icon a Web tile wears, opened by Brave in app mode.
@@ -1020,11 +1055,18 @@ async function loadGames() {
   }
   const next = Array.isArray(result && result.games) ? result.games : []
   const nextWeb = Array.isArray(result && result.webGames) ? result.webGames : []
-  // A launcher installed while NetShell ran turns up on the next open; when nothing changed the tab
-  // is left as it is, so an open list is not rebuilt.
-  if (JSON.stringify(next) === JSON.stringify(games) && JSON.stringify(nextWeb) === JSON.stringify(webGames)) return
+  const nextStore = Array.isArray(result && result.installed) ? result.installed : []
+  // A launcher or a game installed while NetShell ran turns up on the next open; when nothing
+  // changed the tab is left as it is, so an open list is not rebuilt.
+  if (
+    JSON.stringify(next) === JSON.stringify(games) &&
+    JSON.stringify(nextWeb) === JSON.stringify(webGames) &&
+    JSON.stringify(nextStore) === JSON.stringify(storeGames)
+  )
+    return
   games = next
   webGames = nextWeb
+  storeGames = nextStore
   loaded = true
   applyFilter()
 }
@@ -2861,7 +2903,7 @@ window.addEventListener('focus', () => {
 
 for (const button of gameFilterButtons) {
   button.addEventListener('click', () => {
-    gameFilter = button.dataset.filter || 'all'
+    gameFilter = button.dataset.filter || 'store'
     for (const chip of gameFilterButtons) chip.setAttribute('aria-pressed', String(chip === button))
     applyFilter()
   })

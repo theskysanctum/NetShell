@@ -213,6 +213,12 @@ body.closing::before {
   display: none;
 }
 
+/* With nothing scanned there is no platform column to sit beside, so the library takes the whole
+   width and its note reads as a sentence instead of a stack of words. */
+.roms:has(.rom-platforms[hidden]) .rom-library {
+  grid-column: 1 / -1;
+}
+
 .rom-platforms {
   display: flex;
   flex-direction: column;
