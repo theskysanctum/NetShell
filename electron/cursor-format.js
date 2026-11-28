@@ -9,8 +9,9 @@ const SIZE = 32
 const RING = 1 // dark edge, in pixels, that keeps the dot legible on any background
 const FRAMES = 8 // one breath
 const JIFFIES = 9 // 9/60 s a frame: a breath every 1.2 s, the rhythm the pages animate at
-const RADIUS = 7 // half the dot's width at rest
-const GROWTH = 1.2 // how much wider the breath makes it
+// 30px across with the 1px dark edge either side: the dot fills the 32px cursor image, which is the
+// largest Windows will draw a pointer at, so the breath moves its brightness rather than its size.
+const RADIUS = 15
 const OPACITY = 0.7 // the dot is 30% transparent
 
 function accentColour(accent) {
@@ -20,11 +21,11 @@ function accentColour(accent) {
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255]
 }
 
-// One frame of the breath: the dot brightens and grows a little. It never wanders, so the point
+// One frame of the breath: the dot brightens and dims. It never moves or changes size, so the point
 // being clicked stays the point under the dot.
 function framePixels(step, colour, crossed) {
   const breath = (1 - Math.cos(step * Math.PI * 2)) / 2
-  const radius = RADIUS + GROWTH * breath
+  const radius = RADIUS
   const alpha = OPACITY * (0.8 + 0.2 * breath)
   const [red, green, blue] = colour
   const centre = SIZE / 2
