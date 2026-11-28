@@ -3183,14 +3183,13 @@ function linkAgo(iso) {
 // look after that failed — an old check and a failed one are different things to see.
 function describeAppBuild(info) {
   const build = info.appBuild ? `Serving NetConnect ${info.appBuild}` : 'No build of NetConnect downloaded yet'
-  const checked = info.appCheckedAt
-    ? `last checked for a newer one ${linkAgo(new Date(info.appCheckedAt).toISOString())}`
-    : 'not checked for a newer one yet'
-  const failed =
-    info.appCheckFailedAt && info.appCheckFailedAt > (info.appCheckedAt || 0)
-      ? `, and the check ${linkAgo(new Date(info.appCheckFailedAt).toISOString())} failed: ${info.appCheckWhy || 'no reason given'}`
-      : ''
-  return `${build} · ${checked}${failed}.`
+  // A successful check rewrites the note without the failure, so anything left here is the last word.
+  const parts = []
+  if (info.appCheckedAt) parts.push(`last checked for a newer one ${linkAgo(new Date(info.appCheckedAt).toISOString())}`)
+  if (info.appCheckFailedAt) {
+    parts.push(`the check ${linkAgo(new Date(info.appCheckFailedAt).toISOString())} failed: ${info.appCheckWhy || 'no reason given'}`)
+  }
+  return `${build} · ${parts.length ? parts.join(', and ') : 'not checked for a newer one yet'}.`
 }
 
 /**
