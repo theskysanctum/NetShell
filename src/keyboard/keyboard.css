@@ -17,16 +17,17 @@ body {
   cursor: default;
 }
 
-/* The dark rounded panel from NetShell's keyboard, wearing the accent as a hairline rather than a
-   thick frame, with a faint wash of it in the top corner. */
+/* The rounded panel from NetShell's keyboard: half transparent, so whatever is being typed into
+   still reads behind it, with the accent as a hairline and a faint wash in the top corner. */
 .panel {
-  padding: 14px 16px 11px;
+  padding: 13px 15px 10px;
   background:
     radial-gradient(360px 180px at 12% -20%, var(--accent-soft, transparent), transparent 72%),
-    rgba(0, 0, 0, 0.96);
+    rgba(2, 2, 4, 0.5);
   border: 1px solid var(--accent-line);
   border-radius: var(--radius-lg, 16px);
-  box-shadow: var(--elev-3, 0 24px 60px rgba(0, 0, 0, 0.7));
+  box-shadow: var(--elev-3, 0 24px 60px rgba(0, 0, 0, 0.55));
+  backdrop-filter: blur(2px);
 }
 
 /* The text typed so far, with a blinking caret where the next key lands. */
@@ -74,13 +75,44 @@ body {
   display: flex;
 }
 
-/* Rows 6 and 7 sit snug under the letter rows, the way the arrow cluster does on a real keyboard. */
-.row:nth-child(6) {
-  margin-top: -24px;
+/* A smaller keycap than the arcade panels get, but on the same display scale as everything else: the
+   window is WIDTH x HEIGHT times --ui, and so are the keys, the row indents and the type inside it,
+   so the grid keeps its proportions on a 4K television instead of shrinking into the middle. The
+   caps keep their own dark fill, because the panel behind them is half transparent and a bright
+   wallpaper would otherwise wash out the labels. */
+.panel .key {
+  width: calc(54px * var(--ui, 1));
+  height: calc(54px * var(--ui, 1));
+  margin: calc(2px * var(--ui, 1));
+  font-size: calc(14px * var(--ui, 1));
+  background: linear-gradient(180deg, rgba(28, 29, 33, 0.92), rgba(12, 13, 16, 0.92));
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
-.row:nth-child(7) {
-  margin-top: -6px;
+.panel .key.action {
+  width: calc(68px * var(--ui, 1));
+}
+
+.panel .key.wide {
+  width: calc(178px * var(--ui, 1));
+}
+
+/* The preview line and the hint follow the smaller keys down. */
+.panel .preview {
+  min-height: calc(32px * var(--ui, 1));
+  margin-bottom: calc(9px * var(--ui, 1));
+  font-size: calc(16px * var(--ui, 1));
+}
+
+.panel .hint {
+  margin-top: calc(7px * var(--ui, 1));
+  font-size: calc(10.5px * var(--ui, 1));
+}
+
+.panel .badge {
+  top: 1px;
+  right: calc(3px * var(--ui, 1));
+  font-size: calc(9px * var(--ui, 1));
 }
 
 .key .compact {
@@ -104,8 +136,8 @@ body {
 }
 
 .key:hover {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.06));
-  border-color: rgba(255, 255, 255, 0.18);
+  background: linear-gradient(180deg, rgba(58, 60, 66, 0.95), rgba(24, 25, 29, 0.95));
+  border-color: rgba(255, 255, 255, 0.2);
 }
 
 .key:active {

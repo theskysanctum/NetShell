@@ -22,8 +22,8 @@ const NAV_FIRST_MS = 400 // a held D-pad direction waits this long before repeat
 const NAV_REPEAT_MS = 120
 const MOVE_DEADZONE = 0.2
 const MOVE_PER_TICK = 14 // the right stick's window movement, px per tick at full deflection
-const WIDTH = 1000
-const HEIGHT = 600
+const WIDTH = 880
+const HEIGHT = 520
 
 const BUTTON = { A: 0, B: 1, X: 2, Y: 3, BACK: 4, R3: 8, UP: 11, DOWN: 12, LEFT: 13, RIGHT: 14 }
 const DIRECTIONS = [
@@ -122,9 +122,28 @@ function open() {
     sendHint(false)
     runtime.win.showInactive()
     runtime.win.setAlwaysOnTop(true, 'screen-saver')
+    settle()
   }
   if (runtime.win.webContents.isLoading()) runtime.win.webContents.once('did-finish-load', show)
   else show()
+}
+
+// Windows can drop the bounds a hidden, frameless window was given and show it at the top left
+// instead. Re-applying the frame once it is on screen — and once more a moment later — settles it
+// in the middle of the display, where the controller expects to find it.
+function settle() {
+  if (!runtime.win || runtime.win.isDestroyed()) return
+  const area = frame()
+  const place = (height) => {
+    if (!runtime.win || runtime.win.isDestroyed()) return
+    runtime.win.setBounds({ ...area, height })
+  }
+  // A transparent window keeps the surface it was first drawn on until it is resized, so the frame
+  // is applied and then nudged by a pixel and back: that relayout is what moves the painted content
+  // to where the window actually is, instead of leaving it at the top left of the screen.
+  place(area.height)
+  setTimeout(() => place(area.height + 1), 60)
+  setTimeout(() => place(area.height), 140)
 }
 
 function close() {

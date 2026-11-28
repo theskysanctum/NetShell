@@ -791,13 +791,8 @@ body:has(.panel) {
   margin-left: calc(var(--indent, 0px) * var(--ui));
 }
 
-.row:nth-child(6) {
-  margin-top: calc(-24px * var(--ui));
-}
-
-.row:nth-child(7) {
-  margin-top: calc(-6px * var(--ui));
-}
+/* The keyboard has no arrow row of its own any more: Left and Right sit with the modifiers, so the
+   rows simply stack. */
 
 .key {
   --key-size: min(calc(60px * var(--ui)), calc((100vw - (var(--gap) * 2) - 24px) * 0.066));
@@ -937,9 +932,6 @@ body:has(.dialog) {
     margin: 1px;
   }
 
-  .row:nth-child(7) {
-    margin-left: calc(80px * var(--ui));
-  }
 
   /* Keep the header to two rows on the same small panel. */
   .home-header .tab {

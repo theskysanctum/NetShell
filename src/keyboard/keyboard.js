@@ -32,9 +32,8 @@ function charKey(char, shifted) {
   return { label: char, shift: shifted || '', action: 'char', char }
 }
 
-// NetShell's layout, row for row: symbol row on its own, then numbers, qwerty, home, letters, the
-// lone Up key, and the modifiers + space + arrow cluster. The indents keep the stagger of a real
-// keyboard and line Up over Down.
+// NetShell's layout, row for row: symbol row on its own, then numbers, qwerty, home, letters, and
+// the modifiers + space + Left/Right. The indents keep the stagger of a real keyboard.
 const LAYOUT = [
   { indent: 0, keys: '~!@#$%^&*()_+'.split('').map((char) => charKey(char)) },
   {
@@ -74,7 +73,6 @@ const LAYOUT = [
       charKey('/', '?'),
     ],
   },
-  { indent: 500, keys: [{ label: 'Up', action: 'key', vk: VK.UP, compact: '↑' }] },
   {
     indent: 120,
     keys: [
@@ -83,7 +81,6 @@ const LAYOUT = [
       { label: 'Win', action: 'modifier', vk: VK.WIN, compact: '⊞' },
       { label: 'Space', action: 'space', wide: true },
       { label: 'Left', action: 'key', vk: VK.LEFT, compact: '←' },
-      { label: 'Down', action: 'key', vk: VK.DOWN, compact: '↓' },
       { label: 'Right', action: 'key', vk: VK.RIGHT, compact: '→' },
       { label: 'Done', action: 'done', compact: 'OK' },
     ],
