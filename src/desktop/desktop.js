@@ -1349,7 +1349,7 @@ let settingsOrigin = 'launcher'
 const DEFAULT_PREFS = {
   uiFont: 'gaming',
   accent: '#f2f2f2',
-  dim: 0.35,
+  dim: 0.9,
   startIcon: 'grid_view',
   startIconImage: '',
   startIconImageName: '',

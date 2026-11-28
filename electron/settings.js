@@ -10,7 +10,9 @@ const { app } = require('electron')
 const DEFAULTS = {
   uiFont: 'gaming',
   accent: '#f2f2f2',
-  dim: 0.35,
+  // 90% opaque, the darkest this setting goes: the desktop still reads through the grid, and the
+  // floor of 60% keeps the tiles legible over whatever is behind them.
+  dim: 0.9,
   startIcon: 'grid_view',
   startIconImage: '',
   startIconImageName: '',
@@ -43,7 +45,7 @@ function clean(input) {
   return {
     uiFont: UI_FONTS.has(uiFont) ? uiFont : DEFAULTS.uiFont,
     accent: /^#[0-9a-f]{6}$/.test(accent) ? accent : DEFAULTS.accent,
-    dim: Number.isFinite(dim) ? Math.max(0.1, Math.min(0.6, Math.round(dim * 100) / 100)) : DEFAULTS.dim,
+    dim: Number.isFinite(dim) ? Math.max(0.6, Math.min(0.9, Math.round(dim * 100) / 100)) : DEFAULTS.dim,
     startIcon: START_ICONS.has(startIcon) ? startIcon : DEFAULTS.startIcon,
     startIconImage,
     startIconImageName: startIconImage ? String((input && input.startIconImageName) || '').slice(0, 120) : '',

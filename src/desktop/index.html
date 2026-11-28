@@ -472,18 +472,21 @@
             </div>
             <div class="setting-field">
               <label class="setting-label" for="backdrop-dim">
-                Backdrop dimming <span id="backdrop-dim-value" class="setting-value">35%</span>
+                Backdrop dimming <span id="backdrop-dim-value" class="setting-value">90%</span>
               </label>
               <input
                 id="backdrop-dim"
                 class="setting-range"
                 type="range"
-                min="10"
-                max="60"
+                min="60"
+                max="90"
                 step="5"
-                value="35"
+                value="90"
               />
-              <p class="setting-note">How much the launcher darkens the desktop behind it.</p>
+              <p class="setting-note">
+                How much the launcher darkens the desktop behind it. It never goes below 60%, so the
+                grid keeps its contrast against whatever is behind.
+              </p>
             </div>
           </section>
 
