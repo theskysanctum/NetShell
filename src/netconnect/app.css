@@ -228,7 +228,7 @@ body.pinged {
   }
 }
 
-/* --- Screens: one function each, with the trackpad and keyboard sharing one ------------------- */
+/* --- Screens: one function each, the trackpad and the keyboard each owning a window -------------- */
 
 .screens {
   flex: 1;
@@ -251,6 +251,47 @@ body.pinged {
   overflow: hidden;
 }
 
+/* The keyboard takes the window the same way: the key grid fills what is left of the height, so
+   nothing on this screen scrolls — not when the phone's keyboard rises over it either, because the
+   page's viewport shrinks instead (see the viewport meta). */
+.screen[data-screen='keys'] {
+  overflow: hidden;
+  gap: 8px;
+  /* The keys sit in the middle of what is left, so a tall phone does not stretch them into slabs. */
+  justify-content: safe center;
+}
+
+.keys-bar {
+  display: flex;
+  gap: 8px;
+}
+
+.keys-bar .typing {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The arrow asks for the phone's keyboard again once it has been put away: a field cannot raise it
+   without a tap. */
+#raise-keys {
+  flex: none;
+  width: 52px;
+  padding: 12px 0;
+  font-size: 17px;
+}
+
+.screen[data-screen='keys'] .keys-grid {
+  flex: 1;
+  min-height: 0;
+  max-height: 300px;
+  grid-auto-rows: minmax(0, 1fr);
+}
+
+.screen[data-screen='keys'] .keys-grid button {
+  min-height: 0;
+  padding: 4px;
+}
+
 .tabs {
   display: flex;
   gap: 6px;
@@ -262,8 +303,9 @@ body.pinged {
 
 .tab {
   flex: 1;
-  padding: 11px 4px;
-  font-size: 12px;
+  padding: 11px 2px;
+  /* Five tabs have to share the width of a phone, so the label size follows the window. */
+  font-size: clamp(10px, 3.1vw, 12px);
   letter-spacing: 0.02em;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -287,12 +329,6 @@ body.pinged {
   flex: 1;
   padding: 14px 4px;
   font-size: 14px;
-}
-
-#keys {
-  flex: 0 0 auto;
-  max-height: 46%;
-  overflow-y: auto;
 }
 
 /* The trackpad: everything between the header and the buttons is the surface. */

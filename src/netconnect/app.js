@@ -88,8 +88,8 @@ function rememberTokenOnPhone(token) {
 
 // --- Screens ----------------------------------------------------------------------------------
 //
-// One function per screen. The trackpad and the keyboard share one, because they are used together,
-// and it is the only screen that owns the whole window.
+// One function per screen. The trackpad and the keyboard each own a whole-window screen: a finger on
+// the pad and a keyboard rising over the key grid have no business sharing a height.
 
 const screens = [...document.querySelectorAll('.screen')]
 const tabs = [...document.querySelectorAll('.tab')]
@@ -100,6 +100,8 @@ function showScreen(name) {
   for (const item of screens) item.hidden = item.dataset.screen !== name
   for (const item of tabs) item.classList.toggle('on', item.dataset.tab === name)
   document.body.dataset.screen = name
+  // The phone's keyboard belongs to the keys screen, so leaving it puts that keyboard away too.
+  if (name !== 'keys') el('typing').blur()
   if (name === 'phone') renderNotifyState()
 }
 
@@ -393,14 +395,11 @@ for (const button of document.querySelectorAll('[data-combo]')) {
   })
 }
 
-el('keys-toggle').addEventListener('click', () => {
-  const keys = el('keys')
-  keys.hidden = !keys.hidden
-  el('keys-toggle').classList.toggle('on', !keys.hidden)
-  if (!keys.hidden) {
-    typing.focus()
-    say('Typed keys go to the computer.')
-  }
+// The phone's own keyboard only comes up on a tap, never by itself, so the arrow is how it is asked
+// for again after it has been put away. The field above it is where its finished words arrive.
+el('raise-keys').addEventListener('click', () => {
+  typing.focus()
+  say('The phone keyboard types into the computer.')
 })
 
 // --- Phone notifications -------------------------------------------------------------------

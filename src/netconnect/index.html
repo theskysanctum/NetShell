@@ -2,7 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <meta name="theme-color" content="#0f1012" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -54,36 +57,45 @@
             <button id="left-click" class="primary" type="button">Left click</button>
             <button id="right-click" class="ghost" type="button">Right</button>
             <button id="scroll-toggle" class="ghost" type="button" aria-pressed="false">Scroll</button>
-            <button id="keys-toggle" class="ghost" type="button" aria-expanded="false">Keyboard</button>
           </div>
+        </section>
 
-          <section id="keys" class="card" hidden>
-            <div class="mods" role="group" aria-label="Held keys">
-              <button class="mod" type="button" data-mod="ctrl">Ctrl</button>
-              <button class="mod" type="button" data-mod="alt">Alt</button>
-              <button class="mod" type="button" data-mod="shift">Shift</button>
-              <button class="mod" type="button" data-mod="win">Win</button>
-            </div>
-            <textarea id="typing" rows="2" placeholder="Type here — it goes to the computer"></textarea>
-            <p class="note">
-              Your phone's own keyboard does the typing here: swipe, autocorrect and letters like é
-              all arrive on the computer as finished text.
-            </p>
-            <div class="keys-grid">
-              <button type="button" data-key="escape">Esc</button>
-              <button type="button" data-key="tab">Tab</button>
-              <button type="button" data-key="enter">Enter</button>
-              <button type="button" data-key="backspace">⌫</button>
-              <button type="button" data-key="arrowleft">←</button>
-              <button type="button" data-key="arrowup">↑</button>
-              <button type="button" data-key="arrowdown">↓</button>
-              <button type="button" data-key="arrowright">→</button>
-              <button type="button" data-combo="c:ctrl">Ctrl+C</button>
-              <button type="button" data-combo="v:ctrl">Ctrl+V</button>
-              <button type="button" data-combo="tab:alt">Alt+Tab</button>
-              <button type="button" data-key="win">Win</button>
-            </div>
-          </section>
+        <section class="screen" data-screen="keys" hidden>
+          <div class="keys-bar">
+            <input
+              id="typing"
+              class="typing"
+              type="text"
+              placeholder="Type to the computer"
+              enterkeyhint="enter"
+              autocomplete="off"
+              spellcheck="false"
+              aria-label="Text to type on the computer"
+            />
+            <button id="raise-keys" class="ghost" type="button" aria-label="Show the phone keyboard">
+              ↑
+            </button>
+          </div>
+          <div class="mods" role="group" aria-label="Held keys">
+            <button class="mod" type="button" data-mod="ctrl">Ctrl</button>
+            <button class="mod" type="button" data-mod="alt">Alt</button>
+            <button class="mod" type="button" data-mod="shift">Shift</button>
+            <button class="mod" type="button" data-mod="win">Win</button>
+          </div>
+          <div class="keys-grid">
+            <button type="button" data-key="escape">Esc</button>
+            <button type="button" data-key="tab">Tab</button>
+            <button type="button" data-key="enter">Enter</button>
+            <button type="button" data-key="backspace">⌫</button>
+            <button type="button" data-key="arrowleft">←</button>
+            <button type="button" data-key="arrowup">↑</button>
+            <button type="button" data-key="arrowdown">↓</button>
+            <button type="button" data-key="arrowright">→</button>
+            <button type="button" data-combo="c:ctrl">Ctrl+C</button>
+            <button type="button" data-combo="v:ctrl">Ctrl+V</button>
+            <button type="button" data-combo="tab:alt">Alt+Tab</button>
+            <button type="button" data-key="win">Win</button>
+          </div>
         </section>
 
         <section class="screen" data-screen="clipboard" hidden>
@@ -119,6 +131,7 @@
 
     <nav id="tabs" class="tabs" hidden aria-label="Screens">
       <button class="tab on" type="button" data-tab="mouse">Mouse</button>
+      <button class="tab" type="button" data-tab="keys">Keys</button>
       <button class="tab" type="button" data-tab="clipboard">Clipboard</button>
       <button class="tab" type="button" data-tab="computer">Computer</button>
       <button class="tab" type="button" data-tab="phone">Phone</button>
