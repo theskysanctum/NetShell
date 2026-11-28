@@ -106,6 +106,7 @@ const netQr = document.getElementById('net-qr')
 const netAppQr = document.getElementById('net-app-qr')
 const netAppUrl = document.getElementById('net-app-url')
 const netAppBuild = document.getElementById('net-app-build')
+const netAppCheck = document.getElementById('net-app-check')
 const netAppCopy = document.getElementById('net-app-copy')
 const netCode = document.getElementById('net-code')
 const netNewCode = document.getElementById('net-new-code')
@@ -3312,6 +3313,21 @@ if (api && typeof api.linkDevices === 'function') {
       linkList = linkInfo.devices || []
       renderLinkInfo()
       renderLinkDevices()
+    })
+  }
+  if (netAppCheck) {
+    // Asks for the check the pane normally waits ten minutes for, and says so while it runs.
+    netAppCheck.addEventListener('click', async () => {
+      if (netAppCheck.disabled) return
+      netAppCheck.disabled = true
+      netAppCheck.textContent = 'Checking…'
+      try {
+        await api.linkCheckApp()
+      } finally {
+        netAppCheck.disabled = false
+        netAppCheck.textContent = 'Check now'
+        refreshLinkDevices()
+      }
     })
   }
   if (linkCopy) {

@@ -305,13 +305,14 @@ let checkingApp = null
 
 /**
  * Asks the release for its newest tag and, when that is not the build on disk, replaces it. Never
- * awaited by a download: the phone asking is already receiving the build that is here.
+ * awaited by a download: the phone asking is already receiving the build that is here. Forced when
+ * someone asked for a check themselves, which is what skips the wait between checks.
  */
-function refreshApp() {
+function refreshApp(force = false) {
   if (checkingApp !== null) return checkingApp
   const here = cachedApp()
   const meta = readAppMeta()
-  if (here !== null && Date.now() - (meta.checkedAt || 0) < APP_CHECK_MS) return Promise.resolve(here)
+  if (!force && here !== null && Date.now() - (meta.checkedAt || 0) < APP_CHECK_MS) return Promise.resolve(here)
 
   checkingApp = (async () => {
     try {
@@ -328,6 +329,11 @@ function refreshApp() {
   })()
 
   return checkingApp
+}
+
+/** Looks for a newer build now, without waiting out the check window. */
+function checkApp() {
+  return refreshApp(true)
 }
 
 /** The address the "Get the app" code opens: this computer, not GitHub. */
@@ -951,5 +957,6 @@ module.exports = {
   removeDevice,
   sendClipboard,
   ping,
+  checkApp,
   on: (event, listener) => events.on(event, listener),
 }

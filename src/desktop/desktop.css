@@ -1823,6 +1823,17 @@ kbd {
   min-width: 0;
 }
 
+.link-inline .setting-note {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+/* The served-build line is a note with a button beside it, so it keeps the note's space above. */
+.app-build-row {
+  margin-top: 9px;
+}
+
 .link-code {
   font-size: 26px;
   letter-spacing: 8px;

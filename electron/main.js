@@ -543,6 +543,7 @@ function registerIpc() {
   ipcMain.handle('shell:link-state', () => netconnect.state())
   ipcMain.handle('shell:link-devices', () => netconnect.list())
   ipcMain.handle('shell:link-new-code', () => netconnect.rotateCode())
+  ipcMain.handle('shell:link-check-app', () => netconnect.checkApp())
   ipcMain.handle('shell:link-remove', (_event, id) => netconnect.removeDevice(String(id || '')))
   // With no text the computer's own clipboard goes, which is what the Devices button offers.
   ipcMain.handle('shell:link-clipboard', (_event, text) =>
