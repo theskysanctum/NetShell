@@ -3179,13 +3179,18 @@ function linkAgo(iso) {
   return `${days} day${days === 1 ? '' : 's'} ago`
 }
 
-// Which build this computer would hand a phone, and when it last looked for a newer one.
+// Which build this computer would hand a phone, when it last looked for a newer one, and whether the
+// look after that failed — an old check and a failed one are different things to see.
 function describeAppBuild(info) {
   const build = info.appBuild ? `Serving NetConnect ${info.appBuild}` : 'No build of NetConnect downloaded yet'
   const checked = info.appCheckedAt
     ? `last checked for a newer one ${linkAgo(new Date(info.appCheckedAt).toISOString())}`
     : 'not checked for a newer one yet'
-  return `${build} · ${checked}.`
+  const failed =
+    info.appCheckFailedAt && info.appCheckFailedAt > (info.appCheckedAt || 0)
+      ? `, and the check ${linkAgo(new Date(info.appCheckFailedAt).toISOString())} failed: ${info.appCheckWhy || 'no reason given'}`
+      : ''
+  return `${build} · ${checked}${failed}.`
 }
 
 /**

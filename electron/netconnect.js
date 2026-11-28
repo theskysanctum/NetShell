@@ -239,27 +239,29 @@ function cachedApp() {
   }
 }
 
-/** The newest release's tag and the digest it publishes for the app, or null when GitHub cannot be asked. */
+/**
+ * The newest release's tag and the digest it publishes for the app. Throws with a reason it can be
+ * shown to someone, because a failed check has to be told apart from one that simply has not run.
+ */
 async function latestRelease() {
+  let response
   try {
-    const response = await fetch(APP_RELEASE, {
+    response = await fetch(APP_RELEASE, {
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'NetShell' },
       signal: AbortSignal.timeout(10_000),
     })
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    const release = await response.json()
-    const assets = Array.isArray(release.assets) ? release.assets : []
-    const asset = assets.find((one) => one && one.name === 'netconnect.apk')
-    return { tag: String(release.tag_name || ''), digest: String(asset?.digest || '') }
   } catch (error) {
-    console.log(`NetConnect: could not ask GitHub for a newer app: ${error.message}`)
-    return null
+    throw new Error(`GitHub could not be reached (${error.message})`)
   }
+  if (!response.ok) throw new Error(`GitHub answered HTTP ${response.status}`)
+  const release = await response.json()
+  const assets = Array.isArray(release.assets) ? release.assets : []
+  const asset = assets.find((one) => one && one.name === 'netconnect.apk')
+  return { tag: String(release.tag_name || ''), digest: String(asset?.digest || '') }
 }
 
 async function downloadApp(release) {
   const known = release ?? (await latestRelease())
-  if (!known) throw new Error('the release could not be read, so the download cannot be checked')
   if (!known.digest) throw new Error('the release publishes no digest for the app, so the download cannot be trusted')
   const response = await fetch(APP_URL, { redirect: 'follow' })
   if (!response.ok) throw new Error(`GitHub answered HTTP ${response.status}`)
@@ -312,14 +314,21 @@ function refreshApp(force = false) {
   if (checkingApp !== null) return checkingApp
   const here = cachedApp()
   const meta = readAppMeta()
-  if (!force && here !== null && Date.now() - (meta.checkedAt || 0) < APP_CHECK_MS) return Promise.resolve(here)
+  // A failed check is a check: the window runs from whichever attempt came last, so an outage is not
+  // asked about again on every download.
+  const lastTry = Math.max(meta.checkedAt || 0, meta.failedAt || 0)
+  if (!force && here !== null && Date.now() - lastTry < APP_CHECK_MS) return Promise.resolve(here)
 
   checkingApp = (async () => {
     try {
       const release = await latestRelease()
-      if (release === null) return cachedApp()
       if (cachedApp() === null || release.tag !== meta.tag) return await downloadOnce(release)
       writeAppMeta({ tag: meta.tag, checkedAt: Date.now() })
+      return cachedApp()
+    } catch (error) {
+      // Kept beside the build it could not replace, so the pane can say the check itself failed.
+      writeAppMeta({ ...readAppMeta(), failedAt: Date.now(), failedWhy: error.message })
+      console.log(`NetConnect: could not check for a newer app: ${error.message}`)
       return cachedApp()
     } finally {
       checkingApp = null
@@ -431,9 +440,12 @@ function state() {
     link: link(),
     // What the "Get the app" code opens, so the pane can show it in words as well.
     download: appDownload(),
-    // Which build this computer serves, and when it last asked the release for a newer one.
+    // Which build this computer serves, when it last asked the release for a newer one, and the
+    // last attempt that could not get an answer.
     appBuild: appMeta.tag || '',
     appCheckedAt: appMeta.checkedAt || 0,
+    appCheckFailedAt: appMeta.failedAt || 0,
+    appCheckWhy: appMeta.failedWhy || '',
     qr: codes.pair.image,
     appQr: codes.app.image,
     devices: list(),
