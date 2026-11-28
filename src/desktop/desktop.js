@@ -104,6 +104,8 @@ const netAddress = document.getElementById('net-address')
 const netCopy = document.getElementById('net-copy')
 const netQr = document.getElementById('net-qr')
 const netAppQr = document.getElementById('net-app-qr')
+const netAppUrl = document.getElementById('net-app-url')
+const netAppCopy = document.getElementById('net-app-copy')
 const netCode = document.getElementById('net-code')
 const netNewCode = document.getElementById('net-new-code')
 const ledColour = document.getElementById('led-colour')
@@ -2968,7 +2970,7 @@ if (api && typeof api.onHidden === 'function') api.onHidden(() => closeSettings(
 // --- Devices: NetConnect, the phone app this computer serves on the network --------------------
 
 let linkList = []
-let linkInfo = { address: '', port: 0, code: '' }
+let linkInfo = { address: '', port: 0, code: '', appLink: '' }
 
 function showQr(image, source) {
   if (!image) return
@@ -2978,6 +2980,8 @@ function showQr(image, source) {
 
 function renderLinkInfo() {
   if (netAddress) netAddress.value = linkInfo.address ? `http://${linkInfo.address}:${linkInfo.port}/` : ''
+  // The download address is typed or pasted when the phone's camera cannot scan the code.
+  if (netAppUrl) netAppUrl.value = linkInfo.appLink || ''
   if (netCode) netCode.textContent = linkInfo.code || '------'
   // One QR downloads the app, the other opens it with the address and the current code, so both are
   // redrawn whenever the address or the code changes.
@@ -3043,6 +3047,18 @@ if (api && typeof api.linkDevices === 'function') {
         netCopy.textContent = 'Copied'
         window.setTimeout(() => {
           netCopy.textContent = 'Copy'
+        }, 1400)
+      }
+    })
+  }
+  if (netAppCopy) {
+    netAppCopy.addEventListener('click', () => {
+      netAppUrl.select()
+      // A selection copy needs no clipboard permission in the launcher window.
+      if (document.execCommand('copy')) {
+        netAppCopy.textContent = 'Copied'
+        window.setTimeout(() => {
+          netAppCopy.textContent = 'Copy'
         }, 1400)
       }
     })
