@@ -565,8 +565,9 @@ body.has-xrated-types .home {
   opacity: 0.55;
 }
 
+/* Drawn on the colour tintGlobe gives the plate, so it is white rather than grey. */
 .tile-initial {
-  color: #cfcfcf;
+  color: #ffffff;
   font-size: 20px;
   font-weight: 600;
 }
@@ -821,12 +822,6 @@ body.has-xrated-types .home {
   width: 26px;
   height: 26px;
   border-radius: 5px;
-}
-
-/* Icons are drawn in black and white, whatever colours the artwork has. */
-.tile-logo,
-.tile-icon .app-icon {
-  filter: grayscale(1);
 }
 
 .tile-icon .globe .icon {

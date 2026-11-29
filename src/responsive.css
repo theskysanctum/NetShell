@@ -245,11 +245,6 @@ body {
   border-radius: calc(var(--radius) - 4px);
 }
 
-.tile-logo,
-.tile-icon .app-icon {
-  filter: grayscale(1);
-}
-
 .tile-icon .app-icon {
   width: 80%;
   height: 80%;

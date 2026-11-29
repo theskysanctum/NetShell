@@ -513,13 +513,25 @@ function logoUrl(url) {
   }
 }
 
+// A tile with no artwork of its own gets a colour rather than a grey plate. The hue comes from its
+// name, so the same site or game is the same colour every time the grid is drawn.
+function tintGlobe(globe, seed) {
+  let hue = 0
+  for (const char of String(seed || '')) hue = (hue * 31 + char.codePointAt(0)) % 360
+  globe.style.background = `linear-gradient(145deg, hsl(${hue} 72% 56%), hsl(${(hue + 34) % 360} 68% 38%))`
+  globe.style.color = '#ffffff'
+  return globe
+}
+
 function iconNode(site) {
   const globe = document.createElement('span')
   globe.className = 'globe'
   // The icon NetShell already fetched for this site; the favicon service is the live fallback
   // while that first fetch is still running, and a globe glyph covers the sites that have neither.
   const src = (site && site.icon) || (site ? logoUrl(site.url) : '')
+  const seed = (site && (site.name || site.url)) || ''
   if (!src) {
+    tintGlobe(globe, seed)
     globe.append(icon('public'))
     return globe
   }
@@ -528,7 +540,10 @@ function iconNode(site) {
   logo.alt = ''
   logo.decoding = 'async'
   logo.src = src
-  logo.addEventListener('error', () => globe.replaceChildren(icon('public')))
+  logo.addEventListener('error', () => {
+    tintGlobe(globe, seed)
+    globe.replaceChildren(icon('public'))
+  })
   globe.append(logo)
   return globe
 }
@@ -622,7 +637,9 @@ function appIconNode(program) {
     image.src = program.icon
     wrap.append(image)
   } else {
-    // A program with no icon of its own draws its glyph, which NetShell's own programs set.
+    // A program with no icon of its own draws its glyph, which NetShell's own programs set, on a plate
+    // tinted from its name rather than a grey one.
+    tintGlobe(wrap, program.name || program.id)
     wrap.append(icon(program.glyph || 'apps'))
   }
   return wrap
@@ -677,6 +694,7 @@ function gameIconNode(game) {
     image.src = game.icon
     wrap.append(image)
   } else {
+    tintGlobe(wrap, game.name)
     const initial = document.createElement('span')
     initial.className = 'tile-initial'
     initial.textContent = (String(game.name || '').trim().charAt(0) || '?').toUpperCase()
@@ -703,6 +721,7 @@ function emulatorTile(emulator) {
   iconWrap.className = 'tile-icon'
   const globe = document.createElement('span')
   globe.className = 'globe'
+  tintGlobe(globe, emulator.name)
   globe.append(icon('sports_esports'))
   iconWrap.append(globe)
 
@@ -738,6 +757,7 @@ function recompTile(game) {
   iconWrap.className = 'tile-icon'
   const globe = document.createElement('span')
   globe.className = 'globe'
+  tintGlobe(globe, game.name)
   globe.append(romInitial(game.name))
   iconWrap.append(globe)
 
@@ -976,7 +996,10 @@ function applyRomArt(tile, game, platform, art) {
     image.loading = 'lazy'
     image.decoding = 'async'
     image.src = art.image
-    image.addEventListener('error', () => globe.replaceChildren(romInitial(game.title)))
+    image.addEventListener('error', () => {
+      tintGlobe(globe, game.title)
+      globe.replaceChildren(romInitial(game.title))
+    })
     globe.replaceChildren(image)
   }
 
@@ -1155,6 +1178,7 @@ function myGameTile(game) {
       image.src = game.icon
       globe.append(image)
     } else {
+      tintGlobe(globe, game.name)
       globe.append(romInitial(game.name))
     }
     iconWrap.append(globe)

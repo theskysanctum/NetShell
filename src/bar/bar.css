@@ -186,8 +186,6 @@ body::before {
   height: 18px;
   flex: none;
   object-fit: contain;
-  /* Bar icons are black and white, like the rest of NetShell's artwork. */
-  filter: grayscale(1);
 }
 
 .bar-item .icon {
