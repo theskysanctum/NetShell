@@ -946,9 +946,9 @@ if (!app.requestSingleInstanceLock()) {
     setInterval(() => {
       watchEmulators().catch(() => {})
     }, EMULATOR_WATCH_MS)
-    // The on-screen keyboard types into whatever window has focus, so the launcher is put away
-    // first: its own overlay would otherwise be the window holding focus.
-    keyboard.start({ beforeOpen: hideOverlay })
+    // The on-screen keyboard types into whatever window has focus and never takes it, so the
+    // launcher stays up with it: that is how its search box and its forms get typed into.
+    keyboard.start()
     console.log('On-screen keyboard ready')
     if (!globalShortcut.register(TOGGLE_SHORTCUT, toggleOverlay)) {
       console.warn(`Could not register ${TOGGLE_SHORTCUT}; use the tray icon instead.`)
