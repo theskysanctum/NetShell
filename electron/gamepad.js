@@ -42,10 +42,17 @@ const SNAPSHOT_MS = 5000 // how long to wait for the bridge's own pad to appear
 const DS_REPORT_ID = 0x02
 const DS_REPORT_SIZE = 48
 const DS_FLAGS = 2
-const DS_DOTS = 44
-const DS_RGB = 45
+// Offsets in the 47-byte common block, not in the whole report: lightbar_setup 41, brightness
+// 42, player LEDs 43, then red, green and blue. Writing the dots one byte early lands them on the
+// brightness byte and shifts the colour by a channel, which is a pad that ignores every choice.
+const DS_SETUP = 38 // valid_flag2
+const DS_SETUP_AT = 41 // lightbar_setup
+const DS_DOTS = 43
+const DS_RGB = 44
 const DS_FLAG_LIGHTBAR = 0x04
 const DS_FLAG_DOTS = 0x10
+const DS_FLAG_SETUP = 0x02 // valid_flag2: the lightbar setup byte is meaningful
+const DS_SETUP_LIGHT_OUT = 0x02 // fade the startup animation out, so a colour can take over
 const DS_TRIGGER_RIGHT = 0x04
 const DS_TRIGGER_LEFT = 0x08
 const DS_TRIGGER_RIGHT_OFFSET = 10 // in the common block
@@ -130,6 +137,7 @@ const runtime = {
   leds: { ...DEFAULT_LEDS }, // lightbar colour [r, g, b] and player dot bitmask
   triggers: { ...DEFAULT_TRIGGERS }, // DualSense adaptive-trigger preset
   btSeq: 0, // rolling 4-bit sequence for Bluetooth output reports
+  lightbarSetup: false, // the bar's startup state has been cleared for this connection
   onController: null, // called with the key when a different pad is picked
   ours: new Set(), // SDL ids that belong to the bridge's own pad
   snapshot: null, // SDL ids from just before the pad was plugged in
@@ -307,6 +315,7 @@ function closeGamepad() {
     runtime.wired = false
     runtime.nintendo = false
     runtime.type = 0
+    runtime.lightbarSetup = false
   }
 }
 
@@ -525,6 +534,34 @@ function buildDualsenseReport(bluetooth, input) {
   return report
 }
 
+// A DualSense that connects over Bluetooth plays a lightbar animation that keeps the bar for
+// itself; until the pad is told the animation may be replaced, a colour report is ignored. The
+// setup frame is a write of its own, and the colour sent straight after it takes. It goes out on
+// USB too, the way the Linux driver does: the bar is not on by default there either.
+function writeLightbarSetup(hidPath, bluetooth) {
+  const hid = hidApi()
+  const device = hid.openPath(hidPath)
+  if (!device) return false
+  try {
+    const report = new Uint8Array(bluetooth ? DS_BT_REPORT_SIZE : DS_REPORT_SIZE)
+    const common = bluetooth ? 3 : 1
+    if (bluetooth) {
+      report[0] = DS_BT_REPORT_ID
+      report[1] = runtime.btSeq << 4
+      runtime.btSeq = (runtime.btSeq + 1) & 0x0f
+      report[2] = DS_BT_TAG
+    } else {
+      report[0] = DS_REPORT_ID
+    }
+    report[common + DS_SETUP] = DS_FLAG_SETUP
+    report[common + DS_SETUP_AT] = DS_SETUP_LIGHT_OUT
+    if (bluetooth) addBluetoothCrc(report)
+    return Number(hid.write(device, report, report.length)) > 0
+  } finally {
+    hid.close(device)
+  }
+}
+
 function writeDualsenseReport(hidPath, bluetooth, input) {
   const hid = hidApi()
   const device = hid.openPath(hidPath)
@@ -550,6 +587,9 @@ function lightPad(writeTriggers = false) {
   const hidPath = dualsensePath()
   const output = { colour: runtime.leds.colour, pattern: runtime.leds.pattern }
   if (writeTriggers) output.triggers = runtime.triggers
+  if (hidPath && !runtime.lightbarSetup) {
+    runtime.lightbarSetup = writeLightbarSetup(hidPath, !runtime.wired)
+  }
   if (hidPath && writeDualsenseReport(hidPath, !runtime.wired, output)) {
     console.log(`Controller: ${writeTriggers ? 'trigger effect and pad lights' : 'pad lights'} set`)
     return
