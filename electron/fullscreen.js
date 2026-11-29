@@ -22,6 +22,7 @@ const SHELL_CLASSES = new Set([
 ])
 
 const GW_HWNDNEXT = 2
+const GWL_EXSTYLE = -20
 const DWMWA_CLOAKED = 14
 const WALK_LIMIT = 400
 
@@ -38,6 +39,8 @@ function load() {
     visible: user32.func('int IsWindowVisible(uint64 hWnd)'),
     zoomed: user32.func('int IsZoomed(uint64 hWnd)'),
     className: user32.func('int GetClassNameW(uint64 hWnd, _Out_ uint16 *name, int limit)'),
+    pid: user32.func('uint32 GetWindowThreadProcessId(uint64 hWnd, _Out_ uint32 *pid)'),
+    exStyle: user32.func('int64 GetWindowLongPtrW(uint64 hWnd, int index)'),
     cloaked: null,
   }
   try {
@@ -63,6 +66,36 @@ function displayRect() {
     top,
     right: left + Math.round(display.bounds.width * scale),
     bottom: top + Math.round(display.bounds.height * scale),
+  }
+}
+
+// A window of NetShell's own is never the fullscreen app the shell gives way to: the launcher fills
+// the display by design, and Windows can keep it as the foreground window for a while after it
+// hides. Read as a game, it parks the pointer and the Start button until some other window takes
+// focus, which is exactly how the pad "freezes" after the launcher slides away.
+let pidOut = null
+function own(hWnd) {
+  try {
+    // The walk asks this for every window it passes, so the slot is made once and reused.
+    if (!pidOut) pidOut = koffi.alloc('uint32', 1)
+    load().pid(hWnd, pidOut)
+    return Number(koffi.decode(pidOut, 'uint32')) === process.pid
+  } catch {
+    return false
+  }
+}
+
+// A window the user can bring to the front at all. The wallpaper behind everything — NetShell's and
+// any other desktop app's — fills the display and never takes focus, so a fallback that goes looking
+// for "the window with the screen" must not mistake it for the fullscreen app the pad stands down
+// for: the desktop covers the screen all the time.
+const WS_EX_NOACTIVATE = 0x08000000n
+function activatable(windows, hWnd) {
+  try {
+    const style = BigInt.asUintN(64, BigInt(windows.exStyle(hWnd, GWL_EXSTYLE)))
+    return (style & WS_EX_NOACTIVATE) === 0n
+  } catch {
+    return true
   }
 }
 
@@ -115,6 +148,8 @@ function screenFillingWindow() {
     for (let seen = 0; hWnd && seen < WALK_LIMIT; seen += 1) {
       if (
         windows.visible(hWnd) &&
+        !own(hWnd) &&
+        activatable(windows, hWnd) &&
         !SHELL_CLASSES.has(className(windows, hWnd)) &&
         !isCloaked(windows, hWnd) &&
         covers(windows, hWnd, display)
@@ -135,7 +170,9 @@ function isFullscreenOnPrimary() {
     const foreground = windows.foreground()
     // Fullscreen is a question about what is in front: with no foreground window there is only a
     // window filling the screen to go on, and no window at all means the desktop has the screen.
-    if (!foreground) return Boolean(screenFillingWindow())
+    // A hidden window is not in front of anything — Windows can still name one for a moment after
+    // it goes — and neither is one of NetShell's own.
+    if (!foreground || !windows.visible(foreground) || own(foreground)) return Boolean(screenFillingWindow())
     // The desktop covers the display but is not an app asking for room. This is just as true for
     // NetShell's own Progman as for Explorer's.
     if (SHELL_CLASSES.has(className(windows, foreground))) return false
