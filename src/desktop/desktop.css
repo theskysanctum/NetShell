@@ -47,10 +47,9 @@ body.closing .settings {
   transform: translateX(-100vw);
 }
 
-/* The programs rail is held in place by its own centring transform, so it slides on both axes. */
 body.booting .programs,
 body.closing .programs {
-  transform: translate(-100vw, -50%);
+  transform: translateX(-100vw);
 }
 
 body.booting::before,
@@ -354,8 +353,10 @@ body.closing::before {
    scrolling grid so they stay where they are while the apps move past them. */
 .programs {
   position: fixed;
-  /* Centred in the part of the screen the bar leaves free. */
-  top: calc((100% - var(--bar-height, 0px)) / 2);
+  /* The strip starts under the header, not on a share of the screen: the header's height depends on
+     the search box beside it, and a fixed guess was putting the rail's first button over the corner
+     buttons. --header-height is measured by the launcher and published like --bar-height. */
+  top: calc(var(--header-height, 88px) + 16px);
   right: clamp(20px, 3vw, 56px);
   z-index: 3;
   /* The rail is an exact band, and its tiles divide that band between them rather than each asking
@@ -368,9 +369,8 @@ body.closing::before {
   justify-content: center;
   gap: calc(var(--gap) * 0.7);
   width: var(--rail-width);
-  height: calc(100% - var(--bar-height, 0px) - 116px);
+  height: calc(100% - var(--header-height, 88px) - var(--bar-height, 0px) - 32px);
   overflow: hidden;
-  transform: translateY(-50%);
 }
 
 .programs[hidden] {

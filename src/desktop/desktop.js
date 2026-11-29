@@ -2095,6 +2095,21 @@ async function changeGamingPath(action, folder) {
   }
 }
 
+// The programs rail hangs below the header, so the header measures itself and publishes its height
+// the way the bar does. The search box grows with the UI scale, so a constant here would put the
+// rail over the corner buttons again on any display where the header is taller than that constant.
+let headerHeightObserver = null
+function watchHeaderHeight() {
+  if (headerHeightObserver) return
+  const header = document.querySelector('.home-header')
+  if (!header) return
+  headerHeightObserver = new ResizeObserver(() => {
+    const height = Math.ceil(header.getBoundingClientRect().height)
+    document.documentElement.style.setProperty('--header-height', `${height}px`)
+  })
+  headerHeightObserver.observe(header)
+}
+
 async function loadInfo() {
   if (!api) return
   try {
@@ -2112,6 +2127,7 @@ async function loadInfo() {
     // The launcher covers the whole screen, so its content is held above the bar by this much.
     const barHeight = Math.max(0, Math.round(Number(info && info.barHeight) || 0))
     document.documentElement.style.setProperty('--bar-height', `${barHeight}px`)
+    watchHeaderHeight()
   } catch {
     // these are labels only
   }
