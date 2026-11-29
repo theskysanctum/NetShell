@@ -2,8 +2,14 @@ name: Installer
 
 # Every commit on main builds the installer and puts it on the releases page, so the download there
 # is always the current launcher rather than something hand-built on one machine.
+#
+# Pull requests build the installer too, but publish nothing: main requires this job (the check is
+# called "installer") before a pull request may merge, and only a commit that has landed on main is
+# allowed to become the download.
 on:
   push:
+    branches: [main]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 
@@ -101,6 +107,7 @@ jobs:
           }
 
       - name: Publish the release
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: build-${{ github.run_number }}
@@ -117,6 +124,7 @@ jobs:
       # downloads nobody wants. Only the newest few are kept: older ones go with their tags, and only
       # releases this workflow made, tagged build-N, are touched.
       - name: Keep only the newest few builds
+        if: github.event_name == 'push'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
