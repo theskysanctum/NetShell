@@ -1,21 +1,19 @@
 'use strict'
 
 // The one place every NetShell window gets its colours and font from. One picked palette colour makes
-// the whole shell: the accent for selection, focus and the pointer; a deeper version of it as the
-// secondary every gradient turns towards; and a near-black version as the backdrop. Each arrives as
-// six shades, and the fills are a contrast-checked ramp of them so white text always reads.
+// the whole shell: the accent for selection, focus and the pointer, and a deeper version of it as the
+// secondary every gradient turns towards. The backdrop behind it is always black, never a third colour,
+// at the opacity its own slider sets. Fills are a contrast-checked ramp so white text always reads.
 ;(() => {
   const DEFAULT_ACCENT = '#38bdf8'
   const DEFAULT_SECONDARY = '#747474'
-  const DEFAULT_BACKDROP = '#000000'
   const DEFAULT_FONT = 'gaming'
   const SYSTEM_FALLBACK = '"Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif'
   const ROBOTO = `"NetShell Roboto", ${SYSTEM_FALLBACK}`
 
   // The eighteen themes Settings → Theme offers. Each one is a single colour: it becomes the accent,
-  // a deeper version of it becomes the secondary every gradient turns towards, and a near-black
-  // version of it becomes the backdrop. None of them is white, and neither is any shade they expand
-  // into, so the shell is always in colour.
+  // and a deeper version of it becomes the secondary every gradient turns towards. None of them is
+  // white, and neither is any shade they expand into, so the shell is always in colour.
   const PALETTES = [
     '#ff2d55',
     '#fb6fba',
@@ -151,14 +149,7 @@
     return {
       accent: String(hex).toLowerCase(),
       secondary: fromHsl(h, s, Math.max(0.2, l - 0.18)),
-      backdrop: fromHsl(h, Math.min(0.55, s * 0.8), 0.055),
     }
-  }
-
-  // Surfaces want a tighter ramp: a backdrop of black would otherwise start at near-white, and the
-  // scrim would wash the launcher pale. These six stay close to the chosen colour, lightest first.
-  function surfaceShades(hex) {
-    return [lift(hex, 0.16), lift(hex, 0.1), lift(hex, 0.05), hex, shade(hex, 0.78), shade(hex, 0.55)]
   }
 
   function colour(value, fallback) {
@@ -174,7 +165,6 @@
     const fromPalette = palette ? paletteTheme(palette) : null
     const accent = fromPalette ? fromPalette.accent : colour(input.accent, DEFAULT_ACCENT)
     const secondary = fromPalette ? fromPalette.secondary : colour(input.secondary, derivedSecondary(accent))
-    const backdrop = fromPalette ? fromPalette.backdrop : colour(input.backdrop, DEFAULT_BACKDROP)
     const dim = Number(input.dim)
     const font = Object.prototype.hasOwnProperty.call(FONT_STACKS, input.uiFont) ? input.uiFont : DEFAULT_FONT
     const root = document.documentElement
@@ -191,23 +181,13 @@
     // NetShell's text is white everywhere, on a fill as much as on the chrome.
     root.style.setProperty('--accent-ink', '#ffffff')
 
-    // Each of the three colours keeps its own six-shade scale. The backdrop's shades also carry
-    // their channels, because the scrim is drawn from them at the opacity --scrim sets.
+    // The accent keeps its six-shade scale, and every shell gradient is drawn from one band: the
+    // accent's six shades followed by the secondary's, so a gradient runs through the palette.
     const accentShades = shades(accent)
     const secondaryShades = shades(secondary)
-    const backdropShades = surfaceShades(backdrop)
     accentShades.forEach((value, index) => root.style.setProperty(`--shade-${(index + 1) * 100}`, value))
-    backdropShades.forEach((value, index) => {
-      root.style.setProperty(`--backdrop-${(index + 1) * 100}`, value)
-      root.style.setProperty(`--backdrop-${(index + 1) * 100}-rgb`, rgb(parts(value) || [0, 0, 0]))
-    })
-    root.style.setProperty('--backdrop', backdrop)
-    root.style.setProperty('--backdrop-rgb', rgb(parts(backdrop) || [0, 0, 0]))
 
-    // All eighteen swatches blended into one band: the accent's six, then the secondary's six, then
-    // the backdrop's six. Every shell gradient is drawn from this band, so the shell runs through
-    // every colour the theme offers rather than two of them.
-    const band = [...accentShades, ...secondaryShades, ...backdropShades]
+    const band = [...accentShades, ...secondaryShades]
     const stops = band
       .map((value, index) => `${value} ${Math.round((index / (band.length - 1)) * 100)}%`)
       .join(', ')
@@ -224,23 +204,21 @@
     root.style.setProperty('--blend-ring', `conic-gradient(from var(--tile-angle), ${stops})`)
     root.style.setProperty('--blend-rule', `linear-gradient(90deg, transparent, ${stops}, transparent)`)
 
-    // The backdrop surface: its six shades as one gradient rather than a flat colour, used where a
-    // panel sits over the desktop (the settings sheet). Near-opaque so text keeps its contrast.
-    const panel = backdropShades
-      .map((value, index) => `rgba(${rgb(parts(value) || [0, 0, 0])}, ${index < 3 ? 0.94 : 0.97})`)
-      .join(', ')
-    root.style.setProperty('--backdrop-panel', `linear-gradient(150deg, ${panel})`)
-
     root.style.setProperty('--font', FONT_STACKS[font])
-    if (Number.isFinite(dim)) root.style.setProperty('--scrim', String(dim))
-    return { accent, secondary, backdrop, font }
+    // The backdrop: black at the slider's opacity, with an optional picture behind the black and an
+    // optional blur over it. All three are preferences, and any of them can be left alone.
+    if (Number.isFinite(dim)) root.style.setProperty('--scrim', String(Math.max(0, Math.min(1, dim))))
+    const blur = Number(input.backdropBlur)
+    root.style.setProperty('--backdrop-blur', `${Number.isFinite(blur) ? Math.max(0, Math.min(40, blur)) : 0}px`)
+    const picture = String(input.backdropImage || '')
+    root.style.setProperty('--backdrop-image', /^data:image\//.test(picture) ? `url("${picture}")` : 'none')
+    return { accent, secondary, font }
   }
 
   window.NetShell = window.NetShell || {}
   window.NetShell.PALETTES = PALETTES
   window.NetShell.DEFAULT_ACCENT = DEFAULT_ACCENT
   window.NetShell.DEFAULT_SECONDARY = DEFAULT_SECONDARY
-  window.NetShell.DEFAULT_BACKDROP = DEFAULT_BACKDROP
   window.NetShell.applyTheme = apply
   window.applyNetShellTheme = apply
 })()

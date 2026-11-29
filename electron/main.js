@@ -472,7 +472,8 @@ function startShell() {
 
 // A custom image is resized once and stored as a data URL, so the launcher never needs access
 // to a path outside the app and a missing file cannot leave a tile or button blank.
-async function pickImage(title, buttonLabel, maxSize) {
+async function pickImage(title, buttonLabel, maxSize, options) {
+  const settings = options || {}
   const parent = overlayWin && !overlayWin.isDestroyed() ? overlayWin : undefined
   const result = await dialog.showOpenDialog(parent, {
     title,
@@ -490,8 +491,12 @@ async function pickImage(title, buttonLabel, maxSize) {
     scale < 1
       ? image.resize({ width: Math.max(1, Math.round(size.width * scale)), height: Math.max(1, Math.round(size.height * scale)) })
       : image
-  const dataUrl = resized.toDataURL()
-  if (!dataUrl || dataUrl.length > 400000) {
+  // A full-screen backdrop is stored as JPEG so a photograph fits in the store; icons stay PNG so
+  // their edges and transparency survive.
+  const dataUrl = settings.jpegQuality
+    ? `data:image/jpeg;base64,${resized.toJPEG(settings.jpegQuality).toString('base64')}`
+    : resized.toDataURL()
+  if (!dataUrl || dataUrl.length > (settings.maxChars || 400000)) {
     return { ok: false, error: 'That image is too large. Pick a smaller picture.' }
   }
   return { ok: true, dataUrl, name: path.basename(file) }
@@ -503,6 +508,10 @@ function pickStartIcon() {
 
 function pickIcon() {
   return pickImage('Choose an icon', 'Use icon', 256)
+}
+
+function pickBackdrop() {
+  return pickImage('Choose a backdrop picture', 'Use picture', 1920, { jpegQuality: 80, maxChars: 1500000 })
 }
 
 // Ending the session: these are Windows' own commands, run only after the confirmation below. NetShell
@@ -644,6 +653,7 @@ function registerIpc() {
   ipcMain.handle('shell:set-parental', (_event, input) => parental.save(input || {}))
   ipcMain.handle('shell:pick-start-icon', () => pickStartIcon())
   ipcMain.handle('shell:pick-icon', () => pickIcon())
+  ipcMain.handle('shell:pick-backdrop', () => pickBackdrop())
   ipcMain.handle('shell:pick-program-target', () => programs.pickTarget(overlayWin))
   ipcMain.handle('shell:system-status', async () => ({
     wifi: await wifi.status(true),

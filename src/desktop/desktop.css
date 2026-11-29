@@ -13,26 +13,18 @@ body {
   background: transparent;
 }
 
-/* A thin black scrim over the launcher: the desktop still shows through it, but tiles and names
+/* A flat black scrim over the launcher: the desktop still shows through it, but tiles and names
    keep their contrast against whatever wallpaper or window is behind. It is pointer-transparent,
    and the header and grid come after it in the document, so they paint on top of it. The strip the
    bar rests on is left clear, so it is the desktop showing there and not a dark band the launcher
-   draws. */
+   draws. An optional picture sits under the black, and an optional blur softens the pair. */
 body::before {
   content: '';
   position: fixed;
   inset: 0 0 var(--bar-height, 0px);
-  /* Six stops of the backdrop's own shades, not one flat wash: the scrim carries a gradient down the
-     screen, in the colour picked in Settings → Theme. */
-  background: linear-gradient(
-    160deg,
-    rgba(var(--backdrop-100-rgb), var(--scrim)) 0%,
-    rgba(var(--backdrop-200-rgb), var(--scrim)) 20%,
-    rgba(var(--backdrop-300-rgb), var(--scrim)) 40%,
-    rgba(var(--backdrop-400-rgb), var(--scrim)) 60%,
-    rgba(var(--backdrop-500-rgb), var(--scrim)) 80%,
-    rgba(var(--backdrop-600-rgb), var(--scrim)) 100%
-  );
+  background: linear-gradient(rgba(0, 0, 0, var(--scrim)), rgba(0, 0, 0, var(--scrim))),
+    var(--backdrop-image, none) center / cover no-repeat;
+  filter: blur(var(--backdrop-blur, 0px));
   pointer-events: none;
   transition: opacity 280ms cubic-bezier(0.33, 1, 0.68, 1);
 }

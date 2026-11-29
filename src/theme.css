@@ -55,8 +55,9 @@
   --stroke-soft: rgba(255, 255, 255, 0.06);
   --text: #ffffff;
   --muted: #ffffff;
-  /* How much the launcher dims the desktop behind it; Settings → Theme changes this. */
-  --scrim: 0.35;
+  /* The backdrop is black, at this opacity. 90% is the shipped setting; its slider in Settings →
+     Theme changes it. */
+  --scrim: 0.9;
 
   /* Black chrome, accent only for what is selected or focused. NetShell's accent is a solid
      color; its outline is the same color at 85% and its glow at 48%, never a translucent wash. */
@@ -67,13 +68,14 @@
   --accent-soft: rgba(242, 242, 242, 0.14);
   --accent-ink: #ffffff;
 
-  /* The backdrop is the surface the grid floats over, at the opacity --scrim sets. theme.js fills in
-     its six shades, so these are only what a page shows before it has read the preferences. */
-  --backdrop: #000000;
+  /* The backdrop is black, never a theme colour: --scrim sets how much of the desktop it hides, and
+     the picture and blur behind it are optional. theme.js fills the last two in. */
   --backdrop-rgb: 0, 0, 0;
+  --backdrop-image: none;
+  --backdrop-blur: 0px;
 
-  /* All eighteen swatches blended into one band, plus the backdrop's own six-shade gradient. theme.js
-     fills these in; the values here are what a window shows before it has read the preferences. */
+  /* The accent's and secondary's shades blended into one band. theme.js fills these in; the values
+     here are what a window shows before it has read the preferences. */
   --blend: linear-gradient(150deg, #fdfdfd, #6d6d6d);
   --blend-reverse: linear-gradient(330deg, #fdfdfd, #6d6d6d);
   --accent-fill: #7c3aed;
@@ -81,7 +83,7 @@
   --blend-fill-reverse: linear-gradient(330deg, #fdfdfd, #6d6d6d);
   --blend-ring: conic-gradient(from 0deg, #fdfdfd, #6d6d6d);
   --blend-rule: linear-gradient(90deg, transparent, #fdfdfd, #6d6d6d, transparent);
-  --backdrop-panel: linear-gradient(150deg, rgba(0, 0, 0, 0.94), rgba(0, 0, 0, 0.97));
+  --backdrop-panel: rgba(0, 0, 0, 0.94);
 
   /* Six shades of the accent, filled in by theme.js: three lifted with white, the accent, two sunk
      below it. A primary button is shades 200→400; a selected row's wash is shade-600 at low alpha. */

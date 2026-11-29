@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld('netshell', {
   parental: () => ipcRenderer.invoke('shell:parental'),
   setParental: (input) => ipcRenderer.invoke('shell:set-parental', input || {}),
   pickStartIcon: () => ipcRenderer.invoke('shell:pick-start-icon'),
+  pickBackdrop: () => ipcRenderer.invoke('shell:pick-backdrop'),
   systemStatus: () => ipcRenderer.invoke('shell:system-status'),
   wifiStatus: () => ipcRenderer.invoke('shell:wifi-status'),
   scanWifi: () => ipcRenderer.invoke('shell:wifi-scan'),

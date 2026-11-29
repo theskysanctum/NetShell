@@ -565,27 +565,51 @@
               <div id="palette-shades" class="accent-shades" aria-hidden="true"></div>
               <p class="setting-note">
                 Eighteen themes. Each swatch is one colour blended through three tones of itself: it
-                becomes the accent, the secondary the gradients turn towards, and its own near-black
-                backdrop.
+                becomes the accent, and a deeper secondary the gradients turn towards. The backdrop
+                stays black, whatever the theme.
               </p>
             </div>
             <div class="setting-field">
               <label class="setting-label" for="backdrop-dim">
-                Backdrop dimming <span id="backdrop-dim-value" class="setting-value">90%</span>
+                Backdrop opacity <span id="backdrop-dim-value" class="setting-value">90%</span>
               </label>
               <input
                 id="backdrop-dim"
                 class="setting-range"
                 type="range"
-                min="60"
-                max="90"
+                min="0"
+                max="100"
                 step="5"
                 value="90"
               />
               <p class="setting-note">
-                How much the launcher darkens the desktop behind it. It never goes below 60%, so the
-                grid keeps its contrast against whatever is behind.
+                The backdrop is always black, 90% opaque by default. Lower it to let more of the
+                desktop — or your own picture — through.
               </p>
+            </div>
+            <div class="setting-field">
+              <span class="setting-label">Backdrop picture</span>
+              <div class="start-image-row">
+                <img id="backdrop-image-preview" class="start-preview" alt="" hidden />
+                <span id="backdrop-image-name" class="setting-note">No picture — optional.</span>
+                <button id="backdrop-image-browse" class="setting-button" type="button">Browse…</button>
+                <button id="backdrop-image-clear" class="setting-button" type="button" hidden>Clear</button>
+              </div>
+            </div>
+            <div class="setting-field">
+              <label class="setting-label" for="backdrop-blur">
+                Backdrop blur <span id="backdrop-blur-value" class="setting-value">0 px</span>
+              </label>
+              <input
+                id="backdrop-blur"
+                class="setting-range"
+                type="range"
+                min="0"
+                max="40"
+                step="2"
+                value="0"
+              />
+              <p class="setting-note">Softens the backdrop picture. Does nothing on its own.</p>
             </div>
           </section>
 

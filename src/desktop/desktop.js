@@ -157,6 +157,12 @@ const paletteSwatches = document.getElementById('palette-swatches')
 const paletteShades = document.getElementById('palette-shades')
 const backdropDim = document.getElementById('backdrop-dim')
 const backdropDimValue = document.getElementById('backdrop-dim-value')
+const backdropImagePreview = document.getElementById('backdrop-image-preview')
+const backdropImageName = document.getElementById('backdrop-image-name')
+const backdropImageBrowse = document.getElementById('backdrop-image-browse')
+const backdropImageClear = document.getElementById('backdrop-image-clear')
+const backdropBlur = document.getElementById('backdrop-blur')
+const backdropBlurValue = document.getElementById('backdrop-blur-value')
 const controllerStatus = document.getElementById('controller-status')
 const aboutVersion = document.getElementById('about-version')
 const aboutElectron = document.getElementById('about-electron')
@@ -1688,8 +1694,10 @@ const DEFAULT_PREFS = {
   palette: '',
   accent: '#38bdf8',
   secondary: '',
-  backdrop: '#000000',
   dim: 0.9,
+  backdropImage: '',
+  backdropImageName: '',
+  backdropBlur: 0,
   startIcon: 'grid_view',
   startIconImage: '',
   startIconImageName: '',
@@ -1815,9 +1823,26 @@ function renderTheme() {
     }
   }
   renderShades()
-  backdropDim.value = String(Math.round(prefs.dim * 100))
-  backdropDimValue.textContent = `${Math.round(prefs.dim * 100)}%`
+  renderBackdrop()
   renderStartIcon()
+}
+
+function renderBackdrop() {
+  const dim = Number(prefs.dim)
+  backdropDim.value = String(Math.round((Number.isFinite(dim) ? dim : 0.9) * 100))
+  backdropDimValue.textContent = `${Math.round((Number.isFinite(dim) ? dim : 0.9) * 100)}%`
+  const blur = Number(prefs.backdropBlur)
+  backdropBlur.value = String(Number.isFinite(blur) ? blur : 0)
+  backdropBlurValue.textContent = `${Number.isFinite(blur) ? blur : 0} px`
+  const image = String(prefs.backdropImage || '')
+  const hasImage = Boolean(image)
+  backdropImagePreview.hidden = !hasImage
+  if (hasImage) backdropImagePreview.src = image
+  else backdropImagePreview.removeAttribute('src')
+  backdropImageName.textContent = hasImage
+    ? `Picture${prefs.backdropImageName ? ` — ${prefs.backdropImageName}` : ''}`
+    : 'No picture — optional.'
+  backdropImageClear.hidden = !hasImage
 }
 
 function renderStartIcon() {
@@ -1863,8 +1888,10 @@ function savePrefsSoon(patch) {
         palette: prefs.palette,
         accent: prefs.accent,
         secondary: prefs.secondary,
-        backdrop: prefs.backdrop,
         dim: prefs.dim,
+        backdropImage: prefs.backdropImage,
+        backdropImageName: prefs.backdropImageName,
+        backdropBlur: prefs.backdropBlur,
         startIcon: prefs.startIcon,
         startIconImage: prefs.startIconImage,
         startIconImageName: prefs.startIconImageName,
@@ -3255,6 +3282,21 @@ gamingRomsChange.addEventListener('click', () => changeGamingPath('roms'))
 gamingEmulatorsChange.addEventListener('click', () => changeGamingPath('emulators'))
 gamingPoolAdd.addEventListener('click', () => changeGamingPath('pool'))
 backdropDim.addEventListener('input', () => savePrefsSoon({ dim: Number(backdropDim.value) / 100 }))
+backdropBlur.addEventListener('input', () => savePrefsSoon({ backdropBlur: Number(backdropBlur.value) }))
+
+backdropImageBrowse.addEventListener('click', async () => {
+  if (!api || typeof api.pickBackdrop !== 'function') return
+  const result = await api.pickBackdrop()
+  if (result && result.ok) {
+    await savePrefs({ backdropImage: result.dataUrl, backdropImageName: result.name || '' })
+  } else if (result && result.error) {
+    backdropImageName.textContent = result.error
+  }
+})
+
+backdropImageClear.addEventListener('click', () => {
+  savePrefs({ backdropImage: '', backdropImageName: '' })
+})
 
 uiFontSelect.addEventListener('change', () => savePrefs({ uiFont: uiFontSelect.value }))
 
