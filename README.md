@@ -216,12 +216,16 @@ pad exposes no serial), so swapping pads swaps their lights; the values saved be
 remain the fallback for a controller with no profile yet. Changes apply as the controls move, and
 the **Reset controller lights** button restores that controller to the blue centre-dot default.
 
-DualSense adaptive triggers are in the same pane. **Off**, **Rigid**, **Pulse** and **Full click**
-are DS4Windows' static trigger-motor presets; Full click also has a strength slider. The effect is
-written to both triggers in the same USB or Bluetooth report as the lights, and saved in
-`triggers.json`. It is deliberately static: NetShell presents an Xbox pad to games, so game-driven
-adaptive-trigger effects are not forwarded, and a game that talks to the physical DualSense
-directly can take the motors back. Other controllers ignore the setting.
+DualSense adaptive triggers are in the same pane, with an effect and a strength for the left and
+right triggers separately. **Off**, **Rigid**, **Pulse** and **Full click** are the fixed presets:
+Rigid holds a constant resistance from the top of travel, Pulse buzzes the trigger, and Full click
+puts a stiff region near the end that gives way. They are written as the pad's own simple trigger
+effects — feedback `0x01`, weapon `0x02`, vibration `0x06`, and off `0x05` — in each trigger's
+11-byte block of the same USB or Bluetooth report as the lights, and saved per trigger in
+`triggers.json`; a file saved before the split still applies its one preset to both. The effect is
+deliberately static: NetShell presents an Xbox pad to games, so game-driven adaptive-trigger effects
+are not forwarded, and a game that talks to the physical DualSense directly can take the motors
+back. Other controllers ignore the setting.
 
 Later DualSense revisions (hardware generation 0x04 and up) wire the outer two player LEDs
 together and the inner two together, so only symmetrical patterns can light at all. The launcher
@@ -264,7 +268,7 @@ paused, so the sticks move only the keyboard and the selection.
 The gear button, top right, opens a two-pane settings sheet over the launcher: sections on the
 left, their controls on the right. **Input** holds the controller pointer switch and speed and the
 keyboard shortcut; **Controller** shows what pad is connected, remembers the lightbar colour and
-player dots for each controller, and configures the DualSense trigger effect; **Theme** sets the
+player dots for each controller, and configures each DualSense trigger's effect; **Theme** sets the
 UI font, accent colour and how much the launcher dims the desktop behind it;
 **About** shows the version and the shortcuts. The sheet closes with its back button, `Esc`, or by
 hiding the launcher, and the tray's *Settings…* item opens it directly. Audio, Wi-Fi and Bluetooth
@@ -294,7 +298,7 @@ electron/brave.js      foreground-process check for Brave-only page navigation
 scripts/windows.ps1   long-lived helper: lists, focuses, maximises, minimises and closes windows
 scripts/winkey.ps1    keyboard hook: bare Windows key to NetShell, Win+<key> to Windows
 electron/leds.js      the saved lightbar colour and player dot pattern, per controller
-electron/triggers.js  the saved DualSense adaptive-trigger preset
+electron/triggers.js  the saved DualSense adaptive-trigger presets, one per trigger
 electron/settings.js  the saved UI font, accent colour and backdrop dimming
 electron/status.js     the compact quick-control window above the bar
 electron/pointer.js   the controller-driven pointer, clicks, scroll and shortcuts

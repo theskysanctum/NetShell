@@ -148,9 +148,12 @@ const pointerScroll = document.getElementById('pointer-scroll')
 const pointerScrollValue = document.getElementById('pointer-scroll-value')
 const pointerSpin = document.getElementById('pointer-spin')
 const pointerSpinValue = document.getElementById('pointer-spin-value')
-const triggerMode = document.getElementById('trigger-mode')
-const triggerStrength = document.getElementById('trigger-strength')
-const triggerStrengthValue = document.getElementById('trigger-strength-value')
+const triggerModeLeft = document.getElementById('trigger-mode-left')
+const triggerStrengthLeft = document.getElementById('trigger-strength-left')
+const triggerStrengthLeftValue = document.getElementById('trigger-strength-left-value')
+const triggerModeRight = document.getElementById('trigger-mode-right')
+const triggerStrengthRight = document.getElementById('trigger-strength-right')
+const triggerStrengthRightValue = document.getElementById('trigger-strength-right-value')
 const uiFontSelect = document.getElementById('ui-font')
 // Theme → Theme colour: eighteen swatches, each one colour blended through three tones of itself.
 const paletteSwatches = document.getElementById('palette-swatches')
@@ -326,8 +329,9 @@ let ledsMirrored = false
 let pointer = { enabled: true, speed: 18, deadzone: 0.15, curve: 1.3, scroll: 6, spin: 0.22 }
 let pointerTimer = null
 
-// The DualSense trigger motors use a fixed preset; the virtual Xbox pad cannot forward game effects.
-let triggerEffects = { mode: 'off', strength: 60 }
+// The DualSense trigger motors use a fixed preset each; the virtual Xbox pad cannot forward game
+// effects.
+let triggerEffects = { left: { mode: 'off', strength: 60 }, right: { mode: 'off', strength: 60 } }
 let triggerTimer = null
 
 function matches(item, query) {
@@ -1617,15 +1621,23 @@ async function loadPointer() {
 }
 
 function renderTriggerEffects() {
-  triggerMode.value = triggerEffects.mode
-  triggerStrength.value = String(triggerEffects.strength)
-  triggerStrengthValue.textContent = `${triggerEffects.strength}%`
-  triggerStrength.disabled = triggerEffects.mode !== 'fullClick'
+  for (const [mode, strength, label, effect] of [
+    [triggerModeLeft, triggerStrengthLeft, triggerStrengthLeftValue, triggerEffects.left],
+    [triggerModeRight, triggerStrengthRight, triggerStrengthRightValue, triggerEffects.right],
+  ]) {
+    mode.value = effect.mode
+    strength.value = String(effect.strength)
+    label.textContent = `${effect.strength}%`
+    strength.disabled = effect.mode === 'off'
+  }
 }
 
 async function applyTriggerEffects() {
   if (!api) return
-  await api.setTriggers({ mode: triggerEffects.mode, strength: triggerEffects.strength })
+  const saved = await api.setTriggers({ left: triggerEffects.left, right: triggerEffects.right })
+  if (saved && saved.left && saved.right) {
+    triggerEffects = { left: { ...saved.left }, right: { ...saved.right } }
+  }
   renderTriggerEffects()
 }
 
@@ -1640,7 +1652,9 @@ async function loadTriggerEffects() {
   if (!api) return
   try {
     const saved = await api.triggers()
-    if (saved) triggerEffects = { ...triggerEffects, ...saved }
+    if (saved && saved.left && saved.right) {
+      triggerEffects = { left: { ...saved.left }, right: { ...saved.right } }
+    }
   } catch {
     // keep the defaults
   }
@@ -1683,17 +1697,27 @@ pointerSpin.addEventListener('input', () => {
   applyPointerSoon()
 })
 
-triggerMode.addEventListener('change', () => {
-  triggerEffects.mode = triggerMode.value
-  renderTriggerEffects()
-  applyTriggerEffects()
-})
+for (const [side, mode] of [
+  ['left', triggerModeLeft],
+  ['right', triggerModeRight],
+]) {
+  mode.addEventListener('change', () => {
+    triggerEffects[side].mode = mode.value
+    renderTriggerEffects()
+    applyTriggerEffects()
+  })
+}
 
-triggerStrength.addEventListener('input', () => {
-  triggerEffects.strength = Number(triggerStrength.value)
-  triggerStrengthValue.textContent = `${triggerEffects.strength}%`
-  applyTriggerEffectsSoon()
-})
+for (const [side, strength, label] of [
+  ['left', triggerStrengthLeft, triggerStrengthLeftValue],
+  ['right', triggerStrengthRight, triggerStrengthRightValue],
+]) {
+  strength.addEventListener('input', () => {
+    triggerEffects[side].strength = Number(strength.value)
+    label.textContent = `${triggerEffects[side].strength}%`
+    applyTriggerEffectsSoon()
+  })
+}
 
 // The settings sheet's sections. Only the title and subtitle change with the section; the
 // controls stay in the page, so their ids keep working with the code that already knows them.

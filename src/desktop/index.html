@@ -487,23 +487,23 @@
             <div class="setting-field">
               <span class="setting-label">Adaptive triggers</span>
               <p class="setting-note">
-                DualSense only. These are fixed trigger-motor effects, saved and applied when a DualSense connects;
-                other controllers ignore them.
+                DualSense only. Each trigger keeps its own fixed effect, saved and applied when a DualSense
+                connects; other controllers ignore them.
               </p>
               <div class="setting-inline">
-                <label class="setting-note" for="trigger-mode">Effect</label>
-                <select id="trigger-mode" class="setting-select">
+                <label class="setting-note" for="trigger-mode-left">Left effect</label>
+                <select id="trigger-mode-left" class="setting-select">
                   <option value="off">Off</option>
                   <option value="rigid">Rigid</option>
                   <option value="pulse">Pulse</option>
                   <option value="fullClick">Full click</option>
                 </select>
               </div>
-              <label class="setting-label" for="trigger-strength">
-                Strength (Full click) <span id="trigger-strength-value" class="setting-value">60%</span>
+              <label class="setting-label" for="trigger-strength-left">
+                Left strength <span id="trigger-strength-left-value" class="setting-value">60%</span>
               </label>
               <input
-                id="trigger-strength"
+                id="trigger-strength-left"
                 class="setting-range"
                 type="range"
                 min="0"
@@ -512,7 +512,32 @@
                 value="60"
                 disabled
               />
-              <p class="setting-note">Rigid and Pulse keep their preset force. Full click uses the strength value.</p>
+              <div class="setting-inline">
+                <label class="setting-note" for="trigger-mode-right">Right effect</label>
+                <select id="trigger-mode-right" class="setting-select">
+                  <option value="off">Off</option>
+                  <option value="rigid">Rigid</option>
+                  <option value="pulse">Pulse</option>
+                  <option value="fullClick">Full click</option>
+                </select>
+              </div>
+              <label class="setting-label" for="trigger-strength-right">
+                Right strength <span id="trigger-strength-right-value" class="setting-value">60%</span>
+              </label>
+              <input
+                id="trigger-strength-right"
+                class="setting-range"
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                value="60"
+                disabled
+              />
+              <p class="setting-note">
+                Rigid resists from the top of travel, Pulse buzzes the trigger, and Full click puts a break near the
+                end. Strength sets how hard each one feels.
+              </p>
             </div>
             <div class="setting-field">
               <label class="setting-label" for="led-colour">Lightbar colour</label>

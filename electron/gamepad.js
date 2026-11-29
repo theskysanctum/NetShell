@@ -58,6 +58,13 @@ const DS_TRIGGER_LEFT = 0x08
 const DS_TRIGGER_RIGHT_OFFSET = 10 // in the common block
 const DS_TRIGGER_LEFT_OFFSET = 21 // in the common block
 const DS_TRIGGER_SIZE = 11
+// Trigger effect modes, byte 0 of an 11-byte block. The simple modes carry raw positions and force
+// after the mode byte, so a mode on its own engages nothing; mode 0x05 also withdraws the actuator,
+// which a zeroed block leaves in place.
+const TRIGGER_OFF = 0x05
+const TRIGGER_FEEDBACK = 0x01 // [start, force]: constant resistance from start to the end
+const TRIGGER_WEAPON = 0x02 // [start, end, force]: a stiff region that gives way at end
+const TRIGGER_VIBRATION = 0x06 // [frequency, amplitude, start]: a buzz from start onward
 const DS_BT_REPORT_ID = 0x31
 const DS_BT_REPORT_SIZE = 78
 const DS_BT_TAG = 0x10
@@ -71,7 +78,7 @@ const DUALSENSE_IDS = [
 ]
 // The console look: blue bar, centre dot. The user's own choice replaces it through setLeds().
 const DEFAULT_LEDS = { colour: [0, 0, 255], pattern: PLAYER_LED_PATTERNS[0] }
-const DEFAULT_TRIGGERS = { mode: 'off', strength: 60 }
+const DEFAULT_TRIGGERS = { left: { mode: 'off', strength: 60 }, right: { mode: 'off', strength: 60 } }
 const TRIGGER_MODES = new Set(['off', 'rigid', 'pulse', 'fullClick'])
 
 // SDL3's button order, each with the XUSB button it stands for: SOUTH/EAST/WEST/NORTH are the
@@ -135,7 +142,7 @@ const runtime = {
   nintendo: false,
   type: 0,
   leds: { ...DEFAULT_LEDS }, // lightbar colour [r, g, b] and player dot bitmask
-  triggers: { ...DEFAULT_TRIGGERS }, // DualSense adaptive-trigger preset
+  triggers: { left: { ...DEFAULT_TRIGGERS.left }, right: { ...DEFAULT_TRIGGERS.right } }, // per-trigger presets
   btSeq: 0, // rolling 4-bit sequence for Bluetooth output reports
   lightbarSetup: false, // the bar's startup state has been cleared for this connection
   onController: null, // called with the key when a different pad is picked
@@ -446,12 +453,24 @@ function ledsMirrored() {
   }
 }
 
-function cleanTriggers(input) {
-  const mode = input && TRIGGER_MODES.has(input.mode) ? input.mode : DEFAULT_TRIGGERS.mode
+// Each trigger carries its own preset. Settings saved before the split hold one preset for both,
+// and that shape still applies to both sides here.
+function cleanTriggerSide(input) {
+  const mode = input && TRIGGER_MODES.has(input.mode) ? input.mode : DEFAULT_TRIGGERS.left.mode
   const strength = Number(input && input.strength)
   return {
     mode,
-    strength: Number.isFinite(strength) ? Math.max(0, Math.min(100, Math.round(strength))) : DEFAULT_TRIGGERS.strength,
+    strength: Number.isFinite(strength)
+      ? Math.max(0, Math.min(100, Math.round(strength)))
+      : DEFAULT_TRIGGERS.left.strength,
+  }
+}
+
+function cleanTriggers(input) {
+  const legacy = input && (input.mode !== undefined || input.strength !== undefined) ? input : null
+  return {
+    left: cleanTriggerSide(input && input.left ? input.left : legacy),
+    right: cleanTriggerSide(input && input.right ? input.right : legacy),
   }
 }
 
@@ -460,17 +479,30 @@ function cleanTriggers(input) {
 // end. Rigid and Pulse are their fixed presets and do not use the strength value.
 function triggerEffect(mode, strength) {
   const effect = new Uint8Array(DS_TRIGGER_SIZE)
-  if (mode === 'fullClick') {
-    const force = Math.max(0, Math.min(255, Math.round((Number(strength) / 100) * 255)))
-    const start = Math.floor((0x94 * force) / 255)
-    effect[0] = 0x02
-    effect[1] = start
-    effect[2] = Math.floor(((0xb4 - start) * force) / 255 + start)
-    effect[3] = 0xff
+  const amount = Math.max(0, Math.min(100, Number(strength) || 0))
+  const force = Math.round((amount / 100) * 255)
+  if (amount === 0 || mode === 'off') {
+    effect[0] = TRIGGER_OFF
   } else if (mode === 'rigid') {
-    effect[0] = 0x01
+    // Constant resistance from the top of travel, as hard as the slider asks.
+    effect[0] = TRIGGER_FEEDBACK
+    effect[1] = 0
+    effect[2] = force
   } else if (mode === 'pulse') {
-    effect[0] = 0x02
+    // The trigger buzzes from the released position; its amplitude runs 1-63.
+    effect[0] = TRIGGER_VIBRATION
+    effect[1] = 30 // Hz
+    effect[2] = Math.max(1, Math.round((amount / 100) * 63))
+    effect[3] = 0
+  } else if (mode === 'fullClick') {
+    // A stiff region near the end of travel that gives way; the region and its force both scale.
+    const start = Math.floor((0x94 * force) / 255)
+    effect[0] = TRIGGER_WEAPON
+    effect[1] = start
+    effect[2] = Math.max(start + 1, Math.floor(((0xb4 - start) * force) / 255 + start))
+    effect[3] = force
+  } else {
+    effect[0] = TRIGGER_OFF
   }
   return effect
 }
@@ -521,9 +553,8 @@ function buildDualsenseReport(bluetooth, input) {
   // running and cannot restart it when the lightbar colour changes.
   if (applyTriggers) {
     report[common] = DS_TRIGGER_RIGHT | DS_TRIGGER_LEFT
-    const effect = triggerEffect(triggers.mode, triggers.strength)
-    report.set(effect, common + DS_TRIGGER_RIGHT_OFFSET)
-    report.set(effect, common + DS_TRIGGER_LEFT_OFFSET)
+    report.set(triggerEffect(triggers.right.mode, triggers.right.strength), common + DS_TRIGGER_RIGHT_OFFSET)
+    report.set(triggerEffect(triggers.left.mode, triggers.left.strength), common + DS_TRIGGER_LEFT_OFFSET)
   }
   report[common + 1] = DS_FLAG_LIGHTBAR | DS_FLAG_DOTS
   report[common + 43] = pattern
@@ -625,7 +656,7 @@ function setLeds(input) {
 function setTriggers(input) {
   runtime.triggers = cleanTriggers(input)
   if (runtime.started && runtime.gamepad) lightPad(true)
-  return { ...runtime.triggers }
+  return { left: { ...runtime.triggers.left }, right: { ...runtime.triggers.right } }
 }
 
 // A report written at the instant SDL opens the pad is silently dropped, so the lights are set
@@ -839,7 +870,7 @@ function clearTriggers() {
   writeDualsenseReport(hidPath, !runtime.wired, {
     colour: runtime.leds.colour,
     pattern: runtime.leds.pattern,
-    triggers: { mode: 'off', strength: 0 },
+    triggers: { left: { mode: 'off', strength: 0 }, right: { mode: 'off', strength: 0 } },
   })
 }
 
