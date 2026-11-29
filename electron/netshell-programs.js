@@ -41,19 +41,13 @@ const PROGRAMS = [
     glyph: 'build',
   },
   {
-    id: 'netshell-roms',
-    name: 'NetShell ROMs',
-    label: 'ROMs',
-    folder: 'netshell-roms',
-    description: "Browses the platform folders and launches a pick with that platform's emulator",
-    glyph: 'sports_esports',
-  },
-  {
     id: 'netshell-play',
     name: 'NetShell Play',
     label: 'Play',
     folder: 'netshell-play',
-    description: 'A fullscreen frontend for the emulated library, browsed and started with a pad',
+    // The library's own settings (folder, emulator wiring) are a Manage screen inside it: Play took
+    // NetShell ROMs' window over, so the rail carries one tile for the whole library.
+    description: 'The emulated library: a fullscreen pad frontend, with a Manage screen for its folders and emulators',
     // The Store installs this one too, so its tile stays when the checkout is missing.
     installable: true,
     glyph: 'play_circle',
