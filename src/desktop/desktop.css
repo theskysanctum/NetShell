@@ -343,10 +343,10 @@ body.closing::before {
    rail button a step smaller than a grid tile at every size, which is why the rail is not simply
    --icon and --text-xs: at the 24px floor those would be a grid tile's sizes. */
 :root {
-  --rail-icon: calc(var(--icon) * 1.4); /* the plate the glyph sits on */
-  --rail-glyph: calc(var(--icon) * 1.05);
-  --rail-label: calc(var(--text-xs) * 0.42);
-  --rail-width: calc(var(--icon) * 4.33);
+  --rail-icon: calc(var(--icon) * 1.75); /* the plate the glyph sits on */
+  --rail-glyph: calc(var(--icon) * 1.3);
+  --rail-label: calc(var(--text-xs) * 0.5);
+  --rail-width: calc(var(--icon) * 5.4);
 }
 
 /* NetShell's own programs: one column down the centre right of the launcher. Held outside the
@@ -385,10 +385,12 @@ body.closing::before {
 .programs .tile {
   flex: none;
   /* The viewport-based height keeps the strip compact on a short screen; the token-based one is the
-     floor it cannot go under, so a large display grows the button instead of clipping the glyph. */
+     floor it cannot go under, so a large display grows the button instead of clipping the glyph.
+     That floor holds two lines of the name under the plate — 2.5 is its 1.25 line-height twice — so
+     a long program name wraps instead of running out of the button. */
   height: max(
-    clamp(60px, 9vh, 74px),
-    calc(var(--rail-icon) + var(--rail-label) * 1.4 + var(--gap) * 2.2)
+    clamp(66px, 10vh, 90px),
+    calc(var(--rail-icon) + var(--rail-label) * 2.5 + var(--gap) * 2.2)
   );
   padding: calc(var(--gap) * 0.8) calc(var(--gap) * 0.6) calc(var(--gap) * 0.55);
   gap: calc(var(--gap) * 0.6);
