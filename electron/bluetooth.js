@@ -58,9 +58,6 @@ const BLUETOOTH_DEVICE_INFO = koffi.struct('NETSHELL_BLUETOOTH_DEVICE_INFO', {
   stLastUsed: SYSTEMTIME,
   szName: koffi.array('uint16', 248),
 })
-const BLUETOOTH_FIND_RADIO_PARAMS = koffi.struct('NETSHELL_BLUETOOTH_FIND_RADIO_PARAMS', {
-  dwSize: 'uint32',
-})
 const BLUETOOTH_DEVICE_SEARCH_PARAMS = koffi.struct('NETSHELL_BLUETOOTH_DEVICE_SEARCH_PARAMS', {
   dwSize: 'uint32',
   fReturnAuthenticated: 'int32',
@@ -80,20 +77,22 @@ const BluetoothFindNextDevice = bth.func(
   'int32 BluetoothFindNextDevice(void *handle, NETSHELL_BLUETOOTH_DEVICE_INFO *info)',
 )
 const BluetoothFindDeviceClose = bth.func('int32 BluetoothFindDeviceClose(void *handle)')
-const BluetoothFindFirstRadio = bth.func(
-  'void *BluetoothFindFirstRadio(NETSHELL_BLUETOOTH_FIND_RADIO_PARAMS *params, _Out_ void **radio)',
-)
-const BluetoothFindRadioClose = bth.func('int32 BluetoothFindRadioClose(void *handle)')
 const BluetoothRemoveDevice = bth.func('uint32 BluetoothRemoveDevice(uint64 *address)')
 const PAIR_WORKER = path.join(__dirname, 'bluetooth-pair-worker.js')
 
 const ole32 = koffi.load('ole32.dll')
-const kernel32 = koffi.load('kernel32.dll')
-const CloseHandle = kernel32.func('int32 CloseHandle(void *handle)')
 const CoInitializeEx = ole32.func('int32 CoInitializeEx(void *reserved, uint32 flags)')
 const CoCreateInstance = ole32.func(
   'int32 CoCreateInstance(NETSHELL_BT_GUID *clsid, void *outer, uint32 context, NETSHELL_BT_GUID *iid, _Out_ void **out)',
 )
+
+// The radio states IRadioInstance reports, which are DEVICE_RADIO_STATE values: 0 is on, 1 is off
+// by a programmatic switch, and 2, 3 and 6 mean the hardware itself is off (the radio switch or
+// airplane mode), which software cannot undo. 4 is on but uncontrollable, so it still counts as on.
+const RADIO_ON = 0
+const RADIO_SW_OFF = 1
+const RADIO_HW_ON_UNCONTROLLABLE = 4
+const RADIO_HW_OFF = new Set([2, 3, 6])
 
 const P = {
   release: koffi.proto('uint32 NetShellBtRelease(void *self)'),
@@ -150,21 +149,6 @@ function wide(value) {
     .join('')
 }
 
-function hasRadio() {
-  const params = koffi.alloc(BLUETOOTH_FIND_RADIO_PARAMS, 1)
-  koffi.encode(params, BLUETOOTH_FIND_RADIO_PARAMS, { dwSize: koffi.sizeof(BLUETOOTH_FIND_RADIO_PARAMS) })
-  const radioOut = koffi.alloc('void *', 1)
-  const find = BluetoothFindFirstRadio(params, radioOut)
-  if (!find) return false
-  try {
-    const radio = koffi.decode(radioOut, 'void *')
-    if (radio) CloseHandle(radio)
-    return true
-  } finally {
-    BluetoothFindRadioClose(find)
-  }
-}
-
 function radioState() {
   if (!ensureCom()) return { available: false, on: false, state: 0, error: initError }
   const managerOut = koffi.alloc('void *', 1)
@@ -208,17 +192,18 @@ function radioState() {
   release(manager)
   return {
     available: count > 0,
-    on: state === 2,
+    on: state === RADIO_ON || state === RADIO_HW_ON_UNCONTROLLABLE,
     state,
-    disabled: state === 3,
+    disabled: RADIO_HW_OFF.has(state),
     error: count > 0 ? '' : 'No Bluetooth radio found.',
   }
 }
 
-function setRadio(on) {
-  if (!hasRadio()) return { ok: false, error: 'No Bluetooth hardware found.' }
+// Async because the caller is handed the state after the switch, not the promise of one: over IPC
+// a promise cannot be cloned, so the panel would get no status at all and leave the switch stale.
+async function setRadio(on) {
   if (!ensureCom()) return { ok: false, error: initError }
-  const target = on ? 2 : 1
+  const target = on ? RADIO_ON : RADIO_SW_OFF
   const managerOut = koffi.alloc('void *', 1)
   const hr = CoCreateInstance(
     guid(CLSID_BLUETOOTH_MEDIA_MANAGER),
@@ -243,15 +228,21 @@ function setRadio(on) {
     const instanceOut = koffi.alloc('void *', 1)
     if (method(collection, 4, P.getAt, index, instanceOut) < 0) continue
     const instance = koffi.decode(instanceOut, 'void *')
-    result = method(instance, 7, P.setState, target, 0)
+    result = method(instance, 7, P.setState, target, 5)
     release(instance)
     if (result >= 0) break
   }
   release(collection)
   release(manager)
-  if (result < 0) return { ok: false, error: `Windows rejected the Bluetooth radio change (0x${(result >>> 0).toString(16)}).` }
+  if (result < 0) {
+    const now = radioState()
+    const error = now.disabled
+      ? 'Bluetooth is switched off by a hardware switch or airplane mode, so Windows will not turn it on.'
+      : `Windows rejected the Bluetooth radio change (0x${(result >>> 0).toString(16)}).`
+    return { ok: false, error, status: await status(true) }
+  }
   cached = null
-  return { ok: true, status: status(true) }
+  return { ok: true, status: await status(true) }
 }
 
 function run(file, args, timeout = 5000) {
@@ -326,21 +317,11 @@ async function status(force = false) {
   const now = Date.now()
   if (!force && cached && now - cachedAt < 2500) return cached
   const [radio, serviceState] = await Promise.all([Promise.resolve(radioState()), service()])
-  const hardware = hasRadio()
-  if (!hardware) {
-    cached = {
-      ...radio,
-      available: false,
-      on: false,
-      error: 'No Bluetooth hardware found.',
-      service: serviceState,
-      devices: [],
-    }
-    cachedAt = now
-    return cached
-  }
+  // The classic radio handle can only be opened once the radio is on — BluetoothFindFirstRadio
+  // answers ERROR_NO_MORE_ITEMS while it is off — so it cannot decide whether this PC has
+  // Bluetooth, or the switch could never be turned on. A radio instance from the COM manager can.
   const devices = radio.on ? findDevices(false) : []
-  cached = { ...radio, available: radio.available && hardware, service: serviceState, devices }
+  cached = { ...radio, service: serviceState, devices }
   cachedAt = now
   return cached
 }
