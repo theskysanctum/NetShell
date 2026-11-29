@@ -141,6 +141,10 @@ const pointerDeadzone = document.getElementById('pointer-deadzone')
 const pointerDeadzoneValue = document.getElementById('pointer-deadzone-value')
 const pointerCurve = document.getElementById('pointer-curve')
 const pointerCurveValue = document.getElementById('pointer-curve-value')
+const pointerScroll = document.getElementById('pointer-scroll')
+const pointerScrollValue = document.getElementById('pointer-scroll-value')
+const pointerSpin = document.getElementById('pointer-spin')
+const pointerSpinValue = document.getElementById('pointer-spin-value')
 const triggerMode = document.getElementById('trigger-mode')
 const triggerStrength = document.getElementById('trigger-strength')
 const triggerStrengthValue = document.getElementById('trigger-strength-value')
@@ -281,7 +285,7 @@ let ledsMirrored = false
 
 // The controller pointer: the left stick and triggers driving the desktop mouse, and its feel.
 // The mapping itself lives in electron/pointer.js; this only holds the saved choices.
-let pointer = { enabled: true, speed: 18, deadzone: 0.15, curve: 1.3 }
+let pointer = { enabled: true, speed: 18, deadzone: 0.15, curve: 1.3, scroll: 6, spin: 0.22 }
 let pointerTimer = null
 
 // The DualSense trigger motors use a fixed preset; the virtual Xbox pad cannot forward game effects.
@@ -1387,6 +1391,12 @@ function renderPointer() {
   pointerCurve.value = String(pointer.curve)
   pointerCurve.disabled = !pointer.enabled
   pointerCurveValue.textContent = `${Number(pointer.curve).toFixed(2)}×`
+  pointerScroll.value = String(pointer.scroll)
+  pointerScroll.disabled = !pointer.enabled
+  pointerScrollValue.textContent = String(pointer.scroll)
+  pointerSpin.value = String(Math.round(pointer.spin * 100))
+  pointerSpin.disabled = !pointer.enabled
+  pointerSpinValue.textContent = `${Math.round(pointer.spin * 100)}%`
 }
 
 async function applyPointer() {
@@ -1398,6 +1408,8 @@ async function applyPointer() {
     speed: pointer.speed,
     deadzone: pointer.deadzone,
     curve: pointer.curve,
+    scroll: pointer.scroll,
+    spin: pointer.spin,
   })
   renderPointer()
 }
@@ -1472,6 +1484,18 @@ pointerDeadzone.addEventListener('input', () => {
 pointerCurve.addEventListener('input', () => {
   pointer.curve = Number(pointerCurve.value)
   pointerCurveValue.textContent = `${Number(pointer.curve).toFixed(2)}×`
+  applyPointerSoon()
+})
+
+pointerScroll.addEventListener('input', () => {
+  pointer.scroll = Number(pointerScroll.value)
+  pointerScrollValue.textContent = String(pointer.scroll)
+  applyPointerSoon()
+})
+
+pointerSpin.addEventListener('input', () => {
+  pointer.spin = Number(pointerSpin.value) / 100
+  pointerSpinValue.textContent = `${Math.round(pointer.spin * 100)}%`
   applyPointerSoon()
 })
 
@@ -2774,8 +2798,19 @@ addButton.addEventListener('click', (event) => {
   gameForm.hidden = tab !== 'gaming'
   siteForm.hidden = tab !== 'web'
   gameError.hidden = true
-  // The kind is picked first, so only one small form is ever on screen.
-  if (tab === 'gaming') resetGameMenu()
+  // The Games + adds what the chip in view adds, the way the Applications one does: a PC game opens
+  // the program picker, an emulated game asks for its platform, a web game asks for its address.
+  // Stores and Recomps are not an add target of their own, so they keep the three kinds.
+  if (tab === 'gaming') {
+    if (gameFilter === 'pc') {
+      addMenu.hidden = true
+      addPcGameNow(true)
+      return
+    }
+    if (gameFilter === 'rom') showGamePanel('rom')
+    else if (gameFilter === 'web') showGamePanel('web')
+    else resetGameMenu()
+  }
   if (tab === 'apps') {
     // The chip in view is the kind the + adds, so there is no kind to pick first.
     resetAppMenu()
@@ -2870,6 +2905,21 @@ editRemove.addEventListener('click', async () => {
   }
 })
 
+// What the Games + adds, in the words of the chip pressed. Stores and Recomps are where games sit
+// once added rather than where one is added, so their + offers all three kinds.
+const GAME_ADD_LABELS = {
+  store: 'Add a game',
+  recomp: 'Add a game',
+  xrated: 'Add an M+ game for PC',
+  pc: 'Add a PC game',
+  rom: 'Add an emulated game',
+  web: 'Add a web game',
+}
+
+function gamesAddLabel() {
+  return GAME_ADD_LABELS[gameFilter] || 'Add a game'
+}
+
 // What the + offers on what is in view. The X-Rated section is for M+ games on PC, so its button says
 // that and its menu offers the one kind with a line saying what belongs there, rather than listing
 // every way to add a game.
@@ -2880,8 +2930,8 @@ function syncAddLabel() {
       ? appsFilter === 'web'
         ? 'Add a web application'
         : 'Add a program'
-      : xrated
-        ? 'Add an M+ game for PC'
+      : tab === 'gaming'
+        ? gamesAddLabel()
         : 'Add a website'
   addButton.title = label
   addButton.setAttribute('aria-label', label)
@@ -3162,20 +3212,32 @@ webappForm.addEventListener('submit', async (event) => {
 
 // The two pickers behind the Games tab's +. A cancelled dialog comes back as null, which is not an
 // error: the menu simply stays where it was.
-addPcGame.addEventListener('click', async () => {
+// A PC game is chosen with the program dialog, so there is no small form for it: the kind button and
+// the Games + under the PC chip both come straight here.
+async function addPcGameNow(fromChip) {
   if (!api) return
   gameError.hidden = true
   const result = await api.addPcGame('')
   if (!result) return
   if (!result.ok) {
-    gameError.textContent = result.error || 'That game could not be added.'
+    const message = result.error || 'That game could not be added.'
+    // From the chip there is no form open to put the message in, so the grid's own note carries it.
+    if (fromChip) {
+      closeAddMenu()
+      showGamesNote(message)
+      return
+    }
+    gameError.textContent = message
     gameError.hidden = false
+    addMenu.hidden = false
     return
   }
   setMyGames(result)
   closeAddMenu()
   input.focus()
-})
+}
+
+addPcGame.addEventListener('click', addPcGameNow)
 
 addRomGame.addEventListener('click', async () => {
   if (!api) return
@@ -3376,6 +3438,8 @@ for (const button of gameFilterButtons) {
   button.addEventListener('click', () => {
     gameFilter = button.dataset.filter || 'store'
     for (const chip of gameFilterButtons) chip.setAttribute('aria-pressed', String(chip === button))
+    // A note outlives its chip otherwise: the + on the new chip reports in the same place.
+    showGamesNote('')
     if (gameFilter === 'recomp' && !recompsLoaded) loadRecomps()
     syncAddLabel()
     applyFilter()

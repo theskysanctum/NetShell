@@ -42,7 +42,9 @@ const FULLSCREEN_CHECK_MS = 500 // walking the window list is not a per-tick job
 const TOUCHPAD_PIXELS = 900 // cursor pixels per full touchpad-width of travel
 
 // speed is mickeys (roughly pixels) per tick at full deflection, so 18 is about 1100 px a second.
-const DEFAULTS = { enabled: true, speed: 18, deadzone: DEADZONE, curve: CURVE }
+// scroll is wheel units per tick at full deflection and spin is the share of the way to that speed
+// the wheel takes each tick, so a high spin snaps to speed and a low one eases into it.
+const DEFAULTS = { enabled: true, speed: 18, deadzone: DEADZONE, curve: CURVE, scroll: SCROLL_UNITS, spin: SCROLL_RISE }
 
 const VK_ALT = 0x12
 const VK_LEFT = 0x25
@@ -92,6 +94,8 @@ function clean(input) {
   const speed = Number(input && input.speed)
   const deadzone = Number(input && input.deadzone)
   const curve = Number(input && input.curve)
+  const scroll = Number(input && input.scroll)
+  const spin = Number(input && input.spin)
   return {
     enabled,
     speed: Number.isFinite(speed) ? Math.max(4, Math.min(40, Math.round(speed))) : DEFAULTS.speed,
@@ -99,6 +103,8 @@ function clean(input) {
       ? Math.max(0.02, Math.min(0.4, Math.round(deadzone * 100) / 100))
       : DEFAULTS.deadzone,
     curve: Number.isFinite(curve) ? Math.max(1, Math.min(2, Math.round(curve * 100) / 100)) : DEFAULTS.curve,
+    scroll: Number.isFinite(scroll) ? Math.max(1, Math.min(24, Math.round(scroll))) : DEFAULTS.scroll,
+    spin: Number.isFinite(spin) ? Math.max(0.05, Math.min(1, Math.round(spin * 100) / 100)) : DEFAULTS.spin,
   }
 }
 
@@ -200,8 +206,8 @@ function plan(sample, settings) {
     dy: Math.round(left.y * settings.speed),
     // The wheel counts up away from the user and right from the left: a push down or left is a
     // smaller number, so the vertical axis is inverted and the horizontal one is not.
-    scrollX: right.x * SCROLL_UNITS,
-    scrollY: -right.y * SCROLL_UNITS,
+    scrollX: right.x * (Number(settings.scroll) || SCROLL_UNITS),
+    scrollY: -right.y * (Number(settings.scroll) || SCROLL_UNITS),
     leftLevel,
     rightLevel,
     left: leftLevel > TRIGGER_ON,
@@ -241,15 +247,22 @@ function suppressed(now) {
 // A hand on a wheel does not start at full speed: it spins up while the stick is held and eases off
 // when it is let go, with a little of the last push carried over. This is that ramp, in wheel units
 // per tick, moving toward what the stick is asking for.
-function easeScroll(current, target) {
+function easeScroll(current, target, spin) {
   if (!target) {
     const coasted = current * SCROLL_COAST
     return Math.abs(coasted) < 0.04 ? 0 : coasted
   }
+  // The setting is the spin-up; letting go and turning round keep their own pace relative to it, so
+  // a gentler wheel also settles and reverses more gently.
+  const rise = Number(spin) || SCROLL_RISE
   // Turning the stick round stops the wheel on the spot and starts it the other way, rather than
   // carrying the old direction on for another third of a second.
   const rate =
-    current * target < 0 ? SCROLL_REVERSE : Math.abs(target) > Math.abs(current) ? SCROLL_RISE : SCROLL_FALL
+    current * target < 0
+      ? Math.min(1, rise * (SCROLL_REVERSE / SCROLL_RISE))
+      : Math.abs(target) > Math.abs(current)
+        ? rise
+        : Math.min(1, rise * (SCROLL_FALL / SCROLL_RISE))
   const next = current + (target - current) * rate
   return Math.abs(next) < 0.02 ? 0 : next
 }
@@ -277,8 +290,8 @@ function tick() {
 
   const step = plan(sample, runtime.settings)
   if (step.dx || step.dy) sendinput.move(step.dx, step.dy)
-  runtime.scroll.x = easeScroll(runtime.scroll.x, step.scrollX)
-  runtime.scroll.y = easeScroll(runtime.scroll.y, step.scrollY)
+  runtime.scroll.x = easeScroll(runtime.scroll.x, step.scrollX, runtime.settings.spin)
+  runtime.scroll.y = easeScroll(runtime.scroll.y, step.scrollY, runtime.settings.spin)
   const wheelY = takeWheel('y')
   const wheelX = takeWheel('x')
   if (wheelY) sendinput.wheel(wheelY)

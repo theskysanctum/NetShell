@@ -408,6 +408,42 @@
               <p class="setting-note">Higher values keep small movements slower for finer control near the centre.</p>
             </div>
             <div class="setting-field">
+              <label class="setting-label" for="pointer-scroll">
+                Scroll speed <span id="pointer-scroll-value" class="setting-value">6</span>
+              </label>
+              <input
+                id="pointer-scroll"
+                class="setting-range"
+                type="range"
+                min="2"
+                max="20"
+                step="1"
+                value="6"
+              />
+              <p class="setting-note">
+                How far the right stick's wheel turns at full tilt, in wheel units a tick. Higher
+                scrolls faster.
+              </p>
+            </div>
+            <div class="setting-field">
+              <label class="setting-label" for="pointer-spin">
+                Scroll spin-up <span id="pointer-spin-value" class="setting-value">22%</span>
+              </label>
+              <input
+                id="pointer-spin"
+                class="setting-range"
+                type="range"
+                min="5"
+                max="100"
+                step="1"
+                value="22"
+              />
+              <p class="setting-note">
+                How much of the way to that speed the wheel takes each tick. Lower eases in, higher
+                snaps to full speed.
+              </p>
+            </div>
+            <div class="setting-field">
               <span class="setting-label">On-screen keyboard</span>
               <p class="setting-note">
                 <kbd>Select</kbd> + <kbd>Y</kbd>, or <kbd>Ctrl</kbd> + <kbd>Alt</kbd> +
