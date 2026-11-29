@@ -221,22 +221,22 @@ let audioState = { output: { devices: [], level: 0, mute: false }, input: { devi
 let powerState = { battery: null, plans: [], active: '' }
 let powerActionsBuilt = false
 let windowedMode = false
-// Whether Windows starts NetShell at sign-in, read from this user's own shell setting.
 // The folders Games and the emulators are read from, as the Advanced pane last showed them.
 let gamingPathsState = null
 
 const POWER_ACTIONS = [
   { id: 'lock', label: 'Lock' },
   { id: 'sleep', label: 'Sleep' },
-  // The way out of shell mode: ending the session is what brings the desktop's own shell back.
   { id: 'signout', label: 'Sign out' },
   { id: 'restart', label: 'Restart' },
   { id: 'shutdown', label: 'Shut down', danger: true },
 ]
 
-// Exiting is only available in windowed mode; while NetShell is the shell there is no quit action.
+// Closing NetShell is safe now that Explorer is always the shell underneath: the bar hands the
+// taskbar back and the desktop is still there, so the way out is offered whether or not there is a
+// tray icon to quit from.
 function powerActionList() {
-  return windowedMode ? [...POWER_ACTIONS, { id: 'exit', label: 'Exit NetShell' }] : POWER_ACTIONS
+  return [...POWER_ACTIONS, { id: 'exit', label: 'Exit NetShell' }]
 }
 
 let sites = []
@@ -1619,7 +1619,7 @@ const SECTIONS = {
   api: { title: 'API', subtitle: 'Keys for the services NetShell talks to.' },
   advanced: {
     title: 'Advanced',
-    subtitle: 'Where games and emulators live, and the shell Windows starts at sign-in.',
+    subtitle: 'Where games and emulators live.',
   },
   about: { title: 'About', subtitle: 'Version and shortcuts.' },
 }

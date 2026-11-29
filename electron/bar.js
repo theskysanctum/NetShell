@@ -746,7 +746,7 @@ module.exports = {
   navBack,
   navForward,
   autoHidden: () => autoHidden,
-  // Whether the bar window exists at all, which is what the shell's start-up check asks.
+  // Whether the bar window exists at all, which is what the start-up check asks.
   running: () => Boolean(barWin && !barWin.isDestroyed()),
   reveal,
   hideForPanel,

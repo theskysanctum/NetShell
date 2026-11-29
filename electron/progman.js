@@ -2,7 +2,7 @@
 
 const koffi = require('koffi')
 
-// When NetShell is the shell, Explorer is not running and Wallpaper Engine has no desktop windows
+// While Explorer is not running — it crashed, or was closed — Wallpaper Engine has no desktop windows
 // to attach its renderer to. Windows 11 24H2+ uses this hierarchy:
 //
 //   Progman                         top level, WS_EX_NOREDIRECTIONBITMAP

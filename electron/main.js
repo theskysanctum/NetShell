@@ -350,14 +350,15 @@ function activateShell() {
   status.close()
   hideOverlay()
   taskbar.takeOver()
-  // Wallpaper Engine looks for Explorer's Progman/WorkerW desktop. When Explorer is not running
-  // NetShell provides the same tree itself; with Explorer alive, its own desktop is left alone.
+  // Wallpaper Engine looks for Explorer's Progman/WorkerW desktop, so while Explorer is missing — it
+  // crashed, or someone closed it — the same window tree is stood up here and torn down again the
+  // moment Explorer is back. With Explorer alive its own desktop is left alone.
   const desktopHost = progman.start()
   if (desktopHost.ok) console.log('Desktop: Progman/WorkerW host ready')
   else if (desktopHost.error) console.warn(`Desktop: ${desktopHost.error}`)
-  // Explorer can be stopped and started while NetShell is already running. The shell can be
-  // checked for free: if Explorer's Progman is present there is nothing to do, and the process
-  // query is only needed while the fake host is up or the shell is in transition.
+  // Explorer can be stopped and started while NetShell is running. The check is free while it is up:
+  // if Explorer's Progman is present there is nothing to do, and the process query only runs while
+  // the stand-in host is up or Explorer is in transition.
   clearDesktopWatch()
   desktopWatch = setInterval(() => {
     if (desktopProbeBusy) return
@@ -365,7 +366,7 @@ function activateShell() {
     desktopProbeBusy = true
     execFile('tasklist', ['/FI', 'IMAGENAME eq explorer.exe', '/NH'], { windowsHide: true }, (error, stdout) => {
       desktopProbeBusy = false
-      // The switch may have handed the shell back while this query was running.
+      // The bar may have gone while this query was running.
       if (!shellActive) return
       const explorer = !error && /explorer\.exe/i.test(String(stdout || ''))
       if (explorer) {
@@ -404,9 +405,9 @@ function explorerRunning() {
   })
 }
 
-// Quitting while NetShell is the shell takes the taskbar and the desktop with it, so the session is
-// handed back to Explorer first. The check has to be synchronous: will-quit cannot wait, and a
-// second explorer.exe while Explorer is already up would open a folder window instead of a taskbar.
+// If Explorer has gone while the bar was up, quitting would leave the session with no taskbar and no
+// desktop, so it is started again on the way out. The check has to be synchronous: will-quit cannot
+// wait, and a second explorer.exe while Explorer is already up would open a folder window instead.
 function handDesktopBack() {
   try {
     const listed = execFileSync('tasklist', ['/FI', 'IMAGENAME eq explorer.exe', '/NH'], {
@@ -479,8 +480,8 @@ function pickIcon() {
   return pickImage('Choose an icon', 'Use icon', 256)
 }
 
-// Ending the session is the way out of shell mode: signing out leaves Explorer (or whatever is set
-// to start at sign-in) to come back, where quitting NetShell would leave no shell at all.
+// Ending the session: these are Windows' own commands, run only after the confirmation below. NetShell
+// is not started by Windows, so nothing here comes back until the user opens it again.
 const POWER_COMMANDS = {
   signout: { verb: 'Sign out', args: ['/l'] },
   restart: { verb: 'Restart', args: ['/r', '/t', '0'] },
@@ -531,8 +532,8 @@ function systemAction(action) {
     case 'shutdown':
       return confirmPowerAction(action)
     case 'exit':
-      // Normal NetShell is the shell; quitting it belongs to windowed mode.
-      if (!WINDOWED) return { ok: false, error: 'Exit is unavailable while NetShell is the shell.' }
+      // Quitting is safe either way: Explorer is the shell, and the bar hands the taskbar back on its
+      // way out (see will-quit).
       setTimeout(() => app.quit(), 0)
       return { ok: true }
     default:
@@ -834,8 +835,8 @@ if (!app.requestSingleInstanceLock()) {
     })
     netconnect.on('warn', (message) => console.warn(`NetConnect: ${message}`))
     netconnect.start()
-    // In shell mode the bar is the taskbar; a tray icon would only add a NetShell entry to
-    // NetShell's own notification area. Windowed mode keeps it for access from Explorer's tray.
+    // With the bar up its own notification area replaces Explorer's, so a tray icon would only double
+    // it; windowed mode keeps the tray for access from Explorer's corner.
     if (WINDOWED) createTray()
     else startShell()
     screen.on('display-metrics-changed', layout)
@@ -1023,7 +1024,7 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   // Windows is ending the session: nothing here may delay it, and Explorer should not be started on
-  // the way out because the sign-in shell takes over from the sign-in screen.
+  // the way out because the next sign-in brings its own.
   app.on('session-end', () => {
     sessionEnding = true
     pointerRestored = true
