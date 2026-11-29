@@ -208,6 +208,10 @@ function showOverlay() {
   layout()
   overlayWin.show()
   overlayWin.focus()
+  // Chromium's focus() does not hand a window the Windows foreground, and the pad opens the
+  // launcher without a click: the on-screen keyboard types with SendInput, which goes to the window
+  // Windows has in front, so the launcher asks for it here.
+  foreground.bring(overlayWin.getNativeWindowHandle().readBigUInt64LE(0))
   bar.setStatusPaused(true)
   // A second Show while it is already up changes nothing; only a fresh open or a reversed close
   // replays the entrance.
