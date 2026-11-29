@@ -4,7 +4,8 @@
 // the virtual pad, done by NetShell itself.
 //
 // The left stick moves the cursor, R2 and L2 hold the left and right mouse buttons, the right stick
-// scrolls, L1/R1 step along the launcher's tab strip while it is open and go back and forward with
+// scrolls — up and down for the Y axis, side to side for the X — L1/R1 step along the launcher's tab
+// strip while it is open and go back and forward with
 // Alt+Left / Alt+Right while Brave is in front, and a DualShock/DualSense touchpad drags the cursor
 // and clicks like a laptop trackpad. Everything goes through sendinput.js, so it is ordinary mouse
 // and keyboard input to Windows: whatever has focus gets it.
@@ -27,6 +28,11 @@ const TICK_MS = 16 // one tick, the pace the stick is sampled at
 const DEADZONE = 0.15 // of full radial stick travel, unless the saved setting says otherwise
 const CURVE = 1.3 // cursor response exponent; above 1 gives finer control near the centre
 const SCROLL_UNITS = 6 // wheel units per tick at full deflection; 120 is one notch
+const SCROLL_RISE = 0.22 // of the way to the stick's speed each tick, so a push accelerates
+const SCROLL_FALL = 0.4 // of it given up each tick when the stick eases off, so it settles
+const SCROLL_COAST = 0.72 // a flick keeps this much of its speed for the tick after it is let go
+const SCROLL_REVERSE = 0.55 // turning the stick round stops the wheel first, then starts it back
+const SCROLL_MAX = 120 // one notch at the most in a tick, however fast the stick comes back
 const TRIGGER_ON = 0.5 // of full trigger travel
 const TRIGGER_RELEASE = 0.08 // a little hysteresis keeps a noisy trigger from chattering
 const TRIGGER_MARGIN = 0.1 // how far above its learned rest a trigger must rise
@@ -66,6 +72,10 @@ const runtime = {
   padName: '',
   lastButtons: [],
   touchpadPosition: null,
+  // The wheel speed the stick is asking for, eased toward it each tick, and the part of a wheel
+  // unit that was not whole yet.
+  scroll: { x: 0, y: 0 },
+  scrollCarry: { x: 0, y: 0 },
   fullscreenAt: 0,
   fullscreen: false,
   failure: '',
@@ -133,6 +143,9 @@ function release() {
   runtime.triggerReady = false
   runtime.lastButtons = []
   runtime.touchpadPosition = null
+  // A paused wheel does not come back with momentum it built up before the pause.
+  runtime.scroll = { x: 0, y: 0 }
+  runtime.scrollCarry = { x: 0, y: 0 }
 }
 
 // A finger on the pad is a relative pointer, and the pad's own click is a left click. Returns
@@ -185,7 +198,10 @@ function plan(sample, settings) {
   return {
     dx: Math.round(left.x * settings.speed),
     dy: Math.round(left.y * settings.speed),
-    scroll: Math.round(-right.y * SCROLL_UNITS),
+    // The wheel counts up away from the user and right from the left: a push down or left is a
+    // smaller number, so the vertical axis is inverted and the horizontal one is not.
+    scrollX: right.x * SCROLL_UNITS,
+    scrollY: -right.y * SCROLL_UNITS,
     leftLevel,
     rightLevel,
     left: leftLevel > TRIGGER_ON,
@@ -222,6 +238,32 @@ function suppressed(now) {
   return runtime.fullscreen
 }
 
+// A hand on a wheel does not start at full speed: it spins up while the stick is held and eases off
+// when it is let go, with a little of the last push carried over. This is that ramp, in wheel units
+// per tick, moving toward what the stick is asking for.
+function easeScroll(current, target) {
+  if (!target) {
+    const coasted = current * SCROLL_COAST
+    return Math.abs(coasted) < 0.04 ? 0 : coasted
+  }
+  // Turning the stick round stops the wheel on the spot and starts it the other way, rather than
+  // carrying the old direction on for another third of a second.
+  const rate =
+    current * target < 0 ? SCROLL_REVERSE : Math.abs(target) > Math.abs(current) ? SCROLL_RISE : SCROLL_FALL
+  const next = current + (target - current) * rate
+  return Math.abs(next) < 0.02 ? 0 : next
+}
+
+// Whole wheel units for this tick, with the fraction kept for the next one: a light push of the stick
+// then scrolls one notch every few ticks instead of rounding away to nothing, and a flick that is
+// slowing down ends on a whole notch rather than stopping mid-way.
+function takeWheel(axis) {
+  const total = runtime.scroll[axis] + runtime.scrollCarry[axis]
+  const whole = Math.trunc(total)
+  runtime.scrollCarry[axis] = total - whole
+  return Math.max(-SCROLL_MAX, Math.min(SCROLL_MAX, whole))
+}
+
 function tick() {
   const sample = runtime.read ? runtime.read() : null
   if (!runtime.settings.enabled || !sample || runtime.keyboardOpen() || suppressed(Date.now())) {
@@ -235,7 +277,12 @@ function tick() {
 
   const step = plan(sample, runtime.settings)
   if (step.dx || step.dy) sendinput.move(step.dx, step.dy)
-  if (step.scroll) sendinput.wheel(step.scroll)
+  runtime.scroll.x = easeScroll(runtime.scroll.x, step.scrollX)
+  runtime.scroll.y = easeScroll(runtime.scroll.y, step.scrollY)
+  const wheelY = takeWheel('y')
+  const wheelX = takeWheel('x')
+  if (wheelY) sendinput.wheel(wheelY)
+  if (wheelX) sendinput.hwheel(wheelX)
 
   // A trigger can rest high enough to look pressed on the first sample. Capture that sample before
   // deciding, so a drifting trigger does not click once when the pointer starts or a pad reconnects.

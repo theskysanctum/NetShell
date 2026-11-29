@@ -145,12 +145,14 @@ cannot enumerate. Joy-Cons are combined into one pad, and the bundled community
 not recognise on its own.
 
 NetShell also does the desktop mapping itself, which is what replaces JoyXoff: the left stick moves
-the pointer, R2 and L2 hold the left and right mouse buttons, the right stick scrolls, and a
-DualShock/DualSense touchpad drags the pointer and clicks like a laptop trackpad. L1/R1 send
-`Alt` + `←`/`→` only while Brave is the foreground app, on every controller; they do nothing in
-other apps. Input is sent with `SendInput`, so it is ordinary mouse and keyboard input to whatever
-has focus. The pointer has a radial stick deadzone and a cursor response curve for drift and fine
-control, and the triggers learn their resting pressure with release hysteresis. A fullscreen window
+the pointer, R2 and L2 hold the left and right mouse buttons, the right stick scrolls up and down
+or, pushed left and right, side to side, and a DualShock/DualSense touchpad drags the pointer and
+clicks like a laptop trackpad. The wheel spins up as the stick is held and coasts a little when it
+is let go, rather than jumping straight to a fixed speed. L1/R1 send `Alt` + `←`/`→` only while
+Brave is the foreground app, on every controller; they do nothing in other apps. Input is sent with
+`SendInput`, so it is ordinary mouse and keyboard input to whatever has focus. The pointer has a
+radial stick deadzone and a cursor response curve for drift and fine control, and the triggers learn
+their resting pressure with release hysteresis. A fullscreen window
 in front — a game, a video, `F11` — switches it off, the same test the bar uses to step aside, and
 a held button is let go first so a trigger held when a game comes up cannot leave the desktop
 dragging. The switch, speed, deadzone and curve are in **Settings → Input** (the gear button, top

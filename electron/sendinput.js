@@ -13,6 +13,7 @@ const FLAGS = {
   rightDown: 0x0008,
   rightUp: 0x0010,
   wheel: 0x0800,
+  hWheel: 0x01000,
 }
 
 const INPUT_MOUSE = 0
@@ -109,6 +110,11 @@ function wheel(amount) {
   return mouse(FLAGS.wheel, { data: amount })
 }
 
+// Positive scrolls right, negative left, the way a tilt wheel does.
+function hwheel(amount) {
+  return mouse(FLAGS.hWheel, { data: amount })
+}
+
 function keyInput(vk, flags, scan) {
   const extended = EXTENDED_KEYS.has(vk) ? KEYEVENTF_EXTENDEDKEY : 0
   return {
@@ -147,4 +153,4 @@ function typeText(text) {
   return sent
 }
 
-module.exports = { FLAGS, ready, mouse, move, wheel, press, pressOnce, typeText }
+module.exports = { FLAGS, ready, mouse, move, wheel, hwheel, press, pressOnce, typeText }
