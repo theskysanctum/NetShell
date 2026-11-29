@@ -420,6 +420,9 @@ body.closing::before {
 .programs .tile-icon .app-icon {
   width: var(--rail-icon);
   height: var(--rail-icon);
+  /* Play's tile art is drawn eleven pixels wide to eight tall, so it keeps its proportions on the
+     square plate instead of being stretched to fill it. */
+  object-fit: contain;
 }
 
 .programs .tile-name {

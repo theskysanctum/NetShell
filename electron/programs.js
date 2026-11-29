@@ -147,7 +147,8 @@ async function list(check = false) {
       target: program.target,
       description: program.description,
       glyph: program.glyph,
-      icon: '',
+      // Play ships a drawn splash of its own; the rest fall back to their glyph.
+      icon: program.art || '',
       permanent: true,
       shipped: true,
     })

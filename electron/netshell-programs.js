@@ -14,6 +14,20 @@ const { spawn } = require('node:child_process')
 // A tile exists only while the program's folder does, so a checkout that is missing leaves no dead
 // tile behind, and a packaged launcher with no siblings beside it shows none of these.
 
+// Play's tile wears a Space Invader rather than a Material glyph: eleven by eight pixels of the
+// arcade crab, drawn as an SVG so it stays sharp on the plate at any --ui.
+const INVADER = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 11 8" shape-rendering="crispEdges">' +
+    '<path fill="#8bf07a" d="M2 0h1v1H2zM8 0h1v1H8z' +
+    'M3 1h1v1H3zM7 1h1v1H7z' +
+    'M2 2h7v1H2z' +
+    'M1 3h2v1H1zM4 3h3v1H4zM8 3h2v1H8z' +
+    'M0 4h11v1H0z' +
+    'M0 5h1v1H0zM2 5h7v1H2zM10 5h1v1H10z' +
+    'M0 6h1v1H0zM2 6h1v1H2zM8 6h1v1H8zM10 6h1v1H10z' +
+    'M3 7h2v1H3zM6 7h2v1H6z"/></svg>',
+)}`
+
 const PROGRAMS = [
   {
     id: 'netshell-setup',
@@ -40,6 +54,8 @@ const PROGRAMS = [
     folder: 'netshell-play',
     description: 'A fullscreen frontend for the emulated library, browsed and started with a pad',
     glyph: 'play_circle',
+    // The tile draws this instead of the glyph; the glyph stays for anything that wants a name.
+    art: INVADER,
   },
   {
     id: 'netshell-store',
@@ -124,8 +140,10 @@ function available(base, { packaged = isPackaged() } = {}) {
       name: program.name,
       label: program.label,
       description: program.description,
-      // Each program has its own glyph, since there is no executable to take an icon from.
+      // Each program has its own glyph, since there is no executable to take an icon from; Play
+      // has a picture of its own on top of that.
       glyph: program.glyph,
+      art: program.art || '',
       target: directory,
       permanent: true,
       shipped: true,
