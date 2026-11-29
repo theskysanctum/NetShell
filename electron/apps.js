@@ -9,6 +9,7 @@ const { app } = require('electron')
 const favicons = require('./favicons')
 const { launchAndMaximize } = require('./launch-maximized')
 const parental = require('./parental')
+const XRATED_SITES = require('./xrated-sites')
 const { bravePath } = require('./required-apps')
 
 let cache = null
@@ -29,8 +30,9 @@ function cleanKind(value) {
 
 // NetShell's built-in Web tab, each with the chip it belongs on. These are not written to the user's
 // site store: they ship with NetShell, cannot be removed, and are shown apart from the sites the user
-// adds. Social, Cloud and X-Rated ship empty: a site added there is what fills them.
-const DEFAULT_WEBSITES = [
+// adds. Social and Cloud ship empty: a site added there is what fills them. X-Rated ships out of
+// xrated-sites.js, which is just as permanent and is folded in beside these.
+const CORE_WEBSITES = [
   { id: 'youtube', name: 'YouTube', url: 'https://www.youtube.com/', kind: 'video' },
   { id: 'netflix', name: 'Netflix', url: 'https://www.netflix.com/', kind: 'video' },
   { id: 'prime-video', name: 'Prime Video', url: 'https://www.primevideo.com/', kind: 'video' },
@@ -228,6 +230,11 @@ const DEFAULT_WEB_APPS = [
   { id: 'speedtest', name: 'Speedtest', url: 'https://www.speedtest.net/' },
   { id: 'wetransfer', name: 'WeTransfer', url: 'https://wetransfer.com/' },
 ]
+
+// The X-rated sites are built-ins too, not entries in the site store: they cannot be edited or
+// removed, and while the parental section is shut they are dropped from the list before the page
+// ever sees them, addresses included.
+const DEFAULT_WEBSITES = [...CORE_WEBSITES, ...XRATED_SITES]
 
 // Everything NetShell ships as a tile, whichever tab it lives on: the Entertainment sites and the web
 // applications. Addresses are matched against all of them, so none can be added twice or edited away.
