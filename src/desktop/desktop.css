@@ -358,76 +358,84 @@ body.closing::before {
   top: calc((100% - var(--bar-height, 0px)) / 2);
   right: clamp(20px, 3vw, 56px);
   z-index: 3;
+  /* The rail is an exact band, and its tiles divide that band between them rather than each asking
+     for a fixed ninety pixels. Seven programs wanted 663px of a 624px band, so the strip scrolled -
+     which on a pad-reachable strip with its scrollbar hidden means the last tile was simply cut in
+     half. Shrinking instead keeps every tile whole, and a short rail stays centred by its own
+     justify-content rather than hugging the top. */
   display: flex;
   flex-direction: column;
-  gap: calc(var(--gap) * 0.75);
+  justify-content: center;
+  gap: calc(var(--gap) * 0.7);
   width: var(--rail-width);
-  /* The rail is centred in the band the bar leaves free, so its own height has to stay inside that
-     band: a sixth or seventh program must never reach up into the header's buttons or down into the
-     bar. 116px is the header plus the breathing room it leaves. Past that it scrolls, which only a
-     full rail ever does. */
-  max-height: calc(100% - var(--bar-height, 0px) - 116px);
-  overflow-y: auto;
-  scrollbar-width: none;
+  height: calc(100% - var(--bar-height, 0px) - 116px);
+  overflow: hidden;
   transform: translateY(-50%);
-}
-
-/* A scrollbar would be a knob on a strip reachable only by a pad, so the rail hides it. */
-.programs::-webkit-scrollbar {
-  display: none;
 }
 
 .programs[hidden] {
   display: none;
 }
 
-/* Rail buttons are smaller than a grid tile: six of them have to fit the band between the header and
-   the bar on a 768px display, and they are a shortcut strip rather than the point of the launcher. */
+/* Rail buttons are smaller than a grid tile: they are a shortcut strip rather than the point of the
+   launcher. Each one takes an equal share of the band, up to the size a lone tile should reach, and
+   shrinks below that without its contents spilling: the plate is a proportion of the button and the
+   name is one line that ends in an ellipsis, so adding a program costs a little height from all of
+   them instead of cutting the last one off. */
 .programs .tile {
-  flex: none;
-  /* The viewport-based height keeps the strip compact on a short screen; the token-based one is the
-     floor it cannot go under, so a large display grows the button instead of clipping the glyph.
-     That floor holds two lines of the name under the plate — 2.5 is its 1.25 line-height twice — so
-     a long program name wraps instead of running out of the button. */
-  height: max(
-    clamp(66px, 10vh, 90px),
-    calc(var(--rail-icon) + var(--rail-label) * 2.5 + var(--gap) * 2.2)
-  );
-  padding: calc(var(--gap) * 0.8) calc(var(--gap) * 0.6) calc(var(--gap) * 0.55);
-  gap: calc(var(--gap) * 0.6);
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: 90px;
+  padding: calc(var(--gap) * 0.5) calc(var(--gap) * 0.45);
+  gap: calc(var(--gap) * 0.35);
+  overflow: hidden;
 }
 
 .programs .tile-icon {
-  width: var(--rail-icon);
-  height: var(--rail-icon);
+  width: auto;
+  height: min(var(--rail-icon), 52%);
+  aspect-ratio: 1;
 }
 
 .programs .tile-icon .icon {
-  font-size: var(--rail-glyph);
+  font-size: min(var(--rail-glyph), 32px);
 }
 
 /* A program's glyph lives inside the globe, and the responsive sheet sizes that glyph for a full
    grid tile (--text-2xl, 50px). In the rail's small box it then spilled over the label underneath,
    so the globe and its glyph are given the rail's own size. */
 .programs .tile-icon .globe {
-  width: var(--rail-icon);
-  height: var(--rail-icon);
+  width: 100%;
+  height: 100%;
 }
 
 .programs .tile-icon .globe .icon {
-  font-size: var(--rail-glyph);
+  font-size: min(var(--rail-glyph), 32px);
 }
 
 .programs .tile-icon .app-icon {
-  width: var(--rail-icon);
-  height: var(--rail-icon);
+  width: 100%;
+  height: 100%;
   /* Play's tile art is drawn eleven pixels wide to eight tall, so it keeps its proportions on the
      square plate instead of being stretched to fill it. */
   object-fit: contain;
 }
 
+/* One line, ending in an ellipsis: a rail label that wrapped to a second line was the other half of
+   the clipping, because a two-line name does not fit a button that had to make room for a seventh. */
 .programs .tile-name {
+  display: block;
+  flex: none;
+  max-width: 100%;
+  max-height: none;
+  overflow: hidden;
+  color: #ededed;
   font-size: var(--rail-label);
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  -webkit-line-clamp: unset;
+  -webkit-box-orient: initial;
 }
 
 /* While the rail is on screen the grid stops short of it instead of running underneath. */
