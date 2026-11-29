@@ -12,7 +12,15 @@ const DEFAULTS = {
   // Kiosk mode leaves NetShell with no way out of its own menus: the power menu drops Exit NetShell
   // and the quit action refuses. Everything else stays usable, and Settings can turn it back off.
   kiosk: false,
-  accent: '#f2f2f2',
+  // The picked theme colour. When it is set it makes all three colours at once (see src/theme.js);
+  // empty means the separate accent/secondary/backdrop saved before the picker existed.
+  palette: '',
+  accent: '#38bdf8',
+  // The theme's other two colours: the secondary gradients turn towards, and the backdrop the grid
+  // floats over. An empty secondary means "follow the accent", which is how the gradients were drawn
+  // before the colour had its own control; the backdrop is black unless picked in Settings → Theme.
+  secondary: '',
+  backdrop: '#000000',
   // 90% opaque, the darkest this setting goes: the desktop still reads through the grid, and the
   // floor of 60% keeps the tiles legible over whatever is behind them.
   dim: 0.9,
@@ -40,6 +48,9 @@ function filePath() {
 function clean(input) {
   const uiFont = String((input && input.uiFont) || '')
   const accent = String((input && input.accent) || '').toLowerCase()
+  const palette = String((input && input.palette) || '').toLowerCase()
+  const secondary = String((input && input.secondary) || '').toLowerCase()
+  const backdrop = String((input && input.backdrop) || '').toLowerCase()
   const dim = Number(input && input.dim)
   const startIcon = String((input && input.startIcon) || '')
   const image = String((input && input.startIconImage) || '')
@@ -48,7 +59,10 @@ function clean(input) {
   return {
     kiosk: Boolean(input && input.kiosk),
     uiFont: UI_FONTS.has(uiFont) ? uiFont : DEFAULTS.uiFont,
+    palette: /^#[0-9a-f]{6}$/.test(palette) ? palette : '',
     accent: /^#[0-9a-f]{6}$/.test(accent) ? accent : DEFAULTS.accent,
+    secondary: /^#[0-9a-f]{6}$/.test(secondary) ? secondary : '',
+    backdrop: /^#[0-9a-f]{6}$/.test(backdrop) ? backdrop : DEFAULTS.backdrop,
     dim: Number.isFinite(dim) ? Math.max(0.6, Math.min(0.9, Math.round(dim * 100) / 100)) : DEFAULTS.dim,
     startIcon: START_ICONS.has(startIcon) ? startIcon : DEFAULTS.startIcon,
     startIconImage,

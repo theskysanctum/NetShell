@@ -22,7 +22,17 @@ body::before {
   content: '';
   position: fixed;
   inset: 0 0 var(--bar-height, 0px);
-  background: rgba(0, 0, 0, var(--scrim));
+  /* Six stops of the backdrop's own shades, not one flat wash: the scrim carries a gradient down the
+     screen, in the colour picked in Settings → Theme. */
+  background: linear-gradient(
+    160deg,
+    rgba(var(--backdrop-100-rgb), var(--scrim)) 0%,
+    rgba(var(--backdrop-200-rgb), var(--scrim)) 20%,
+    rgba(var(--backdrop-300-rgb), var(--scrim)) 40%,
+    rgba(var(--backdrop-400-rgb), var(--scrim)) 60%,
+    rgba(var(--backdrop-500-rgb), var(--scrim)) 80%,
+    rgba(var(--backdrop-600-rgb), var(--scrim)) 100%
+  );
   pointer-events: none;
   transition: opacity 280ms cubic-bezier(0.33, 1, 0.68, 1);
 }
@@ -224,7 +234,7 @@ body.closing::before {
 .grid-rule {
   height: 1px;
   margin: 20px 0;
-  background: linear-gradient(90deg, transparent, var(--accent-line) 18%, var(--accent-secondary) 82%, transparent);
+  background: var(--blend-rule);
   opacity: 0.7;
 }
 
@@ -288,7 +298,7 @@ body.closing::before {
 }
 
 .rom-platform[aria-selected='true'] {
-  background: linear-gradient(150deg, var(--shade-200), var(--shade-500));
+  background: var(--blend-fill);
   color: var(--accent-ink);
   box-shadow: 0 6px 18px -14px var(--accent-glow);
 }
@@ -333,7 +343,6 @@ body.closing::before {
 .rom-library .tile-icon .app-icon {
   width: 100%;
   height: 100%;
-  filter: none;
   object-fit: cover;
   border-radius: 10px;
 }
@@ -489,7 +498,7 @@ body.has-programs .home {
 }
 
 .xrated-type[aria-selected='true'] {
-  background: var(--accent);
+  background: var(--accent-fill);
   border-color: var(--accent);
   color: var(--accent-ink);
 }
@@ -522,7 +531,8 @@ body.has-xrated-types .home {
 }
 
 .tile:hover {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.02)), rgba(0, 0, 0, 0.34);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.02)),
+    rgba(var(--backdrop-rgb), 0.34);
   transform: translateY(-2px);
   box-shadow: 0 12px 26px -18px rgba(0, 0, 0, 0.9), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
@@ -540,12 +550,8 @@ body.has-xrated-types .home {
   padding: 3px;
   border-radius: inherit;
   background: var(--accent-line);
-  background: conic-gradient(
-    from var(--tile-angle),
-    color-mix(in srgb, var(--accent) 72%, #000) 0deg,
-    var(--accent-secondary) 180deg,
-    color-mix(in srgb, var(--accent) 72%, #000) 360deg
-  );
+  /* The ring turns through all eighteen colours of the theme. */
+  background: var(--blend-ring);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -689,7 +695,7 @@ body.has-xrated-types .home {
 .site-submit {
   padding: 7px 10px;
   border-radius: 8px;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--accent-ink);
   font-size: 12.5px;
   font-weight: 600;
@@ -903,7 +909,7 @@ body.has-xrated-types .home {
   display: flex;
   gap: 2px;
   padding: 3px;
-  background: rgba(0, 0, 0, 0.7);
+  background: var(--backdrop-panel);
   border: 1px solid var(--stroke);
   border-radius: var(--radius);
   box-shadow: var(--elev-1);
@@ -927,13 +933,13 @@ body.has-xrated-types .home {
 /* The open tab is filled with three of the accent's shades, so it reads as a lit key rather than a
    flat block of colour. */
 .tab[aria-selected='true'] {
-  background: linear-gradient(150deg, var(--shade-200), var(--shade-500));
+  background: var(--blend-fill);
   color: var(--accent-ink);
   box-shadow: 0 6px 18px -12px var(--accent-glow);
 }
 
 .tab[aria-selected='true']:hover {
-  background: linear-gradient(150deg, var(--shade-100), var(--shade-400));
+  background: var(--blend-fill-reverse);
   color: var(--accent-ink);
 }
 
@@ -1011,13 +1017,13 @@ body.settings-open .programs {
 }
 
 .settings-tab[aria-selected='true'] {
-  background: linear-gradient(120deg, var(--shade-200), var(--shade-500));
+  background: var(--blend-fill);
   color: var(--accent-ink);
   box-shadow: 0 8px 20px -14px var(--accent-glow);
 }
 
 .settings-tab[aria-selected='true']:hover {
-  background: linear-gradient(120deg, var(--shade-100), var(--shade-400));
+  background: var(--blend-fill-reverse);
   color: var(--accent-ink);
 }
 
@@ -1172,7 +1178,7 @@ body.settings-open .programs {
 
 .start-icon[aria-pressed='true'] {
   border-color: transparent;
-  background: linear-gradient(150deg, var(--shade-200), var(--shade-500));
+  background: var(--blend-fill);
   color: var(--accent-ink);
   box-shadow: 0 8px 20px -14px var(--accent-glow);
 }
@@ -1222,7 +1228,7 @@ body.settings-open .programs {
   padding: 9px 11px;
   border: 1px solid var(--stroke);
   border-radius: var(--radius-sm);
-  background: rgba(0, 0, 0, 0.32);
+  background: rgba(var(--backdrop-rgb), 0.32);
   color: #dcdcdc;
   font-size: 12px;
   line-height: 1.45;
@@ -1253,7 +1259,7 @@ body.settings-open .programs {
   padding: 7px 9px 7px 11px;
   border: 1px solid var(--stroke);
   border-radius: var(--radius-sm);
-  background: rgba(0, 0, 0, 0.32);
+  background: rgba(var(--backdrop-rgb), 0.32);
 }
 
 .gaming-pool-path {
@@ -1309,14 +1315,14 @@ body.settings-open .programs {
 
 .setting-button.primary {
   border-color: transparent;
-  background: linear-gradient(150deg, var(--shade-200), var(--shade-500));
+  background: var(--blend-fill);
   color: var(--accent-ink);
   font-weight: 600;
   box-shadow: 0 10px 24px -16px var(--accent-glow);
 }
 
 .setting-button.primary:hover:not(:disabled) {
-  background: linear-gradient(150deg, var(--shade-100), var(--shade-400));
+  background: var(--blend-fill-reverse);
   border-color: transparent;
   color: var(--accent-ink);
 }
@@ -1382,14 +1388,14 @@ body.settings-open .programs {
   flex: none;
   padding: 6px 10px;
   border-radius: var(--radius-xs);
-  background: linear-gradient(150deg, var(--shade-200), var(--shade-500));
+  background: var(--blend-fill);
   color: var(--accent-ink);
   font-size: 11.5px;
   font-weight: 600;
 }
 
 .network-connect:hover {
-  background: linear-gradient(150deg, var(--shade-100), var(--shade-400));
+  background: var(--blend-fill-reverse);
 }
 
 .network-actions {
@@ -1530,7 +1536,7 @@ body.settings-open .programs {
 }
 
 .setting-switch input:checked + span {
-  background: linear-gradient(120deg, var(--shade-200), var(--shade-400));
+  background: var(--blend-fill-reverse);
 }
 
 .setting-switch input:checked + span::after {
@@ -1560,43 +1566,87 @@ body.settings-open .programs {
   height: 34px;
 }
 
-/* The one accent picker in NetShell: the six curated colours, the six shades of whichever is
-   chosen, and a custom colour, all in Settings → Theme. */
-.accent-swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.accent-swatch {
-  position: relative;
-  width: 30px;
-  height: 30px;
-  border: 0;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28), 0 4px 10px -6px rgba(0, 0, 0, 0.9);
-  transition: transform var(--speed) var(--ease), box-shadow var(--speed) var(--ease);
-}
-
-.accent-swatch:hover {
-  transform: translateY(-1px) scale(1.06);
-}
-
-.accent-swatch[aria-pressed='true'] {
-  box-shadow: 0 0 0 2px #08080a, 0 0 0 4px currentColor, 0 6px 16px -8px currentColor;
-}
-
-.accent-swatch[aria-pressed='true']::after {
-  content: 'check';
-  position: absolute;
-  inset: 0;
+/* Eighteen theme swatches: one colour each, blended through three tones of itself. The tones move the
+   colour's own lightness, so a swatch is never washed towards white. */
+.palette-grid {
   display: grid;
-  place-items: center;
-  color: rgba(0, 0, 0, 0.72);
-  font-family: 'Material Symbols Outlined';
-  font-size: 16px;
-  font-variation-settings: 'wght' 600;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  margin: 4px 0 14px;
+}
+
+.palette-swatch {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  background: linear-gradient(
+    140deg,
+    hsl(from var(--swatch) h s calc(l + 0.17)),
+    var(--swatch) 52%,
+    hsl(from var(--swatch) h s calc(l - 0.16))
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 10px 22px -16px #000;
+  transition: transform 180ms var(--ease), box-shadow 220ms var(--ease);
+  animation: palette-in 420ms var(--ease) both;
+}
+
+.palette-swatch:hover {
+  transform: translateY(-3px) scale(1.05);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 16px 28px -12px var(--swatch);
+}
+
+.palette-swatch[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--swatch), 0 16px 28px -12px var(--swatch);
+}
+
+/* The picked swatch wears a ring that turns in its own colour, the same motion the tiles use. */
+.palette-swatch[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  padding: 2px;
+  border-radius: 15px;
+  background: conic-gradient(
+    from var(--tile-angle),
+    transparent 0deg,
+    var(--swatch) 70deg,
+    transparent 150deg,
+    var(--swatch) 250deg,
+    transparent 330deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: tile-ring-spin 4s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes palette-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.94);
+  }
+}
+
+/* The themed rules drift their gradient along, slowly enough to read as light rather than movement. */
+.grid-rule {
+  background-size: 200% 100%;
+  animation: rule-drift 11s linear infinite;
+}
+
+.tab[aria-selected='true'] {
+  background-size: 220% 100%;
+  animation: rule-drift 9s linear infinite;
+}
+
+@keyframes rule-drift {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 200% 50%;
+  }
 }
 
 /* The six shades the chosen accent expands into, left (lightest) to right (darkest). They are the
@@ -1628,35 +1678,6 @@ body.settings-open .programs {
   letter-spacing: 0.12em;
   text-align: center;
   font-variant-numeric: tabular-nums;
-}
-
-.custom-colour {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--muted);
-  font-size: 11.5px;
-  cursor: pointer;
-}
-
-/* A colour input drawn as a rounded chip with a hairline, not a raw browser swatch. */
-.custom-colour .setting-colour {
-  width: 54px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid var(--stroke-strong, rgba(255, 255, 255, 0.14));
-  border-radius: var(--radius-xs);
-  background: transparent;
-  cursor: pointer;
-}
-
-.custom-colour .setting-colour::-webkit-color-swatch-wrapper {
-  padding: 3px;
-}
-
-.custom-colour .setting-colour::-webkit-color-swatch {
-  border: 0;
-  border-radius: 5px;
 }
 
 .setting-status {
@@ -1905,7 +1926,7 @@ kbd {
 }
 
 .game-filter[aria-pressed='true'] {
-  background: var(--accent);
+  background: var(--accent-fill);
   border-color: var(--accent);
   color: var(--accent-ink);
 }

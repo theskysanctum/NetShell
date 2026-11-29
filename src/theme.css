@@ -53,8 +53,8 @@
   --panel: rgba(0, 0, 0, 0.96);
   --stroke: rgba(255, 255, 255, 0.1);
   --stroke-soft: rgba(255, 255, 255, 0.06);
-  --text: #f4f4f4;
-  --muted: #9b9b9b;
+  --text: #ffffff;
+  --muted: #ffffff;
   /* How much the launcher dims the desktop behind it; Settings → Theme changes this. */
   --scrim: 0.35;
 
@@ -65,7 +65,23 @@
   --accent-line: #cdcdcd;
   --accent-glow: rgba(116, 116, 116, 0.85);
   --accent-soft: rgba(242, 242, 242, 0.14);
-  --accent-ink: #0a0a0a;
+  --accent-ink: #ffffff;
+
+  /* The backdrop is the surface the grid floats over, at the opacity --scrim sets. theme.js fills in
+     its six shades, so these are only what a page shows before it has read the preferences. */
+  --backdrop: #000000;
+  --backdrop-rgb: 0, 0, 0;
+
+  /* All eighteen swatches blended into one band, plus the backdrop's own six-shade gradient. theme.js
+     fills these in; the values here are what a window shows before it has read the preferences. */
+  --blend: linear-gradient(150deg, #fdfdfd, #6d6d6d);
+  --blend-reverse: linear-gradient(330deg, #fdfdfd, #6d6d6d);
+  --accent-fill: #7c3aed;
+  --blend-fill: linear-gradient(150deg, #8b5cf6, #4c1d95);
+  --blend-fill-reverse: linear-gradient(330deg, #fdfdfd, #6d6d6d);
+  --blend-ring: conic-gradient(from 0deg, #fdfdfd, #6d6d6d);
+  --blend-rule: linear-gradient(90deg, transparent, #fdfdfd, #6d6d6d, transparent);
+  --backdrop-panel: linear-gradient(150deg, rgba(0, 0, 0, 0.94), rgba(0, 0, 0, 0.97));
 
   /* Six shades of the accent, filled in by theme.js: three lifted with white, the accent, two sunk
      below it. A primary button is shades 200→400; a selected row's wash is shade-600 at low alpha. */
@@ -235,9 +251,9 @@ input {
   border-radius: inherit;
   background: conic-gradient(
     from var(--tile-angle),
-    color-mix(in srgb, var(--accent) 72%, #000) 0deg,
-    var(--accent-secondary) 180deg,
-    color-mix(in srgb, var(--accent) 72%, #000) 360deg
+    var(--shade-500) 0deg,
+    var(--accent) 180deg,
+    var(--shade-500) 360deg
   );
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;

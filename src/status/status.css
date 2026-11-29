@@ -226,13 +226,13 @@ body {
 /* The pane's main action wears the accent as a gradient of its shades. */
 .status-button.primary {
   border-color: transparent;
-  background: linear-gradient(150deg, var(--shade-200), var(--shade-400));
+  background: var(--blend-fill-reverse);
   color: var(--accent-ink);
   font-weight: 600;
 }
 
 .status-button.primary:hover:not(:disabled) {
-  background: linear-gradient(150deg, var(--shade-100), var(--shade-300));
+  background: var(--blend-fill-reverse);
   border-color: transparent;
 }
 

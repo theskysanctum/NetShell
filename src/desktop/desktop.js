@@ -152,9 +152,9 @@ const triggerMode = document.getElementById('trigger-mode')
 const triggerStrength = document.getElementById('trigger-strength')
 const triggerStrengthValue = document.getElementById('trigger-strength-value')
 const uiFontSelect = document.getElementById('ui-font')
-const accentSwatches = document.getElementById('accent-swatches')
-const accentShades = document.getElementById('accent-shades')
-const accentCustom = document.getElementById('accent-custom')
+// Theme → Theme colour: eighteen swatches, each one colour blended through three tones of itself.
+const paletteSwatches = document.getElementById('palette-swatches')
+const paletteShades = document.getElementById('palette-shades')
 const backdropDim = document.getElementById('backdrop-dim')
 const backdropDimValue = document.getElementById('backdrop-dim-value')
 const controllerStatus = document.getElementById('controller-status')
@@ -1685,7 +1685,10 @@ let settingsOrigin = 'launcher'
 const DEFAULT_PREFS = {
   kiosk: false,
   uiFont: 'gaming',
-  accent: '#f2f2f2',
+  palette: '',
+  accent: '#38bdf8',
+  secondary: '',
+  backdrop: '#000000',
   dim: 0.9,
   startIcon: 'grid_view',
   startIconImage: '',
@@ -1804,9 +1807,12 @@ function applyTheme() {
 
 function renderTheme() {
   uiFontSelect.value = prefs.uiFont || 'gaming'
-  accentCustom.value = prefs.accent
-  for (const swatch of accentSwatches.querySelectorAll('.accent-swatch')) {
-    swatch.setAttribute('aria-pressed', String(swatch.dataset.accent === prefs.accent))
+  // A saved palette is the theme; older settings only have the accent, and that is what they picked.
+  const chosen = String(prefs.palette || prefs.accent || '').toLowerCase()
+  if (paletteSwatches) {
+    for (const swatch of paletteSwatches.querySelectorAll('.palette-swatch')) {
+      swatch.setAttribute('aria-pressed', String(swatch.dataset.colour === chosen))
+    }
   }
   renderShades()
   backdropDim.value = String(Math.round(prefs.dim * 100))
@@ -1854,7 +1860,10 @@ function savePrefsSoon(patch) {
   prefsTimer = setTimeout(
     () =>
       savePrefs({
+        palette: prefs.palette,
         accent: prefs.accent,
+        secondary: prefs.secondary,
+        backdrop: prefs.backdrop,
         dim: prefs.dim,
         startIcon: prefs.startIcon,
         startIconImage: prefs.startIconImage,
@@ -1864,14 +1873,28 @@ function savePrefsSoon(patch) {
   )
 }
 
-// One list, kept in src/theme.js beside the tokens it feeds, so every window offers the same six.
-const ACCENTS = (window.NetShell && window.NetShell.ACCENTS) || [
-  '#f2f2f2',
-  '#a78bfa',
-  '#2dd4bf',
+// The eighteen theme colours, kept in src/theme.js beside the tokens they feed, so every window
+// offers the same set. Picking one makes the shell's accent, its secondary and its backdrop from that
+// single colour. The fallback only matters if theme.js failed to load.
+const PALETTES = (window.NetShell && window.NetShell.PALETTES) || [
+  '#ff2d55',
+  '#fb6fba',
+  '#f43f5e',
+  '#ff7849',
+  '#f59e0b',
+  '#eab308',
+  '#a3e635',
   '#4ade80',
-  '#fbbf24',
-  '#fb7185',
+  '#10b981',
+  '#2dd4bf',
+  '#06b6d4',
+  '#38bdf8',
+  '#3b82f6',
+  '#6366f1',
+  '#8b5cf6',
+  '#a855f7',
+  '#d946ef',
+  '#94a3b8',
 ]
 const SHADE_NAMES = ['100', '200', '300', '400', '500', '600']
 const START_ICONS = [
@@ -1880,27 +1903,29 @@ const START_ICONS = [
   { id: 'dashboard', label: 'Dashboard' },
 ]
 
-function buildAccents() {
-  for (const accent of ACCENTS) {
+function buildPalettes() {
+  if (!paletteSwatches) return
+  PALETTES.forEach((colour, index) => {
     const swatch = document.createElement('button')
     swatch.type = 'button'
-    swatch.className = 'accent-swatch'
-    swatch.dataset.accent = accent
-    swatch.title = accent
-    swatch.setAttribute('aria-label', `Accent colour ${accent}`)
-    swatch.style.background = accent
-    // The pressed ring is drawn in currentColor, so the button carries its own shade.
-    swatch.style.color = accent
-    swatch.addEventListener('click', () => savePrefs({ accent }))
-    accentSwatches.append(swatch)
-  }
+    swatch.className = 'palette-swatch'
+    swatch.dataset.colour = colour
+    swatch.title = colour
+    swatch.setAttribute('aria-label', `Theme colour ${colour}`)
+    // The swatch's glow and ring are the colour itself; the three tones inside it are made in CSS.
+    swatch.style.setProperty('--swatch', colour)
+    // A short stagger so the row assembles instead of appearing all at once.
+    swatch.style.animationDelay = `${index * 18}ms`
+    swatch.addEventListener('click', () => savePrefs({ palette: colour, accent: colour }))
+    paletteSwatches.append(swatch)
+  })
 }
 
-// The six shades the chosen accent expands into. They are read back from the tokens theme.js just
+// The six shades the picked colour expands into. They are read back from the tokens theme.js just
 // set, so the strip always shows what the shell is actually drawing with.
 function renderShades() {
-  if (!accentShades) return
-  if (!accentShades.children.length) {
+  if (!paletteShades) return
+  if (!paletteShades.children.length) {
     for (const name of SHADE_NAMES) {
       const chip = document.createElement('div')
       chip.className = 'shade-chip'
@@ -1909,11 +1934,11 @@ function renderShades() {
       const label = document.createElement('span')
       label.textContent = name
       chip.append(fill, label)
-      accentShades.append(chip)
+      paletteShades.append(chip)
     }
   }
   const style = getComputedStyle(document.documentElement)
-  for (const chip of accentShades.children) {
+  for (const chip of paletteShades.children) {
     const fill = chip.querySelector('i')
     if (fill) fill.style.background = style.getPropertyValue(`--shade-${chip.dataset.shade}`).trim()
   }
@@ -1940,7 +1965,7 @@ function buildStartIcons() {
 }
 
 async function loadPrefs() {
-  buildAccents()
+  buildPalettes()
   buildStartIcons()
   renderTheme()
   if (!api) {
@@ -3229,7 +3254,6 @@ for (const tab of settingsTabs) tab.addEventListener('click', () => showSection(
 gamingRomsChange.addEventListener('click', () => changeGamingPath('roms'))
 gamingEmulatorsChange.addEventListener('click', () => changeGamingPath('emulators'))
 gamingPoolAdd.addEventListener('click', () => changeGamingPath('pool'))
-accentCustom.addEventListener('input', () => savePrefsSoon({ accent: accentCustom.value }))
 backdropDim.addEventListener('input', () => savePrefsSoon({ dim: Number(backdropDim.value) / 100 }))
 
 uiFontSelect.addEventListener('change', () => savePrefs({ uiFont: uiFontSelect.value }))
