@@ -14,11 +14,12 @@ const { spawn } = require('node:child_process')
 // A tile exists only while the program's folder does, so a checkout that is missing leaves no dead
 // tile behind, and a packaged launcher with no siblings beside it shows none of these.
 
-// Play's tile wears a Space Invader rather than a Material glyph: eleven by eight pixels of the
-// arcade crab, drawn as an SVG so it stays sharp on the plate at any --ui.
+// Play's tile wears a red Space Invader rather than a Material glyph: eleven by eight pixels of the
+// arcade crab, drawn as an SVG so it stays sharp on the plate at any --ui, and red so the rail's one
+// game button reads as the one that starts a game.
 const INVADER = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 11 8" shape-rendering="crispEdges">' +
-    '<path fill="#8bf07a" d="M2 0h1v1H2zM8 0h1v1H8z' +
+    '<path fill="#ef4444" d="M2 0h1v1H2zM8 0h1v1H8z' +
     'M3 1h1v1H3zM7 1h1v1H7z' +
     'M2 2h7v1H2z' +
     'M1 3h2v1H1zM4 3h3v1H4zM8 3h2v1H8z' +
@@ -72,6 +73,16 @@ const PROGRAMS = [
     folder: 'netshell-downloads',
     description: 'An aria2 queue for links, magnets and torrents that files ROMs into the platform folders',
     glyph: 'download',
+    // Instead of the hue hashed from its name, which lands on violet: Downloads' plate is orange.
+    tint: 25,
+  },
+  {
+    id: 'netshell-rgsx',
+    name: 'NetShell RGSX',
+    label: 'RGSX',
+    folder: 'netshell-rgsx',
+    description: 'Retro Game Sets Xtra: the RGSX catalogue of platforms and games, downloaded into the platform folders',
+    glyph: 'cloud_download',
   },
   {
     id: 'netscapes',
@@ -144,6 +155,8 @@ function available(base, { packaged = isPackaged() } = {}) {
       // has a picture of its own on top of that.
       glyph: program.glyph,
       art: program.art || '',
+      // Only a program that names a hue gets one; everything else is tinted from its name.
+      tint: program.tint,
       target: directory,
       permanent: true,
       shipped: true,

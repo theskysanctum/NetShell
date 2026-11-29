@@ -149,6 +149,8 @@ async function list(check = false) {
       glyph: program.glyph,
       // Play ships a drawn splash of its own; the rest fall back to their glyph.
       icon: program.art || '',
+      // A program that names its own plate hue carries it here; the rest are tinted from their name.
+      tint: program.tint,
       permanent: true,
       shipped: true,
     })

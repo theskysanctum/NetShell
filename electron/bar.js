@@ -19,11 +19,12 @@ const windowList = require('./windows')
 const BASE_HEIGHT = 100
 const MIN_HEIGHT = 124
 const POLL_MS = 1500
-// Auto-hide: the bar slides away once the pointer has been off it, and comes back after the pointer
-// has rested on the bottom edge. The rest is measured in one place so the two delays match.
+// Auto-hide: the bar slides away once the pointer has been off it for two seconds, and comes back as
+// soon as it touches the bottom edge. The reveal has no rest period of its own, so how quickly the
+// bar answers is bounded only by the cursor tick below.
 const CURSOR_MS = 250
 const HIDE_AFTER_MS = 2000
-const REVEAL_REST_MS = 2000
+const REVEAL_REST_MS = 2
 const SLIDE_MS = 160
 const EDGE_PX = 3
 

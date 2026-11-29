@@ -521,9 +521,11 @@ function logoUrl(url) {
 
 // A tile with no artwork of its own gets a colour rather than a grey plate. The hue comes from its
 // name, so the same site or game is the same colour every time the grid is drawn.
-function tintGlobe(globe, seed) {
+function tintGlobe(globe, seed, tint) {
   let hue = 0
   for (const char of String(seed || '')) hue = (hue * 31 + char.codePointAt(0)) % 360
+  // A program can name its own hue — Downloads does — and everything else keeps the hashed one.
+  if (Number.isFinite(tint)) hue = tint
   globe.style.background = `linear-gradient(145deg, hsl(${hue} 72% 56%), hsl(${(hue + 34) % 360} 68% 38%))`
   globe.style.color = '#ffffff'
   return globe
@@ -645,7 +647,7 @@ function appIconNode(program) {
   } else {
     // A program with no icon of its own draws its glyph, which NetShell's own programs set, on a plate
     // tinted from its name rather than a grey one.
-    tintGlobe(wrap, program.name || program.id)
+    tintGlobe(wrap, program.name || program.id, program.tint)
     wrap.append(icon(program.glyph || 'apps'))
   }
   return wrap
