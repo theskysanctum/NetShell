@@ -335,7 +335,8 @@ const BUNDLED_LOGOS = {
   heroic: path.join(ASSETS, 'heroic.png'),
 }
 // The storefront marks, one file per catalog id, so a shop can be given its logo by dropping a file
-// in. One without a file here wears its shop's own favicon instead.
+// in — an SVG drawn by hand or a PNG taken from the shop's own icon. One without a file here wears
+// its shop's own favicon instead.
 const STORE_LOGOS = path.join(ASSETS, 'store')
 const logos = new Map() // id -> data URL
 
@@ -381,8 +382,11 @@ async function iconOf(target) {
 
 function logoFile(id) {
   if (BUNDLED_LOGOS[id]) return BUNDLED_LOGOS[id]
-  const file = path.join(STORE_LOGOS, `${id}.svg`)
-  return exists(file) ? file : ''
+  for (const extension of ['.svg', '.png']) {
+    const file = path.join(STORE_LOGOS, `${id}${extension}`)
+    if (exists(file)) return file
+  }
+  return ''
 }
 
 function bundledLogo(id) {

@@ -299,6 +299,33 @@ body::before {
   color: var(--accent);
 }
 
+/* The battery carries its charge beside the glyph, so it is wider than the icon-only buttons. It was
+grid before, which centres its single child; as a flex row the two children need centring said out
+loud, or they sit at the top of the 30px button instead of level with the speaker and Wi-Fi icons. */
+#battery {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: auto;
+  padding: 0 6px;
+}
+
+.bar-battery-level {
+  min-width: 22px;
+  color: inherit;
+  font-size: 11px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+/* Low and not charging: the same amber Windows uses, so the glyph reads at a glance. */
+.bar-status-button.low,
+.bar-status-button.low .icon {
+  color: #e8a33d;
+}
+
 .bar-status-button.active {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.05));
   box-shadow: inset 0 0 0 1px var(--accent-line);

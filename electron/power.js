@@ -47,6 +47,9 @@ function battery() {
     charging: Boolean(status.BatteryFlag & 8),
     ac: status.ACLineStatus === 1,
     unknown: status.ACLineStatus === 255,
+    // How long until empty (or until full, while charging); 0xFFFFFFFF is Windows saying it does not
+    // know, which is the usual answer for the first seconds after a charger is plugged in.
+    minutes: status.BatteryLifeTime === 4294967295 ? null : Math.round(status.BatteryLifeTime / 60),
   }
 }
 

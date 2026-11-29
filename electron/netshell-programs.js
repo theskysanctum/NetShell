@@ -22,7 +22,8 @@ const PROGRAMS = [
     label: 'Config',
     folder: 'netshell-setup',
     description: 'First run: platform folders, emulator detection, BIOS and RetroAchievements wiring',
-    glyph: 'settings',
+    // A wrench, not a gear: the gear is NetShell's own Settings button, top right of the launcher.
+    glyph: 'build',
   },
   {
     id: 'netshell-roms',

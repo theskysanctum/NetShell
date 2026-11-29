@@ -35,11 +35,14 @@ entirely while a fullscreen window (a game, a video, `F11`) is in front — only
 has stayed fullscreen across a second check, so a window that passes through it cannot make the bar
 blink out and back. Exclusive-fullscreen frontends can leave Windows with no foreground window at
 all, so a lone window filling the display counts the same way, while the desktop and Windows' own
-surfaces never do. The real bar is put back exactly as it was when NetShell quits. The Wi-Fi, Bluetooth and speaker controls sit at the right of the bar: clicking one
-opens compact quick controls above the bar, scrolling over the speaker adjusts the output volume,
-and right-click mutes it. Wi-Fi and Bluetooth have a right-click menu for their radio and settings.
-Windows' own volume tray icon is left out of NetShell's notification area so it does not appear
-twice.
+surfaces never do. The real bar is put back exactly as it was when NetShell quits. The battery, speaker, Wi-Fi and Bluetooth controls sit at the right of the bar, in that order. The
+battery fills with the charge and shows the percentage beside it, and a press opens **Settings →
+Power**; a machine without a battery shows no button at all. Clicking the speaker opens compact
+quick controls above the bar, scrolling over it adjusts the output volume, and right-click mutes it.
+Wi-Fi and Bluetooth have a right-click menu for their radio and settings. Windows' own volume tray
+icon, and a battery icon that Windows or a maker's tool registers in the notification area, are left
+out of NetShell's notification area so they do not appear twice — the taskbar's own battery meter
+goes with the taskbar.
 
 The launcher, bar, quick controls, keyboard and close dialog all scale from the short side of the
 display, with 28px body text and a 24px floor for secondary copy, so they stay legible on a

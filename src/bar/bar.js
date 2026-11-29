@@ -8,6 +8,9 @@ const launcherGlyph = document.getElementById('launcher-glyph')
 const launcherImage = document.getElementById('launcher-image')
 const volumeButton = document.getElementById('volume')
 const volumeIcon = document.getElementById('volume-icon')
+const batteryButton = document.getElementById('battery')
+const batteryIcon = document.getElementById('battery-icon')
+const batteryLevel = document.getElementById('battery-level')
 const wifiButton = document.getElementById('wifi')
 const wifiIcon = document.getElementById('wifi-icon')
 const bluetoothButton = document.getElementById('bluetooth')
@@ -18,6 +21,7 @@ const navForward = document.getElementById('nav-forward')
 
 let prefs = {}
 let volume = { level: 0, mute: false }
+let batteryState = null
 let volumeBusyUntil = 0
 let volumeWheelTimer = null
 let statusPaused = false
@@ -117,6 +121,63 @@ async function refreshVolume(force = false) {
     }
   } catch {
     // keep the last known volume
+  }
+}
+
+// The battery sits between the speaker and Wi-Fi. Windows' own meter is part of the taskbar, which
+// NetShell hides while it runs, so this is the one battery on screen: a glyph that fills with the
+// charge and the percentage beside it. A machine with no battery at all shows no button, the way
+// Windows leaves the meter off a desktop.
+function batteryGlyph(percent) {
+  if (percent >= 100) return 'battery_full'
+  const step = Math.max(0, Math.min(6, Math.floor((percent / 100) * 7)))
+  return `battery_${step}_bar`
+}
+
+function renderBattery(state = batteryState) {
+  batteryState = state
+  if (!state || !state.present) {
+    batteryButton.hidden = true
+    return
+  }
+  batteryButton.hidden = false
+  const percent =
+    state.percent === null || state.percent === undefined
+      ? null
+      : Math.max(0, Math.min(100, Math.round(state.percent)))
+  const low = percent !== null && percent <= 20 && !state.charging
+  batteryIcon.textContent = state.charging
+    ? 'battery_charging_full'
+    : percent === null
+      ? 'battery_unknown'
+      : batteryGlyph(percent)
+  batteryLevel.textContent = percent === null ? '' : `${percent}%`
+  batteryButton.classList.toggle('on', Boolean(state.charging))
+  batteryButton.classList.toggle('low', low)
+  const minutes = Number(state.minutes)
+  // Under an hour the hours are noise, so it reads "47m left" rather than "0h 47m left".
+  const left =
+    Number.isFinite(minutes) && minutes > 0
+      ? minutes >= 60
+        ? `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`
+        : `${minutes}m`
+      : ''
+  const countdown = left ? ` — ${left} ${state.charging ? 'until full' : 'left'}` : ''
+  const title =
+    percent === null
+      ? `Battery: ${state.ac ? 'on AC power' : 'charge unknown'} — click for power settings`
+      : `Battery: ${percent}%${state.charging ? ', charging' : low ? ', low' : ''}${countdown || (state.ac ? ' — on AC power' : '')} — click for power settings`
+  if (batteryButton.title !== title) batteryButton.title = title
+  batteryButton.setAttribute('aria-label', title)
+  batteryButton.setAttribute('aria-pressed', String(Boolean(state.charging)))
+}
+
+async function refreshBattery() {
+  if (!api || typeof api.battery !== 'function') return
+  try {
+    renderBattery(await api.battery())
+  } catch {
+    // the last reading stands until the next poll
   }
 }
 
@@ -249,6 +310,9 @@ wifiButton.addEventListener('contextmenu', (event) => {
   event.preventDefault()
   if (api && typeof api.statusMenu === 'function') api.statusMenu('wifi')
 })
+batteryButton.addEventListener('click', () => {
+  if (api && typeof api.settings === 'function') api.settings('power')
+})
 bluetoothButton.addEventListener('click', () => {
   if (api && typeof api.statusPanel === 'function') api.statusPanel('bluetooth')
 })
@@ -268,6 +332,10 @@ refreshVolume()
 setInterval(() => {
   if (!statusPaused) refreshVolume()
 }, 2000)
+// A laptop's charge moves slowly, so this asks less often than the speaker does; the reading is a
+// single IOCTL, which is why it can be asked at all from a bar that is only visible some of the time.
+refreshBattery()
+setInterval(refreshBattery, 20000)
 refreshTray()
 
 // A program NetShell ships draws its Material glyph here too, with no picture or initial behind it:

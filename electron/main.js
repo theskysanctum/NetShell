@@ -590,6 +590,9 @@ function registerIpc() {
   ipcMain.handle('shell:bluetooth-radio', (_event, on) => bluetooth.setRadio(Boolean(on)))
   ipcMain.handle('shell:audio-status', () => audio.status())
   ipcMain.handle('shell:audio-level', () => audio.level(0))
+  // The bar's battery: the same reading the Power pane shows, without the power plans the pane also
+  // needs — this is asked again every few seconds.
+  ipcMain.handle('shell:battery', () => power.battery())
   ipcMain.handle('shell:audio-default', (_event, flow, id) => audio.setDefault(Number(flow), String(id || '')))
   ipcMain.handle('shell:audio-volume', (_event, flow, value) => audio.setVolume(Number(flow), Number(value)))
   ipcMain.handle('shell:audio-mute', (_event, flow, mute) => audio.setMute(Number(flow), Boolean(mute)))
