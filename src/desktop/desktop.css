@@ -1584,9 +1584,9 @@ body.settings-open .programs {
   height: 34px;
 }
 
-/* Sixty-four theme swatches: sixteen colour families, each in four tones, blended through three tones
-   of itself on the tile. The tones move the colour's own lightness, so a swatch is never washed
-   towards white. Eight columns lay the families out in twos, pale to deep. */
+/* One hundred and twenty-eight theme swatches: sixteen colour families, each in eight tones, blended
+   through three tones of itself on the tile. The tones move the colour's own lightness, so a swatch is
+   never washed towards white. Eight columns make a row one family, pale to deep. */
 .palette-grid {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));

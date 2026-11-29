@@ -155,7 +155,8 @@ const triggerModeRight = document.getElementById('trigger-mode-right')
 const triggerStrengthRight = document.getElementById('trigger-strength-right')
 const triggerStrengthRightValue = document.getElementById('trigger-strength-right-value')
 const uiFontSelect = document.getElementById('ui-font')
-// Theme → Theme colour: sixty-four swatches, each one colour blended through three tones of itself.
+// Theme → Theme colour: one hundred and twenty-eight swatches, each one colour blended through three
+// tones of itself.
 const paletteSwatches = document.getElementById('palette-swatches')
 const paletteShades = document.getElementById('palette-shades')
 const backdropDim = document.getElementById('backdrop-dim')
