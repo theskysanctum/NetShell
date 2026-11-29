@@ -150,6 +150,19 @@
               <option value="cloud">Cloud</option>
               <option value="xrated" hidden disabled>X-Rated</option>
             </select>
+            <select id="site-type" class="site-input" aria-label="X-rated kind" hidden>
+              <option value="tube">Tubes</option>
+              <option value="studio">Studios</option>
+              <option value="cam">Cams</option>
+              <option value="ai">AI</option>
+              <option value="leak">Leaks</option>
+              <option value="chat">Chat</option>
+              <option value="vr">VR</option>
+              <option value="hookup">Hookups</option>
+              <option value="booru">Boorus</option>
+              <option value="board">Boards</option>
+              <option value="other" selected>Other</option>
+            </select>
             <p id="site-error" class="site-error" hidden></p>
             <button id="site-submit" class="site-submit" type="submit">Add</button>
           </form>
@@ -182,6 +195,19 @@
                 <option value="social">Social</option>
                 <option value="cloud">Cloud</option>
                 <option value="xrated" hidden disabled>X-Rated</option>
+              </select>
+              <select id="edit-site-type" class="site-input" aria-label="X-rated kind" hidden>
+                <option value="tube">Tubes</option>
+                <option value="studio">Studios</option>
+                <option value="cam">Cams</option>
+                <option value="ai">AI</option>
+                <option value="leak">Leaks</option>
+                <option value="chat">Chat</option>
+                <option value="vr">VR</option>
+                <option value="hookup">Hookups</option>
+                <option value="booru">Boorus</option>
+                <option value="board">Boards</option>
+                <option value="other" selected>Other</option>
               </select>
             </div>
             <div id="edit-target-row" class="edit-target-row" hidden>
@@ -262,6 +288,7 @@
         <button class="game-filter" type="button" data-kind="cloud" aria-pressed="false">Cloud</button>
         <button class="game-filter" type="button" data-kind="xrated" aria-pressed="false" hidden>X-Rated</button>
       </div>
+      <div id="xrated-types" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="X-rated kinds" hidden></div>
       <div id="default-grid" class="grid" role="listbox" hidden></div>
       <div id="web-grid-rule" class="grid-rule" role="separator" aria-orientation="horizontal" hidden></div>
       <div id="web-games-grid" class="grid" role="listbox" aria-label="Web games" hidden></div>
@@ -898,24 +925,6 @@
           </section>
 
           <section class="settings-pane" data-pane="advanced" hidden>
-            <div class="setting-field">
-              <span class="setting-label">Shell at sign-in</span>
-              <p id="login-shell-note" class="setting-note">
-                Windows starts Explorer when you sign in. Starting NetShell instead makes it the shell from
-                sign-in: the bar, the tray and the desktop host come up with it and no Explorer runs.
-              </p>
-              <div class="setting-actions">
-                <button
-                  id="login-shell"
-                  class="setting-button danger"
-                  type="button"
-                  title="Start NetShell when this PC signs in"
-                >
-                  Start NetShell at sign-in
-                </button>
-              </div>
-            </div>
-
             <div class="setting-field">
               <span class="setting-label">Games folder</span>
               <p class="setting-note">

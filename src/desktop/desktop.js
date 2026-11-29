@@ -9,6 +9,7 @@ const webGridRuleEl = document.getElementById('web-grid-rule')
 const gameFiltersEl = document.getElementById('game-filters')
 const webFiltersEl = document.getElementById('web-filters')
 const webKindButtons = Array.from(document.querySelectorAll('#web-filters .game-filter'))
+const xratedTypesEl = document.getElementById('xrated-types')
 const appsFiltersEl = document.getElementById('apps-filters')
 const appsKindButtons = Array.from(document.querySelectorAll('#apps-filters .game-filter'))
 const webXratedChip = document.querySelector('#web-filters .game-filter[data-kind="xrated"]')
@@ -75,6 +76,8 @@ const siteUrl = document.getElementById('site-url')
 const siteName = document.getElementById('site-name')
 const siteKind = document.getElementById('site-kind')
 const siteXratedOption = siteKind.querySelector('option[value="xrated"]')
+const siteType = document.getElementById('site-type')
+const editSiteType = document.getElementById('edit-site-type')
 const siteError = document.getElementById('site-error')
 const editForm = document.getElementById('edit-form')
 const editTitle = document.getElementById('edit-title')
@@ -157,8 +160,6 @@ const backdropDimValue = document.getElementById('backdrop-dim-value')
 const controllerStatus = document.getElementById('controller-status')
 const aboutVersion = document.getElementById('about-version')
 const aboutElectron = document.getElementById('about-electron')
-const loginShell = document.getElementById('login-shell')
-const loginShellNote = document.getElementById('login-shell-note')
 const gamingRomsRoot = document.getElementById('gaming-roms-root')
 const gamingEmulatorsRoot = document.getElementById('gaming-emulators-root')
 const gamingRomsChange = document.getElementById('gaming-roms-change')
@@ -221,7 +222,6 @@ let powerState = { battery: null, plans: [], active: '' }
 let powerActionsBuilt = false
 let windowedMode = false
 // Whether Windows starts NetShell at sign-in, read from this user's own shell setting.
-let loginShellActive = false
 // The folders Games and the emulators are read from, as the Advanced pane last showed them.
 let gamingPathsState = null
 
@@ -263,6 +263,9 @@ let artLookupRunning = false
 let gameFilter = 'store'
 // The chip pressed on the Entertainment tab: video first, since that is most of what ships.
 let webFilter = 'video'
+// Which sort of X-rated site the grid is showing. There is no "All" tab: the strip is a choice of
+// one, and this is it.
+let xratedType = 'tube'
 // The chip pressed on the Applications tab: the programs on this PC, not the web applications.
 let appsFilter = 'native'
 // Whether the X-rated section belongs on the Games tab at all: it is there only while a PIN is set and
@@ -313,8 +316,12 @@ function groupsForTab() {
     // kind, and the chip that is pressed is the only one drawn. A site older stores wrote without a
     // kind is a video site.
     const kindOf = (site) => site.kind || 'video'
-    // Web applications live on the Applications tab and never on this one.
-    const here = (site) => site.section !== 'apps' && kindOf(site) === webFilter
+    // Inside X-Rated the type strip narrows it one more step, so a tube never sits beside a booru or
+    // a studio. Web applications live on the Applications tab and never on this one.
+    const here = (site) =>
+      site.section !== 'apps' &&
+      kindOf(site) === webFilter &&
+      (webFilter !== 'xrated' || (site.type || 'other') === xratedType)
     return {
       defaults: sites.filter((site) => site.builtin && here(site)),
       added: sites.filter((site) => !site.builtin && here(site)),
@@ -353,7 +360,30 @@ function emptyGamesText() {
 // What the Entertainment tab says with nothing to show, in the words of the chip pressed.
 const WEB_KIND_WORDS = { video: 'video', music: 'music', social: 'social', cloud: 'cloud', xrated: 'X-rated' }
 
+// The X-rated grid is split by what each site is, down a strip on the left. There is no "All": the
+// strip is a choice of one sort of site, and the grid under it holds only that. The order is the
+// order the shipped list is grouped in.
+const XRATED_TYPES = [
+  { type: 'tube', label: 'Tubes', one: 'tube' },
+  { type: 'studio', label: 'Studios', one: 'studio' },
+  { type: 'cam', label: 'Cams', one: 'cam' },
+  { type: 'ai', label: 'AI', one: 'AI' },
+  { type: 'leak', label: 'Leaks', one: 'leak' },
+  { type: 'chat', label: 'Chat', one: 'chat' },
+  { type: 'vr', label: 'VR', one: 'VR' },
+  { type: 'hookup', label: 'Hookups', one: 'hookup' },
+  { type: 'booru', label: 'Boorus', one: 'booru' },
+  { type: 'board', label: 'Boards', one: 'image board' },
+  // Where a hand-added site lands when it is not filed under one of the others. It only gets a tab
+  // while something is in it, so a site can never end up with nowhere to be seen.
+  { type: 'other', label: 'Other', one: 'X-rated' },
+]
+const XRATED_TYPE_WORD = new Map(XRATED_TYPES.map((entry) => [entry.type, entry.one]))
+
 function emptyWebText() {
+  if (webFilter === 'xrated') {
+    return `No ${XRATED_TYPE_WORD.get(xratedType) || 'X-rated'} sites yet — add one with +`
+  }
   return `No ${WEB_KIND_WORDS[webFilter] || 'entertainment'} sites yet — add one with +`
 }
 
@@ -738,6 +768,11 @@ function render() {
   gameFiltersEl.hidden = tab !== 'gaming'
   appsFiltersEl.hidden = tab !== 'apps'
   webFiltersEl.hidden = tab !== 'web'
+  // The type strip is the left column of the X-rated grid: there while that chip is pressed and the
+  // parental section is open, gone the moment another chip is or the section is shut.
+  const showXratedTypes = tab === 'web' && webFilter === 'xrated' && xratedVisible
+  xratedTypesEl.hidden = !showXratedTypes
+  document.body.classList.toggle('has-xrated-types', showXratedTypes)
   programsEl.hidden = true
   document.body.classList.remove('has-programs')
 
@@ -1206,7 +1241,63 @@ function setSites(result) {
   sites = [...defaults, ...added]
   webApps = webAppsList
   loaded = true
+  renderXratedTypes()
   applyFilter()
+}
+
+// The strip down the left of the X-rated grid: one tab per sort of site that has any, with how many
+// sites it holds. The counts are totals, not the search's results, so the strip never moves under
+// someone's fingers while they type.
+let xratedTypeButtons = []
+
+function xratedCounts() {
+  const counts = new Map()
+  for (const site of sites) {
+    if (site.section === 'apps' || (site.kind || 'video') !== 'xrated') continue
+    const type = site.type || 'other'
+    counts.set(type, (counts.get(type) || 0) + 1)
+  }
+  return counts
+}
+
+function firstXratedType() {
+  const counts = xratedCounts()
+  const first = XRATED_TYPES.find((entry) => counts.get(entry.type))
+  return first ? first.type : XRATED_TYPES[0].type
+}
+
+function renderXratedTypes() {
+  const counts = xratedCounts()
+  // A sort with nothing in it gets no tab, so the strip is never a column of dead ends.
+  const shown = XRATED_TYPES.filter((entry) => counts.get(entry.type))
+  if (!shown.some((entry) => entry.type === xratedType)) {
+    xratedType = shown.length ? shown[0].type : XRATED_TYPES[0].type
+  }
+  xratedTypesEl.textContent = ''
+  xratedTypeButtons = []
+  for (const entry of shown) {
+    const tabButton = document.createElement('button')
+    tabButton.type = 'button'
+    tabButton.className = 'xrated-type'
+    tabButton.setAttribute('role', 'tab')
+    tabButton.setAttribute('aria-selected', String(entry.type === xratedType))
+    tabButton.dataset.type = entry.type
+    const label = document.createElement('span')
+    label.textContent = entry.label
+    const count = document.createElement('span')
+    count.className = 'xrated-type-count'
+    count.textContent = String(counts.get(entry.type) || 0)
+    tabButton.append(label, count)
+    tabButton.addEventListener('click', () => {
+      xratedType = entry.type
+      for (const button of xratedTypeButtons) {
+        button.setAttribute('aria-selected', String(button.dataset.type === xratedType))
+      }
+      applyFilter()
+    })
+    xratedTypesEl.append(tabButton)
+    xratedTypeButtons.push(tabButton)
+  }
 }
 
 function setApps(result) {
@@ -1811,34 +1902,6 @@ async function loadPrefs() {
   renderTheme()
 }
 
-// The shell Windows starts at sign-in. It is the user's own setting, so the button says what will
-// happen at the next sign-in rather than what is on screen now.
-function renderLoginShell(state) {
-  if (!loginShell) return
-  loginShellActive = Boolean(state && state.active)
-  loginShell.disabled = false
-  const value = String((state && state.value) || '')
-  loginShell.textContent = loginShellActive ? 'Start Explorer at sign-in' : 'Start NetShell at sign-in'
-  loginShell.title = loginShellActive ? 'Restore Windows Explorer as the shell' : 'Start NetShell when this PC signs in'
-  if (loginShellActive) {
-    loginShellNote.textContent =
-      'Windows starts NetShell when you sign in, through a small wrapper: if NetShell does not come up, the wrapper starts Explorer instead, so the session always has a desktop.'
-  } else if (value) {
-    loginShellNote.textContent = `Windows starts "${value}" when you sign in. Starting NetShell replaces that command with its own.`
-  } else {
-    loginShellNote.textContent =
-      'Windows starts Explorer when you sign in. Starting NetShell instead makes it the shell from sign-in: the bar, the tray and the desktop host come up with it and no Explorer runs.'
-  }
-}
-
-async function refreshLoginShell() {
-  if (!api || typeof api.loginShell !== 'function') return
-  try {
-    renderLoginShell(await api.loginShell())
-  } catch {
-    // the pane keeps what it was last shown
-  }
-}
 
 // The folders Games and the emulators are read from. A folder that is not on this PC yet is still
 // shown as chosen: it is where the games will go, and hiding it would look like the setting was lost.
@@ -1933,7 +1996,6 @@ async function loadInfo() {
       powerActionsBuilt = false
       buildPowerActions()
     }
-    await refreshLoginShell()
     // The launcher covers the whole screen, so its content is held above the bar by this much.
     const barHeight = Math.max(0, Math.round(Number(info && info.barHeight) || 0))
     document.documentElement.style.setProperty('--bar-height', `${barHeight}px`)
@@ -2685,6 +2747,8 @@ function openEdit(kind, item) {
   // A website is edited with the chip it belongs to; a web application has no chip of its own.
   editKindRow.hidden = kind !== 'site' || tab === 'apps'
   if (kind === 'site') editSiteKind.value = item.kind || 'video'
+  if (kind === 'site') editSiteType.value = item.type || 'other'
+  syncTypeSelects()
   editTargetRow.hidden = kind !== 'app' && !isPc
   editTarget.value = kind === 'app' ? item.target : isPc ? item.target : ''
   editPlatformRow.hidden = !isRom
@@ -2707,6 +2771,7 @@ async function saveEditedEntry() {
   if (current.kind === 'site') {
     payload.url = editUrl.value
     payload.kind = editSiteKind.value
+    if (editSiteKind.value === 'xrated') payload.type = editSiteType.value || 'other'
   }
   else if (current.kind === 'game') {
     if (!editUrl.hidden) payload.url = editUrl.value
@@ -3100,24 +3165,6 @@ parentalRemove.addEventListener('click', () =>
 
 for (const tab of settingsTabs) tab.addEventListener('click', () => showSection(tab.dataset.section))
 
-async function toggleLoginShell() {
-  if (!api || typeof api.setLoginShell !== 'function' || loginShell.disabled) return
-  const next = loginShellActive ? 'explorer' : 'netshell'
-  loginShell.disabled = true
-  loginShellNote.textContent = next === 'netshell' ? 'Writing the sign-in shell…' : 'Restoring Explorer…'
-  try {
-    const result = await api.setLoginShell(next)
-    renderLoginShell(result)
-    if (!result || !result.ok) {
-      loginShellNote.textContent = 'Windows would not take that change; the shell at sign-in is unchanged.'
-    }
-  } catch {
-    loginShell.disabled = false
-    loginShellNote.textContent = 'Windows would not take that change; the shell at sign-in is unchanged.'
-  }
-}
-
-loginShell.addEventListener('click', toggleLoginShell)
 gamingRomsChange.addEventListener('click', () => changeGamingPath('roms'))
 gamingEmulatorsChange.addEventListener('click', () => changeGamingPath('emulators'))
 gamingPoolAdd.addEventListener('click', () => changeGamingPath('pool'))
@@ -3172,6 +3219,16 @@ ledReset.addEventListener('click', async () => {
   await applyLeds()
 })
 
+// Only the X-rated kind is split further, so its type select is only on screen for that kind — in the
+// add form when X-rated is picked, and in the edit form when the site being edited is already one.
+function syncTypeSelects() {
+  siteType.hidden = siteKind.value !== 'xrated'
+  editSiteType.hidden = editKindRow.hidden || editSiteKind.value !== 'xrated'
+}
+
+siteKind.addEventListener('change', syncTypeSelects)
+editSiteKind.addEventListener('change', syncTypeSelects)
+
 siteForm.addEventListener('submit', async (event) => {
   event.preventDefault()
   if (!api) return
@@ -3179,14 +3236,24 @@ siteForm.addEventListener('submit', async (event) => {
   const input =
     tab === 'gaming'
       ? { url: siteUrl.value, name: siteName.value }
-      : { url: siteUrl.value, name: siteName.value, kind: siteKind.value }
+      : {
+          url: siteUrl.value,
+          name: siteName.value,
+          kind: siteKind.value,
+          type: siteKind.value === 'xrated' ? siteType.value || 'other' : '',
+        }
   const result = tab === 'gaming' ? await api.addWebGame(input) : await api.addSite(input)
   if (result && result.ok) {
     siteUrl.value = ''
     siteName.value = ''
     closeAddMenu()
     if (tab === 'gaming') setMyGames(result)
-    else setSites(result)
+    else {
+      // Land on the tab the new site belongs to, so a site added to X-rated is in front of the person
+      // who added it instead of behind another tab.
+      if (siteKind.value === 'xrated' && webFilter === 'xrated') xratedType = siteType.value || 'other'
+      setSites(result)
+    }
     input.focus()
   } else if (result && result.error) {
     showAddError(result.error)
@@ -3465,6 +3532,9 @@ for (const button of appsKindButtons) {
 for (const button of webKindButtons) {
   button.addEventListener('click', () => {
     webFilter = button.dataset.kind || 'video'
+    // Pressing X-Rated starts at the first sort rather than remembering the last one: a filter nobody
+    // can see themselves setting is a filter that hides tiles for no visible reason.
+    if (webFilter === 'xrated') xratedType = firstXratedType()
     for (const chip of webKindButtons) chip.setAttribute('aria-pressed', String(chip === button))
     applyFilter()
   })

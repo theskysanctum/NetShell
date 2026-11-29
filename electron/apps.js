@@ -290,6 +290,20 @@ function isSite(entry) {
 // Keep only the fields a site needs; older stores also carried a browser choice, which is gone.
 // A site is either an Entertainment website or a web application from the Applications tab. Older
 // entries carry no section, and they are entertainment websites.
+
+// What a site is inside its kind. Only X-Rated is split this far — tubes, boorus, studios and the
+// rest — but the field is read for every site so the store's shape does not change with the kind.
+// A site with nothing recorded reads as "other", which is a tab of its own, so a hand-added site is
+// never left somewhere no tab can reach.
+const SITE_TYPES = new Set([
+  'tube', 'studio', 'cam', 'ai', 'leak', 'chat', 'vr', 'hookup', 'booru', 'board', 'other',
+])
+
+function cleanType(value) {
+  const type = String(value || '').trim().toLowerCase()
+  return SITE_TYPES.has(type) ? type : ''
+}
+
 function siteEntry(entry) {
   return {
     id: entry.id,
@@ -298,6 +312,7 @@ function siteEntry(entry) {
     icon: cleanIcon(entry.icon),
     section: entry.section === 'apps' ? 'apps' : 'web',
     kind: cleanKind(entry.kind),
+    type: cleanType(entry.type),
   }
 }
 
@@ -388,6 +403,7 @@ async function build() {
         name: entry.name,
         url: entry.url,
         kind: cleanKind(entry.kind),
+        type: cleanType(entry.type),
         icon: entry.icon || favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
       }))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
@@ -502,6 +518,8 @@ async function addSite(input) {
     name,
     section,
     kind,
+    // A site added to X-rated keeps the sort of site it was added as, so it lands in that tab.
+    type: cleanType(input && input.type),
   })
   await saveStore()
   return { ok: true, ...(await getSites()) }
@@ -544,6 +562,9 @@ async function editSite(id, input) {
     }
     entry.kind = kind
   }
+  // The sort of site can be changed on its own, which is how a site filed under the wrong tab moves
+  // out of it.
+  if (input && Object.prototype.hasOwnProperty.call(input, 'type')) entry.type = cleanType(input.type)
   if (input && Object.prototype.hasOwnProperty.call(input, 'icon')) entry.icon = cleanIcon(input.icon)
   await saveStore()
   return { ok: true, ...(await getSites()) }

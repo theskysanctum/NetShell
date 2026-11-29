@@ -434,6 +434,76 @@ body.has-programs .home {
   padding-right: calc(clamp(20px, 3vw, 56px) + var(--rail-width) + 24px);
 }
 
+/* The X-rated grid's type strip: one column down the left of the tiles, the mirror of the programs
+   rail on the right, held outside the scrolling grid so it stays put while the tiles move past it.
+   There is no "All" — a tab is a choice of one sort of site. */
+.xrated-types {
+  position: fixed;
+  /* Centred in the part of the screen the bar leaves free, like the rail. */
+  top: calc((100% - var(--bar-height, 0px)) / 2);
+  left: clamp(20px, 3vw, 56px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap) * 0.55);
+  width: var(--rail-width);
+  /* Ten sorts of site have to fit the band between the header and the bar; past that the strip
+     scrolls the way the rail does. Its scrollbar stays hidden: it is reached with a pad, not a mouse. */
+  max-height: calc(100% - var(--bar-height, 0px) - 116px);
+  overflow-y: auto;
+  scrollbar-width: none;
+  transform: translateY(-50%);
+}
+
+.xrated-types::-webkit-scrollbar {
+  display: none;
+}
+
+.xrated-types[hidden] {
+  display: none;
+}
+
+/* The same pill as the chip above it, stood on its end: the sort's name on the left, how many sites
+   it holds on the right, and the pressed one drawn in the accent colour. */
+.xrated-type {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--gap) * 0.4);
+  min-height: max(38px, calc(var(--rail-icon) * 0.82));
+  padding: 0 calc(var(--gap) * 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: calc(var(--gap) * 0.7);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--rail-label);
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+
+.xrated-type:hover {
+  color: #ededed;
+}
+
+.xrated-type[aria-selected='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.xrated-type-count {
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+/* While the strip is on screen the grid stops short of it instead of running underneath. */
+body.has-xrated-types .home {
+  padding-left: calc(clamp(20px, 3vw, 56px) + var(--rail-width) + 24px);
+}
+
 .tile {
   position: relative;
   display: flex;

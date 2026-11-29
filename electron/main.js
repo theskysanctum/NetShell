@@ -1,7 +1,7 @@
 'use strict'
 
 const path = require('node:path')
-const { execFile, spawn } = require('node:child_process')
+const { execFile, execFileSync, spawn } = require('node:child_process')
 const {
   app,
   BrowserWindow,
@@ -42,7 +42,6 @@ const pointer = require('./pointer')
 const preferences = require('./settings')
 const programs = require('./programs')
 const parental = require('./parental')
-const shellStartup = require('./shell-startup')
 const netconnect = require('./netconnect')
 const progman = require('./progman')
 const taskbar = require('./taskbar')
@@ -73,6 +72,8 @@ let pointerRestored = false
 let pendingSettings = null
 let tray = null
 let quitting = false
+// Set while Windows is ending the session: nothing in here may delay a sign-out.
+let sessionEnding = false
 // The emulator the controller bridge is held out for. An emulator NetShell started keeps the virtual
 // pad away until its own window is gone, not just until it loses the screen; `seen` marks that the
 // window has appeared, so a launch that never shows one gives the hold up.
@@ -333,9 +334,9 @@ function createTray() {
   tray.on('click', toggleOverlay)
 }
 
-// NetShell's own taskbar, tray host and Windows-key hook are the parts that make it the shell. They
-// come up when the app starts and stay for the session; whether Windows also starts NetShell at
-// sign-in is a separate, per-user setting (see shell-startup.js).
+// NetShell's own taskbar, tray host and Windows-key hook are what make it feel like a shell. They come
+// up when the app starts and stay for the session, and Explorer keeps running underneath the whole
+// time: nothing here changes what Windows starts or any registry value.
 function clearDesktopWatch() {
   if (!desktopWatch) return
   clearInterval(desktopWatch)
@@ -403,12 +404,28 @@ function explorerRunning() {
   })
 }
 
-// A shell that does not come up must not leave the session with no desktop. The sign-in wrapper waits
-// for the ready marker and starts Explorer without one (see shell-startup.js); a failure in here does
-// the same, so the desktop is usable either way.
+// Quitting while NetShell is the shell takes the taskbar and the desktop with it, so the session is
+// handed back to Explorer first. The check has to be synchronous: will-quit cannot wait, and a
+// second explorer.exe while Explorer is already up would open a folder window instead of a taskbar.
+function handDesktopBack() {
+  try {
+    const listed = execFileSync('tasklist', ['/FI', 'IMAGENAME eq explorer.exe', '/NH'], {
+      windowsHide: true,
+      timeout: 1500,
+    })
+    if (/explorer\.exe/i.test(String(listed || ''))) return
+    spawnDetached('explorer.exe', [])
+    console.log('Shell: Explorer started so the desktop is not left empty')
+  } catch {
+    // No answer means no assumption: a stray window is worse than a taskbar that returns at the next
+    // sign-in.
+  }
+}
+
+// Explorer is the shell and stays it: NetShell only draws its own bar over the desktop. A start that
+// leaves no bar goes back to the plain desktop instead of a screen with nothing on it.
 async function desktopFallback(reason) {
-  shellStartup.notReady()
-  console.warn(`Shell: ${reason}; starting Explorer so the desktop stays usable`)
+  console.warn(`Bar: ${reason}; leaving Explorer's desktop in charge`)
   if (WINDOWED) return
   if (await explorerRunning()) return
   spawnDetached('explorer.exe', [])
@@ -421,11 +438,9 @@ function startShell() {
     desktopFallback(String((error && error.message) || error) || 'the shell did not start').catch(() => {})
     return
   }
-  // The bar is the shell's face: when it exists the start was good and the wrapper is told so. A bar
-  // that never appears is the same failure as one that never started.
+  // A bar that never appears is the one failure worth reporting, and Explorer's desktop is left alone.
   setTimeout(() => {
-    if (bar.running()) shellStartup.markReady()
-    else desktopFallback('the bar did not come up').catch(() => {})
+    if (!bar.running()) desktopFallback('the bar did not come up').catch(() => {})
   }, 8000)
 }
 
@@ -472,10 +487,20 @@ const POWER_COMMANDS = {
   shutdown: { verb: 'Shut down', args: ['/s', '/t', '0'] },
 }
 
-function confirmPowerAction(action) {
+// The window a confirmation belongs to: the launcher when it is open, the bar otherwise. A dialog
+// with no parent can end up behind NetShell's own always-on-top windows, which looks like a frozen
+// shell and no way to end the session.
+function dialogParent() {
+  const shown = BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed() && win.isVisible())
+  return shown.find((win) => win === overlayWin) || shown[0]
+}
+
+// Ending the session asks first, but never with showMessageBoxSync: that blocks the main process, so
+// a dialog that is not visible leaves NetShell unresponsive and the sign-out never happens.
+async function confirmPowerAction(action) {
   const command = POWER_COMMANDS[action]
   if (!command) return { ok: false, error: `Unknown action: ${action}` }
-  const choice = dialog.showMessageBoxSync({
+  const question = {
     type: 'warning',
     buttons: ['Cancel', command.verb],
     defaultId: 0,
@@ -483,8 +508,12 @@ function confirmPowerAction(action) {
     title: 'NetShell',
     message: `${command.verb} this PC now?`,
     detail: 'Open apps will lose unsaved work.',
-  })
-  if (choice !== 1) return { ok: false, cancelled: true }
+  }
+  const parent = dialogParent()
+  const choice = parent
+    ? await dialog.showMessageBox(parent, question)
+    : await dialog.showMessageBox(question)
+  if (choice.response !== 1) return { ok: false, cancelled: true }
   spawnDetached('shutdown.exe', command.args)
   return { ok: true }
 }
@@ -624,11 +653,6 @@ function registerIpc() {
     // The launcher keeps its content clear of the bar by this much; the bar claims no work area.
     barHeight: WINDOWED ? 0 : bar.height(),
   }))
-  // The shell Windows starts at sign-in, in this user's own settings (see shell-startup.js).
-  ipcMain.handle('shell:login-shell', () => shellStartup.status())
-  ipcMain.handle('shell:set-login-shell', (_event, mode) =>
-    String(mode) === 'netshell' ? shellStartup.enable() : shellStartup.disable(),
-  )
   ipcMain.handle('shell:action', (_event, action) => systemAction(String(action)))
   ipcMain.handle('shell:hide', () => hideOverlay())
   ipcMain.handle('shell:show-settings', (_event, section) => {
@@ -978,19 +1002,36 @@ if (!app.requestSingleInstanceLock()) {
     quitting = true
     // The pointer is system-wide state and the helper is torn down with this process, so quitting
     // waits for the desktop's own cursor to be back rather than racing that teardown.
-    if (pointerRestored) return
+    if (pointerRestored || sessionEnding) return
     event.preventDefault()
+    // Waiting on it forever would hold a sign-out open, which is worse than a pointer left behind:
+    // Windows puts the desktop cursor back itself when the process goes.
+    const giveUp = setTimeout(() => {
+      if (pointerRestored) return
+      pointerRestored = true
+      app.quit()
+    }, 1500)
+    giveUp.unref?.()
     cursor
       .restore()
       .catch(() => {})
       .finally(() => {
+        clearTimeout(giveUp)
         pointerRestored = true
         app.quit()
       })
   })
 
+  // Windows is ending the session: nothing here may delay it, and Explorer should not be started on
+  // the way out because the sign-in shell takes over from the sign-in screen.
+  app.on('session-end', () => {
+    sessionEnding = true
+    pointerRestored = true
+  })
+
   app.on('will-quit', () => {
     clearDesktopWatch()
+    if (shellActive && !sessionEnding) handDesktopBack()
     shellActive = false
     destroyTray()
     globalShortcut.unregisterAll()
