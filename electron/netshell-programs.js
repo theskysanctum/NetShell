@@ -54,6 +54,8 @@ const PROGRAMS = [
     label: 'Play',
     folder: 'netshell-play',
     description: 'A fullscreen frontend for the emulated library, browsed and started with a pad',
+    // The Store installs this one too, so its tile stays when the checkout is missing.
+    installable: true,
     glyph: 'play_circle',
     // The tile draws this instead of the glyph; the glyph stays for anything that wants a name.
     art: INVADER,
