@@ -420,6 +420,23 @@ function timeAgo(at) {
   return `${hours} h ago`
 }
 
+// One row per notification, kept between polls. The panel refreshes every couple of seconds while it
+// is open, and rebuilding the list each time would take the keyboard and D-pad focus with it, so rows
+// are added, removed and relabelled in place and focus is left where the reader put it.
+const noticeRows = new Map() // id -> { row, open, glyph, title, text, meta }
+
+function updateNotice(entry, item) {
+  const name = item.title || 'Notification'
+  entry.open.title = name
+  entry.open.setAttribute('aria-label', `Open ${name}`)
+  entry.title.textContent = name
+  entry.text.textContent = item.text || ''
+  entry.text.hidden = !item.text
+  entry.glyph.textContent = item.icon || 'notifications'
+  entry.meta.textContent = timeAgo(item.at)
+  entry.dismiss.setAttribute('aria-label', `Dismiss ${name}`)
+}
+
 function noticeRow(item) {
   const row = document.createElement('div')
   row.className = 'notice'
@@ -427,24 +444,20 @@ function noticeRow(item) {
   const open = document.createElement('button')
   open.type = 'button'
   open.className = 'notice-open'
-  open.title = item.title || 'Notification'
+
   const glyph = icon(item.icon || 'notifications')
   glyph.classList.add('notice-icon')
+
   const body = document.createElement('span')
   body.className = 'notice-body'
   const title = document.createElement('span')
   title.className = 'notice-title'
-  title.textContent = item.title || 'Notification'
-  body.append(title)
-  if (item.text) {
-    const text = document.createElement('span')
-    text.className = 'notice-text'
-    text.textContent = item.text
-    body.append(text)
-  }
+  const text = document.createElement('span')
+  text.className = 'notice-text'
+  body.append(title, text)
+
   const meta = document.createElement('span')
   meta.className = 'notice-meta'
-  meta.textContent = timeAgo(item.at)
   open.append(glyph, body, meta)
   open.addEventListener('click', async () => {
     if (api && typeof api.notificationsActivate === 'function') await api.notificationsActivate(item.id)
@@ -455,7 +468,6 @@ function noticeRow(item) {
   dismiss.type = 'button'
   dismiss.className = 'notice-dismiss'
   dismiss.title = 'Dismiss'
-  dismiss.setAttribute('aria-label', `Dismiss ${item.title || 'notification'}`)
   dismiss.append(icon('close'))
   dismiss.addEventListener('click', async () => {
     if (api && typeof api.notificationsDismiss === 'function') await api.notificationsDismiss(item.id)
@@ -463,16 +475,51 @@ function noticeRow(item) {
   })
 
   row.append(open, dismiss)
-  return row
+  const entry = { row, open, glyph, title, text, meta, dismiss }
+  updateNotice(entry, item)
+  return entry
 }
 
 function renderNotifications(state) {
   const items = Array.isArray(state && state.items) ? state.items : []
-  notificationsList.textContent = ''
-  for (const item of items) notificationsList.append(noticeRow(item))
+  const keep = new Set(items.map((item) => item.id))
+  const active = document.activeElement
+  let lostFocus = false
+
+  // Only what is gone is taken away; everything else keeps its element, and with it its focus.
+  for (const [id, entry] of noticeRows) {
+    if (keep.has(id)) continue
+    if (entry.row.contains(active)) lostFocus = true
+    entry.row.remove()
+    noticeRows.delete(id)
+  }
+
+  // Newest first, so the list is walked in order and each row put where it belongs.
+  let previous = null
+  for (const item of items) {
+    let entry = noticeRows.get(item.id)
+    if (!entry) {
+      entry = noticeRow(item)
+      noticeRows.set(item.id, entry)
+    } else {
+      updateNotice(entry, item)
+    }
+    const target = previous ? previous.nextSibling : notificationsList.firstChild
+    if (target !== entry.row) notificationsList.insertBefore(entry.row, target)
+    previous = entry.row
+  }
+
   notificationsCount.textContent = items.length ? `${items.length} recent` : 'Nothing yet'
   notificationsEmpty.hidden = items.length > 0
   notificationsClear.disabled = !items.length
+
+  // The row that had focus can be the one that was just dismissed: move to the row that took its
+  // place, or to Clear all, rather than dropping focus on the page.
+  if (lostFocus) {
+    const next = notificationsList.querySelector('.notice-open')
+    const fallback = next || (!notificationsClear.disabled ? notificationsClear : statusClose)
+    if (fallback) fallback.focus()
+  }
 }
 
 async function refreshNotifications() {

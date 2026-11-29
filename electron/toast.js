@@ -56,10 +56,18 @@ function frame() {
   }
 }
 
-// What the notifications panel reads: the list, and how much of it has not been looked at yet.
+// How much of the list has not been looked at yet. The bar's badge asks only for this: it polls
+// every 1.5s, and it has no use for the notifications themselves.
+function unread() {
+  let count = 0
+  for (const entry of history) if (!entry.seen) count += 1
+  return count
+}
+
+// What the notifications panel reads: the list, and its unread count.
 function snapshot() {
   return {
-    unread: history.filter((entry) => !entry.seen).length,
+    unread: unread(),
     items: history.map((entry) => ({
       id: entry.id,
       title: entry.title,
@@ -271,4 +279,4 @@ ipcMain.on('toast:action', (_event, id) => activate(Number(id)))
 
 ipcMain.on('toast:ready', () => push())
 
-module.exports = { show, clear, state, seen, dismiss, activate, clearHistory, onChange }
+module.exports = { show, clear, state, unread, seen, dismiss, activate, clearHistory, onChange }

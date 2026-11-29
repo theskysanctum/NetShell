@@ -516,8 +516,9 @@ async function build() {
   groups.clear()
   for (const group of list) groups.set(group.key, group)
   // The notifications button wears how much of the list has not been read yet; it rides in the same
-  // push as the window buttons, so the badge updates with the poll.
-  return { items, notifications: { unread: toast.state().unread } }
+  // push as the window buttons, so the badge updates with the poll. Only the count is asked for: the
+  // bar has no use for the notifications themselves.
+  return { items, notifications: { unread: toast.unread() } }
 }
 
 // The window a button acts on when none of its own has the foreground: the next one in turn.
