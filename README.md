@@ -109,8 +109,8 @@ drives still reads as one list. The launcher searches the emulators folder one l
 installed by NetShell is found the same way as one installed by hand. The Emulated row lists the
 emulators it finds even before the games folder holds a single game. The choice is the family's,
 not one window's: it is kept in `%APPDATA%\netshell\gaming.json` and NetShell Store installs into
-that emulators folder while NetShell ROMs, Downloads and Config read that games folder and its
-pools, so a collection or an emulator on another drive is used by every one of them. The first run
+that emulators folder while NetShell Play, Downloads and the other programs read that games folder
+and its pools, so a collection or an emulator on another drive is used by every one of them. The first run
 takes across whatever folder each of those programs had already saved for itself, so a choice made
 before the setting was shared is kept, and the shared value wins from then on.
 
@@ -292,7 +292,7 @@ electron/preload.js   contextBridge API exposed to the launcher page
 electron/apps.js      the website store, built-in NetShell sites and launching, one window per address
 electron/programs.js  the Apps store, icon extraction and launching
 electron/netshell-programs.js  NetShell's own programs, shipped as permanent Apps tiles
-netshell-setup, netshell-roms, netshell-play, netshell-store, netshell-downloads, Netscapes
+netshell-play, netshell-store, netshell-downloads, Netscapes
                       sibling programs, each its own repository, started by the rail on NetShell's Electron
 electron/gaming.js   the launchers the Gaming tab lists, and launching them
 electron/bar.js       NetShell's own taskbar window and its window list
@@ -379,8 +379,7 @@ to run, and cloning the others beside it changes nothing here.
 | --- | --- |
 | `theskysanctum/NetShell` (this one) | The launcher: tray icon, overlay, bar, windows, controllers, on-screen keyboard |
 | `theskysanctum/netshell-core` | The shared, dependency-free CommonJS core: platform table, core map, emulator detection and config writers |
-| `theskysanctum/netshell-setup` | First run: creates the `<ROM root>/<slug>` folders, detects emulators, wires BIOS and RetroAchievements |
-| `theskysanctum/netshell-roms` | The library: scans those platform folders and launches a pick with the platform's emulator |
+| `theskysanctum/netshell-play` | The emulated library: a fullscreen pad frontend over the platform folders, with a Manage screen for the games and BIOS folders, the platform folders, emulators, BIOS and RetroAchievements wiring |
 | `theskysanctum/netshell-store` | Installs emulators and tools from plain URLs (GitHub releases or pinned links) and wires them |
 | `theskysanctum/netshell-downloads` | An aria2c queue for links, magnets and torrents, filing finished ROMs into the platform folders |
 

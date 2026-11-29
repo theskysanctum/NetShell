@@ -31,23 +31,14 @@ const INVADER = `data:image/svg+xml,${encodeURIComponent(
 
 const PROGRAMS = [
   {
-    id: 'netshell-setup',
-    name: 'NetShell Config',
-    // The rail is narrow and already NetShell's own, so its tiles drop the prefix.
-    label: 'Config',
-    folder: 'netshell-setup',
-    description: 'First run: platform folders, emulator detection, BIOS and RetroAchievements wiring',
-    // A wrench, not a gear: the gear is NetShell's own Settings button, top right of the launcher.
-    glyph: 'build',
-  },
-  {
     id: 'netshell-play',
     name: 'NetShell Play',
     label: 'Play',
     folder: 'netshell-play',
-    // The library's own settings (folder, emulator wiring) are a Manage screen inside it: Play took
-    // NetShell ROMs' window over, so the rail carries one tile for the whole library.
-    description: 'The emulated library: a fullscreen pad frontend, with a Manage screen for its folders and emulators',
+    // Everything the emulated library needs set up — folders, platform folders, emulators, BIOS and
+    // RetroAchievements wiring — is a Manage screen inside Play, which took NetShell ROMs' and
+    // NetShell Config's windows over. One tile carries the whole subsystem.
+    description: 'The emulated library: a fullscreen pad frontend, with a Manage screen for folders, emulators and RetroAchievements',
     // The Store installs this one too, so its tile stays when the checkout is missing.
     installable: true,
     glyph: 'play_circle',
