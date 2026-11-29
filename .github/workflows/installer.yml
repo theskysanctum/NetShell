@@ -20,7 +20,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Check out NetShell
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # The installer lays the launcher down beside the programs that run on its Electron runtime,
       # and each of those lives in its own repository. netshell.iss reads them as ..\netshell-setup
@@ -41,7 +41,7 @@ jobs:
           done
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -101,7 +101,7 @@ jobs:
           }
 
       - name: Publish the release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: build-${{ github.run_number }}
           name: NetShell build ${{ github.run_number }}
