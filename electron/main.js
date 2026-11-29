@@ -20,6 +20,7 @@ const bar = require('./bar')
 const status = require('./status')
 const confirm = require('./confirm')
 const controller = require('./controller')
+const foreground = require('./foreground')
 const cursor = require('./cursor')
 const fullscreen = require('./fullscreen')
 const gaming = require('./gaming')
@@ -69,6 +70,11 @@ let pointerRestored = false
 let pendingSettings = null
 let tray = null
 let quitting = false
+// The emulator the controller bridge is held out for. An emulator NetShell started keeps the virtual
+// pad away until its own window is gone, not just until it loses the screen; `seen` marks that the
+// window has appeared, so a launch that never shows one gives the hold up.
+const EMULATOR_HOLD_MS = 8000
+let emulatorHold = null // { exe, seen }
 let desktopWatch = null
 let desktopProbeBusy = false
 let shellActive = false
@@ -644,6 +650,24 @@ function registerIpc() {
     if (result && result.ok) hideOverlay()
     return result
   })
+  // An emulator tile on the Emulated row opens the emulator itself, the way a program tile does.
+  ipcMain.handle('shell:launch-emulator', async (_event, name) => {
+    // The virtual pad has to be gone before the emulator starts: an emulator reads its controllers
+    // at start-up, and one taken away afterwards stays in its list until it is restarted.
+    gamepad.setBridgeSuspended(true)
+    const result = await roms.launchEmulator(String(name || ''))
+    if (!result || !result.ok) {
+      gamepad.setBridgeSuspended(false)
+      return result
+    }
+    const hold = { exe: path.win32.basename(String(result.exePath || '')).toLowerCase(), seen: false }
+    emulatorHold = hold
+    setTimeout(() => {
+      if (emulatorHold === hold && !hold.seen) emulatorHold = null
+    }, EMULATOR_HOLD_MS)
+    hideOverlay()
+    return result
+  })
   // Box art and years for the ROM grid, cached in this app's userData (see roms.js).
   ipcMain.handle('shell:rom-art', (_event, slug, ids) => {
     return roms.art(String(slug || ''), Array.isArray(ids) ? ids.map(String) : [])
@@ -798,6 +822,10 @@ if (!app.requestSingleInstanceLock()) {
       launcherOpen: () => Boolean(overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible()),
       // The keyboard owns the sticks and buttons while it is up, so the mouse mapping stands down.
       keyboardOpen: () => keyboard.isOpen(),
+      // L1/R1 move along the launcher's own tab strip while it is open; the page does the switching.
+      onLauncherNav: (direction) => {
+        if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:tab-step', direction)
+      },
     })
     if (mapped.failure) console.warn(`Controller pointer off: ${mapped.failure}`)
     else console.log('Controller pointer ready')
@@ -809,8 +837,90 @@ if (!app.requestSingleInstanceLock()) {
         if (!open && !WINDOWED && fullscreen.isFullscreenOnPrimary()) return
         toggleOverlay()
       },
+      // Select+Start switches the controller pointer — the same switch Settings → Input carries — and
+      // says which way it went, since a pad that has stopped moving the pointer is otherwise a mystery.
+      onInputToggle: async () => {
+        // Emulators use Select+Start themselves (RetroArch quits on it), so a game in front keeps it.
+        if (!WINDOWED && fullscreen.isFullscreenOnPrimary()) return
+        try {
+          const current = await pointer.get()
+          const next = await pointer.set({ enabled: !current.enabled })
+          toast.show({
+            title: 'Controller pointer',
+            text: next.enabled
+              ? 'On — the stick moves the desktop pointer again.'
+              : 'Off — the pad no longer moves the desktop pointer.',
+            icon: 'sports_esports',
+          })
+        } catch {
+          // The switch still applies for this session even when the setting cannot be written.
+        }
+      },
     })
     console.log('Controller Start button ready')
+    // An emulator reads the pad itself, so the bridge's virtual Xbox pad would be a second
+    // controller in its port list and press everything twice. While an emulator is in front the
+    // virtual pad is taken away; it comes back as soon as the emulator does not have the screen.
+    const EMULATOR_LIST_MS = 10000 // walking the emulator folders is not a per-poll job
+    const EMULATOR_WATCH_MS = 700
+    let emulatorImages = new Set()
+    let emulatorListAt = 0
+    let emulatorWatching = false
+    const watchEmulators = async () => {
+      if (emulatorWatching) return
+      emulatorWatching = true
+      try {
+        const now = Date.now()
+        if (now - emulatorListAt > EMULATOR_LIST_MS) {
+          emulatorListAt = now
+          try {
+            emulatorImages = new Set(
+              roms
+                .detectEmulators()
+                .map((emulator) => path.win32.basename(String(emulator.exePath || '')).toLowerCase())
+                .filter(Boolean),
+            )
+          } catch {
+            emulatorImages = new Set()
+          }
+        }
+        if (emulatorImages.size === 0) return
+        const image = foreground.image()
+        const name = image ? path.win32.basename(image).toLowerCase() : ''
+        const inFront = Boolean(name) && emulatorImages.has(name)
+        if (inFront) emulatorHold = { exe: name, seen: true }
+        // A hold outlives the foreground: the emulator is still open, so its window is what ends it,
+        // not the alt-tab that took the screen away.
+        const hold = emulatorHold
+        let stillOpen = false
+        if (hold) {
+          try {
+            const current = await windowList.windows()
+            stillOpen = current.items.some((item) =>
+              [item.exe, item.process].some((value) => String(value || '').toLowerCase().endsWith(hold.exe)),
+            )
+          } catch {
+            stillOpen = inFront
+          }
+          if (stillOpen) hold.seen = true
+          else if (hold.seen && emulatorHold === hold) emulatorHold = null
+        }
+        const suspended = inFront || Boolean(emulatorHold)
+        if (gamepad.status().suspended !== suspended) {
+          console.log(
+            suspended
+              ? `Controller bridge: ${(emulatorHold && emulatorHold.exe) || name} is open, so the virtual pad is out`
+              : 'Controller bridge: virtual pad back',
+          )
+        }
+        gamepad.setBridgeSuspended(suspended)
+      } finally {
+        emulatorWatching = false
+      }
+    }
+    setInterval(() => {
+      watchEmulators().catch(() => {})
+    }, EMULATOR_WATCH_MS)
     // The on-screen keyboard types into whatever window has focus, so the launcher is put away
     // first: its own overlay would otherwise be the window holding focus.
     keyboard.start({ beforeOpen: hideOverlay })

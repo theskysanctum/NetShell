@@ -74,6 +74,8 @@ contextBridge.exposeInMainWorld('netshell', {
   onOpenSettings: (callback) =>
     ipcRenderer.on('shell:open-settings', (_event, section, origin) => callback(section, origin)),
   onHidden: (callback) => ipcRenderer.on('shell:hidden', () => callback()),
+  // L1/R1 on a controller while the launcher is open: step along the tab strip.
+  onTabStep: (callback) => ipcRenderer.on('shell:tab-step', (_event, direction) => callback(direction)),
   openSettings: (section) => ipcRenderer.invoke('shell:show-settings', section),
   closeStatus: () => ipcRenderer.invoke('status:close'),
   onStatusNav: (callback) => ipcRenderer.on('status:nav', (_event, action) => callback(action)),
@@ -92,6 +94,7 @@ contextBridge.exposeInMainWorld('netshell', {
   setGamingPath: (kind, folder) => ipcRenderer.invoke('gaming:set-path', kind, folder),
   removeGamingPool: (folder) => ipcRenderer.invoke('gaming:remove-pool', folder),
   launchRom: (slug, romPath) => ipcRenderer.invoke('shell:launch-rom', slug, romPath),
+  launchEmulator: (name) => ipcRenderer.invoke('shell:launch-emulator', name),
   romArt: (slug, ids) => ipcRenderer.invoke('shell:rom-art', slug, ids),
   myGames: () => ipcRenderer.invoke('games:list'),
   gamePlatforms: () => ipcRenderer.invoke('games:platforms'),
