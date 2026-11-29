@@ -10,6 +10,7 @@ const {
   ipcMain,
   Menu,
   nativeImage,
+  powerMonitor,
   screen,
   Tray,
 } = require('electron')
@@ -181,9 +182,11 @@ function createOverlay() {
   overlayWin.on('show', syncLauncher)
   overlayWin.on('hide', syncLauncher)
   overlayWin.on('closed', syncLauncher)
-  // Closing the window only puts the launcher away: the tray icon keeps NetShell running.
+  // Closing the window only puts the launcher away: the tray icon keeps NetShell running. A Windows
+  // logoff or shutdown is the exception — there the window is allowed to go, so nothing is left
+  // animating a launcher during a session that is already ending.
   overlayWin.on('close', (event) => {
-    if (quitting) return
+    if (quitting || sessionEnding) return
     event.preventDefault()
     hideOverlay()
   })
@@ -414,6 +417,22 @@ function explorerRunning() {
 // If Explorer has gone while the bar was up, quitting would leave the session with no taskbar and no
 // desktop, so it is started again on the way out. The check has to be synchronous: will-quit cannot
 // wait, and a second explorer.exe while Explorer is already up would open a folder window instead.
+// Windows' own bar is auto-hidden while NetShell runs, and Explorer keeps that setting: a logoff or
+// shutdown that never reaches will-quit would leave the Windows taskbar hidden for the next sign-in.
+// It is put back as soon as the session is known to be ending, and again on the way out. Both callers
+// can run, so this is safe to call twice.
+let taskbarReleased = false
+function releaseTaskbar() {
+  if (taskbarReleased) return
+  taskbarReleased = true
+  // The fake desktop goes away with the shell, before Windows' own taskbar is restored.
+  progman.stop()
+  // The tray host is ours; remove it before looking Explorer's taskbar back up.
+  trayHost.stop()
+  // Windows' bar comes back the way the user had it.
+  taskbar.release()
+}
+
 function handDesktopBack() {
   try {
     const listed = execFileSync('tasklist', ['/FI', 'IMAGENAME eq explorer.exe', '/NH'], {
@@ -517,9 +536,17 @@ async function confirmPowerAction(action) {
     detail: 'Open apps will lose unsaved work.',
   }
   const parent = dialogParent()
-  const choice = parent
-    ? await dialog.showMessageBox(parent, question)
-    : await dialog.showMessageBox(question)
+  // The parent window can go while the question is up — a logoff, or the launcher closed from
+  // elsewhere — and showMessageBox then rejects. Nothing has been run at that point, so this is a
+  // cancelled action rather than an error the renderer has to handle.
+  let choice
+  try {
+    choice = parent
+      ? await dialog.showMessageBox(parent, question)
+      : await dialog.showMessageBox(question)
+  } catch {
+    return { ok: false, cancelled: true }
+  }
   if (choice.response !== 1) return { ok: false, cancelled: true }
   spawnDetached('shutdown.exe', command.args)
   return { ok: true }
@@ -1020,12 +1047,16 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', (event) => {
     // Kiosk mode holds against every way out, not just NetShell's own Exit: Alt+F4 on the last
     // window, a window closed from the taskbar, or an app.quit from anywhere else lands here. Only
-    // the Settings switch clears the flag, and an ending Windows session still goes through.
+    // the Settings switch clears the flag; a Windows logoff or shutdown sets sessionEnding first, so
+    // it still goes through and the cleanup below still runs.
     if (kioskMode && !sessionEnding) {
       event.preventDefault()
       return
     }
     quitting = true
+    // Nothing may put the bar back while the quit is on its way: a bar window closed by Windows during
+    // the pointer restore below would otherwise be recreated a second later, mid-shutdown.
+    bar.stop()
     // The pointer is system-wide state and the helper is torn down with this process, so quitting
     // waits for the desktop's own cursor to be back rather than racing that teardown.
     if (pointerRestored || sessionEnding) return
@@ -1048,18 +1079,31 @@ if (!app.requestSingleInstanceLock()) {
       })
   })
 
-  // On Windows a closed last window quits the app. In kiosk mode the bar stays up instead, so a
-  // window closed out from under NetShell cannot take the shell with it.
+  // On Windows a closed last window quits the app. Kiosk mode keeps the bar up instead, so a window
+  // closed out from under NetShell cannot take the shell with it; a session that is already ending
+  // needs no quit of ours.
   app.on('window-all-closed', () => {
-    if (kioskMode && !sessionEnding) return
+    if (kioskMode || sessionEnding) return
     app.quit()
   })
 
   // Windows is ending the session: nothing here may delay it, and Explorer should not be started on
   // the way out because the next sign-in brings its own.
+  // A PC waking from sleep does not always give its always-on-top windows back on top, and the launcher
+  // would then sit under whatever window came back in front of it. It is put back on top as it wakes.
+  powerMonitor.on('resume', () => {
+    if (WINDOWED || !overlayWin || overlayWin.isDestroyed()) return
+    overlayWin.setAlwaysOnTop(true)
+  })
+
   app.on('session-end', () => {
     sessionEnding = true
     pointerRestored = true
+    // Windows can end the session without the app ever reaching will-quit, so the shell is taken down
+    // here too: a bar left behind would be recreated into a session that is going away, and Explorer
+    // remembers an auto-hidden taskbar, which would greet the next sign-in still hidden.
+    bar.stop()
+    releaseTaskbar()
   })
 
   app.on('will-quit', () => {
@@ -1075,12 +1119,7 @@ if (!app.requestSingleInstanceLock()) {
     controller.stop()
     padFeed.stop()
     gamepad.stop()
-    // The fake desktop goes away with the shell, before Windows' own taskbar is restored.
-    progman.stop()
-    // The tray host is ours; remove it before looking Explorer's taskbar back up.
-    trayHost.stop()
-    // Windows' bar comes back the way the user had it.
-    taskbar.release()
+    releaseTaskbar()
     windowList.stop()
     netconnect.stop()
     toast.clear()

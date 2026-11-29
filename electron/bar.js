@@ -42,6 +42,8 @@ let launcherOpenNow = false
 let autoHidden = false
 let awaySince = 0
 let restingSince = 0
+// The tick before this one, so a clock that jumped (the PC was asleep) is not read as a long absence.
+let lastTick = 0
 let cursorTimer = null
 let slideTimer = null
 let slideToken = 0
@@ -215,6 +217,14 @@ function reveal() {
 function cursorTick() {
   if (!barWin || barWin.isDestroyed()) return
   const now = Date.now()
+  // A PC waking from sleep arrives with hours between two ticks. That gap is not the pointer leaving
+  // or resting, so the clocks restart: otherwise the bar slides itself away on the first tick after
+  // the wake, with the pointer never having moved.
+  if (lastTick && now - lastTick > CURSOR_MS * 8) {
+    awaySince = 0
+    restingSince = 0
+  }
+  lastTick = now
   const point = screen.getCursorScreenPoint()
   const bottom = screen.getPrimaryDisplay().bounds.y + screen.getPrimaryDisplay().bounds.height
   // The grid is open: the bar sits over it, so neither the pointer being off the bar nor a

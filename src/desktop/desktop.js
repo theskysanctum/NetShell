@@ -1250,7 +1250,7 @@ function buildPowerMenu() {
     item.textContent = action.label
     item.addEventListener('click', async () => {
       powerMenu.hidden = true
-      if (api) await api.action(action.id)
+      if (api) await api.action(action.id).catch(() => {})
     })
     powerMenu.append(item)
   }
@@ -2665,7 +2665,9 @@ function buildPowerActions() {
     button.className = action.danger ? 'setting-button danger' : 'setting-button'
     button.textContent = action.label
     button.addEventListener('click', () => {
-      if (api && typeof api.action === 'function') api.action(action.id)
+      // The shell can be going away with the session: a refused action is not worth an unhandled
+      // rejection in the page.
+      if (api && typeof api.action === 'function') api.action(action.id).catch(() => {})
     })
     powerActions.append(button)
   }
