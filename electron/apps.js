@@ -374,6 +374,9 @@ async function build() {
     url: entry.url,
     builtin: true,
     kind: cleanKind(entry.kind),
+    // What the site is, inside the kind: 'tube', 'booru', 'studio' and the rest. Empty for the kinds
+    // that are not split any further.
+    type: entry.type || '',
     // A site with no icon to be had still gets its initial, so every tile has artwork.
     icon: favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
   }))
