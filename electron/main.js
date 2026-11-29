@@ -29,6 +29,7 @@ const roms = require('./roms')
 const recomps = require('./recomps')
 const gamingPaths = require('./gaming-paths')
 const gamepad = require('./gamepad')
+const padFeed = require('./pad-feed')
 const keyboard = require('./keyboard')
 const leds = require('./leds')
 const triggers = require('./triggers')
@@ -833,6 +834,9 @@ if (!app.requestSingleInstanceLock()) {
     const bridge = gamepad.start()
     if (bridge.failure) console.warn(`Controller bridge off: ${bridge.failure}`)
     else console.log('Controller bridge ready')
+    // NetShell is the only process that can read the pad, so it hands the samples on to programs
+    // like NetShell Play (pad-feed.js). Nothing listens most of the time, which costs a sample a tick.
+    padFeed.start()
     // The stick, triggers and shoulders drive the desktop mouse and shortcuts from the same pad
     // state (pointer.js). A fullscreen game in front, or the launcher's own switch, turns it off.
     const mapped = pointer.start({
@@ -991,6 +995,7 @@ if (!app.requestSingleInstanceLock()) {
     keyboard.stop()
     pointer.stop()
     controller.stop()
+    padFeed.stop()
     gamepad.stop()
     // The fake desktop goes away with the shell, before Windows' own taskbar is restored.
     progman.stop()

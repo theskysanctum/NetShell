@@ -34,6 +34,14 @@ const PROGRAMS = [
     glyph: 'sports_esports',
   },
   {
+    id: 'netshell-play',
+    name: 'NetShell Play',
+    label: 'Play',
+    folder: 'netshell-play',
+    description: 'A fullscreen frontend for the emulated library, browsed and started with a pad',
+    glyph: 'play_circle',
+  },
+  {
     id: 'netshell-store',
     name: 'NetShell Store',
     label: 'Store',

@@ -174,6 +174,16 @@ HidHide from Nefarius can hide it from everything else; the launcher's own execu
 white-listed so the bridge keeps reading it. Without HidHide the bridge still works, controllers are
 just listed twice.
 
+For the same reason a sibling program cannot open the pad itself — NetShell holds it, and HidHide can
+hide it from everything else. So NetShell shares what it reads: `electron/pad-feed.js` serves a
+sample at 30 Hz on a loopback socket (name, buttons, axes, one JSON line each, plus a keep-alive when
+nothing changes), and NetShell Play navigates from that instead of starting a controller stack of its
+own. The port and a one-off token are written to `%APPDATA%\netshell\pad-feed.json` while the launcher
+runs, so a listener joins without guessing and nothing else on the machine can pose as the feed. The
+socket is bound to 127.0.0.1, needs no firewall rule and goes away with the process; a named pipe
+would have been tidier, but creating one is refused on this machine (EACCES from both Node and
+Electron). With nothing listening it costs one sample a tick.
+
 This needs the ViGEmBus 1.22.0 driver installed — it is a kernel driver, so NetShell does not ship
 or install it. `SDL3.dll`, `libusb-1.0.dll`, `ViGEmClient.dll` and the GameControllerDB file are
 vendored in `vendor/` with their licences and loaded through `koffi`, so no build tools are needed.
@@ -273,6 +283,8 @@ electron/preload.js   contextBridge API exposed to the launcher page
 electron/apps.js      the website store, built-in NetShell sites and launching, one window per address
 electron/programs.js  the Apps store, icon extraction and launching
 electron/netshell-programs.js  NetShell's own programs, shipped as permanent Apps tiles
+netshell-setup, netshell-roms, netshell-play, netshell-store, netshell-downloads, Netscapes
+                      sibling programs, each its own repository, started by the rail on NetShell's Electron
 electron/gaming.js   the launchers the Gaming tab lists, and launching them
 electron/bar.js       NetShell's own taskbar window and its window list
 electron/confirm.js   the one-at-a-time "close this window?" question
@@ -292,6 +304,7 @@ src/keyboard          the on-screen keyboard page (NetShell's PS3-style layout)
 electron/taskbar.js   hides Windows' bar while NetShell runs
 electron/winkey.js    keeps the Windows key for NetShell
 electron/gamepad.js   SDL3 controller reading and the ViGEmBus virtual Xbox pad
+electron/pad-feed.js  the pad samples NetShell hands to other programs on a loopback socket
 src/desktop           the Apps/Web grid, search, clock, add/edit form, settings menu and power menu
 src/bar               NetShell's taskbar strip and its window buttons
 src/status            the compact audio, Wi-Fi and Bluetooth quick controls
