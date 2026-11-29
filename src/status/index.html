@@ -86,6 +86,21 @@
           </div>
           <div id="bluetooth-list" class="device-list"></div>
         </section>
+
+        <section id="notifications-pane" class="status-pane" hidden>
+          <div class="status-row">
+            <span class="status-label">Recent</span>
+            <span id="notifications-count" class="status-pill">Nothing yet</span>
+          </div>
+          <div id="notifications-list" class="notice-list"></div>
+          <p id="notifications-empty" class="status-note">
+            Notifications stay here after their card has gone, so one that arrived while the screen
+            was busy can still be read. The list is kept for this session only.
+          </p>
+          <div class="action-row">
+            <button id="notifications-clear" class="status-button" type="button" disabled>Clear all</button>
+          </div>
+        </section>
       </main>
 
       <footer class="status-foot">

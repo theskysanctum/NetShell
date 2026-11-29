@@ -5,6 +5,7 @@ const panelInfo = {
   audio: { title: 'Audio', icon: 'volume_up' },
   wifi: { title: 'Wi-Fi', icon: 'wifi' },
   bluetooth: { title: 'Bluetooth', icon: 'bluetooth' },
+  notifications: { title: 'Notifications', icon: 'notifications' },
 }
 const requestedPanel = new URLSearchParams(location.search).get('panel')
 const panel = panelInfo[requestedPanel] ? requestedPanel : 'audio'
@@ -38,6 +39,11 @@ const bluetoothRadio = document.getElementById('bluetooth-radio')
 const bluetoothScan = document.getElementById('bluetooth-scan')
 const bluetoothNote = document.getElementById('bluetooth-note')
 const bluetoothList = document.getElementById('bluetooth-list')
+const notificationsPane = document.getElementById('notifications-pane')
+const notificationsList = document.getElementById('notifications-list')
+const notificationsCount = document.getElementById('notifications-count')
+const notificationsEmpty = document.getElementById('notifications-empty')
+const notificationsClear = document.getElementById('notifications-clear')
 
 let audioState = { output: { devices: [], level: 0, mute: false } }
 let wifiState = {}
@@ -401,6 +407,89 @@ bluetoothRadio.addEventListener('change', async () => {
 })
 bluetoothScan.addEventListener('click', discoverBluetooth)
 
+/* --------------------------------------------------------- notifications */
+
+// The list the toast window keeps: a card is on screen for three seconds, and what it said reads
+// here afterwards. Opening the panel marks it read, which is what the bar's badge counts.
+function timeAgo(at) {
+  const seconds = Math.max(0, Math.round((Date.now() - Number(at)) / 1000))
+  if (seconds < 60) return 'just now'
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return `${minutes} min ago`
+  const hours = Math.round(minutes / 60)
+  return `${hours} h ago`
+}
+
+function noticeRow(item) {
+  const row = document.createElement('div')
+  row.className = 'notice'
+
+  const open = document.createElement('button')
+  open.type = 'button'
+  open.className = 'notice-open'
+  open.title = item.title || 'Notification'
+  const glyph = icon(item.icon || 'notifications')
+  glyph.classList.add('notice-icon')
+  const body = document.createElement('span')
+  body.className = 'notice-body'
+  const title = document.createElement('span')
+  title.className = 'notice-title'
+  title.textContent = item.title || 'Notification'
+  body.append(title)
+  if (item.text) {
+    const text = document.createElement('span')
+    text.className = 'notice-text'
+    text.textContent = item.text
+    body.append(text)
+  }
+  const meta = document.createElement('span')
+  meta.className = 'notice-meta'
+  meta.textContent = timeAgo(item.at)
+  open.append(glyph, body, meta)
+  open.addEventListener('click', async () => {
+    if (api && typeof api.notificationsActivate === 'function') await api.notificationsActivate(item.id)
+    refreshNotifications()
+  })
+
+  const dismiss = document.createElement('button')
+  dismiss.type = 'button'
+  dismiss.className = 'notice-dismiss'
+  dismiss.title = 'Dismiss'
+  dismiss.setAttribute('aria-label', `Dismiss ${item.title || 'notification'}`)
+  dismiss.append(icon('close'))
+  dismiss.addEventListener('click', async () => {
+    if (api && typeof api.notificationsDismiss === 'function') await api.notificationsDismiss(item.id)
+    refreshNotifications()
+  })
+
+  row.append(open, dismiss)
+  return row
+}
+
+function renderNotifications(state) {
+  const items = Array.isArray(state && state.items) ? state.items : []
+  notificationsList.textContent = ''
+  for (const item of items) notificationsList.append(noticeRow(item))
+  notificationsCount.textContent = items.length ? `${items.length} recent` : 'Nothing yet'
+  notificationsEmpty.hidden = items.length > 0
+  notificationsClear.disabled = !items.length
+}
+
+async function refreshNotifications() {
+  if (!api || typeof api.notificationsState !== 'function') return
+  try {
+    renderNotifications(await api.notificationsState())
+    if (statusVisible && typeof api.notificationsSeen === 'function') await api.notificationsSeen()
+  } catch {
+    // the list keeps what it last showed
+  }
+}
+
+notificationsClear.addEventListener('click', async () => {
+  if (api && typeof api.notificationsClear === 'function') await api.notificationsClear()
+  refreshNotifications()
+})
+
 /* --------------------------------------------------------------- shared */
 
 const info = panelInfo[panel] || panelInfo.audio
@@ -411,6 +500,9 @@ document.body.dataset.panel = panel
 audioPane.hidden = panel !== 'audio'
 wifiPane.hidden = panel !== 'wifi'
 bluetoothPane.hidden = panel !== 'bluetooth'
+notificationsPane.hidden = panel !== 'notifications'
+// The notifications list has no settings page of its own.
+if (panel === 'notifications') openSettings.hidden = true
 
 if (api && typeof api.prefs === 'function' && typeof window.applyNetShellTheme === 'function') {
   const applyPrefs = (next) => window.applyNetShellTheme(next || {})
@@ -477,7 +569,8 @@ function refresh() {
   if (!statusVisible || document.hidden) return
   if (panel === 'audio') refreshAudio()
   else if (panel === 'wifi') refreshWifi()
-  else refreshBluetooth()
+  else if (panel === 'bluetooth') refreshBluetooth()
+  else refreshNotifications()
 }
 if (api && typeof api.onStatusVisible === 'function') {
   api.onStatusVisible((visible) => {
@@ -489,7 +582,8 @@ if (api && typeof api.onStatusVisible === 'function') {
 if (panel === 'audio') refreshAudio()
 if (panel === 'wifi') refreshWifi(true)
 if (panel === 'bluetooth') refreshBluetooth()
-setInterval(refresh, panel === 'audio' ? 2000 : 5000)
+if (panel === 'notifications') refreshNotifications()
+setInterval(refresh, panel === 'audio' ? 2000 : panel === 'notifications' ? 2500 : 5000)
 setTimeout(() => {
   const controls = focusable()
   const first = controls.find((element) => element !== statusClose) || controls[0]

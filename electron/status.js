@@ -9,7 +9,7 @@ const ui = require('./ui')
 // The bar is a thin, non-focusable taskbar. A quick control is a separate small window above it:
 // it can take focus for sliders and password fields, while the bar itself keeps its no-focus rule.
 const WIDTH = 420
-const HEIGHTS = { audio: 470, wifi: 660, bluetooth: 600 }
+const HEIGHTS = { audio: 470, wifi: 660, bluetooth: 600, notifications: 560 }
 const PAD_MS = 50
 
 let win = null

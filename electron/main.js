@@ -832,6 +832,13 @@ function registerIpc() {
     openStatusPanel(String(kind || 'wifi'))
     return { ok: true }
   })
+  // The notifications panel reads the list the toasts were raised from, and acts on it: opening it
+  // marks the list as read, clicking a row runs the notification's action.
+  ipcMain.handle('notifications:state', () => toast.state())
+  ipcMain.handle('notifications:seen', () => toast.seen())
+  ipcMain.handle('notifications:dismiss', (_event, id) => toast.dismiss(Number(id)))
+  ipcMain.handle('notifications:clear', () => toast.clearHistory())
+  ipcMain.handle('notifications:activate', (_event, id) => toast.activate(Number(id)))
   ipcMain.handle('bar:status-menu', (event, kind) => showStatusMenu(String(kind || 'wifi'), event))
   ipcMain.handle('bar:press', async (_event, key) => {
     const result = await bar.press(String(key))

@@ -78,6 +78,11 @@ contextBridge.exposeInMainWorld('netshell', {
   // L1/R1 on a controller while the launcher is open: step along the tab strip.
   onTabStep: (callback) => ipcRenderer.on('shell:tab-step', (_event, direction) => callback(direction)),
   openSettings: (section) => ipcRenderer.invoke('shell:show-settings', section),
+  notificationsState: () => ipcRenderer.invoke('notifications:state'),
+  notificationsSeen: () => ipcRenderer.invoke('notifications:seen'),
+  notificationsDismiss: (id) => ipcRenderer.invoke('notifications:dismiss', id),
+  notificationsClear: () => ipcRenderer.invoke('notifications:clear'),
+  notificationsActivate: (id) => ipcRenderer.invoke('notifications:activate', id),
   closeStatus: () => ipcRenderer.invoke('status:close'),
   onStatusNav: (callback) => ipcRenderer.on('status:nav', (_event, action) => callback(action)),
   onStatusVisible: (callback) => ipcRenderer.on('status:visible', (_event, visible) => callback(visible)),

@@ -8,6 +8,7 @@ const programs = require('./programs')
 const netshellPrograms = require('./netshell-programs')
 const fullscreen = require('./fullscreen')
 const appbar = require('./taskbar')
+const toast = require('./toast')
 const ui = require('./ui')
 const windowList = require('./windows')
 
@@ -514,7 +515,9 @@ async function build() {
   }
   groups.clear()
   for (const group of list) groups.set(group.key, group)
-  return { items }
+  // The notifications button wears how much of the list has not been read yet; it rides in the same
+  // push as the window buttons, so the badge updates with the poll.
+  return { items, notifications: { unread: toast.state().unread } }
 }
 
 // The window a button acts on when none of its own has the foreground: the next one in turn.

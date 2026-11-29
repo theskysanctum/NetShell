@@ -15,6 +15,8 @@ const wifiButton = document.getElementById('wifi')
 const wifiIcon = document.getElementById('wifi-icon')
 const bluetoothButton = document.getElementById('bluetooth')
 const bluetoothIcon = document.getElementById('bluetooth-icon')
+const notificationsButton = document.getElementById('notifications')
+const notificationsBadge = document.getElementById('notifications-badge')
 const clockEl = document.getElementById('bar-clock')
 const navBack = document.getElementById('nav-back')
 const navForward = document.getElementById('nav-forward')
@@ -266,7 +268,12 @@ launcherButton.addEventListener('click', () => {
   if (api && typeof api.launcher === 'function') api.launcher()
 })
 
-const statusButtons = { audio: volumeButton, wifi: wifiButton, bluetooth: bluetoothButton }
+const statusButtons = {
+  audio: volumeButton,
+  wifi: wifiButton,
+  bluetooth: bluetoothButton,
+  notifications: notificationsButton,
+}
 
 function applyStatusActive(kind) {
   activeStatus = String(kind || '')
@@ -320,6 +327,22 @@ bluetoothButton.addEventListener('contextmenu', (event) => {
   event.preventDefault()
   if (api && typeof api.statusMenu === 'function') api.statusMenu('bluetooth')
 })
+notificationsButton.addEventListener('click', () => {
+  if (api && typeof api.statusPanel === 'function') api.statusPanel('notifications')
+})
+
+// The notifications button wears the count of what has arrived since the list was last opened.
+// The main process owns that list, so the badge rides in with the window buttons.
+function applyNotifications(state) {
+  const unread = Math.max(0, Number(state && state.unread) || 0)
+  notificationsBadge.hidden = unread === 0
+  notificationsBadge.textContent = unread > 9 ? '9+' : String(unread)
+  const label = unread ? `${unread} new notification${unread === 1 ? '' : 's'}` : 'Notifications'
+  if (notificationsButton.title !== label) {
+    notificationsButton.title = label
+    notificationsButton.setAttribute('aria-label', label)
+  }
+}
 
 tickClock()
 setInterval(tickClock, 1000)
@@ -464,5 +487,8 @@ if (api) {
   if (api.onTray) api.onTray(renderTray)
   if (api.onStatusActive) api.onStatusActive(applyStatusActive)
   if (api.onStatusPaused) api.onStatusPaused(applyStatusPaused)
-  api.onWindows((payload) => apply(Array.isArray(payload && payload.items) ? payload.items : []))
+  api.onWindows((payload) => {
+    apply(Array.isArray(payload && payload.items) ? payload.items : [])
+    applyNotifications(payload && payload.notifications)
+  })
 }

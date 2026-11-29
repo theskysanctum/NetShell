@@ -333,6 +333,24 @@ loud, or they sit at the top of the 30px button instead of level with the speake
   color: var(--accent);
 }
 
+/* The notifications button's badge: how many notifications have arrived since the list was last
+   opened. It sits on the button's top corner, in the theme's fill colour so white text reads. */
+.bar-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent-fill, var(--accent));
+  color: var(--accent-ink, #ffffff);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+}
+
 .bar-clock {
   min-width: 42px;
   margin-left: 6px;

@@ -7,18 +7,24 @@
 //
 // One transparent window holds the cards, sized to exactly the stack they make, so nothing of the
 // desktop behind is covered and no click is swallowed outside a card.
+//
+// Every card is also kept in a short history, which the bar's notifications button reads: a card is
+// on screen for three seconds, and what it said should still be there when the screen was busy.
 
 const path = require('node:path')
 const { BrowserWindow, ipcMain, screen } = require('electron')
 const ui = require('./ui')
 
-const CARD_WIDTH = 300
-const CARD_HEIGHT = 64
-const GAP = 8
+// The card is read from across a room, so it is roomier than a desktop notification: 380 by 84
+// points, with the icon and both lines of text scaled to match (src/toast/toast.css).
+const CARD_WIDTH = 380
+const CARD_HEIGHT = 84
+const GAP = 10
 const MARGIN = 20
 const VISIBLE_MS = 3000
 const LEAVE_MS = 220
 const MAX_CARDS = 3
+const HISTORY_MAX = 40
 
 let win = null
 let cards = [] // { id, title, text, icon, action }
@@ -26,6 +32,9 @@ const timers = new Map()
 const leaving = new Set()
 let nextId = 1
 let displayListeners = false
+// Newest first. A card leaving the screen takes its timer with it but not its entry here.
+let history = [] // { id, title, text, icon, at, action, seen }
+const listeners = []
 
 function stackHeight() {
   const { scale } = ui.metrics()
@@ -44,6 +53,31 @@ function frame() {
     // GridShell puts it at the top right of the working area: right edge less its width, 20 in.
     x: Math.round(area.x + area.width - width - margin),
     y: Math.round(area.y + margin),
+  }
+}
+
+// What the notifications panel reads: the list, and how much of it has not been looked at yet.
+function snapshot() {
+  return {
+    unread: history.filter((entry) => !entry.seen).length,
+    items: history.map((entry) => ({
+      id: entry.id,
+      title: entry.title,
+      text: entry.text,
+      icon: entry.icon,
+      at: entry.at,
+    })),
+  }
+}
+
+function announce() {
+  const state = snapshot()
+  for (const listener of listeners) {
+    try {
+      listener(state)
+    } catch {
+      // a listener that fails is not a reason to lose the notification
+    }
   }
 }
 
@@ -134,7 +168,7 @@ function remove(id) {
 /**
  * Raises a notification: a title, a line of text, a Material icon name, and an action to run when
  * the card is clicked. It goes on top of any others and disappears after three seconds unless the
- * caller asks for longer.
+ * caller asks for longer. The card stays in the notifications list after it leaves the screen.
  */
 function show(input) {
   const source = input || {}
@@ -153,6 +187,16 @@ function show(input) {
     if (timer) clearTimeout(timer)
     timers.delete(gone.id)
   }
+  history.unshift({
+    id: card.id,
+    title: card.title,
+    text: card.text,
+    icon: card.icon,
+    at: Date.now(),
+    action: card.action,
+    seen: false,
+  })
+  if (history.length > HISTORY_MAX) history.length = HISTORY_MAX
   const duration = Number(source.duration)
   timers.set(id, setTimeout(() => remove(id), Number.isFinite(duration) && duration > 0 ? duration : VISIBLE_MS))
   open()
@@ -160,7 +204,59 @@ function show(input) {
     win.setBounds(frame())
     push()
   }
+  announce()
   return id
+}
+
+/** The list and the unread count, for the bar's notifications panel. */
+function state() {
+  return snapshot()
+}
+
+/** The list has been opened: nothing in it is new any more. */
+function seen() {
+  let changed = false
+  for (const entry of history) {
+    if (entry.seen) continue
+    entry.seen = true
+    changed = true
+  }
+  if (changed) announce()
+  return snapshot()
+}
+
+/** Takes one notification out of the list, and its card off the screen if it is still there. */
+function dismiss(id) {
+  const index = history.findIndex((entry) => entry.id === Number(id))
+  if (index < 0) return snapshot()
+  history.splice(index, 1)
+  remove(Number(id))
+  announce()
+  return snapshot()
+}
+
+/** Runs a notification's action, then takes it out of the list. */
+function activate(id) {
+  const entry = history.find((item) => item.id === Number(id))
+  if (entry && entry.action) {
+    try {
+      entry.action()
+    } catch {
+      // a notification's action is not worth crashing the shell over
+    }
+  }
+  return dismiss(id)
+}
+
+/** Empties the list. The cards on screen keep their own timers. */
+function clearHistory() {
+  history = []
+  announce()
+  return snapshot()
+}
+
+function onChange(callback) {
+  if (typeof callback === 'function') listeners.push(callback)
 }
 
 /** Takes every card away at once, for a shell that is closing. */
@@ -171,18 +267,8 @@ function clear() {
   if (win && !win.isDestroyed()) win.close()
 }
 
-ipcMain.on('toast:action', (_event, id) => {
-  const card = cards.find((entry) => entry.id === Number(id))
-  remove(Number(id))
-  if (card && card.action) {
-    try {
-      card.action()
-    } catch {
-      // a notification's action is not worth crashing the shell over
-    }
-  }
-})
+ipcMain.on('toast:action', (_event, id) => activate(Number(id)))
 
 ipcMain.on('toast:ready', () => push())
 
-module.exports = { show, clear }
+module.exports = { show, clear, state, seen, dismiss, activate, clearHistory, onChange }
