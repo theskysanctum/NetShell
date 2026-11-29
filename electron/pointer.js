@@ -4,10 +4,10 @@
 // the virtual pad, done by NetShell itself.
 //
 // The left stick moves the cursor, R2 and L2 hold the left and right mouse buttons, the right stick
-// scrolls, L1/R1 go back and forward with Alt+Left / Alt+Right while Brave is in front, and a
-// DualShock/DualSense touchpad drags the cursor and clicks like a laptop trackpad. Everything goes
-// through sendinput.js, so it is ordinary mouse and keyboard input to Windows: whatever has focus
-// gets it.
+// scrolls, L1/R1 step along the launcher's tab strip while it is open and go back and forward with
+// Alt+Left / Alt+Right while Brave is in front, and a DualShock/DualSense touchpad drags the cursor
+// and clicks like a laptop trackpad. Everything goes through sendinput.js, so it is ordinary mouse
+// and keyboard input to Windows: whatever has focus gets it.
 //
 // Three things keep it out of the way. A fullscreen window in front (a game, a video, F11) switches
 // it off, using the same test the bar uses to step aside; the on-screen keyboard pauses it while
@@ -55,6 +55,7 @@ const runtime = {
   timer: null,
   read: null, // where a sample comes from; gamepad.read unless a test passes its own
   launcherOpen: () => false, // the launcher is a fullscreen window of our own, not a game
+  onLauncherNav: () => {}, // where a shoulder press goes while the launcher is open
   keyboardOpen: () => false, // the on-screen keyboard owns the pad while it is up
   leftDown: false,
   rightDown: false,
@@ -256,14 +257,18 @@ function tick() {
   setButton(leftTrigger || touchpadClick, sendinput.FLAGS.leftDown, sendinput.FLAGS.leftUp, 'leftDown')
   setButton(rightTrigger, sendinput.FLAGS.rightDown, sendinput.FLAGS.rightUp, 'rightDown')
 
-  // Held shoulders would fire a new Alt+Left every tick; only a fresh press counts. Browser
-  // back/forward is intentionally Brave-only; in every other app L1/R1 do nothing here.
+  // Held shoulders would fire a new Alt+Left every tick; only a fresh press counts. With the
+  // launcher open the same buttons step its tab strip instead, so a controller never has to reach
+  // for the stick to change tabs. Browser back/forward is intentionally Brave-only.
   const buttons = sample.buttons || []
-  if (step.back && !runtime.lastButtons[BUTTON_LEFT_SHOULDER] && brave.isForeground()) {
-    sendinput.press(VK_LEFT, [VK_ALT])
+  const launcher = runtime.launcherOpen()
+  if (step.back && !runtime.lastButtons[BUTTON_LEFT_SHOULDER]) {
+    if (launcher) runtime.onLauncherNav('left')
+    else if (brave.isForeground()) sendinput.press(VK_LEFT, [VK_ALT])
   }
-  if (step.forward && !runtime.lastButtons[BUTTON_RIGHT_SHOULDER] && brave.isForeground()) {
-    sendinput.press(VK_RIGHT, [VK_ALT])
+  if (step.forward && !runtime.lastButtons[BUTTON_RIGHT_SHOULDER]) {
+    if (launcher) runtime.onLauncherNav('right')
+    else if (brave.isForeground()) sendinput.press(VK_RIGHT, [VK_ALT])
   }
   runtime.lastButtons = buttons
 }
@@ -272,6 +277,7 @@ function start(options) {
   if (runtime.timer) return status()
   runtime.read = (options && options.sample) || (() => gamepad.read())
   runtime.launcherOpen = (options && options.launcherOpen) || (() => false)
+  runtime.onLauncherNav = (options && options.onLauncherNav) || (() => {})
   runtime.keyboardOpen = (options && options.keyboardOpen) || (() => false)
   try {
     sendinput.ready()

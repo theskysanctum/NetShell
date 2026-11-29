@@ -34,7 +34,8 @@ const BRAVE_PATHS = [
  * executable. Only the ones actually found become tiles, so an app that was never installed leaves
  * nothing behind and one that is uninstalled takes its tile with it. The runtimes in that bundle
  * (.NET, the JDKs, Node, Python, the VC++ redistributables, WebView2) have no window to open and are
- * deliberately not here.
+ * deliberately not here, and neither is Steam or Epic: both are game launchers, and the Gaming tab
+ * already carries their tiles.
  */
 const INSTALLED_APPS = [
   { id: '7zip', name: '7-Zip', paths: inProgramFiles('7-Zip', '7zFM.exe') },
@@ -57,14 +58,6 @@ const INSTALLED_APPS = [
   // Discord keeps a folder per version, so the newest one is found rather than a stale path.
   { id: 'discord', name: 'Discord', paths: inLocalAppData('Discord', 'app-*', 'Discord.exe') },
   { id: 'dockerdesktop', name: 'Docker Desktop', paths: inProgramFiles('Docker', 'Docker', 'Docker Desktop.exe') },
-  {
-    id: 'epic',
-    name: 'Epic Games Launcher',
-    paths: [
-      ...inProgramFiles('Epic Games', 'Launcher', 'Portal', 'Binaries', 'Win64', 'EpicGamesLauncher.exe'),
-      ...inProgramFiles('Epic Games', 'Launcher', 'Portal', 'Binaries', 'Win32', 'EpicGamesLauncher.exe'),
-    ],
-  },
   // GIMP names its folder after its version and keeps tools beside the app in bin, so the app's own
   // executables are named rather than matched.
   {
@@ -84,7 +77,6 @@ const INSTALLED_APPS = [
   { id: 'libreoffice', name: 'LibreOffice', paths: inProgramFiles('LibreOffice', 'program', 'soffice.exe') },
   { id: 'obsstudio', name: 'OBS Studio', paths: inProgramFiles('obs-studio', 'bin', '64bit', 'obs64.exe') },
   { id: 'putty', name: 'PuTTY', paths: inProgramFiles('PuTTY', 'putty.exe') },
-  { id: 'steam', name: 'Steam', paths: inProgramFiles('Steam', 'steam.exe') },
   {
     id: 'telegram',
     name: 'Telegram',

@@ -26,7 +26,7 @@
 const fs = require('node:fs')
 const apiKeys = require('./api-keys')
 const gamingPaths = require('./gaming-paths')
-const { launchAndMaximize } = require('./launch-maximized')
+const { launchAndMaximize, launchMaximized } = require('./launch-maximized')
 const path = require('node:path')
 
 const { app } = require('electron')
@@ -158,6 +158,24 @@ function launch(slug, romPath) {
   })
 }
 
+/**
+ * Opens an emulator's own window. The Emulated row lists what is installed on this PC, and its tiles
+ * are a way into the emulator itself — its settings, its own menu, adding a game — so the row is not
+ * a dead end until the first ROM exists.
+ */
+async function launchEmulator(name) {
+  const wanted = String(name || '').trim()
+  if (!wanted) return { ok: false, error: 'No emulator was named.' }
+  const emulator = detectEmulators().find((found) => found.name === wanted || found.id === wanted)
+  if (!emulator) return { ok: false, error: `${wanted} is not installed on this PC.` }
+  if (!emulator.exePath) return { ok: false, error: `${emulator.name} has no program NetShell can start.` }
+  const result = await launchMaximized(emulator.exePath)
+  if (result && result.ok === false) return result
+  // The caller is told which executable it opened: the controller bridge stays out of the way until
+  // that emulator's window is gone.
+  return { ok: true, name: emulator.name, exePath: emulator.exePath }
+}
+
 function igdbCredentials() {
   const fromEnv = {
     clientId: process.env.NETSHELL_IGDB_CLIENT_ID || '',
@@ -241,4 +259,4 @@ async function art(slug, ids) {
   return found
 }
 
-module.exports = { scan, launch, art, igdbCredentials, invalidate, detectEmulators }
+module.exports = { scan, launch, launchEmulator, art, igdbCredentials, invalidate, detectEmulators }

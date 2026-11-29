@@ -304,6 +304,9 @@ function gameKind(item) {
 // The emulators the ROM library can start a game with, one entry per emulator, from the platforms
 // the scan found. A platform with no emulator set up has nothing to start, so it is left out.
 function emulatorDefaults() {
+  // What the scan found on this PC, so a tile can start the emulator's own program rather than only
+  // naming it: exePath is the path the Emulated row opens.
+  const installed = new Map((romState.emulators || []).map((emulator) => [emulator.name, emulator]))
   const byName = new Map()
   for (const platform of romState.platforms || []) {
     if (!platform.emulator) continue
@@ -311,6 +314,7 @@ function emulatorDefaults() {
       id: `emulator:${platform.emulator}`,
       kind: 'emulator',
       name: platform.emulator,
+      exePath: (installed.get(platform.emulator) || {}).exePath || '',
       platforms: [],
     }
     entry.platforms.push(platform)
@@ -324,6 +328,7 @@ function emulatorDefaults() {
       id: `emulator:${emulator.name}`,
       kind: 'emulator',
       name: emulator.name,
+      exePath: emulator.exePath || '',
       platforms: [],
     })
   }
@@ -543,8 +548,9 @@ function gameIconNode(game) {
   return wrap
 }
 
-// An emulator on the Emulated filter: it stands for every platform it can start, and a click picks
-// that emulator's first platform (or the one already chosen) so its games fill the library below.
+// An emulator on the Emulated filter: it stands for every platform it can start, and a click opens
+// the emulator itself, so what is installed can be set up before a first game exists. The platforms
+// it covers are listed in its title, and picking one of them below narrows the library.
 function emulatorTile(emulator) {
   const platforms = emulator.platforms.length
   const games = emulator.platforms.reduce((total, platform) => total + platform.count, 0)
@@ -568,16 +574,17 @@ function emulatorTile(emulator) {
   name.textContent = emulator.name
 
   tile.append(iconWrap, name)
-  tile.addEventListener('click', () => {
-    if (idle) {
+  tile.addEventListener('click', async () => {
+    if (!emulator.exePath) {
       romsNoteEl.hidden = false
-      romsNoteEl.textContent = `${emulator.name} is installed. A game in one of the platform folders it can start will show up here.`
+      romsNoteEl.textContent = `${emulator.name} has no program NetShell can start.`
       return
     }
-    const chosen = emulator.platforms.find((platform) => platform.slug === romPlatform) || emulator.platforms[0]
-    romPlatform = chosen.slug
-    romsNoteEl.hidden = true
-    renderRoms()
+    const result = await api.launchEmulator(emulator.name)
+    if (result && result.ok === false) {
+      romsNoteEl.hidden = false
+      romsNoteEl.textContent = result.error
+    }
   })
   return tile
 }
@@ -3099,6 +3106,19 @@ for (const button of gameFilterButtons) {
 tabApps.addEventListener('click', () => switchTab('apps'))
 tabWeb.addEventListener('click', () => switchTab('web'))
 tabGaming.addEventListener('click', () => switchTab('gaming'))
+
+// A controller's shoulders step along the same strip, left to right as the tabs are drawn:
+// Applications, Games, Entertainment, wrapping at either end. L1 arrives as 'left', R1 as 'right'.
+const TAB_ORDER = ['apps', 'gaming', 'web']
+function stepTab(step) {
+  // The settings sheet covers the tabs, so a shoulder press there belongs to whatever it has open.
+  if (settingsVisible) return
+  const index = TAB_ORDER.indexOf(tab)
+  switchTab(TAB_ORDER[(index + step + TAB_ORDER.length) % TAB_ORDER.length])
+}
+if (api && typeof api.onTabStep === 'function') {
+  api.onTabStep((direction) => stepTab(direction === 'left' ? -1 : 1))
+}
 
 buildPowerMenu()
 buildPowerActions()

@@ -119,6 +119,7 @@ const runtime = {
   hid: null, // hidapi, loaded when the lights are first set
   client: null, // ViGEm connection
   target: null, // the virtual pad while it is plugged in
+  suspended: false, // an emulator is in front, so the virtual pad is kept out of its way
   gamepad: null, // SDL handle of the real controller
   gamepadId: null, // that controller's SDL instance id
   name: '',
@@ -324,6 +325,18 @@ function attachTarget() {
   runtime.target = target
   runtime.last = null
   runtime.failure = ''
+}
+
+// An emulator reads the pad itself, so the bridge's virtual pad would appear there as a second
+// controller and press everything twice. Suspending takes the virtual pad away while one is in
+// front; the real pad stays open, so the launcher's own pointer and shortcut mapping still work.
+function setBridgeSuspended(on) {
+  const next = Boolean(on)
+  if (runtime.suspended === next) return status()
+  runtime.suspended = next
+  if (next) detachTarget()
+  else if (runtime.gamepad) attachTarget()
+  return status()
 }
 
 function detachTarget() {
@@ -675,7 +688,7 @@ function scan(now) {
     runtime.wired = pick.wired
   }
 
-  if (!runtime.target) attachTarget()
+  if (!runtime.target && !runtime.suspended) attachTarget()
 }
 
 // SDL's logical A is the bottom face button. First-party Switch mappings put physical B there,
@@ -841,6 +854,7 @@ function status() {
   return {
     running: runtime.started,
     pad: Boolean(runtime.target),
+    suspended: runtime.suspended,
     controller: runtime.name,
     key: runtime.key,
     transport: runtime.gamepad ? (runtime.wired ? 'USB' : 'Bluetooth') : '',
@@ -858,6 +872,7 @@ module.exports = {
   start,
   stop,
   status,
+  setBridgeSuspended,
   setLeds,
   setTriggers,
   ledCaps,
