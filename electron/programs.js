@@ -1,5 +1,6 @@
 'use strict'
 
+const fs = require('node:fs')
 const fsp = require('node:fs/promises')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
@@ -39,6 +40,30 @@ function iconDir() {
 
 function iconPath(id) {
   return path.join(iconDir(), `${id}.png`)
+}
+
+// A mark shipped with the launcher, named after the program's id. Some programs have no icon in
+// their executable at all - Git Bash's git-bash.exe is a stub, so Windows hands back its generic
+// window - and a tile with a shipped mark never has to ask.
+const APP_ICONS = path.join(__dirname, '..', 'assets', 'apps')
+const appIcons = new Map()
+
+function bundledIcon(id) {
+  if (appIcons.has(id)) return appIcons.get(id)
+  let url = ''
+  for (const extension of ['.svg', '.png']) {
+    const file = path.join(APP_ICONS, `${id}${extension}`)
+    if (!fs.existsSync(file)) continue
+    const type = extension === '.svg' ? 'image/svg+xml' : 'image/png'
+    try {
+      url = `data:${type};base64,${fs.readFileSync(file).toString('base64')}`
+    } catch {
+      url = ''
+    }
+    break
+  }
+  appIcons.set(id, url)
+  return url
 }
 
 // The picker opens where programs actually live, in the Start Menu's Programs folders.
@@ -161,12 +186,15 @@ async function list(check = false) {
   }
 
   for (const program of permanent) {
-    const base64 = await iconBase64(program)
+    // A shipped mark is already a data URL, and reading the executable would only add its generic
+    // icon to the cache.
+    const shipped = bundledIcon(program.id)
+    const base64 = shipped ? '' : await iconBase64(program)
     programs.push({
       id: program.id,
       name: program.name,
       target: program.target,
-      icon: base64 ? `data:image/png;base64,${base64}` : '',
+      icon: shipped || (base64 ? `data:image/png;base64,${base64}` : ''),
       permanent: true,
     })
   }
