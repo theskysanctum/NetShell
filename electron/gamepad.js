@@ -51,6 +51,8 @@ const DS_DOTS = 43
 const DS_RGB = 44
 const DS_FLAG_LIGHTBAR = 0x04
 const DS_FLAG_DOTS = 0x10
+// player_leds bit 5: show the new dots at once instead of fading from the old pattern.
+const DS_DOT_NO_FADE = 0x20
 const DS_FLAG_SETUP = 0x02 // valid_flag2: the lightbar setup byte is meaningful
 const DS_SETUP_LIGHT_OUT = 0x02 // fade the startup animation out, so a colour can take over
 const DS_TRIGGER_RIGHT = 0x04
@@ -556,11 +558,20 @@ function buildDualsenseReport(bluetooth, input) {
     report.set(triggerEffect(triggers.right.mode, triggers.right.strength), common + DS_TRIGGER_RIGHT_OFFSET)
     report.set(triggerEffect(triggers.left.mode, triggers.left.strength), common + DS_TRIGGER_LEFT_OFFSET)
   }
-  report[common + 1] = DS_FLAG_LIGHTBAR | DS_FLAG_DOTS
-  report[common + 43] = pattern
-  report[common + 44] = colour[0] || 0
-  report[common + 45] = colour[1] || 0
-  report[common + 46] = colour[2] || 0
+  // The pad takes a pattern far more reliably in a report of its own, which is how dualsensectl
+  // sets it, so the launcher sends colour and dots as two frames. `lights` picks which half of
+  // the block this report carries.
+  const lights = state.lights === 'colour' || state.lights === 'dots' ? state.lights : 'both'
+  if (lights !== 'dots') {
+    report[common + 1] |= DS_FLAG_LIGHTBAR
+    report[common + DS_RGB] = colour[0] || 0
+    report[common + DS_RGB + 1] = colour[1] || 0
+    report[common + DS_RGB + 2] = colour[2] || 0
+  }
+  if (lights !== 'colour') {
+    report[common + 1] |= DS_FLAG_DOTS
+    report[common + DS_DOTS] = pattern | DS_DOT_NO_FADE
+  }
   if (bluetooth) addBluetoothCrc(report)
   return report
 }
@@ -616,12 +627,15 @@ function writeDualsenseReport(hidPath, bluetooth, input) {
 function lightPad(writeTriggers = false) {
   if (!runtime.api || !runtime.gamepad) return
   const hidPath = dualsensePath()
-  const output = { colour: runtime.leds.colour, pattern: runtime.leds.pattern }
-  if (writeTriggers) output.triggers = runtime.triggers
+  const bluetooth = !runtime.wired
+  const colour = { colour: runtime.leds.colour, pattern: runtime.leds.pattern, lights: 'colour' }
+  if (writeTriggers) colour.triggers = runtime.triggers
   if (hidPath && !runtime.lightbarSetup) {
-    runtime.lightbarSetup = writeLightbarSetup(hidPath, !runtime.wired)
+    runtime.lightbarSetup = writeLightbarSetup(hidPath, bluetooth)
   }
-  if (hidPath && writeDualsenseReport(hidPath, !runtime.wired, output)) {
+  if (hidPath && writeDualsenseReport(hidPath, bluetooth, colour)) {
+    const dots = { colour: runtime.leds.colour, pattern: runtime.leds.pattern, lights: 'dots' }
+    writeDualsenseReport(hidPath, bluetooth, dots)
     console.log(`Controller: ${writeTriggers ? 'trigger effect and pad lights' : 'pad lights'} set`)
     return
   }
