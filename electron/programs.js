@@ -297,4 +297,11 @@ async function launch(id) {
   return launchMaximized(program.target)
 }
 
-module.exports = { list, add, update, pickTarget, remove, launch }
+// A shipped program that can start without its window, which is how the wallpaper comes up with
+  // the launcher. Custom programs have no such switch, so they are only ever started by their tile.
+  function startBackground(id) {
+    if (netshellPrograms.isShipped(id)) return netshellPrograms.launchBackground(id)
+    return { ok: false, error: 'That program has no background mode.' }
+  }
+
+module.exports = { list, add, update, pickTarget, remove, launch, startBackground }

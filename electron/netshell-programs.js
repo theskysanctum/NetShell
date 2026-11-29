@@ -246,6 +246,34 @@ function launch(id, options = {}) {
   return { ok: true, pid: child.pid ?? 0 }
 }
 
+/**
+ * Starts a shipped program with its window shut: the launcher does this for Netscapes when it opens,
+ * so the desktop wallpaper is already drawn before anyone opens the program's panel. The program is
+ * handed its own background switch, so this never flashes a window on the screen.
+ */
+function launchBackground(id, options = {}) {
+  const program = PROGRAMS.find((candidate) => candidate.id === id)
+  if (program === undefined) return { ok: false, error: 'That is not a NetShell program.' }
+
+  const directory = locate(program, options.base)
+  if (!directory) {
+    return { ok: false, error: `${program.name} is not installed beside the launcher.` }
+  }
+
+  const electron = runtime(options)
+  if (!electron.ok) return { ok: false, error: `${program.name} cannot start: ${electron.error}.` }
+
+  // Nothing here is a window this launcher owns, so it is not added to the window-to-program map:
+  // the background start ends on its own once the wallpaper host is up.
+  const child = spawn(electron.execPath, [directory, '--background'], {
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true,
+  })
+  child.unref()
+  return { ok: true, pid: child.pid ?? 0 }
+}
+
 module.exports = {
   PROGRAMS,
   available,
@@ -254,6 +282,7 @@ module.exports = {
   spawnedProgram,
   forWindow,
   launch,
+  launchBackground,
   runtime,
   appBase,
   siblingBase,

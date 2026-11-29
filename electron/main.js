@@ -864,6 +864,9 @@ if (!app.requestSingleInstanceLock()) {
     app.setAppUserModelId('com.netshell.launcher')
     registerIpc()
     createOverlay()
+    // Netscapes is the desktop wallpaper: it comes up with the launcher and stays windowless, so the
+    // desktop is dressed before anyone opens its panel. Missing or packaged out, this is a no-op.
+    programs.startBackground('netscapes')
     // A window restored by hand goes back up full screen: nothing is left floating on the screen.
     windowList.startWatch()
     // NetConnect: the shell serves the phone app on this network, and Settings → Devices shows the
