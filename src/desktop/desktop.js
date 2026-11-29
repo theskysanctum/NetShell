@@ -1376,6 +1376,26 @@ async function loadPrograms() {
   }
 }
 
+/**
+ * The Store installs a program while the launcher waits behind it, so the rail is read again when
+ * the launcher comes back to the front. It is not polled: a re-read rebuilds the grid, and doing that
+ * on a timer would move the focus out from under whoever is browsing. Nothing changed, nothing is
+ * redrawn.
+ */
+async function refreshProgramsIfChanged() {
+  if (!api) return
+  try {
+    const result = await api.programs()
+    const next = Array.isArray(result && result.programs) ? result.programs : []
+    const key = (list) => list.map((program) => program.id).sort().join('|')
+    if (key(next) !== key(apps)) setApps(result)
+  } catch {
+    // the rail keeps what it has; the next focus tries again
+  }
+}
+
+window.addEventListener('focus', refreshProgramsIfChanged)
+
 async function loadGames() {
   if (!api) return
   loadPlatformChoices()
