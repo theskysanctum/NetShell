@@ -42,7 +42,8 @@ quick controls above the bar, scrolling over it adjusts the output volume, and r
 Wi-Fi and Bluetooth have a right-click menu for their radio and settings. Windows' own volume tray
 icon, and a battery icon that Windows or a maker's tool registers in the notification area, are left
 out of NetShell's notification area so they do not appear twice — the taskbar's own battery meter
-goes with the taskbar.
+goes with the taskbar in shell mode, and windowed mode leaves Windows' taskbar, meter included,
+alone: Windows keeps that setting in a key only an administrator can write.
 
 The launcher, bar, quick controls, keyboard and close dialog all scale from the short side of the
 display, with 28px body text and a 24px floor for secondary copy, so they stay legible on a
