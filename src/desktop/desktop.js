@@ -656,7 +656,13 @@ function appIconNode(program) {
 function appTile(program) {
   // NetShell's own programs carry a short label for the tile; the full name is kept for messages.
   const label = program.label || program.name
-  const tile = tileShell(program, program.missing ? `${label} — not on this PC` : label)
+  // Faded means the Store can install it, so its tooltip says that rather than "not on this PC".
+  const status = program.missing
+    ? program.installable
+      ? `${label} — not installed`
+      : `${label} — not on this PC`
+    : label
+  const tile = tileShell(program, status)
   if (program.missing) tile.classList.add('missing')
 
   const iconWrap = document.createElement('span')
@@ -677,8 +683,14 @@ function appTile(program) {
     tile.append(remove)
   }
   tile.addEventListener('click', () => {
-    // A program whose file is gone cannot start, so the click says so instead of failing quietly.
+    // A program whose file is gone cannot start. The family's own three are installed from the
+    // Store, so a faded one opens the Store; anything else says what is wrong.
     if (program.missing) {
+      if (program.installable) {
+        showGamesNote(`${label} is not installed — the Store installs it.`)
+        launchProgram({ id: 'netshell-store', name: 'NetShell Store', label: 'Store' })
+        return
+      }
       showGamesNote(
         program.permanent
           ? `${label} is not on this PC.`

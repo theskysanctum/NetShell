@@ -72,6 +72,8 @@ const PROGRAMS = [
     label: 'Downloads',
     folder: 'netshell-downloads',
     description: 'Watches the clipboard and downloads every copied link with aria2',
+    // The Store installs this one, so the rail keeps its tile when the checkout is missing.
+    installable: true,
     glyph: 'download',
     // Instead of the hue hashed from its name, which lands on violet: Downloads' plate is orange.
     tint: 25,
@@ -82,6 +84,7 @@ const PROGRAMS = [
     label: 'RGSX',
     folder: 'netshell-rgsx',
     description: 'Retro Game Sets Xtra: the RGSX catalogue of platforms and games, downloaded into the platform folders',
+    installable: true,
     glyph: 'cloud_download',
   },
   {
@@ -91,6 +94,7 @@ const PROGRAMS = [
     label: 'Netscapes',
     folder: 'Netscapes',
     description: 'Animated desktop wallpapers: web, image, video and application wallpapers, with an editor and a creator',
+    installable: true,
     glyph: 'wallpaper',
   },
 ]
@@ -145,7 +149,10 @@ function available(base, { packaged = isPackaged() } = {}) {
   const present = []
   for (const program of PROGRAMS) {
     const directory = locate(program, base)
-    if (!directory) continue
+    // A program the Store installs keeps its tile when it is not on this PC: faded, and a click on
+    // it opens the Store. The rail then says what the launcher can have instead of hiding it, which
+    // is the only way to find out that Downloads, RGSX or Netscapes exist before installing one.
+    if (!directory && program.installable !== true) continue
     present.push({
       id: program.id,
       name: program.name,
@@ -158,6 +165,8 @@ function available(base, { packaged = isPackaged() } = {}) {
       // Only a program that names a hue gets one; everything else is tinted from its name.
       tint: program.tint,
       target: directory,
+      missing: directory === '',
+      installable: program.installable === true,
       permanent: true,
       shipped: true,
     })

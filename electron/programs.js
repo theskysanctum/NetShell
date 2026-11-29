@@ -151,6 +151,10 @@ async function list(check = false) {
       icon: program.art || '',
       // A program that names its own plate hue carries it here; the rest are tinted from their name.
       tint: program.tint,
+      // A program the Store installs is listed even when its checkout is gone; the launcher draws
+      // that tile faded and sends its click to the Store.
+      missing: program.missing === true,
+      installable: program.installable === true,
       permanent: true,
       shipped: true,
     })
