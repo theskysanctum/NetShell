@@ -636,6 +636,24 @@
               />
               <p class="setting-note">Softens the backdrop picture. Does nothing on its own.</p>
             </div>
+            <div class="setting-field">
+              <label class="setting-label" for="ring-speed">
+                Highlight speed <span id="ring-speed-value" class="setting-value">2.6 s per lap</span>
+              </label>
+              <input
+                id="ring-speed"
+                class="setting-range"
+                type="range"
+                min="0.5"
+                max="6"
+                step="0.1"
+                value="2.6"
+              />
+              <p class="setting-note">
+                How long the light takes to run once around a selected tile or a hovered button.
+                Shorter is faster; with reduced motion on, the line holds still whatever this says.
+              </p>
+            </div>
           </section>
 
           <section class="settings-pane" data-pane="wifi" hidden>

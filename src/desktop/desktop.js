@@ -166,6 +166,8 @@ const backdropImageBrowse = document.getElementById('backdrop-image-browse')
 const backdropImageClear = document.getElementById('backdrop-image-clear')
 const backdropBlur = document.getElementById('backdrop-blur')
 const backdropBlurValue = document.getElementById('backdrop-blur-value')
+const ringSpeed = document.getElementById('ring-speed')
+const ringSpeedValue = document.getElementById('ring-speed-value')
 const controllerStatus = document.getElementById('controller-status')
 const aboutVersion = document.getElementById('about-version')
 const aboutElectron = document.getElementById('about-electron')
@@ -1756,6 +1758,7 @@ const DEFAULT_PREFS = {
   backdropImage: '',
   backdropImageName: '',
   backdropBlur: 0,
+  ringSpeed: 2.6,
   startIcon: 'grid_view',
   startIconImage: '',
   startIconImageName: '',
@@ -1886,6 +1889,9 @@ function renderTheme() {
 }
 
 function renderBackdrop() {
+  const ring = Number(prefs.ringSpeed)
+  ringSpeed.value = String(Number.isFinite(ring) ? ring : 2.6)
+  ringSpeedValue.textContent = `${(Number.isFinite(ring) ? ring : 2.6).toFixed(1)} s per lap`
   const dim = Number(prefs.dim)
   backdropDim.value = String(Math.round((Number.isFinite(dim) ? dim : 0.9) * 100))
   backdropDimValue.textContent = `${Math.round((Number.isFinite(dim) ? dim : 0.9) * 100)}%`
@@ -1950,6 +1956,7 @@ function savePrefsSoon(patch) {
         backdropImage: prefs.backdropImage,
         backdropImageName: prefs.backdropImageName,
         backdropBlur: prefs.backdropBlur,
+        ringSpeed: prefs.ringSpeed,
         startIcon: prefs.startIcon,
         startIconImage: prefs.startIconImage,
         startIconImageName: prefs.startIconImageName,
@@ -3357,6 +3364,7 @@ gamingEmulatorsChange.addEventListener('click', () => changeGamingPath('emulator
 gamingPoolAdd.addEventListener('click', () => changeGamingPath('pool'))
 backdropDim.addEventListener('input', () => savePrefsSoon({ dim: Number(backdropDim.value) / 100 }))
 backdropBlur.addEventListener('input', () => savePrefsSoon({ backdropBlur: Number(backdropBlur.value) }))
+ringSpeed.addEventListener('input', () => savePrefsSoon({ ringSpeed: Number(ringSpeed.value) }))
 
 backdropImageBrowse.addEventListener('click', async () => {
   if (!api || typeof api.pickBackdrop !== 'function') return

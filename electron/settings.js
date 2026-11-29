@@ -25,6 +25,8 @@ const DEFAULTS = {
   backdropImage: '',
   backdropImageName: '',
   backdropBlur: 0,
+  // Seconds for one lap of the highlight traced around a selected tile or a hovered button.
+  ringSpeed: 2.6,
   startIcon: 'grid_view',
   startIconImage: '',
   startIconImageName: '',
@@ -56,6 +58,7 @@ function clean(input) {
   const secondary = String((input && input.secondary) || '').toLowerCase()
   const dim = Number(input && input.dim)
   const blur = Number(input && input.backdropBlur)
+  const ring = Number(input && input.ringSpeed)
   const startIcon = String((input && input.startIcon) || '')
   const image = String((input && input.startIconImage) || '')
   const startIconImage =
@@ -75,6 +78,9 @@ function clean(input) {
     backdropImage,
     backdropImageName: backdropImage ? String((input && input.backdropImageName) || '').slice(0, 120) : '',
     backdropBlur: Number.isFinite(blur) ? Math.max(0, Math.min(40, Math.round(blur))) : DEFAULTS.backdropBlur,
+    ringSpeed: Number.isFinite(ring)
+      ? Math.max(0.5, Math.min(6, Math.round(ring * 10) / 10))
+      : DEFAULTS.ringSpeed,
     startIcon: START_ICONS.has(startIcon) ? startIcon : DEFAULTS.startIcon,
     startIconImage,
     startIconImageName: startIconImage ? String((input && input.startIconImageName) || '').slice(0, 120) : '',

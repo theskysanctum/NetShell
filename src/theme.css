@@ -104,6 +104,9 @@
   --elev-3: 0 28px 60px -28px rgba(0, 0, 0, 0.95);
   --speed: 140ms;
   --ease: cubic-bezier(0.33, 1, 0.68, 1);
+  /* How long the highlight takes to run once around a ring: Settings → Theme sets it, and this is
+     what a window shows before it has read the preferences. */
+  --ring-speed: 2.6s;
 
   --font: "NetShell Exo 2", "NetShell Roboto", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
@@ -206,8 +209,8 @@ input {
 
 /* NetShell's highlight, shared by everything that answers the pointer. It is the ring the grid's
    tiles wear: a thin accent border with a bright head and a tail fading behind it, turning once
-   every 2.6s, so the outline is traced by a light rather than brightened in place. Nothing is lit
-   up with a pale wash behind it. */
+   every --ring-speed, so the outline is traced by a light rather than brightened in place. Nothing
+   is lit up with a pale wash behind it. */
 @property --tile-angle {
   syntax: '<angle>';
   inherits: false;
@@ -275,7 +278,7 @@ input {
   .tile-edit, .tile-remove
 ):focus-visible::after {
   opacity: 1;
-  animation: tile-ring-spin 2.6s linear infinite;
+  animation: tile-ring-spin var(--ring-speed, 2.6s) linear infinite reverse;
 }
 
 /* Reduced motion: the ring holds still. A parked head would leave the line bright in one corner

@@ -573,7 +573,7 @@ body.has-xrated-types .home {
 
 .tile:hover::after {
   opacity: 1;
-  animation: tile-ring-spin 2.6s linear infinite;
+  animation: tile-ring-spin var(--ring-speed, 2.6s) linear infinite reverse;
 }
 
 /* Reduced motion: the line is still drawn on the tile, evenly, without a light travelling it. */
