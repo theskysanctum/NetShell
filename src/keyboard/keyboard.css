@@ -152,14 +152,14 @@ body {
 /* Shift waiting for its next key, and caps lock / a held Ctrl, Alt or Win. */
 .key.on {
   border-color: transparent;
-  background: linear-gradient(160deg, var(--shade-300), var(--shade-500));
+  background: var(--blend-fill);
   color: var(--accent-ink);
 }
 
 /* The selection ring, readable at a glance while navigating with a controller. */
 .key.selected {
   border-color: transparent;
-  background: linear-gradient(160deg, var(--shade-200), var(--shade-400));
+  background: var(--blend-fill-reverse);
   color: var(--accent-ink);
   box-shadow: 0 0 0 1px var(--accent-line), 0 6px 18px -10px var(--accent-glow);
 }

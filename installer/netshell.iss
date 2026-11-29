@@ -5,7 +5,8 @@
 ; It lays the launcher down as the repository has it — the app folders plus the Electron runtime in
 ; node_modules — because the programs beside it are started with that same runtime (electron.exe and
 ; an app folder), which is also what makes their tiles appear on the Apps tab. Alongside them it can
-; run one Ninite installer, so a fresh PC also gets the usual Windows programs in the same sitting.
+; run one Ninite installer, so a fresh PC also gets the usual Windows programs in the same sitting,
+; and fetch RecompLauncher's own setup, which is what the Recomps chip in Games reads.
 
 #define AppName "NetShell"
 #define AppVersion "0.1.0"
@@ -15,6 +16,11 @@
 ; The file the bundle is downloaded as, named once so the run entry and the download cannot disagree.
 #define NiniteExe "ninite-essentials.exe"
 #define NiniteUrl "https://ninite.com/.net10-.net4.8.1-.net8-.net9-.netx10-.netx8-.netx9-7zip-adoptjava8-adoptjavax11-adoptjavax17-adoptjavax21-adoptjavax25-adoptjavax8-adoptjdk8-adoptjdkx11-adoptjdkx17-adoptjdkx21-adoptjdkx25-adoptjdkx8-aspnet10-aspnet8-aspnet9-aspnetx10-aspnetx8-aspnetx9-audacity-bitwarden-brave-correttojdk8-correttojdkx11-correttojdkx17-correttojdkx21-correttojdkx25-correttojdkx8-correttojre8-correttojrex8-discord-dockerdesktop-edgewebview2-epic-gimp-git-githubdesktop-greenshot-handbrake-libreoffice-node.js22-node.js24-node.js26-obsstudio-putty-python-python3-pythonx3-steam-telegram-thunderbird-vcredist05-vcredist08-vcredist10-vcredist12-vcredist13-vcredist15-vcredistx05-vcredistx08-vcredistx10-vcredistx12-vcredistx13-vcredistx15-vlc-vscode-vstoruntime-whatsapp-winscp/"
+; RecompLauncher's Windows setup, the one its releases page carries for x64. It only publishes
+; prereleases, which carry their version in the file name, so the address is written out in full and
+; both halves of it are bumped together when a newer beta is wanted.
+#define RecompExe "recomplauncher-setup.exe"
+#define RecompUrl "https://github.com/elripalda/RecompLauncher/releases/download/v0.90.0-beta.70/RecompLauncher_0.90.0-beta.70_x64-setup.exe"
 
 [Setup]
 AppId={{5F0B1C7E-9A24-4A6E-8F31-2B3D4C5E6A71}
@@ -42,6 +48,7 @@ CloseApplications=yes
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: checkedonce
 Name: "essentials"; Description: "Install the usual programs too with Ninite (7-Zip, Brave, Discord, Steam, VLC, VS Code and the rest of the bundle)"; GroupDescription: "Extra programs:"; Flags: checkedonce
+Name: "recomps"; Description: "Install RecompLauncher for PC recomps (the Recomps chip in Games reads its library)"; GroupDescription: "Extra programs:"; Flags: checkedonce
 
 [Files]
 ; The launcher itself.
@@ -75,31 +82,36 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#ElectronExe}"; Parameters: 
 ; skipifdoesntexist covers the silent install and the failed download: there is nothing to run and
 ; nothing to complain about, so no message box stops the install for a file that was never fetched.
 Filename: "{tmp}\{#NiniteExe}"; StatusMsg: "Installing the usual programs — this part takes a few minutes…"; Flags: waituntilterminated skipifdoesntexist; Tasks: essentials; Check: NiniteDownloaded
+; RecompLauncher's setup is a quiet NSIS installer: /S takes it without a window and installs for
+; the current user, which is %LOCALAPPDATA%\RecompLauncher — where the Recomps chip and its store
+; tile look for it. Bumping its RecompLauncher without this installer is fine too: it updates itself.
+Filename: "{tmp}\{#RecompExe}"; Parameters: "/S"; StatusMsg: "Installing RecompLauncher…"; Flags: waituntilterminated skipifdoesntexist; Tasks: recomps; Check: RecompDownloaded
 Filename: "{app}\{#ElectronExe}"; Parameters: "."; WorkingDir: "{app}"; Description: "Start {#AppName}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 var
-  NinitePage: TDownloadWizardPage;
+  ExtrasPage: TDownloadWizardPage;
 
 procedure InitializeWizard;
 begin
-  NinitePage := CreateDownloadPage(
-    'Getting the essentials ready',
-    'NetShell downloads one Ninite installer, which then installs the programs it carries.',
+  ExtrasPage := CreateDownloadPage(
+    'Getting the extras ready',
+    'NetShell downloads the programs chosen on the previous pages, and then installs what arrived.',
     nil);
-  NinitePage.ShowBaseNameInsteadOfUrl := True;
+  ExtrasPage.ShowBaseNameInsteadOfUrl := True;
 end;
 
-function NiniteFile: String;
+{ Where a download lands: the wizard's own temp folder, which is emptied after the install. }
+function ExtrasFile(const Name: String): String;
 begin
-  Result := ExpandConstant('{tmp}\{#NiniteExe}');
+  Result := ExpandConstant('{tmp}\' + Name);
 end;
 
-{ A file is only treated as the Ninite installer when it really is one. The bundle address answers
-  with a web page as well as with the program, and starting the page would fail with a "corrupted
-  and unreadable" message box after everything else had already installed. Every Windows program
-  starts with MZ and that page starts with "<!DOCTYPE", so the first two bytes tell them apart. }
-function ValidNinite(const Path: String): Boolean;
+{ A file is only treated as an installer when it really is one. These addresses answer with a web
+  page as well as with the program, and starting the page would fail with a "corrupted and
+  unreadable" message box after everything else had already installed. Every Windows program starts
+  with MZ and such a page starts with "<!DOCTYPE", so the first two bytes tell them apart. }
+function LooksLikeProgram(const Path: String): Boolean;
 var
   Head: AnsiString;
 begin
@@ -115,50 +127,72 @@ end;
   essentials simply do not install. }
 function NiniteDownloaded: Boolean;
 begin
-  Result := ValidNinite(NiniteFile);
+  Result := LooksLikeProgram(ExtrasFile('{#NiniteExe}'));
 end;
 
-{ The bundle is fetched on the way from Ready to Install, so the wizard's own download page carries
-  the progress bar. False means the wizard should not go on — the download was cancelled. }
-function DownloadNinite: Boolean;
+{ The same for RecompLauncher's setup, which the Recomps chip on the Games tab reads the library of. }
+function RecompDownloaded: Boolean;
+begin
+  Result := LooksLikeProgram(ExtrasFile('{#RecompExe}'));
+end;
+
+{ A download that came back as a page instead of a program is thrown away, so the run entry below
+  finds nothing to start, and the wizard says which one did not arrive. }
+procedure DropBadDownload(const Name, What: String);
+begin
+  if LooksLikeProgram(ExtrasFile(Name)) then
+    Exit;
+  DeleteFile(ExtrasFile(Name));
+  SuppressibleMsgBox(
+    What + ' answered with a web page instead of its installer, so it was not downloaded.'
+    + ' NetShell will install without it.' + #13#10 + #13#10
+    + 'Run this installer again later to add it.', mbError, MB_OK, IDOK);
+end;
+
+{ The extras are fetched on the way from Ready to Install, so the wizard's own download page carries
+  the progress bar. Only what was asked for is fetched, and False means the wizard should not go on —
+  the download was cancelled. }
+function DownloadExtras: Boolean;
 begin
   Result := True;
-  NinitePage.Clear;
+  if not (WizardIsTaskSelected('essentials') or WizardIsTaskSelected('recomps')) then
+    Exit;
+
+  ExtrasPage.Clear;
   { The bundle address shows the bundle; ninite.exe behind it is the installer that carries it.
     Ninite builds that installer per address, so its hash is not known here and the page verifies
-    only that the whole file arrived — ValidNinite then checks that it is a program at all. }
-  NinitePage.Add('{#NiniteUrl}ninite.exe', '{#NiniteExe}', '');
-  NinitePage.Show;
+    only that the whole file arrived — LooksLikeProgram then checks that it is a program at all. }
+  if WizardIsTaskSelected('essentials') then
+    ExtrasPage.Add('{#NiniteUrl}ninite.exe', '{#NiniteExe}', '');
+  if WizardIsTaskSelected('recomps') then
+    ExtrasPage.Add('{#RecompUrl}', '{#RecompExe}', '');
+
+  ExtrasPage.Show;
   try
     try
-      NinitePage.Download;
-      { A bundle address that answers with a page rather than the program arrives as a small HTML
-        file, which must never be started. Throw it away so the run below finds nothing to run. }
-      if not ValidNinite(NiniteFile) then
-      begin
-        DeleteFile(NiniteFile);
-        SuppressibleMsgBox(
-          'Ninite answered with a web page instead of the installer, so the essentials were not'
-          + ' downloaded. NetShell will install without them.' + #13#10 + #13#10
-          + 'Run this installer again later to add them.', mbError, MB_OK, IDOK);
-      end;
+      ExtrasPage.Download;
+      if WizardIsTaskSelected('essentials') then
+        DropBadDownload('{#NiniteExe}', 'Ninite');
+      if WizardIsTaskSelected('recomps') then
+        DropBadDownload('{#RecompExe}', 'RecompLauncher''s releases page');
     except
-      if NinitePage.AbortedByUser then
+      if ExtrasPage.AbortedByUser then
         Result := False
       else
         SuppressibleMsgBox(
-          'The essentials could not be downloaded (' + GetExceptionMessage + '), so NetShell will install'
-          + ' without them.' + #13#10 + #13#10 + 'Run this installer again on a PC with a connection to add them.',
+          'The extras could not be downloaded (' + GetExceptionMessage + '), so NetShell will install'
+          + ' without them.' + #13#10 + #13#10
+          + 'Run this installer again on a PC with a connection to add them.',
           mbError, MB_OK, IDOK);
     end;
   finally
-    NinitePage.Hide;
+    ExtrasPage.Hide;
   end;
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
-  if (CurPageID = wpReady) and WizardIsTaskSelected('essentials') then
-    Result := DownloadNinite;
+  if CurPageID = wpReady then
+    Result := DownloadExtras;
 end;

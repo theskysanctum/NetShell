@@ -13,15 +13,18 @@ body {
   background: transparent;
 }
 
-/* A thin black scrim over the whole overlay: the desktop still shows through it, but tiles and
-   names keep their contrast against whatever wallpaper or window is behind. It is
-   pointer-transparent, and the header and grid come after it in the document, so they paint on top
-   of it. */
+/* A flat black scrim over the launcher: the desktop still shows through it, but tiles and names
+   keep their contrast against whatever wallpaper or window is behind. It is pointer-transparent,
+   and the header and grid come after it in the document, so they paint on top of it. The strip the
+   bar rests on is left clear, so it is the desktop showing there and not a dark band the launcher
+   draws. An optional picture sits under the black, and an optional blur softens the pair. */
 body::before {
   content: '';
   position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, var(--scrim));
+  inset: 0 0 var(--bar-height, 0px);
+  background: linear-gradient(rgba(0, 0, 0, var(--scrim)), rgba(0, 0, 0, var(--scrim))),
+    var(--backdrop-image, none) center / cover no-repeat;
+  filter: blur(var(--backdrop-blur, 0px));
   pointer-events: none;
   transition: opacity 280ms cubic-bezier(0.33, 1, 0.68, 1);
 }
@@ -44,10 +47,9 @@ body.closing .settings {
   transform: translateX(-100vw);
 }
 
-/* The programs rail is held in place by its own centring transform, so it slides on both axes. */
 body.booting .programs,
 body.closing .programs {
-  transform: translate(-100vw, -50%);
+  transform: translateX(-100vw);
 }
 
 body.booting::before,
@@ -223,7 +225,7 @@ body.closing::before {
 .grid-rule {
   height: 1px;
   margin: 20px 0;
-  background: linear-gradient(90deg, transparent, var(--accent-line) 18%, var(--accent-secondary) 82%, transparent);
+  background: var(--blend-rule);
   opacity: 0.7;
 }
 
@@ -287,7 +289,7 @@ body.closing::before {
 }
 
 .rom-platform[aria-selected='true'] {
-  background: linear-gradient(150deg, var(--shade-200), var(--shade-500));
+  background: var(--blend-fill);
   color: var(--accent-ink);
   box-shadow: 0 6px 18px -14px var(--accent-glow);
 }
@@ -332,42 +334,183 @@ body.closing::before {
 .rom-library .tile-icon .app-icon {
   width: 100%;
   height: 100%;
-  filter: none;
   object-fit: cover;
   border-radius: 10px;
+}
+
+/* The rail's sizes come from the launcher's own tokens rather than from fixed pixels, so a display
+   large enough for a bigger --ui scales the strip with everything beside it. The fractions keep a
+   rail button a step smaller than a grid tile at every size, which is why the rail is not simply
+   --icon and --text-xs: at the 24px floor those would be a grid tile's sizes. */
+:root {
+  --rail-icon: calc(var(--icon) * 1.75); /* the plate the glyph sits on */
+  --rail-glyph: calc(var(--icon) * 1.3);
+  --rail-label: calc(var(--text-xs) * 0.5);
+  --rail-width: calc(var(--icon) * 5.4);
 }
 
 /* NetShell's own programs: one column down the centre right of the launcher. Held outside the
    scrolling grid so they stay where they are while the apps move past them. */
 .programs {
   position: fixed;
-  /* Centred in the part of the screen the bar leaves free. */
-  top: calc((100% - var(--bar-height, 0px)) / 2);
+  /* The strip starts under the header, not on a share of the screen: the header's height depends on
+     the search box beside it, and a fixed guess was putting the rail's first button over the corner
+     buttons. --header-height is measured by the launcher and published like --bar-height. */
+  top: calc(var(--header-height, 88px) + 16px);
   right: clamp(20px, 3vw, 56px);
   z-index: 3;
+  /* The rail is an exact band, and its tiles divide that band between them rather than each asking
+     for a fixed ninety pixels. Seven programs wanted 663px of a 624px band, so the strip scrolled -
+     which on a pad-reachable strip with its scrollbar hidden means the last tile was simply cut in
+     half. Shrinking instead keeps every tile whole, and a short rail stays centred by its own
+     justify-content rather than hugging the top. */
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  width: 132px;
-  transform: translateY(-50%);
+  justify-content: center;
+  gap: calc(var(--gap) * 0.7);
+  width: var(--rail-width);
+  height: calc(100% - var(--header-height, 88px) - var(--bar-height, 0px) - 32px);
+  overflow: hidden;
 }
 
 .programs[hidden] {
   display: none;
 }
 
+/* Rail buttons are smaller than a grid tile: they are a shortcut strip rather than the point of the
+   launcher. Each one takes an equal share of the band, up to the size a lone tile should reach, and
+   shrinks below that without its contents spilling: the plate is a proportion of the button and the
+   name is one line that ends in an ellipsis, so adding a program costs a little height from all of
+   them instead of cutting the last one off. */
 .programs .tile {
-  flex: none;
-  height: clamp(84px, 16vh, 104px);
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: 90px;
+  padding: calc(var(--gap) * 0.5) calc(var(--gap) * 0.45);
+  gap: calc(var(--gap) * 0.35);
+  overflow: hidden;
 }
 
+.programs .tile-icon {
+  width: auto;
+  height: min(var(--rail-icon), 52%);
+  aspect-ratio: 1;
+}
+
+.programs .tile-icon .icon {
+  font-size: min(var(--rail-glyph), 32px);
+}
+
+/* A program's glyph lives inside the globe, and the responsive sheet sizes that glyph for a full
+   grid tile (--text-2xl, 50px). In the rail's small box it then spilled over the label underneath,
+   so the globe and its glyph are given the rail's own size. */
+.programs .tile-icon .globe {
+  width: 100%;
+  height: 100%;
+}
+
+.programs .tile-icon .globe .icon {
+  font-size: min(var(--rail-glyph), 32px);
+}
+
+.programs .tile-icon .app-icon {
+  width: 100%;
+  height: 100%;
+  /* Play's tile art is drawn eleven pixels wide to eight tall, so it keeps its proportions on the
+     square plate instead of being stretched to fill it. */
+  object-fit: contain;
+}
+
+/* One line, ending in an ellipsis: a rail label that wrapped to a second line was the other half of
+   the clipping, because a two-line name does not fit a button that had to make room for a seventh. */
 .programs .tile-name {
-  font-size: 11px;
+  display: block;
+  flex: none;
+  max-width: 100%;
+  max-height: none;
+  overflow: hidden;
+  color: #ededed;
+  font-size: var(--rail-label);
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  -webkit-line-clamp: unset;
+  -webkit-box-orient: initial;
 }
 
 /* While the rail is on screen the grid stops short of it instead of running underneath. */
 body.has-programs .home {
-  padding-right: calc(clamp(20px, 3vw, 56px) + 158px);
+  padding-right: calc(clamp(20px, 3vw, 56px) + var(--rail-width) + 24px);
+}
+
+/* The X-rated grid's type strip: one column down the left of the tiles, the mirror of the programs
+   rail on the right, held outside the scrolling grid so it stays put while the tiles move past it.
+   There is no "All" — a tab is a choice of one sort of site. */
+.xrated-types {
+  position: fixed;
+  /* Centred in the part of the screen the bar leaves free, like the rail. */
+  top: calc((100% - var(--bar-height, 0px)) / 2);
+  left: clamp(20px, 3vw, 56px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap) * 0.55);
+  width: var(--rail-width);
+  /* Ten sorts of site have to fit the band between the header and the bar; past that the strip
+     scrolls the way the rail does. Its scrollbar stays hidden: it is reached with a pad, not a mouse. */
+  max-height: calc(100% - var(--bar-height, 0px) - 116px);
+  overflow-y: auto;
+  scrollbar-width: none;
+  transform: translateY(-50%);
+}
+
+.xrated-types::-webkit-scrollbar {
+  display: none;
+}
+
+.xrated-types[hidden] {
+  display: none;
+}
+
+/* The same pill as the chip above it, stood on its end: the sort's name on the left, how many sites
+   it holds on the right, and the pressed one drawn in the accent colour. */
+.xrated-type {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--gap) * 0.4);
+  min-height: max(38px, calc(var(--rail-icon) * 0.82));
+  padding: 0 calc(var(--gap) * 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: calc(var(--gap) * 0.7);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--rail-label);
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+
+.xrated-type:hover {
+  color: #ededed;
+}
+
+.xrated-type[aria-selected='true'] {
+  background: var(--accent-fill);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.xrated-type-count {
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+/* While the strip is on screen the grid stops short of it instead of running underneath. */
+body.has-xrated-types .home {
+  padding-left: calc(clamp(20px, 3vw, 56px) + var(--rail-width) + 24px);
 }
 
 .tile {
@@ -388,7 +531,8 @@ body.has-programs .home {
 }
 
 .tile:hover {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.02)), rgba(0, 0, 0, 0.34);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.02)),
+    rgba(var(--backdrop-rgb), 0.34);
   transform: translateY(-2px);
   box-shadow: 0 12px 26px -18px rgba(0, 0, 0, 0.9), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
@@ -397,21 +541,27 @@ body.has-programs .home {
   transform: translateY(0);
 }
 
-/* NetShell's selection cue: a thin accent ring whose gradient turns once every 4s while its
-   brightness breathes between 35% and full over 1.2s. */
+/* NetShell's selection cue: the theme's colour line around the tile's edge with a lit stretch that
+   travels along it, so the highlight is a light being traced round the tile rather than a border
+   that brightens in place. */
 .tile::after {
   content: '';
   position: absolute;
   inset: 0;
   padding: 3px;
   border-radius: inherit;
-  background: var(--accent-line);
-  background: conic-gradient(
-    from var(--tile-angle),
-    color-mix(in srgb, var(--accent) 72%, #000) 0deg,
-    var(--accent-secondary) 180deg,
-    color-mix(in srgb, var(--accent) 72%, #000) 360deg
-  );
+  /* The ring keeps the theme's colours; a dim arc turns over it, leaving one stretch lit, so the
+     light runs the outline and the line behind it stays drawn. */
+  background:
+    conic-gradient(
+      from var(--tile-angle),
+      rgba(0, 0, 0, 0) 0deg,
+      rgba(0, 0, 0, 0.1) 30deg,
+      rgba(0, 0, 0, 0.45) 110deg,
+      rgba(0, 0, 0, 0.8) 200deg,
+      rgba(0, 0, 0, 0.8) 360deg
+    ),
+    var(--blend-ring);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -423,7 +573,15 @@ body.has-programs .home {
 
 .tile:hover::after {
   opacity: 1;
-  animation: tile-ring-spin 4s linear infinite, tile-ring-breathe 1.2s ease-in-out infinite alternate;
+  animation: tile-ring-spin var(--ring-speed, 2.6s) linear infinite reverse;
+}
+
+/* Reduced motion: the line is still drawn on the tile, evenly, without a light travelling it. */
+@media (prefers-reduced-motion: reduce) {
+  .tile:hover::after {
+    animation: none;
+    background: var(--blend-ring);
+  }
 }
 
 /* A gaming tile whose launcher is not on this PC yet: still on the tab, just dimmed. */
@@ -431,8 +589,9 @@ body.has-programs .home {
   opacity: 0.55;
 }
 
+/* Drawn on the colour tintGlobe gives the plate, so it is white rather than grey. */
 .tile-initial {
-  color: #cfcfcf;
+  color: #ffffff;
   font-size: 20px;
   font-weight: 600;
 }
@@ -554,7 +713,7 @@ body.has-programs .home {
 .site-submit {
   padding: 7px 10px;
   border-radius: 8px;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--accent-ink);
   font-size: 12.5px;
   font-weight: 600;
@@ -689,12 +848,6 @@ body.has-programs .home {
   border-radius: 5px;
 }
 
-/* Icons are drawn in black and white, whatever colours the artwork has. */
-.tile-logo,
-.tile-icon .app-icon {
-  filter: grayscale(1);
-}
-
 .tile-icon .globe .icon {
   font-size: 24px;
 }
@@ -774,7 +927,7 @@ body.has-programs .home {
   display: flex;
   gap: 2px;
   padding: 3px;
-  background: rgba(0, 0, 0, 0.7);
+  background: var(--backdrop-panel);
   border: 1px solid var(--stroke);
   border-radius: var(--radius);
   box-shadow: var(--elev-1);
@@ -798,13 +951,13 @@ body.has-programs .home {
 /* The open tab is filled with three of the accent's shades, so it reads as a lit key rather than a
    flat block of colour. */
 .tab[aria-selected='true'] {
-  background: linear-gradient(150deg, var(--shade-200), var(--shade-500));
+  background: var(--blend-fill);
   color: var(--accent-ink);
   box-shadow: 0 6px 18px -12px var(--accent-glow);
 }
 
 .tab[aria-selected='true']:hover {
-  background: linear-gradient(150deg, var(--shade-100), var(--shade-400));
+  background: var(--blend-fill-reverse);
   color: var(--accent-ink);
 }
 
@@ -882,13 +1035,13 @@ body.settings-open .programs {
 }
 
 .settings-tab[aria-selected='true'] {
-  background: linear-gradient(120deg, var(--shade-200), var(--shade-500));
+  background: var(--blend-fill);
   color: var(--accent-ink);
   box-shadow: 0 8px 20px -14px var(--accent-glow);
 }
 
 .settings-tab[aria-selected='true']:hover {
-  background: linear-gradient(120deg, var(--shade-100), var(--shade-400));
+  background: var(--blend-fill-reverse);
   color: var(--accent-ink);
 }
 
@@ -1043,7 +1196,7 @@ body.settings-open .programs {
 
 .start-icon[aria-pressed='true'] {
   border-color: transparent;
-  background: linear-gradient(150deg, var(--shade-200), var(--shade-500));
+  background: var(--blend-fill);
   color: var(--accent-ink);
   box-shadow: 0 8px 20px -14px var(--accent-glow);
 }
@@ -1093,7 +1246,7 @@ body.settings-open .programs {
   padding: 9px 11px;
   border: 1px solid var(--stroke);
   border-radius: var(--radius-sm);
-  background: rgba(0, 0, 0, 0.32);
+  background: rgba(var(--backdrop-rgb), 0.32);
   color: #dcdcdc;
   font-size: 12px;
   line-height: 1.45;
@@ -1124,7 +1277,7 @@ body.settings-open .programs {
   padding: 7px 9px 7px 11px;
   border: 1px solid var(--stroke);
   border-radius: var(--radius-sm);
-  background: rgba(0, 0, 0, 0.32);
+  background: rgba(var(--backdrop-rgb), 0.32);
 }
 
 .gaming-pool-path {
@@ -1180,14 +1333,14 @@ body.settings-open .programs {
 
 .setting-button.primary {
   border-color: transparent;
-  background: linear-gradient(150deg, var(--shade-200), var(--shade-500));
+  background: var(--blend-fill);
   color: var(--accent-ink);
   font-weight: 600;
   box-shadow: 0 10px 24px -16px var(--accent-glow);
 }
 
 .setting-button.primary:hover:not(:disabled) {
-  background: linear-gradient(150deg, var(--shade-100), var(--shade-400));
+  background: var(--blend-fill-reverse);
   border-color: transparent;
   color: var(--accent-ink);
 }
@@ -1253,14 +1406,14 @@ body.settings-open .programs {
   flex: none;
   padding: 6px 10px;
   border-radius: var(--radius-xs);
-  background: linear-gradient(150deg, var(--shade-200), var(--shade-500));
+  background: var(--blend-fill);
   color: var(--accent-ink);
   font-size: 11.5px;
   font-weight: 600;
 }
 
 .network-connect:hover {
-  background: linear-gradient(150deg, var(--shade-100), var(--shade-400));
+  background: var(--blend-fill-reverse);
 }
 
 .network-actions {
@@ -1401,7 +1554,7 @@ body.settings-open .programs {
 }
 
 .setting-switch input:checked + span {
-  background: linear-gradient(120deg, var(--shade-200), var(--shade-400));
+  background: var(--blend-fill-reverse);
 }
 
 .setting-switch input:checked + span::after {
@@ -1431,43 +1584,97 @@ body.settings-open .programs {
   height: 34px;
 }
 
-/* The one accent picker in NetShell: the six curated colours, the six shades of whichever is
-   chosen, and a custom colour, all in Settings → Theme. */
-.accent-swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.accent-swatch {
-  position: relative;
-  width: 30px;
-  height: 30px;
-  border: 0;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28), 0 4px 10px -6px rgba(0, 0, 0, 0.9);
-  transition: transform var(--speed) var(--ease), box-shadow var(--speed) var(--ease);
-}
-
-.accent-swatch:hover {
-  transform: translateY(-1px) scale(1.06);
-}
-
-.accent-swatch[aria-pressed='true'] {
-  box-shadow: 0 0 0 2px #08080a, 0 0 0 4px currentColor, 0 6px 16px -8px currentColor;
-}
-
-.accent-swatch[aria-pressed='true']::after {
-  content: 'check';
-  position: absolute;
-  inset: 0;
+/* One hundred and twenty-eight theme swatches: sixteen colour families, each in eight tones, blended
+   through three tones of itself on the tile. The tones move the colour's own lightness, so a swatch is
+   never washed towards white. Sixteen columns put two families in each row, so the whole set is eight
+   rows of small tiles rather than sixteen rows of large ones. */
+.palette-grid {
   display: grid;
-  place-items: center;
-  color: rgba(0, 0, 0, 0.72);
-  font-family: 'Material Symbols Outlined';
-  font-size: 16px;
-  font-variation-settings: 'wght' 600;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 6px;
+  margin: 4px 0 14px;
+}
+
+/* A narrow sheet keeps eight columns, where sixteen would leave tiles too small to aim at. */
+@media (max-width: 900px) {
+  .palette-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+.palette-swatch {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: linear-gradient(
+    140deg,
+    hsl(from var(--swatch) h s calc(l + 0.17)),
+    var(--swatch) 52%,
+    hsl(from var(--swatch) h s calc(l - 0.16))
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 10px 22px -16px #000;
+  transition: transform 180ms var(--ease), box-shadow 220ms var(--ease);
+  animation: palette-in 420ms var(--ease) both;
+}
+
+.palette-swatch:hover {
+  transform: translateY(-3px) scale(1.05);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 16px 28px -12px var(--swatch);
+}
+
+.palette-swatch[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--swatch), 0 16px 28px -12px var(--swatch);
+}
+
+/* The picked swatch wears a ring that turns in its own colour, the same motion the tiles use. */
+.palette-swatch[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  padding: 2px;
+  border-radius: 13px;
+  background: conic-gradient(
+    from var(--tile-angle),
+    transparent 0deg,
+    var(--swatch) 70deg,
+    transparent 150deg,
+    var(--swatch) 250deg,
+    transparent 330deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: tile-ring-spin 4s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes palette-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.94);
+  }
+}
+
+/* The themed rules drift their gradient along, slowly enough to read as light rather than movement. */
+.grid-rule {
+  background-size: 200% 100%;
+  animation: rule-drift 11s linear infinite;
+}
+
+.tab[aria-selected='true'] {
+  background-size: 220% 100%;
+  animation: rule-drift 9s linear infinite;
+}
+
+@keyframes rule-drift {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 200% 50%;
+  }
 }
 
 /* The six shades the chosen accent expands into, left (lightest) to right (darkest). They are the
@@ -1499,35 +1706,6 @@ body.settings-open .programs {
   letter-spacing: 0.12em;
   text-align: center;
   font-variant-numeric: tabular-nums;
-}
-
-.custom-colour {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--muted);
-  font-size: 11.5px;
-  cursor: pointer;
-}
-
-/* A colour input drawn as a rounded chip with a hairline, not a raw browser swatch. */
-.custom-colour .setting-colour {
-  width: 54px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid var(--stroke-strong, rgba(255, 255, 255, 0.14));
-  border-radius: var(--radius-xs);
-  background: transparent;
-  cursor: pointer;
-}
-
-.custom-colour .setting-colour::-webkit-color-swatch-wrapper {
-  padding: 3px;
-}
-
-.custom-colour .setting-colour::-webkit-color-swatch {
-  border: 0;
-  border-radius: 5px;
 }
 
 .setting-status {
@@ -1604,6 +1782,14 @@ kbd {
 
 .game-kinds .site-secondary {
   text-align: left;
+}
+
+/* What this section's + is for: the X-Rated section says so above its one kind. */
+.game-note {
+  margin: 0 0 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
 }
 
 .game-back {
@@ -1768,7 +1954,7 @@ kbd {
 }
 
 .game-filter[aria-pressed='true'] {
-  background: var(--accent);
+  background: var(--accent-fill);
   border-color: var(--accent);
   color: var(--accent-ink);
 }

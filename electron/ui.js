@@ -35,11 +35,20 @@ const SETTLE_MS = [60, 140]
 
 function settle(win, bounds) {
   if (!win || win.isDestroyed()) return
-  const area = typeof bounds === 'function' ? bounds() : bounds
+  const read = () => (typeof bounds === 'function' ? bounds() : bounds)
+  const area = read()
   if (!area) return
   const place = (height) => {
     if (!win || win.isDestroyed()) return
-    win.setBounds({ ...area, height })
+    const target = { ...read(), height }
+    if (!Number.isFinite(target.x) || !Number.isFinite(target.y)) return
+    win.setBounds(target)
+    // Sometimes the resize goes through but the window stays at the corner it had fallen back to.
+    // Asked for on its own, the position is honoured.
+    const actual = win.getBounds()
+    if (Math.abs(actual.x - target.x) > 1 || Math.abs(actual.y - target.y) > 1) {
+      win.setPosition(target.x, target.y)
+    }
   }
   place(area.height)
   setTimeout(() => place(area.height + 1), SETTLE_MS[0])

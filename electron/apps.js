@@ -1,5 +1,6 @@
 'use strict'
 
+const fs = require('node:fs')
 const fsp = require('node:fs/promises')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
@@ -8,33 +9,261 @@ const { app } = require('electron')
 
 const favicons = require('./favicons')
 const { launchAndMaximize } = require('./launch-maximized')
+const parental = require('./parental')
+const XRATED_SITES = require('./xrated-sites')
 const { bravePath } = require('./required-apps')
 
 let cache = null
 let store = null
 
-// NetShell's built-in Web tab. These are not written to the user's site store: they ship with
-// NetShell, cannot be removed, and are shown apart from the sites the user adds.
-const DEFAULT_WEBSITES = [
-  { id: 'youtube', name: 'YouTube', url: 'https://www.youtube.com/' },
-  { id: 'netflix', name: 'Netflix', url: 'https://www.netflix.com/' },
-  { id: 'prime-video', name: 'Prime Video', url: 'https://www.primevideo.com/' },
-  { id: 'disney-plus', name: 'Disney+', url: 'https://www.disneyplus.com/' },
-  { id: 'hulu', name: 'Hulu', url: 'https://www.hulu.com/' },
-  { id: 'max', name: 'Max', url: 'https://www.max.com/' },
-  { id: 'peacock', name: 'Peacock', url: 'https://www.peacocktv.com/' },
-  { id: 'paramount-plus', name: 'Paramount+', url: 'https://www.paramountplus.com/' },
-  { id: 'apple-tv-plus', name: 'Apple TV+', url: 'https://tv.apple.com/' },
-  { id: 'twitch', name: 'Twitch', url: 'https://www.twitch.tv/' },
-  { id: 'crunchyroll', name: 'Crunchyroll', url: 'https://www.crunchyroll.com/' },
-  { id: 'youtube-music', name: 'YouTube Music', url: 'https://music.youtube.com/' },
-  { id: 'spotify', name: 'Spotify', url: 'https://open.spotify.com/' },
-  { id: 'apple-music', name: 'Apple Music', url: 'https://music.apple.com/' },
-  { id: 'amazon-music', name: 'Amazon Music', url: 'https://music.amazon.com/' },
-  { id: 'pandora', name: 'Pandora', url: 'https://www.pandora.com/' },
-  { id: 'soundcloud', name: 'SoundCloud', url: 'https://soundcloud.com/' },
-  { id: 'tidal', name: 'Tidal', url: 'https://tidal.com/' },
+// A mark shipped with the launcher, named after the site's id: some of the built-in tiles wear a
+// mark of their own rather than whatever favicon the site happens to serve. The file lives in
+// assets/sites, so a site whose icon is poor (or missing) gets a sharp one without a store entry.
+const SITE_ICONS = path.join(__dirname, '..', 'assets', 'sites')
+const siteMarks = new Map()
+
+function shippedIcon(id) {
+  if (siteMarks.has(id)) return siteMarks.get(id)
+  let url = ''
+  for (const extension of ['.svg', '.png']) {
+    const file = path.join(SITE_ICONS, `${id}${extension}`)
+    if (!fs.existsSync(file)) continue
+    const type = extension === '.svg' ? 'image/svg+xml' : 'image/png'
+    try {
+      url = `data:${type};base64,${fs.readFileSync(file).toString('base64')}`
+    } catch {
+      url = ''
+    }
+    break
+  }
+  siteMarks.set(id, url)
+  return url
+}
+
+// The chips the Entertainment tab is sorted by, in the order they are drawn.
+const KINDS = new Set(['video', 'music', 'social', 'cloud', 'xrated'])
+
+/**
+ * A site's chip. Anything unset, and anything older stores wrote without one, is a video site. The
+ * chip that is Social now was Photos, so a site saved under that name still lands on the same sort
+ * of tile rather than being pushed back to Video.
+ */
+function cleanKind(value) {
+  if (value === 'photos') return 'social'
+  return KINDS.has(value) ? value : 'video'
+}
+
+// NetShell's built-in Web tab, each with the chip it belongs on. These are not written to the user's
+// site store: they ship with NetShell, cannot be removed, and are shown apart from the sites the user
+// adds. Social and Cloud ship empty: a site added there is what fills them. X-Rated ships out of
+// xrated-sites.js, which is just as permanent and is folded in beside these.
+const CORE_WEBSITES = [
+  { id: 'youtube', name: 'YouTube', url: 'https://www.youtube.com/', kind: 'video' },
+  { id: 'netflix', name: 'Netflix', url: 'https://www.netflix.com/', kind: 'video' },
+  { id: 'prime-video', name: 'Prime Video', url: 'https://www.primevideo.com/', kind: 'video' },
+  { id: 'disney-plus', name: 'Disney+', url: 'https://www.disneyplus.com/', kind: 'video' },
+  { id: 'hulu', name: 'Hulu', url: 'https://www.hulu.com/', kind: 'video' },
+  { id: 'max', name: 'Max', url: 'https://www.max.com/', kind: 'video' },
+  { id: 'peacock', name: 'Peacock', url: 'https://www.peacocktv.com/', kind: 'video' },
+  { id: 'paramount-plus', name: 'Paramount+', url: 'https://www.paramountplus.com/', kind: 'video' },
+  { id: 'apple-tv-plus', name: 'Apple TV+', url: 'https://tv.apple.com/', kind: 'video' },
+  { id: 'twitch', name: 'Twitch', url: 'https://www.twitch.tv/', kind: 'video' },
+  { id: 'crunchyroll', name: 'Crunchyroll', url: 'https://www.crunchyroll.com/', kind: 'video' },
+  // The free, ad-supported services, the film libraries, the anime sites and the live video ones.
+  { id: 'tubi', name: 'Tubi', url: 'https://tubitv.com/', kind: 'video' },
+  { id: 'pluto-tv', name: 'Pluto TV', url: 'https://pluto.tv/', kind: 'video' },
+  { id: 'roku-channel', name: 'The Roku Channel', url: 'https://therokuchannel.roku.com/', kind: 'video' },
+  { id: 'plex', name: 'Plex', url: 'https://app.plex.tv/', kind: 'video' },
+  { id: 'fandango-at-home', name: 'Fandango at Home', url: 'https://athome.fandango.com/', kind: 'video' },
+  { id: 'mubi', name: 'MUBI', url: 'https://mubi.com/', kind: 'video' },
+  { id: 'shudder', name: 'Shudder', url: 'https://www.shudder.com/', kind: 'video' },
+  { id: 'criterion-channel', name: 'The Criterion Channel', url: 'https://www.criterionchannel.com/', kind: 'video' },
+  { id: 'amc-plus', name: 'AMC+', url: 'https://www.amcplus.com/', kind: 'video' },
+  { id: 'starz', name: 'Starz', url: 'https://www.starz.com/', kind: 'video' },
+  { id: 'britbox', name: 'BritBox', url: 'https://www.britbox.com/', kind: 'video' },
+  { id: 'discovery-plus', name: 'Discovery+', url: 'https://www.discoveryplus.com/', kind: 'video' },
+  { id: 'kanopy', name: 'Kanopy', url: 'https://www.kanopy.com/', kind: 'video' },
+  { id: 'hoopla', name: 'Hoopla', url: 'https://www.hoopladigital.com/', kind: 'video' },
+  { id: 'iqiyi', name: 'iQIYI', url: 'https://www.iq.com/', kind: 'video' },
+  { id: 'viki', name: 'Viki', url: 'https://www.viki.com/', kind: 'video' },
+  { id: 'hidive', name: 'HIDIVE', url: 'https://www.hidive.com/', kind: 'video' },
+  { id: 'kick', name: 'Kick', url: 'https://kick.com/', kind: 'video' },
+  { id: 'rumble', name: 'Rumble', url: 'https://rumble.com/', kind: 'video' },
+  { id: 'dailymotion', name: 'Dailymotion', url: 'https://www.dailymotion.com/', kind: 'video' },
+  { id: 'vimeo', name: 'Vimeo', url: 'https://vimeo.com/', kind: 'video' },
+  { id: 'nebula', name: 'Nebula', url: 'https://nebula.tv/', kind: 'video' },
+  { id: 'espn-plus', name: 'ESPN+', url: 'https://plus.espn.com/', kind: 'video' },
+  { id: 'dazn', name: 'DAZN', url: 'https://www.dazn.com/', kind: 'video' },
+  { id: 'youtube-music', name: 'YouTube Music', url: 'https://music.youtube.com/', kind: 'music' },
+  { id: 'spotify', name: 'Spotify', url: 'https://open.spotify.com/', kind: 'music' },
+  { id: 'apple-music', name: 'Apple Music', url: 'https://music.apple.com/', kind: 'music' },
+  { id: 'amazon-music', name: 'Amazon Music', url: 'https://music.amazon.com/', kind: 'music' },
+  { id: 'pandora', name: 'Pandora', url: 'https://www.pandora.com/', kind: 'music' },
+  { id: 'soundcloud', name: 'SoundCloud', url: 'https://soundcloud.com/', kind: 'music' },
+  { id: 'tidal', name: 'Tidal', url: 'https://tidal.com/', kind: 'music' },
+  // The other streaming services, the shops that are also players, the radio and the record shops.
+  { id: 'deezer', name: 'Deezer', url: 'https://www.deezer.com/', kind: 'music' },
+  { id: 'qobuz', name: 'Qobuz', url: 'https://www.qobuz.com/', kind: 'music' },
+  { id: 'bandcamp', name: 'Bandcamp', url: 'https://bandcamp.com/', kind: 'music' },
+  { id: 'audiomack', name: 'Audiomack', url: 'https://audiomack.com/', kind: 'music' },
+  { id: 'mixcloud', name: 'Mixcloud', url: 'https://www.mixcloud.com/', kind: 'music' },
+  { id: 'lastfm', name: 'Last.fm', url: 'https://www.last.fm/', kind: 'music' },
+  { id: 'vevo', name: 'Vevo', url: 'https://www.vevo.com/', kind: 'music' },
+  { id: 'napster', name: 'Napster', url: 'https://www.napster.com/', kind: 'music' },
+  { id: 'iheartradio', name: 'iHeartRadio', url: 'https://www.iheart.com/', kind: 'music' },
+  { id: 'audacy', name: 'Audacy', url: 'https://www.audacy.com/', kind: 'music' },
+  { id: 'tunein', name: 'TuneIn', url: 'https://tunein.com/', kind: 'music' },
+  { id: 'somafm', name: 'SomaFM', url: 'https://somafm.com/', kind: 'music' },
+  { id: 'radio-garden', name: 'Radio Garden', url: 'https://radio.garden/', kind: 'music' },
+  { id: 'nts-radio', name: 'NTS Radio', url: 'https://www.nts.live/', kind: 'music' },
+  { id: 'jamendo', name: 'Jamendo', url: 'https://www.jamendo.com/', kind: 'music' },
+  { id: 'free-music-archive', name: 'Free Music Archive', url: 'https://freemusicarchive.org/', kind: 'music' },
+  { id: 'jiosaavn', name: 'JioSaavn', url: 'https://www.jiosaavn.com/', kind: 'music' },
+  { id: 'anghami', name: 'Anghami', url: 'https://www.anghami.com/', kind: 'music' },
+  { id: 'kkbox', name: 'KKBOX', url: 'https://www.kkbox.com/', kind: 'music' },
+  { id: 'boomplay', name: 'Boomplay', url: 'https://www.boomplay.com/', kind: 'music' },
+  // Social: the networks and the web messengers people keep open all day. Mastodon, Lemmy and
+  // Nextcloud below are the addresses a client can open without choosing a server first; any
+  // instance can be added by hand if that is the one in use.
+  { id: 'facebook', name: 'Facebook', url: 'https://www.facebook.com/', kind: 'social' },
+  { id: 'instagram', name: 'Instagram', url: 'https://www.instagram.com/', kind: 'social' },
+  { id: 'x', name: 'X', url: 'https://x.com/', kind: 'social' },
+  { id: 'threads', name: 'Threads', url: 'https://www.threads.net/', kind: 'social' },
+  { id: 'tiktok', name: 'TikTok', url: 'https://www.tiktok.com/', kind: 'social' },
+  { id: 'reddit', name: 'Reddit', url: 'https://www.reddit.com/', kind: 'social' },
+  { id: 'bluesky', name: 'Bluesky', url: 'https://bsky.app/', kind: 'social' },
+  { id: 'mastodon', name: 'Mastodon', url: 'https://mastodon.social/', kind: 'social' },
+  { id: 'lemmy', name: 'Lemmy', url: 'https://lemmy.world/', kind: 'social' },
+  { id: 'tumblr', name: 'Tumblr', url: 'https://www.tumblr.com/', kind: 'social' },
+  { id: 'linkedin', name: 'LinkedIn', url: 'https://www.linkedin.com/', kind: 'social' },
+  { id: 'pinterest', name: 'Pinterest', url: 'https://www.pinterest.com/', kind: 'social' },
+  { id: 'snapchat', name: 'Snapchat', url: 'https://web.snapchat.com/', kind: 'social' },
+  { id: 'discord', name: 'Discord', url: 'https://discord.com/app', kind: 'social' },
+  { id: 'telegram', name: 'Telegram', url: 'https://web.telegram.org/', kind: 'social' },
+  { id: 'whatsapp', name: 'WhatsApp', url: 'https://web.whatsapp.com/', kind: 'social' },
+  { id: 'messenger', name: 'Messenger', url: 'https://www.messenger.com/', kind: 'social' },
+  { id: 'vk', name: 'VK', url: 'https://vk.com/', kind: 'social' },
+  { id: 'nextdoor', name: 'Nextdoor', url: 'https://nextdoor.com/', kind: 'social' },
+  { id: 'truth-social', name: 'Truth Social', url: 'https://truthsocial.com/', kind: 'social' },
+  // Cloud: the free tiers and the paid drives, in one chip.
+  { id: 'google-drive', name: 'Google Drive', url: 'https://drive.google.com/', kind: 'cloud' },
+  { id: 'onedrive', name: 'OneDrive', url: 'https://onedrive.live.com/', kind: 'cloud' },
+  { id: 'dropbox', name: 'Dropbox', url: 'https://www.dropbox.com/home', kind: 'cloud' },
+  { id: 'icloud-drive', name: 'iCloud Drive', url: 'https://www.icloud.com/', kind: 'cloud' },
+  { id: 'box', name: 'Box', url: 'https://app.box.com/', kind: 'cloud' },
+  { id: 'mega', name: 'MEGA', url: 'https://mega.nz/', kind: 'cloud' },
+  { id: 'pcloud', name: 'pCloud', url: 'https://my.pcloud.com/', kind: 'cloud' },
+  { id: 'proton-drive', name: 'Proton Drive', url: 'https://drive.proton.me/', kind: 'cloud' },
+  { id: 'sync', name: 'Sync', url: 'https://www.sync.com/', kind: 'cloud' },
+  { id: 'icedrive', name: 'Icedrive', url: 'https://icedrive.net/', kind: 'cloud' },
+  { id: 'tresorit', name: 'Tresorit', url: 'https://web.tresorit.com/', kind: 'cloud' },
+  { id: 'filen', name: 'Filen', url: 'https://app.filen.io/', kind: 'cloud' },
+  { id: 'koofr', name: 'Koofr', url: 'https://koofr.eu/', kind: 'cloud' },
+  { id: 'degoo', name: 'Degoo', url: 'https://app.degoo.com/', kind: 'cloud' },
+  { id: 'mediafire', name: 'MediaFire', url: 'https://www.mediafire.com/', kind: 'cloud' },
+  { id: '4shared', name: '4shared', url: 'https://www.4shared.com/', kind: 'cloud' },
+  { id: 'yandex-disk', name: 'Yandex Disk', url: 'https://disk.yandex.com/', kind: 'cloud' },
+  { id: 'jottacloud', name: 'Jottacloud', url: 'https://www.jottacloud.com/', kind: 'cloud' },
+  { id: 'opendrive', name: 'OpenDrive', url: 'https://www.opendrive.com/', kind: 'cloud' },
+  { id: 'nextcloud', name: 'Nextcloud', url: 'https://try.nextcloud.com/', kind: 'cloud' },
 ]
+
+/**
+ * Whether the Entertainment tab's X-rated chip is open: it needs a PIN set in Settings → Family and
+ * the switch there off. While it is shut, those sites are left out of the list rather than drawn and
+ * hidden behind a chip that is not there.
+ */
+async function xratedOpen() {
+  try {
+    const state = await parental.state()
+    return Boolean(state.pinSet && !state.hidden)
+  } catch {
+    return false
+  }
+}
+
+// The shipped web applications: the Applications tab's Web chip. These are the services people use a
+// browser for all day — mail, documents, boards, editors, AI assistants — each opened in its own app
+// window. They are not written to the site store either, and they cannot be removed.
+const DEFAULT_WEB_APPS = [
+  // Mail, calendar and the office suites.
+  { id: 'gmail', name: 'Gmail', url: 'https://mail.google.com/' },
+  { id: 'google-calendar', name: 'Google Calendar', url: 'https://calendar.google.com/' },
+  { id: 'google-docs', name: 'Google Docs', url: 'https://docs.google.com/' },
+  { id: 'google-sheets', name: 'Google Sheets', url: 'https://sheets.google.com/' },
+  { id: 'google-slides', name: 'Google Slides', url: 'https://slides.google.com/' },
+  { id: 'google-keep', name: 'Google Keep', url: 'https://keep.google.com/' },
+  { id: 'google-maps', name: 'Google Maps', url: 'https://www.google.com/maps' },
+  { id: 'google-translate', name: 'Google Translate', url: 'https://translate.google.com/' },
+  { id: 'google-meet', name: 'Google Meet', url: 'https://meet.google.com/' },
+  { id: 'outlook', name: 'Outlook', url: 'https://outlook.live.com/mail/' },
+  { id: 'office', name: 'Microsoft 365', url: 'https://www.office.com/' },
+  { id: 'teams', name: 'Microsoft Teams', url: 'https://teams.microsoft.com/' },
+  { id: 'proton-mail', name: 'Proton Mail', url: 'https://mail.proton.me/' },
+  { id: 'fastmail', name: 'Fastmail', url: 'https://app.fastmail.com/' },
+  { id: 'zoho', name: 'Zoho', url: 'https://www.zoho.com/' },
+  { id: 'calendly', name: 'Calendly', url: 'https://calendly.com/' },
+  // Talking to people, and keeping track of what they asked for.
+  { id: 'slack', name: 'Slack', url: 'https://app.slack.com/client' },
+  { id: 'zoom', name: 'Zoom', url: 'https://app.zoom.us/wc' },
+  { id: 'notion', name: 'Notion', url: 'https://www.notion.so/' },
+  { id: 'trello', name: 'Trello', url: 'https://trello.com/' },
+  { id: 'asana', name: 'Asana', url: 'https://app.asana.com/' },
+  { id: 'clickup', name: 'ClickUp', url: 'https://app.clickup.com/' },
+  { id: 'todoist', name: 'Todoist', url: 'https://app.todoist.com/' },
+  { id: 'evernote', name: 'Evernote', url: 'https://www.evernote.com/client/web' },
+  { id: 'simplenote', name: 'Simplenote', url: 'https://simplenote.com/' },
+  { id: 'miro', name: 'Miro', url: 'https://miro.com/app/' },
+  { id: 'airtable', name: 'Airtable', url: 'https://airtable.com/' },
+  { id: 'coda', name: 'Coda', url: 'https://coda.io/' },
+  { id: 'monday', name: 'monday.com', url: 'https://monday.com/' },
+  { id: 'basecamp', name: 'Basecamp', url: 'https://basecamp.com/' },
+  { id: 'linear', name: 'Linear', url: 'https://linear.app/' },
+  // Drawing, editing and looking things up.
+  { id: 'figma', name: 'Figma', url: 'https://www.figma.com/' },
+  { id: 'canva', name: 'Canva', url: 'https://www.canva.com/' },
+  { id: 'photopea', name: 'Photopea', url: 'https://www.photopea.com/' },
+  { id: 'excalidraw', name: 'Excalidraw', url: 'https://excalidraw.com/' },
+  { id: 'pixlr', name: 'Pixlr', url: 'https://pixlr.com/' },
+  { id: 'bandlab', name: 'BandLab', url: 'https://www.bandlab.com/' },
+  { id: 'openstreetmap', name: 'OpenStreetMap', url: 'https://www.openstreetmap.org/' },
+  { id: 'feedly', name: 'Feedly', url: 'https://feedly.com/' },
+  // Code, hosting and the developer sites.
+  { id: 'github', name: 'GitHub', url: 'https://github.com/' },
+  { id: 'gitlab', name: 'GitLab', url: 'https://gitlab.com/' },
+  { id: 'stackoverflow', name: 'Stack Overflow', url: 'https://stackoverflow.com/' },
+  { id: 'npm', name: 'npm', url: 'https://www.npmjs.com/' },
+  { id: 'replit', name: 'Replit', url: 'https://replit.com/' },
+  { id: 'codesandbox', name: 'CodeSandbox', url: 'https://codesandbox.io/' },
+  { id: 'codepen', name: 'CodePen', url: 'https://codepen.io/' },
+  { id: 'vercel', name: 'Vercel', url: 'https://vercel.com/' },
+  { id: 'netlify', name: 'Netlify', url: 'https://app.netlify.com/' },
+  { id: 'cloudflare', name: 'Cloudflare', url: 'https://dash.cloudflare.com/' },
+  // The assistants.
+  { id: 'chatgpt', name: 'ChatGPT', url: 'https://chatgpt.com/' },
+  { id: 'claude', name: 'Claude', url: 'https://claude.ai/' },
+  { id: 'gemini', name: 'Gemini', url: 'https://gemini.google.com/' },
+  { id: 'perplexity', name: 'Perplexity', url: 'https://www.perplexity.ai/' },
+  { id: 'copilot', name: 'Copilot', url: 'https://copilot.microsoft.com/' },
+  { id: 'deepseek', name: 'DeepSeek', url: 'https://chat.deepseek.com/' },
+  { id: 'grok', name: 'Grok', url: 'https://grok.com/' },
+  { id: 'huggingface', name: 'Hugging Face', url: 'https://huggingface.co/' },
+  // Learning, and the small tools.
+  { id: 'khan-academy', name: 'Khan Academy', url: 'https://www.khanacademy.org/' },
+  { id: 'duolingo', name: 'Duolingo', url: 'https://www.duolingo.com/' },
+  { id: 'coursera', name: 'Coursera', url: 'https://www.coursera.org/' },
+  { id: 'speedtest', name: 'Speedtest', url: 'https://www.speedtest.net/' },
+  { id: 'wetransfer', name: 'WeTransfer', url: 'https://wetransfer.com/' },
+]
+
+// The X-rated sites are built-ins too, not entries in the site store: they cannot be edited or
+// removed, and while the parental section is shut they are dropped from the list before the page
+// ever sees them, addresses included.
+const DEFAULT_WEBSITES = [...CORE_WEBSITES, ...XRATED_SITES]
+
+// Everything NetShell ships as a tile, whichever tab it lives on: the Entertainment sites and the web
+// applications. Addresses are matched against all of them, so none can be added twice or edited away.
+const BUILTINS = [...DEFAULT_WEBSITES, ...DEFAULT_WEB_APPS]
 
 function builtInId(entry) {
   return `builtin:${entry.id}`
@@ -56,7 +285,7 @@ function sameUrl(a, b) {
 }
 
 function isDefaultUrl(url) {
-  return DEFAULT_WEBSITES.some((entry) => sameUrl(entry.url, url))
+  return BUILTINS.some((entry) => sameUrl(entry.url, url))
 }
 
 // A custom icon is kept as the same data URL the tile already uses. Larger pictures are rejected
@@ -86,6 +315,20 @@ function isSite(entry) {
 // Keep only the fields a site needs; older stores also carried a browser choice, which is gone.
 // A site is either an Entertainment website or a web application from the Applications tab. Older
 // entries carry no section, and they are entertainment websites.
+
+// What a site is inside its kind. Only X-Rated is split this far — tubes, boorus, studios and the
+// rest — but the field is read for every site so the store's shape does not change with the kind.
+// A site with nothing recorded reads as "other", which is a tab of its own, so a hand-added site is
+// never left somewhere no tab can reach.
+const SITE_TYPES = new Set([
+  'tube', 'studio', 'cam', 'ai', 'leak', 'chat', 'vr', 'hookup', 'booru', 'board', 'other',
+])
+
+function cleanType(value) {
+  const type = String(value || '').trim().toLowerCase()
+  return SITE_TYPES.has(type) ? type : ''
+}
+
 function siteEntry(entry) {
   return {
     id: entry.id,
@@ -93,6 +336,8 @@ function siteEntry(entry) {
     url: entry.url,
     icon: cleanIcon(entry.icon),
     section: entry.section === 'apps' ? 'apps' : 'web',
+    kind: cleanKind(entry.kind),
+    type: cleanType(entry.type),
   }
 }
 
@@ -144,34 +389,71 @@ function spawnDetached(file, args) {
   child.unref()
 }
 
+const ICON_BATCH = 6
+
+/** Fetches the missing icons a batch at a time, without holding the site list up behind them. */
+async function refreshIcons(urls) {
+  for (let index = 0; index < urls.length; index += ICON_BATCH) {
+    await Promise.all(urls.slice(index, index + ICON_BATCH).map((url) => favicons.refresh(url).catch(() => {})))
+  }
+}
+
 async function build() {
   const current = await getStore()
   // Every site gets its own icon, kept as a data URL: the launcher draws it on the tile and the
   // bar draws it on the site's window button instead of the browser's icon. This list is never held
   // up by the network: icons that are cached go out with it, and the rest are fetched behind it.
   await favicons.load()
-  const defaults = DEFAULT_WEBSITES.map((entry) => ({
+  // While the parental gate is shut, the X-rated sites are not part of the list at all: they are not
+  // drawn, and their addresses never reach the page.
+  const open = await xratedOpen()
+  const allowed = (entry) => open || cleanKind(entry.kind) !== 'xrated'
+  const defaults = DEFAULT_WEBSITES.filter(allowed).map((entry) => ({
     id: builtInId(entry),
     name: entry.name,
     url: entry.url,
     builtin: true,
-    // A site with no icon to be had still gets its initial, so every tile has artwork.
-    icon: favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
+    kind: cleanKind(entry.kind),
+    // What the site is, inside the kind: 'tube', 'booru', 'studio' and the rest. Empty for the kinds
+    // that are not split any further.
+    type: entry.type || '',
+    // A shipped mark wins, then the site's favicon, and a site with neither still gets its
+    // initial, so every tile has artwork.
+    icon: shippedIcon(entry.id) || favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
   }))
   const listed = (entries) =>
     entries
+      .filter(allowed)
       .map((entry) => ({
         id: entry.id,
         name: entry.name,
         url: entry.url,
+        kind: cleanKind(entry.kind),
+        type: cleanType(entry.type),
         icon: entry.icon || favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
       }))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
-  // The Applications tab keeps its own web applications, apart from the Entertainment websites.
-  const webApps = listed(current.entries.filter((entry) => entry.section === 'apps'))
+  // The Applications tab keeps its own web applications, apart from the Entertainment websites: the
+  // shipped ones and whatever was added by hand, in one alphabetical run.
+  const webApps = [
+    ...DEFAULT_WEB_APPS.map((entry) => ({
+      id: builtInId(entry),
+      name: entry.name,
+      url: entry.url,
+      builtin: true,
+      section: 'apps',
+      icon: shippedIcon(entry.id) || favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
+    })),
+    ...listed(current.entries.filter((entry) => entry.section === 'apps')).map((entry) => ({
+      ...entry,
+      section: 'apps',
+    })),
+  ].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
   const added = listed(current.entries.filter((entry) => entry.section !== 'apps'))
-  for (const entry of [...DEFAULT_WEBSITES, ...current.entries]) favicons.refresh(entry.url)
-  return { sites: [...defaults, ...added, ...webApps], defaults, added, webApps, built: Date.now() }
+  // Behind the list, a few at a time: there are over a hundred shipped sites now, and asking for
+  // every icon at once floods the network and rewrites the icon cache that many times in a row.
+  refreshIcons([...BUILTINS, ...current.entries].map((entry) => entry.url))
+  return { sites: [...defaults, ...added, ...webApps], defaults, added, webApps, gate: open, built: Date.now() }
 }
 
 // Icons arrive after the list has been handed over; whoever is showing the sites is told when one
@@ -200,13 +482,16 @@ favicons.onChange(async () => {
 })
 
 async function getSites() {
-  if (!cache) cache = await build()
+  // The parental gate decides whether the X-rated sites are in the list at all, so a change to it
+  // rebuilds rather than handing back the list built while it was open.
+  const gate = await xratedOpen()
+  if (!cache || cache.gate !== gate) cache = await build()
   return cache
 }
 
 async function launch(id) {
   const current = await getStore()
-  const builtIn = DEFAULT_WEBSITES.find((item) => builtInId(item) === id)
+  const builtIn = BUILTINS.find((item) => builtInId(item) === id)
   const entry = builtIn || current.entries.find((item) => item.id === id)
   if (!entry) return { ok: false, error: 'Website not found' }
   return launchUrl(entry.url)
@@ -245,6 +530,10 @@ async function addSite(input) {
 
   const name = String((input && input.name) || '').trim() || parsed.hostname.replace(/^www\./, '')
   const section = input && input.section === 'apps' ? 'apps' : 'web'
+  const kind = cleanKind(input && input.kind)
+  if (kind === 'xrated' && !(await xratedOpen())) {
+    return { ok: false, error: 'The X-rated section is closed on this PC.' }
+  }
   const normalized = parsed.toString()
   const already = current.entries.some((entry) => sameUrl(entry.url, normalized)) || isDefaultUrl(normalized)
   if (already) return { ok: false, error: 'That website is already here.' }
@@ -254,13 +543,16 @@ async function addSite(input) {
     url: normalized,
     name,
     section,
+    kind,
+    // A site added to X-rated keeps the sort of site it was added as, so it lands in that tab.
+    type: cleanType(input && input.type),
   })
   await saveStore()
   return { ok: true, ...(await getSites()) }
 }
 
 async function editSite(id, input) {
-  if (DEFAULT_WEBSITES.some((entry) => builtInId(entry) === id)) {
+  if (BUILTINS.some((entry) => builtInId(entry) === id)) {
     return { ok: false, error: 'Default websites are permanent.' }
   }
   const current = await getStore()
@@ -287,13 +579,25 @@ async function editSite(id, input) {
 
   entry.name = String((input && input.name) || '').trim() || entry.name
   entry.url = normalized
+  // A site can be moved to another Entertainment chip, which is how the sites that were here before
+  // the chips existed leave Video. X-rated is only allowed while its section is open.
+  if (input && input.kind !== undefined) {
+    const kind = cleanKind(input.kind)
+    if (kind === 'xrated' && !(await xratedOpen())) {
+      return { ok: false, error: 'The X-rated section is closed on this PC.' }
+    }
+    entry.kind = kind
+  }
+  // The sort of site can be changed on its own, which is how a site filed under the wrong tab moves
+  // out of it.
+  if (input && Object.prototype.hasOwnProperty.call(input, 'type')) entry.type = cleanType(input.type)
   if (input && Object.prototype.hasOwnProperty.call(input, 'icon')) entry.icon = cleanIcon(input.icon)
   await saveStore()
   return { ok: true, ...(await getSites()) }
 }
 
 async function removeSite(id) {
-  if (DEFAULT_WEBSITES.some((entry) => builtInId(entry) === id)) {
+  if (BUILTINS.some((entry) => builtInId(entry) === id)) {
     return { ok: false, error: 'Default websites are permanent.' }
   }
   const current = await getStore()

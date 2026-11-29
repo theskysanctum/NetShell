@@ -74,7 +74,11 @@ function ask(title) {
   win.setAlwaysOnTop(true, 'screen-saver')
   win.loadFile(path.join(__dirname, '..', 'src', 'bar', 'confirm.html'), { query: { title } })
   win.once('ready-to-show', () => {
-    if (win && !win.isDestroyed()) win.show()
+    if (!win || win.isDestroyed()) return
+    win.show()
+    // Same as the other overlays: a hidden, transparent window can come up at the top left corner
+    // instead of the middle of the bottom edge, so the frame is settled once it is on screen.
+    ui.settle(win, frame)
   })
   win.on('closed', () => {
     win = null

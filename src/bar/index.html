@@ -42,6 +42,17 @@
           <span id="volume-icon" class="icon" aria-hidden="true">volume_up</span>
         </button>
         <button
+          id="battery"
+          class="bar-status-button"
+          type="button"
+          title="Battery"
+          aria-label="Battery"
+          hidden
+        >
+          <span id="battery-icon" class="icon" aria-hidden="true">battery_full</span>
+          <span id="battery-level" class="bar-battery-level" aria-hidden="true"></span>
+        </button>
+        <button
           id="wifi"
           class="bar-status-button"
           type="button"
@@ -66,6 +77,18 @@
           <span id="bluetooth-icon" class="icon" aria-hidden="true">bluetooth</span>
         </button>
         <span id="bar-clock" class="bar-clock"></span>
+        <button
+          id="notifications"
+          class="bar-status-button"
+          type="button"
+          title="Notifications"
+          aria-label="Notifications"
+          aria-haspopup="dialog"
+          aria-expanded="false"
+        >
+          <span id="notifications-icon" class="icon" aria-hidden="true">notifications</span>
+          <span id="notifications-badge" class="bar-badge" aria-hidden="true" hidden></span>
+        </button>
       </div>
     </div>
     <script src="../theme.js"></script>

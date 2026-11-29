@@ -4,11 +4,11 @@
   --card: #131519;
   --card-2: #191c21;
   --line: rgba(255, 255, 255, 0.09);
-  --ink: #f2f3f5;
-  --muted: #9aa2ad;
+  --ink: #ffffff;
+  --muted: #ffffff;
   /* The phone app keeps its own sky accent, expanded into the family's six shades. */
   --accent: #38bdf8;
-  --accent-ink: #04121a;
+  --accent-ink: #ffffff;
   --shade-100: #d6f1fe;
   --shade-200: #a6e4fd;
   --shade-300: #6ed1fb;
@@ -153,7 +153,7 @@ button:active {
 
 button.primary {
   border-color: transparent;
-  background: linear-gradient(150deg, var(--shade-300), var(--shade-500));
+  background: var(--blend-fill);
   color: var(--accent-ink);
   box-shadow: 0 12px 26px -16px rgba(56, 189, 248, 0.8);
 }
@@ -372,7 +372,7 @@ body.pinged {
 
 .mod.on,
 button.on {
-  background: linear-gradient(150deg, var(--shade-200), var(--shade-400));
+  background: var(--blend-fill-reverse);
   color: var(--accent-ink);
   border-color: transparent;
   box-shadow: 0 10px 22px -14px rgba(56, 189, 248, 0.9);

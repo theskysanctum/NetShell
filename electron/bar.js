@@ -8,6 +8,7 @@ const programs = require('./programs')
 const netshellPrograms = require('./netshell-programs')
 const fullscreen = require('./fullscreen')
 const appbar = require('./taskbar')
+const toast = require('./toast')
 const ui = require('./ui')
 const windowList = require('./windows')
 
@@ -19,11 +20,12 @@ const windowList = require('./windows')
 const BASE_HEIGHT = 100
 const MIN_HEIGHT = 124
 const POLL_MS = 1500
-// Auto-hide: the bar slides away once the pointer has been off it, and comes back after the pointer
-// has rested on the bottom edge. The rest is measured in one place so the two delays match.
+// Auto-hide: the bar slides away once the pointer has been off it for two seconds, and comes back as
+// soon as it touches the bottom edge. The reveal has no rest period of its own, so how quickly the
+// bar answers is bounded only by the cursor tick below.
 const CURSOR_MS = 250
 const HIDE_AFTER_MS = 2000
-const REVEAL_REST_MS = 2000
+const REVEAL_REST_MS = 2
 const SLIDE_MS = 160
 const EDGE_PX = 3
 
@@ -42,6 +44,8 @@ let launcherOpenNow = false
 let autoHidden = false
 let awaySince = 0
 let restingSince = 0
+// The tick before this one, so a clock that jumped (the PC was asleep) is not read as a long absence.
+let lastTick = 0
 let cursorTimer = null
 let slideTimer = null
 let slideToken = 0
@@ -215,6 +219,14 @@ function reveal() {
 function cursorTick() {
   if (!barWin || barWin.isDestroyed()) return
   const now = Date.now()
+  // A PC waking from sleep arrives with hours between two ticks. That gap is not the pointer leaving
+  // or resting, so the clocks restart: otherwise the bar slides itself away on the first tick after
+  // the wake, with the pointer never having moved.
+  if (lastTick && now - lastTick > CURSOR_MS * 8) {
+    awaySince = 0
+    restingSince = 0
+  }
+  lastTick = now
   const point = screen.getCursorScreenPoint()
   const bottom = screen.getPrimaryDisplay().bounds.y + screen.getPrimaryDisplay().bounds.height
   // The grid is open: the bar sits over it, so neither the pointer being off the bar nor a
@@ -503,7 +515,10 @@ async function build() {
   }
   groups.clear()
   for (const group of list) groups.set(group.key, group)
-  return { items }
+  // The notifications button wears how much of the list has not been read yet; it rides in the same
+  // push as the window buttons, so the badge updates with the poll. Only the count is asked for: the
+  // bar has no use for the notifications themselves.
+  return { items, notifications: { unread: toast.unread() } }
 }
 
 // The window a button acts on when none of its own has the foreground: the next one in turn.
@@ -746,7 +761,7 @@ module.exports = {
   navBack,
   navForward,
   autoHidden: () => autoHidden,
-  // Whether the bar window exists at all, which is what the shell's start-up check asks.
+  // Whether the bar window exists at all, which is what the start-up check asks.
   running: () => Boolean(barWin && !barWin.isDestroyed()),
   reveal,
   hideForPanel,

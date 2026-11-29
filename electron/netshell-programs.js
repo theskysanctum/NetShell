@@ -14,6 +14,21 @@ const { spawn } = require('node:child_process')
 // A tile exists only while the program's folder does, so a checkout that is missing leaves no dead
 // tile behind, and a packaged launcher with no siblings beside it shows none of these.
 
+// Play's tile wears a red Space Invader rather than a Material glyph: eleven by eight pixels of the
+// arcade crab, drawn as an SVG so it stays sharp on the plate at any --ui, and red so the rail's one
+// game button reads as the one that starts a game.
+const INVADER = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 11 8" shape-rendering="crispEdges">' +
+    '<path fill="#ef4444" d="M2 0h1v1H2zM8 0h1v1H8z' +
+    'M3 1h1v1H3zM7 1h1v1H7z' +
+    'M2 2h7v1H2z' +
+    'M1 3h2v1H1zM4 3h3v1H4zM8 3h2v1H8z' +
+    'M0 4h11v1H0z' +
+    'M0 5h1v1H0zM2 5h7v1H2zM10 5h1v1H10z' +
+    'M0 6h1v1H0zM2 6h1v1H2zM8 6h1v1H8zM10 6h1v1H10z' +
+    'M3 7h2v1H3zM6 7h2v1H6z"/></svg>',
+)}`
+
 const PROGRAMS = [
   {
     id: 'netshell-setup',
@@ -22,7 +37,8 @@ const PROGRAMS = [
     label: 'Config',
     folder: 'netshell-setup',
     description: 'First run: platform folders, emulator detection, BIOS and RetroAchievements wiring',
-    glyph: 'settings',
+    // A wrench, not a gear: the gear is NetShell's own Settings button, top right of the launcher.
+    glyph: 'build',
   },
   {
     id: 'netshell-roms',
@@ -31,6 +47,18 @@ const PROGRAMS = [
     folder: 'netshell-roms',
     description: "Browses the platform folders and launches a pick with that platform's emulator",
     glyph: 'sports_esports',
+  },
+  {
+    id: 'netshell-play',
+    name: 'NetShell Play',
+    label: 'Play',
+    folder: 'netshell-play',
+    description: 'A fullscreen frontend for the emulated library, browsed and started with a pad',
+    // The Store installs this one too, so its tile stays when the checkout is missing.
+    installable: true,
+    glyph: 'play_circle',
+    // The tile draws this instead of the glyph; the glyph stays for anything that wants a name.
+    art: INVADER,
   },
   {
     id: 'netshell-store',
@@ -45,8 +73,21 @@ const PROGRAMS = [
     name: 'NetShell Downloads',
     label: 'Downloads',
     folder: 'netshell-downloads',
-    description: 'An aria2 queue for links, magnets and torrents that files ROMs into the platform folders',
+    description: 'Watches the clipboard and downloads every copied link with aria2',
+    // The Store installs this one, so the rail keeps its tile when the checkout is missing.
+    installable: true,
     glyph: 'download',
+    // Instead of the hue hashed from its name, which lands on violet: Downloads' plate is orange.
+    tint: 25,
+  },
+  {
+    id: 'netshell-rgsx',
+    name: 'NetShell RGSX',
+    label: 'RGSX',
+    folder: 'netshell-rgsx',
+    description: 'Retro Game Sets Xtra: the RGSX catalogue of platforms and games, downloaded into the platform folders',
+    installable: true,
+    glyph: 'cloud_download',
   },
   {
     id: 'netscapes',
@@ -55,6 +96,7 @@ const PROGRAMS = [
     label: 'Netscapes',
     folder: 'Netscapes',
     description: 'Animated desktop wallpapers: web, image, video and application wallpapers, with an editor and a creator',
+    installable: true,
     glyph: 'wallpaper',
   },
 ]
@@ -109,15 +151,24 @@ function available(base, { packaged = isPackaged() } = {}) {
   const present = []
   for (const program of PROGRAMS) {
     const directory = locate(program, base)
-    if (!directory) continue
+    // A program the Store installs keeps its tile when it is not on this PC: faded, and a click on
+    // it opens the Store. The rail then says what the launcher can have instead of hiding it, which
+    // is the only way to find out that Downloads, RGSX or Netscapes exist before installing one.
+    if (!directory && program.installable !== true) continue
     present.push({
       id: program.id,
       name: program.name,
       label: program.label,
       description: program.description,
-      // Each program has its own glyph, since there is no executable to take an icon from.
+      // Each program has its own glyph, since there is no executable to take an icon from; Play
+      // has a picture of its own on top of that.
       glyph: program.glyph,
+      art: program.art || '',
+      // Only a program that names a hue gets one; everything else is tinted from its name.
+      tint: program.tint,
       target: directory,
+      missing: directory === '',
+      installable: program.installable === true,
       permanent: true,
       shipped: true,
     })
@@ -219,6 +270,34 @@ function launch(id, options = {}) {
   return { ok: true, pid: child.pid ?? 0 }
 }
 
+/**
+ * Starts a shipped program with its window shut: the launcher does this for Netscapes when it opens,
+ * so the desktop wallpaper is already drawn before anyone opens the program's panel. The program is
+ * handed its own background switch, so this never flashes a window on the screen.
+ */
+function launchBackground(id, options = {}) {
+  const program = PROGRAMS.find((candidate) => candidate.id === id)
+  if (program === undefined) return { ok: false, error: 'That is not a NetShell program.' }
+
+  const directory = locate(program, options.base)
+  if (!directory) {
+    return { ok: false, error: `${program.name} is not installed beside the launcher.` }
+  }
+
+  const electron = runtime(options)
+  if (!electron.ok) return { ok: false, error: `${program.name} cannot start: ${electron.error}.` }
+
+  // Nothing here is a window this launcher owns, so it is not added to the window-to-program map:
+  // the background start ends on its own once the wallpaper host is up.
+  const child = spawn(electron.execPath, [directory, '--background'], {
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true,
+  })
+  child.unref()
+  return { ok: true, pid: child.pid ?? 0 }
+}
+
 module.exports = {
   PROGRAMS,
   available,
@@ -227,6 +306,7 @@ module.exports = {
   spawnedProgram,
   forWindow,
   launch,
+  launchBackground,
   runtime,
   appBase,
   siblingBase,

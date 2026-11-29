@@ -88,6 +88,7 @@
             </div>
           </div>
           <div id="game-form" class="site-form game-form" hidden>
+            <p id="game-kind-note" class="game-note" hidden></p>
             <div id="game-kinds" class="game-kinds">
               <button id="add-pc-game" class="site-secondary" type="button">Add a PC game…</button>
               <button id="add-rom-kind" class="site-secondary" type="button">Add an emulated game…</button>
@@ -142,6 +143,26 @@
               autocorrect="off"
               spellcheck="false"
             />
+            <select id="site-kind" class="site-input" aria-label="Section">
+              <option value="video">Video</option>
+              <option value="music">Music</option>
+              <option value="social">Social</option>
+              <option value="cloud">Cloud</option>
+              <option value="xrated" hidden disabled>X-Rated</option>
+            </select>
+            <select id="site-type" class="site-input" aria-label="X-rated kind" hidden>
+              <option value="tube">Tubes</option>
+              <option value="studio">Studios</option>
+              <option value="cam">Cams</option>
+              <option value="ai">AI</option>
+              <option value="leak">Leaks</option>
+              <option value="chat">Chat</option>
+              <option value="vr">VR</option>
+              <option value="hookup">Hookups</option>
+              <option value="booru">Boorus</option>
+              <option value="board">Boards</option>
+              <option value="other" selected>Other</option>
+            </select>
             <p id="site-error" class="site-error" hidden></p>
             <button id="site-submit" class="site-submit" type="submit">Add</button>
           </form>
@@ -167,6 +188,28 @@
               autocorrect="off"
               spellcheck="false"
             />
+            <div id="edit-kind-row" class="edit-target-row" hidden>
+              <select id="edit-site-kind" class="site-input" aria-label="Section">
+                <option value="video">Video</option>
+                <option value="music">Music</option>
+                <option value="social">Social</option>
+                <option value="cloud">Cloud</option>
+                <option value="xrated" hidden disabled>X-Rated</option>
+              </select>
+              <select id="edit-site-type" class="site-input" aria-label="X-rated kind" hidden>
+                <option value="tube">Tubes</option>
+                <option value="studio">Studios</option>
+                <option value="cam">Cams</option>
+                <option value="ai">AI</option>
+                <option value="leak">Leaks</option>
+                <option value="chat">Chat</option>
+                <option value="vr">VR</option>
+                <option value="hookup">Hookups</option>
+                <option value="booru">Boorus</option>
+                <option value="board">Boards</option>
+                <option value="other" selected>Other</option>
+              </select>
+            </div>
             <div id="edit-target-row" class="edit-target-row" hidden>
               <input
                 id="edit-target"
@@ -231,8 +274,21 @@
         <button class="game-filter" type="button" data-filter="pc" aria-pressed="false">PC</button>
         <button class="game-filter" type="button" data-filter="rom" aria-pressed="false">Emulated</button>
         <button class="game-filter" type="button" data-filter="recomp" aria-pressed="false">Recomps</button>
+        <button class="game-filter" type="button" data-filter="xrated" aria-pressed="false" hidden>X-Rated</button>
         <button class="game-filter" type="button" data-filter="web" aria-pressed="false">Web</button>
       </div>
+      <div id="apps-filters" class="game-filters" role="group" aria-label="Application kinds" hidden>
+        <button class="game-filter" type="button" data-apps="native" aria-pressed="true">Native</button>
+        <button class="game-filter" type="button" data-apps="web" aria-pressed="false">Web</button>
+      </div>
+      <div id="web-filters" class="game-filters" role="group" aria-label="Entertainment kinds" hidden>
+        <button class="game-filter" type="button" data-kind="video" aria-pressed="true">Video</button>
+        <button class="game-filter" type="button" data-kind="music" aria-pressed="false">Music</button>
+        <button class="game-filter" type="button" data-kind="social" aria-pressed="false">Social</button>
+        <button class="game-filter" type="button" data-kind="cloud" aria-pressed="false">Cloud</button>
+        <button class="game-filter" type="button" data-kind="xrated" aria-pressed="false" hidden>X-Rated</button>
+      </div>
+      <div id="xrated-types" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="X-rated kinds" hidden></div>
       <div id="default-grid" class="grid" role="listbox" hidden></div>
       <div id="web-grid-rule" class="grid-rule" role="separator" aria-orientation="horizontal" hidden></div>
       <div id="web-games-grid" class="grid" role="listbox" aria-label="Web games" hidden></div>
@@ -286,6 +342,9 @@
         <button class="settings-tab" type="button" data-section="devices" aria-selected="false">
           <span class="icon" aria-hidden="true">smartphone</span>Devices
         </button>
+        <button class="settings-tab" type="button" data-section="family" aria-selected="false">
+          <span class="icon" aria-hidden="true">key</span>Family
+        </button>
         <button class="settings-tab" type="button" data-section="api" aria-selected="false">
           <span class="icon" aria-hidden="true">key</span>API
         </button>
@@ -320,8 +379,9 @@
               <div>
                 <h2>Controller pointer</h2>
                 <p>
-                  The left stick moves the desktop pointer, R2 and L2 click, the right stick scrolls,
-                  and L1 and R1 go back and forward in Brave.
+                  The left stick moves the desktop pointer, R2 and L2 click, the right stick scrolls
+                  up and down or, pushed left and right, side to side, and L1 and R1 go back and
+                  forward in Brave.
                 </p>
               </div>
               <label class="setting-switch">
@@ -375,6 +435,42 @@
               <p class="setting-note">Higher values keep small movements slower for finer control near the centre.</p>
             </div>
             <div class="setting-field">
+              <label class="setting-label" for="pointer-scroll">
+                Scroll speed <span id="pointer-scroll-value" class="setting-value">6</span>
+              </label>
+              <input
+                id="pointer-scroll"
+                class="setting-range"
+                type="range"
+                min="2"
+                max="20"
+                step="1"
+                value="6"
+              />
+              <p class="setting-note">
+                How far the right stick's wheel turns at full tilt, in wheel units a tick. Higher
+                scrolls faster.
+              </p>
+            </div>
+            <div class="setting-field">
+              <label class="setting-label" for="pointer-spin">
+                Scroll spin-up <span id="pointer-spin-value" class="setting-value">22%</span>
+              </label>
+              <input
+                id="pointer-spin"
+                class="setting-range"
+                type="range"
+                min="5"
+                max="100"
+                step="1"
+                value="22"
+              />
+              <p class="setting-note">
+                How much of the way to that speed the wheel takes each tick. Lower eases in, higher
+                snaps to full speed.
+              </p>
+            </div>
+            <div class="setting-field">
               <span class="setting-label">On-screen keyboard</span>
               <p class="setting-note">
                 <kbd>Select</kbd> + <kbd>Y</kbd>, or <kbd>Ctrl</kbd> + <kbd>Alt</kbd> +
@@ -391,23 +487,23 @@
             <div class="setting-field">
               <span class="setting-label">Adaptive triggers</span>
               <p class="setting-note">
-                DualSense only. These are fixed trigger-motor effects, saved and applied when a DualSense connects;
-                other controllers ignore them.
+                DualSense only. Each trigger keeps its own fixed effect, saved and applied when a DualSense
+                connects; other controllers ignore them.
               </p>
               <div class="setting-inline">
-                <label class="setting-note" for="trigger-mode">Effect</label>
-                <select id="trigger-mode" class="setting-select">
+                <label class="setting-note" for="trigger-mode-left">Left effect</label>
+                <select id="trigger-mode-left" class="setting-select">
                   <option value="off">Off</option>
                   <option value="rigid">Rigid</option>
                   <option value="pulse">Pulse</option>
                   <option value="fullClick">Full click</option>
                 </select>
               </div>
-              <label class="setting-label" for="trigger-strength">
-                Strength (Full click) <span id="trigger-strength-value" class="setting-value">60%</span>
+              <label class="setting-label" for="trigger-strength-left">
+                Left strength <span id="trigger-strength-left-value" class="setting-value">60%</span>
               </label>
               <input
-                id="trigger-strength"
+                id="trigger-strength-left"
                 class="setting-range"
                 type="range"
                 min="0"
@@ -416,7 +512,32 @@
                 value="60"
                 disabled
               />
-              <p class="setting-note">Rigid and Pulse keep their preset force. Full click uses the strength value.</p>
+              <div class="setting-inline">
+                <label class="setting-note" for="trigger-mode-right">Right effect</label>
+                <select id="trigger-mode-right" class="setting-select">
+                  <option value="off">Off</option>
+                  <option value="rigid">Rigid</option>
+                  <option value="pulse">Pulse</option>
+                  <option value="fullClick">Full click</option>
+                </select>
+              </div>
+              <label class="setting-label" for="trigger-strength-right">
+                Right strength <span id="trigger-strength-right-value" class="setting-value">60%</span>
+              </label>
+              <input
+                id="trigger-strength-right"
+                class="setting-range"
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                value="60"
+                disabled
+              />
+              <p class="setting-note">
+                Rigid resists from the top of travel, Pulse buzzes the trigger, and Full click puts a break near the
+                end. Strength sets how hard each one feels.
+              </p>
             </div>
             <div class="setting-field">
               <label class="setting-label" for="led-colour">Lightbar colour</label>
@@ -464,34 +585,74 @@
               </div>
             </div>
             <div class="setting-field">
-              <span class="setting-label">Accent colour</span>
-              <div id="accent-swatches" class="accent-swatches"></div>
-              <div id="accent-shades" class="accent-shades" aria-hidden="true"></div>
-              <label class="custom-colour" for="accent-custom">
-                <span>Custom</span>
-                <input id="accent-custom" class="setting-colour" type="color" value="#f2f2f2" />
-              </label>
+              <span class="setting-label">Theme colour</span>
+              <div id="palette-swatches" class="palette-grid"></div>
+              <div id="palette-shades" class="accent-shades" aria-hidden="true"></div>
               <p class="setting-note">
-                One colour for the whole shell. The six shades under the picker are what the tabs,
-                buttons, selection rings and the pointer are drawn from.
+                One hundred and twenty-eight themes: sixteen colour families, each in eight tones,
+                one family to a row. Each swatch is one colour blended through three tones of itself:
+                it becomes the accent, and a deeper secondary the gradients turn towards. The backdrop
+                stays black, whatever the theme.
               </p>
             </div>
             <div class="setting-field">
               <label class="setting-label" for="backdrop-dim">
-                Backdrop dimming <span id="backdrop-dim-value" class="setting-value">90%</span>
+                Backdrop opacity <span id="backdrop-dim-value" class="setting-value">90%</span>
               </label>
               <input
                 id="backdrop-dim"
                 class="setting-range"
                 type="range"
-                min="60"
-                max="90"
+                min="0"
+                max="100"
                 step="5"
                 value="90"
               />
               <p class="setting-note">
-                How much the launcher darkens the desktop behind it. It never goes below 60%, so the
-                grid keeps its contrast against whatever is behind.
+                The backdrop is always black, 90% opaque by default. Lower it to let more of the
+                desktop — or your own picture — through.
+              </p>
+            </div>
+            <div class="setting-field">
+              <span class="setting-label">Backdrop picture</span>
+              <div class="start-image-row">
+                <img id="backdrop-image-preview" class="start-preview" alt="" hidden />
+                <span id="backdrop-image-name" class="setting-note">No picture — optional.</span>
+                <button id="backdrop-image-browse" class="setting-button" type="button">Browse…</button>
+                <button id="backdrop-image-clear" class="setting-button" type="button" hidden>Clear</button>
+              </div>
+            </div>
+            <div class="setting-field">
+              <label class="setting-label" for="backdrop-blur">
+                Backdrop blur <span id="backdrop-blur-value" class="setting-value">0 px</span>
+              </label>
+              <input
+                id="backdrop-blur"
+                class="setting-range"
+                type="range"
+                min="0"
+                max="40"
+                step="2"
+                value="0"
+              />
+              <p class="setting-note">Softens the backdrop picture. Does nothing on its own.</p>
+            </div>
+            <div class="setting-field">
+              <label class="setting-label" for="ring-speed">
+                Highlight speed <span id="ring-speed-value" class="setting-value">2.6 s per lap</span>
+              </label>
+              <input
+                id="ring-speed"
+                class="setting-range"
+                type="range"
+                min="0.5"
+                max="6"
+                step="0.1"
+                value="2.6"
+              />
+              <p class="setting-note">
+                How long the light takes to run once around a selected tile or a hovered button.
+                Shorter is faster; with reduced motion on, the line holds still whatever this says.
               </p>
             </div>
           </section>
@@ -779,21 +940,65 @@
             </form>
           </section>
 
+          <section class="settings-pane" data-pane="family" hidden>
+            <div class="setting-row">
+              <div>
+                <h2>X-rated section</h2>
+                <p>
+                  The switch shows the X-Rated section of the Games tab — Nutaku, Kagura Games,
+                  DLsite, JAST USA and MangaGamer. It is only there at all once a PIN has been set;
+                  switch it off and the section goes away again. The PIN is kept as a hash, never as
+                  the digits themselves.
+                </p>
+                <p class="setting-note">Show the X-rated section</p>
+              </div>
+              <label class="setting-switch">
+                <input id="parental-enabled" type="checkbox" />
+                <span aria-hidden="true"></span>
+              </label>
+            </div>
+            <div class="setting-field">
+              <span class="setting-label">
+                <span class="setting-title"><span class="icon" aria-hidden="true">key</span>PIN</span>
+                <span id="parental-status" class="setting-status">Checking…</span>
+              </span>
+              <input
+                id="parental-pin"
+                class="setting-input"
+                type="password"
+                inputmode="numeric"
+                maxlength="8"
+                placeholder="4 to 8 digits"
+                autocomplete="off"
+              />
+              <input
+                id="parental-new-pin"
+                class="setting-input"
+                type="password"
+                inputmode="numeric"
+                maxlength="8"
+                placeholder="New PIN"
+                autocomplete="off"
+                hidden
+              />
+              <p id="parental-note" class="setting-note">Choose a PIN to turn the controls on.</p>
+              <div class="setting-actions">
+                <button id="parental-save" class="setting-button primary" type="button">Set PIN</button>
+                <button id="parental-remove" class="setting-button danger" type="button" hidden>Remove PIN</button>
+              </div>
+            </div>
+          </section>
+
           <section class="settings-pane" data-pane="advanced" hidden>
             <div class="setting-field">
-              <span class="setting-label">Shell at sign-in</span>
-              <p id="login-shell-note" class="setting-note">
-                Windows starts Explorer when you sign in. Starting NetShell instead makes it the shell from
-                sign-in: the bar, the tray and the desktop host come up with it and no Explorer runs.
+              <span class="setting-label">Kiosk mode</span>
+              <p id="kiosk-note" class="setting-note">
+                Kiosk mode hides Exit NetShell from the power menu, so the bar cannot be closed from
+                NetShell itself. Everything else stays usable, and this switch turns it back off.
               </p>
               <div class="setting-actions">
-                <button
-                  id="login-shell"
-                  class="setting-button danger"
-                  type="button"
-                  title="Start NetShell when this PC signs in"
-                >
-                  Start NetShell at sign-in
+                <button id="kiosk-toggle" class="setting-button" type="button">
+                  Turn on kiosk mode
                 </button>
               </div>
             </div>

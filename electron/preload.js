@@ -40,7 +40,10 @@ contextBridge.exposeInMainWorld('netshell', {
   onLinkClipboard: (callback) => ipcRenderer.on('shell:link-clipboard', (_event, clip) => callback(clip)),
   onPrefs: (callback) => ipcRenderer.on('shell:prefs-changed', (_event, prefs) => callback(prefs)),
   setPrefs: (input) => ipcRenderer.invoke('shell:set-prefs', input),
+  parental: () => ipcRenderer.invoke('shell:parental'),
+  setParental: (input) => ipcRenderer.invoke('shell:set-parental', input || {}),
   pickStartIcon: () => ipcRenderer.invoke('shell:pick-start-icon'),
+  pickBackdrop: () => ipcRenderer.invoke('shell:pick-backdrop'),
   systemStatus: () => ipcRenderer.invoke('shell:system-status'),
   wifiStatus: () => ipcRenderer.invoke('shell:wifi-status'),
   scanWifi: () => ipcRenderer.invoke('shell:wifi-scan'),
@@ -67,8 +70,6 @@ contextBridge.exposeInMainWorld('netshell', {
   setPowerPlan: (id) => ipcRenderer.invoke('shell:power-plan', id),
   controller: () => ipcRenderer.invoke('shell:controller'),
   info: () => ipcRenderer.invoke('shell:info'),
-  loginShell: () => ipcRenderer.invoke('shell:login-shell'),
-  setLoginShell: (mode) => ipcRenderer.invoke('shell:set-login-shell', mode),
   // The tray's Settings item and the bar's status buttons ask the page to show the menu, and
   // hiding the launcher closes it.
   onOpenSettings: (callback) =>
@@ -77,6 +78,11 @@ contextBridge.exposeInMainWorld('netshell', {
   // L1/R1 on a controller while the launcher is open: step along the tab strip.
   onTabStep: (callback) => ipcRenderer.on('shell:tab-step', (_event, direction) => callback(direction)),
   openSettings: (section) => ipcRenderer.invoke('shell:show-settings', section),
+  notificationsState: () => ipcRenderer.invoke('notifications:state'),
+  notificationsSeen: () => ipcRenderer.invoke('notifications:seen'),
+  notificationsDismiss: (id) => ipcRenderer.invoke('notifications:dismiss', id),
+  notificationsClear: () => ipcRenderer.invoke('notifications:clear'),
+  notificationsActivate: (id) => ipcRenderer.invoke('notifications:activate', id),
   closeStatus: () => ipcRenderer.invoke('status:close'),
   onStatusNav: (callback) => ipcRenderer.on('status:nav', (_event, action) => callback(action)),
   onStatusVisible: (callback) => ipcRenderer.on('status:visible', (_event, visible) => callback(visible)),

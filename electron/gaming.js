@@ -8,6 +8,8 @@ const apps = require('./apps')
 const favicons = require('./favicons')
 const { launchMaximized } = require('./launch-maximized')
 const programs = require('./programs')
+const parental = require('./parental')
+const recomps = require('./recomps')
 const storefronts = require('./storefronts')
 
 const PROGRAM_FILES = process.env.ProgramFiles || 'C:\\Program Files'
@@ -43,6 +45,16 @@ const CATALOG = [
       path.join(PROGRAM_FILES_X86, 'Heroic Games Launcher', 'Heroic.exe'),
     ],
     url: 'https://heroicgameslauncher.com/',
+  },
+  // RecompLauncher is a launcher rather than a shop, but it sits among the stores because that is
+  // where it is pressed: its Recomps chip on the Games tab reads the library this tile opens. Where
+  // its program is found comes from the recomps module, so the tile and that chip cannot disagree.
+  {
+    id: 'recomplauncher',
+    name: 'RecompLauncher',
+    names: ['recomplauncher', 'recomp launcher'],
+    paths: recomps.launcherPaths(),
+    url: 'https://github.com/elripalda/RecompLauncher/releases/latest',
   },
   {
     id: 'epic',
@@ -124,20 +136,71 @@ const CATALOG = [
     url: 'https://socialclub.rockstargames.com/rockstar-games-launcher',
   },
   // The adult storefronts are shops and downloaders rather than launchers with a library to read, so
-  // their tile is the shop itself.
-  { id: 'nutaku', name: 'Nutaku', names: ['nutaku'], paths: [], url: 'https://www.nutaku.net/' },
-  { id: 'kagura', name: 'Kagura Games', names: ['kagura games'], paths: [], url: 'https://www.kaguragames.com/' },
-  { id: 'dlsite', name: 'DLsite', names: ['dlsite', 'dlsite nest'], paths: [], url: 'https://www.dlsite.com/' },
-  { id: 'jast', name: 'JAST USA', names: ['jast usa', 'jastusa'], paths: [], url: 'https://jastusa.com/' },
-  { id: 'mangagamer', name: 'MangaGamer', names: ['mangagamer'], paths: [], url: 'https://www.mangagamer.com/' },
+  // their tile is the shop itself. They are the ones parental controls hide.
+  { id: 'nutaku', name: 'Nutaku', names: ['nutaku'], paths: [], url: 'https://www.nutaku.net/', adult: true },
+  { id: 'kagura', name: 'Kagura Games', names: ['kagura games'], paths: [], url: 'https://www.kaguragames.com/', adult: true },
+  { id: 'dlsite', name: 'DLsite', names: ['dlsite', 'dlsite nest'], paths: [], url: 'https://www.dlsite.com/', adult: true },
+  { id: 'jast', name: 'JAST USA', names: ['jast usa', 'jastusa'], paths: [], url: 'https://jastusa.com/', adult: true },
+  { id: 'mangagamer', name: 'MangaGamer', names: ['mangagamer'], paths: [], url: 'https://www.mangagamer.com/', adult: true },
 ]
 
 // The web games. They used to sit on the Web tab as websites, but they are games: they live on the
 // Games tab now and open in Brave's app mode, exactly as the sites on the Entertainment tab do.
 const WEB_GAMES = [
+  // The arcades and portals.
   { id: 'poki', name: 'Poki', url: 'https://poki.com/' },
   { id: 'crazygames', name: 'CrazyGames', url: 'https://www.crazygames.com/' },
   { id: 'newgrounds', name: 'Newgrounds', url: 'https://www.newgrounds.com/' },
+  { id: 'armor-games', name: 'Armor Games', url: 'https://armorgames.com/' },
+  { id: 'kongregate', name: 'Kongregate', url: 'https://www.kongregate.com/' },
+  { id: 'game-jolt', name: 'Game Jolt', url: 'https://gamejolt.com/' },
+  { id: 'miniclip', name: 'Miniclip', url: 'https://www.miniclip.com/' },
+  { id: 'coolmath-games', name: 'Coolmath Games', url: 'https://www.coolmathgames.com/' },
+  { id: 'y8', name: 'Y8', url: 'https://www.y8.com/' },
+  { id: 'friv', name: 'Friv', url: 'https://www.friv.com/' },
+  { id: 'silvergames', name: 'Silvergames', url: 'https://www.silvergames.com/' },
+  { id: 'addicting-games', name: 'Addicting Games', url: 'https://www.addictinggames.com/' },
+  { id: 'agame', name: 'Agame', url: 'https://www.agame.com/' },
+  { id: 'nitrome', name: 'Nitrome', url: 'https://www.nitrome.com/' },
+  { id: 'html5games', name: 'HTML5 Games', url: 'https://html5games.com/' },
+  { id: 'kizi', name: 'Kizi', url: 'https://www.kizi.com/' },
+  { id: 'primarygames', name: 'PrimaryGames', url: 'https://www.primarygames.com/' },
+  { id: 'gamesgames', name: 'Gamesgames', url: 'https://www.gamesgames.com/' },
+  { id: 'spele', name: 'Spele', url: 'https://www.spele.nl/' },
+  { id: 'gameflare', name: 'Gameflare', url: 'https://www.gameflare.com/' },
+  { id: 'freeonlinegames', name: 'Free Online Games', url: 'https://www.freeonlinegames.com/' },
+  { id: 'pogo', name: 'Pogo', url: 'https://www.pogo.com/' },
+  { id: 'neopets', name: 'Neopets', url: 'https://www.neopets.com/' },
+  { id: '4399', name: '4399', url: 'https://www.4399.com/' },
+  { id: 'internet-arcade', name: 'Internet Arcade', url: 'https://archive.org/details/internetarcade' },
+  // The worlds and the browser games with their own site.
+  { id: 'roblox', name: 'Roblox', url: 'https://www.roblox.com/' },
+  { id: 'minecraft-classic', name: 'Minecraft Classic', url: 'https://classic.minecraft.net/' },
+  { id: 'slither', name: 'Slither.io', url: 'https://slither.io/' },
+  { id: 'agar', name: 'Agar.io', url: 'https://agar.io/' },
+  { id: 'diep', name: 'Diep.io', url: 'https://diep.io/' },
+  { id: 'shellshock', name: 'Shell Shockers', url: 'https://shellshock.io/' },
+  { id: 'krunker', name: 'Krunker', url: 'https://krunker.io/' },
+  { id: 'zombs-royale', name: 'Zombs Royale', url: 'https://zombsroyale.io/' },
+  { id: 'venge', name: 'Venge', url: 'https://venge.io/' },
+  { id: 'bloxd', name: 'Bloxd.io', url: 'https://bloxd.io/' },
+  // The games that are played with other people.
+  { id: 'chess-com', name: 'Chess.com', url: 'https://www.chess.com/' },
+  { id: 'lichess', name: 'Lichess', url: 'https://lichess.org/' },
+  { id: 'board-game-arena', name: 'Board Game Arena', url: 'https://boardgamearena.com/' },
+  { id: 'skribbl', name: 'Skribbl.io', url: 'https://skribbl.io/' },
+  { id: 'gartic-phone', name: 'Gartic Phone', url: 'https://garticphone.com/' },
+  { id: 'codenames', name: 'Codenames', url: 'https://codenames.game/' },
+  // The puzzles and the ones to pass five minutes with.
+  { id: 'geo-guessr', name: 'GeoGuessr', url: 'https://www.geoguessr.com/' },
+  { id: 'seterra', name: 'Seterra', url: 'https://seterra.com/' },
+  { id: 'nyt-games', name: 'NYT Games', url: 'https://www.nytimes.com/games' },
+  { id: 'sudoku', name: 'Sudoku.com', url: 'https://sudoku.com/' },
+  { id: '2048', name: '2048', url: 'https://play2048.co/' },
+  { id: 'minesweeper', name: 'Minesweeper', url: 'https://minesweeper.online/' },
+  { id: 'solitaired', name: 'Solitaired', url: 'https://solitaired.com/' },
+  { id: 'cardgames-io', name: 'CardGames.io', url: 'https://cardgames.io/' },
+  { id: 'tetris', name: 'Tetris', url: 'https://tetris.com/play-tetris' },
 ]
 
 // The games Steam has installed. A launcher tile is not a game, so the Steam library is read from
@@ -272,7 +335,8 @@ const BUNDLED_LOGOS = {
   heroic: path.join(ASSETS, 'heroic.png'),
 }
 // The storefront marks, one file per catalog id, so a shop can be given its logo by dropping a file
-// in. One without a file here wears its shop's own favicon instead.
+// in — an SVG drawn by hand or a PNG taken from the shop's own icon. One without a file here wears
+// its shop's own favicon instead.
 const STORE_LOGOS = path.join(ASSETS, 'store')
 const logos = new Map() // id -> data URL
 
@@ -318,8 +382,11 @@ async function iconOf(target) {
 
 function logoFile(id) {
   if (BUNDLED_LOGOS[id]) return BUNDLED_LOGOS[id]
-  const file = path.join(STORE_LOGOS, `${id}.svg`)
-  return exists(file) ? file : ''
+  for (const extension of ['.svg', '.png']) {
+    const file = path.join(STORE_LOGOS, `${id}${extension}`)
+    if (exists(file)) return file
+  }
+  return ''
 }
 
 function bundledLogo(id) {
@@ -357,8 +424,14 @@ async function list() {
   } catch {
     // the Apps list only widens what is found; the usual install places still count
   }
+  // The adult stores belong to the X-rated section, which only exists once a PIN has been set and the
+  // switch is off. While it does not, they are left out of the list itself: not drawn, and their
+  // names never reach the page.
+  const parentalControls = await parental.state().catch(() => ({ pinSet: false, hidden: false }))
+  const xratedGone = !parentalControls.pinSet || parentalControls.hidden
   const games = []
   for (const entry of CATALOG) {
+    if (xratedGone && entry.adult) continue
     const added = inApps(entry, apps)
     const target = added ? added.target : entry.paths.map(expand).find(exists) || ''
     const bundled = bundledLogo(entry.id)
@@ -372,6 +445,8 @@ async function list() {
       target,
       // The shop the tile opens when its client is not installed here.
       url: entry.url || '',
+      // Adult shops get their own chip on the Games tab, and parental controls take them away.
+      adult: Boolean(entry.adult),
       icon,
     })
   }
@@ -386,7 +461,9 @@ async function list() {
     url: entry.url,
     icon: favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
   }))
-  for (const entry of WEB_GAMES) favicons.refresh(entry.url)
+  // Behind the list, a few at a time: the Web chip ships fifty games, and asking for every icon at
+  // once floods the network and rewrites the icon cache that many times in a row.
+  refreshWebGameIcons()
 
   // The games the stores have installed here, drawn under the launchers: Steam's read from its own
   // manifests, the rest from wherever each storefront keeps its list.
@@ -400,6 +477,16 @@ async function list() {
 
   snapshot = { games, webGames, installed }
   return snapshot
+}
+
+const ICON_BATCH = 6
+
+/** Fetches the missing web game icons a batch at a time, without holding the list up behind them. */
+async function refreshWebGameIcons() {
+  for (let index = 0; index < WEB_GAMES.length; index += ICON_BATCH) {
+    const batch = WEB_GAMES.slice(index, index + ICON_BATCH)
+    await Promise.all(batch.map((entry) => favicons.refresh(entry.url).catch(() => {})))
+  }
 }
 
 // A store's own protocol link (steam://, uplay://, com.epicgames.launcher://) is how its games are

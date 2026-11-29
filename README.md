@@ -35,11 +35,15 @@ entirely while a fullscreen window (a game, a video, `F11`) is in front — only
 has stayed fullscreen across a second check, so a window that passes through it cannot make the bar
 blink out and back. Exclusive-fullscreen frontends can leave Windows with no foreground window at
 all, so a lone window filling the display counts the same way, while the desktop and Windows' own
-surfaces never do. The real bar is put back exactly as it was when NetShell quits. The Wi-Fi, Bluetooth and speaker controls sit at the right of the bar: clicking one
-opens compact quick controls above the bar, scrolling over the speaker adjusts the output volume,
-and right-click mutes it. Wi-Fi and Bluetooth have a right-click menu for their radio and settings.
-Windows' own volume tray icon is left out of NetShell's notification area so it does not appear
-twice.
+surfaces never do. The real bar is put back exactly as it was when NetShell quits. The battery, speaker, Wi-Fi and Bluetooth controls sit at the right of the bar, in that order. The
+battery fills with the charge and shows the percentage beside it, and a press opens **Settings →
+Power**; a machine without a battery shows no button at all. Clicking the speaker opens compact
+quick controls above the bar, scrolling over it adjusts the output volume, and right-click mutes it.
+Wi-Fi and Bluetooth have a right-click menu for their radio and settings. Windows' own volume tray
+icon, and a battery icon that Windows or a maker's tool registers in the notification area, are left
+out of NetShell's notification area so they do not appear twice — the taskbar's own battery meter
+goes with the taskbar in shell mode, and windowed mode leaves Windows' taskbar, meter included,
+alone: Windows keeps that setting in a key only an administrator can write.
 
 The launcher, bar, quick controls, keyboard and close dialog all scale from the short side of the
 display, with 28px body text and a 24px floor for secondary copy, so they stay legible on a
@@ -145,16 +149,18 @@ cannot enumerate. Joy-Cons are combined into one pad, and the bundled community
 not recognise on its own.
 
 NetShell also does the desktop mapping itself, which is what replaces JoyXoff: the left stick moves
-the pointer, R2 and L2 hold the left and right mouse buttons, the right stick scrolls, and a
-DualShock/DualSense touchpad drags the pointer and clicks like a laptop trackpad. L1/R1 send
-`Alt` + `←`/`→` only while Brave is the foreground app, on every controller; they do nothing in
-other apps. Input is sent with `SendInput`, so it is ordinary mouse and keyboard input to whatever
-has focus. The pointer has a radial stick deadzone and a cursor response curve for drift and fine
-control, and the triggers learn their resting pressure with release hysteresis. A fullscreen window
+the pointer, R2 and L2 hold the left and right mouse buttons, the right stick scrolls up and down
+or, pushed left and right, side to side, and a DualShock/DualSense touchpad drags the pointer and
+clicks like a laptop trackpad. The wheel spins up as the stick is held and coasts a little when it
+is let go, rather than jumping straight to a fixed speed. L1/R1 send `Alt` + `←`/`→` only while
+Brave is the foreground app, on every controller; they do nothing in other apps. Input is sent with
+`SendInput`, so it is ordinary mouse and keyboard input to whatever has focus. The pointer has a
+radial stick deadzone and a cursor response curve for drift and fine control, and the triggers learn
+their resting pressure with release hysteresis. A fullscreen window
 in front — a game, a video, `F11` — switches it off, the same test the bar uses to step aside, and
 a held button is let go first so a trigger held when a game comes up cannot leave the desktop
-dragging. The switch, speed, deadzone and curve are in **Settings → Input** (the gear button, top
-right). If JoyXoff is still running both will act on the pad, so only one of them should be left on.
+dragging. The switch, pointer speed, deadzone and curve, and the wheel's speed and spin-up, are in
+**Settings → Input** (the gear button, top right). If JoyXoff is still running both will act on the pad, so only one of them should be left on.
 
 The virtual pad exists only while a real controller is connected, so nothing shows up as a phantom
 second pad when you are not using one. Plugging in a different controller takes over from the first,
@@ -168,6 +174,16 @@ If the physical pad should not appear alongside the virtual one (DirectInput and
 HidHide from Nefarius can hide it from everything else; the launcher's own executable then has to be
 white-listed so the bridge keeps reading it. Without HidHide the bridge still works, controllers are
 just listed twice.
+
+For the same reason a sibling program cannot open the pad itself — NetShell holds it, and HidHide can
+hide it from everything else. So NetShell shares what it reads: `electron/pad-feed.js` serves a
+sample at 30 Hz on a loopback socket (name, buttons, axes, one JSON line each, plus a keep-alive when
+nothing changes), and NetShell Play navigates from that instead of starting a controller stack of its
+own. The port and a one-off token are written to `%APPDATA%\netshell\pad-feed.json` while the launcher
+runs, so a listener joins without guessing and nothing else on the machine can pose as the feed. The
+socket is bound to 127.0.0.1, needs no firewall rule and goes away with the process; a named pipe
+would have been tidier, but creating one is refused on this machine (EACCES from both Node and
+Electron). With nothing listening it costs one sample a tick.
 
 This needs the ViGEmBus 1.22.0 driver installed — it is a kernel driver, so NetShell does not ship
 or install it. `SDL3.dll`, `libusb-1.0.dll`, `ViGEmClient.dll` and the GameControllerDB file are
@@ -200,12 +216,16 @@ pad exposes no serial), so swapping pads swaps their lights; the values saved be
 remain the fallback for a controller with no profile yet. Changes apply as the controls move, and
 the **Reset controller lights** button restores that controller to the blue centre-dot default.
 
-DualSense adaptive triggers are in the same pane. **Off**, **Rigid**, **Pulse** and **Full click**
-are DS4Windows' static trigger-motor presets; Full click also has a strength slider. The effect is
-written to both triggers in the same USB or Bluetooth report as the lights, and saved in
-`triggers.json`. It is deliberately static: NetShell presents an Xbox pad to games, so game-driven
-adaptive-trigger effects are not forwarded, and a game that talks to the physical DualSense
-directly can take the motors back. Other controllers ignore the setting.
+DualSense adaptive triggers are in the same pane, with an effect and a strength for the left and
+right triggers separately. **Off**, **Rigid**, **Pulse** and **Full click** are the fixed presets:
+Rigid holds a constant resistance from the top of travel, Pulse buzzes the trigger, and Full click
+puts a stiff region near the end that gives way. They are written as the pad's own simple trigger
+effects — feedback `0x01`, weapon `0x02`, vibration `0x06`, and off `0x05` — in each trigger's
+11-byte block of the same USB or Bluetooth report as the lights, and saved per trigger in
+`triggers.json`; a file saved before the split still applies its one preset to both. The effect is
+deliberately static: NetShell presents an Xbox pad to games, so game-driven adaptive-trigger effects
+are not forwarded, and a game that talks to the physical DualSense directly can take the motors
+back. Other controllers ignore the setting.
 
 Later DualSense revisions (hardware generation 0x04 and up) wire the outer two player LEDs
 together and the inner two together, so only symmetrical patterns can light at all. The launcher
@@ -214,9 +234,13 @@ each click as selecting the pair and says why under the dots; an earlier pad kee
 independent. Only the lightbar itself is full-range colour on every revision.
 
 The light report is sent half a second after the pad is picked up (and again two seconds later):
-written at the very moment SDL opens the device it is dropped, and colour and dots must travel in
-the same report or the pad ignores them. The trigger effect is sent when the pad connects or the
-setting changes; later light-only reports leave it running.
+written at the very moment SDL opens the device it is dropped. Each light change goes out as three
+reports: the pad's release-LEDs frame (`valid_flag1` bit `0x08`), then the colour, then the dot
+pattern in a frame of its own with the no-fade bit set, so it shows at once instead of fading from
+the old pattern, the way `dualsensectl` and SDL set the dots. The release frame is resent with
+every change because the pad can ignore it while its Bluetooth startup animation is still running.
+The trigger effect is sent when the pad connects or the setting changes; later light-only reports
+leave it running.
 
 ## On-screen keyboard
 
@@ -248,7 +272,7 @@ paused, so the sticks move only the keyboard and the selection.
 The gear button, top right, opens a two-pane settings sheet over the launcher: sections on the
 left, their controls on the right. **Input** holds the controller pointer switch and speed and the
 keyboard shortcut; **Controller** shows what pad is connected, remembers the lightbar colour and
-player dots for each controller, and configures the DualSense trigger effect; **Theme** sets the
+player dots for each controller, and configures each DualSense trigger's effect; **Theme** sets the
 UI font, accent colour and how much the launcher dims the desktop behind it;
 **About** shows the version and the shortcuts. The sheet closes with its back button, `Esc`, or by
 hiding the launcher, and the tray's *Settings…* item opens it directly. Audio, Wi-Fi and Bluetooth
@@ -268,6 +292,8 @@ electron/preload.js   contextBridge API exposed to the launcher page
 electron/apps.js      the website store, built-in NetShell sites and launching, one window per address
 electron/programs.js  the Apps store, icon extraction and launching
 electron/netshell-programs.js  NetShell's own programs, shipped as permanent Apps tiles
+netshell-setup, netshell-roms, netshell-play, netshell-store, netshell-downloads, Netscapes
+                      sibling programs, each its own repository, started by the rail on NetShell's Electron
 electron/gaming.js   the launchers the Gaming tab lists, and launching them
 electron/bar.js       NetShell's own taskbar window and its window list
 electron/confirm.js   the one-at-a-time "close this window?" question
@@ -276,7 +302,7 @@ electron/brave.js      foreground-process check for Brave-only page navigation
 scripts/windows.ps1   long-lived helper: lists, focuses, maximises, minimises and closes windows
 scripts/winkey.ps1    keyboard hook: bare Windows key to NetShell, Win+<key> to Windows
 electron/leds.js      the saved lightbar colour and player dot pattern, per controller
-electron/triggers.js  the saved DualSense adaptive-trigger preset
+electron/triggers.js  the saved DualSense adaptive-trigger presets, one per trigger
 electron/settings.js  the saved UI font, accent colour and backdrop dimming
 electron/status.js     the compact quick-control window above the bar
 electron/pointer.js   the controller-driven pointer, clicks, scroll and shortcuts
@@ -287,6 +313,7 @@ src/keyboard          the on-screen keyboard page (NetShell's PS3-style layout)
 electron/taskbar.js   hides Windows' bar while NetShell runs
 electron/winkey.js    keeps the Windows key for NetShell
 electron/gamepad.js   SDL3 controller reading and the ViGEmBus virtual Xbox pad
+electron/pad-feed.js  the pad samples NetShell hands to other programs on a loopback socket
 src/desktop           the Apps/Web grid, search, clock, add/edit form, settings menu and power menu
 src/bar               NetShell's taskbar strip and its window buttons
 src/status            the compact audio, Wi-Fi and Bluetooth quick controls

@@ -1,7 +1,7 @@
 'use strict'
 
 const path = require('node:path')
-const { execFile, spawn } = require('node:child_process')
+const { execFile, execFileSync, spawn } = require('node:child_process')
 const {
   app,
   BrowserWindow,
@@ -10,6 +10,7 @@ const {
   ipcMain,
   Menu,
   nativeImage,
+  powerMonitor,
   screen,
   Tray,
 } = require('electron')
@@ -19,6 +20,7 @@ const appList = require('./apps')
 const bar = require('./bar')
 const status = require('./status')
 const confirm = require('./confirm')
+const desktopClick = require('./desktop-click')
 const controller = require('./controller')
 const foreground = require('./foreground')
 const cursor = require('./cursor')
@@ -29,6 +31,7 @@ const roms = require('./roms')
 const recomps = require('./recomps')
 const gamingPaths = require('./gaming-paths')
 const gamepad = require('./gamepad')
+const padFeed = require('./pad-feed')
 const keyboard = require('./keyboard')
 const leds = require('./leds')
 const triggers = require('./triggers')
@@ -40,7 +43,7 @@ const power = require('./power')
 const pointer = require('./pointer')
 const preferences = require('./settings')
 const programs = require('./programs')
-const shellStartup = require('./shell-startup')
+const parental = require('./parental')
 const netconnect = require('./netconnect')
 const progman = require('./progman')
 const taskbar = require('./taskbar')
@@ -71,6 +74,10 @@ let pointerRestored = false
 let pendingSettings = null
 let tray = null
 let quitting = false
+// Set while Windows is ending the session: nothing in here may delay a sign-out.
+let sessionEnding = false
+// Read from the saved preferences: whether the menus offer a way out of NetShell at all.
+let kioskMode = false
 // The emulator the controller bridge is held out for. An emulator NetShell started keeps the virtual
 // pad away until its own window is gone, not just until it loses the screen; `seen` marks that the
 // window has appeared, so a launch that never shows one gives the hold up.
@@ -176,9 +183,11 @@ function createOverlay() {
   overlayWin.on('show', syncLauncher)
   overlayWin.on('hide', syncLauncher)
   overlayWin.on('closed', syncLauncher)
-  // Closing the window only puts the launcher away: the tray icon keeps NetShell running.
+  // Closing the window only puts the launcher away: the tray icon keeps NetShell running. A Windows
+  // logoff or shutdown is the exception — there the window is allowed to go, so nothing is left
+  // animating a launcher during a session that is already ending.
   overlayWin.on('close', (event) => {
-    if (quitting) return
+    if (quitting || sessionEnding) return
     event.preventDefault()
     hideOverlay()
   })
@@ -206,6 +215,10 @@ function showOverlay() {
   layout()
   overlayWin.show()
   overlayWin.focus()
+  // Chromium's focus() does not hand a window the Windows foreground, and the pad opens the
+  // launcher without a click: the on-screen keyboard types with SendInput, which goes to the window
+  // Windows has in front, so the launcher asks for it here.
+  foreground.bring(overlayWin.getNativeWindowHandle().readBigUInt64LE(0))
   bar.setStatusPaused(true)
   // A second Show while it is already up changes nothing; only a fresh open or a reversed close
   // replays the entrance.
@@ -233,7 +246,7 @@ function openStatusPanel(kind) {
   status.toggle(String(kind))
 }
 
-async function showStatusMenu(kind, event) {
+async function showStatusMenu(kind, point, event) {
   const win = BrowserWindow.fromWebContents(event.sender)
   if (!win || win.isDestroyed()) return { ok: false }
   const template = []
@@ -279,7 +292,14 @@ async function showStatusMenu(kind, event) {
       },
     },
   )
-  Menu.buildFromTemplate(template).popup({ window: win })
+  // Left to itself a native menu opens at the pointer; it is given the control's place on screen
+  // instead, so it opens where the button the user right-clicked is rather than wherever the
+  // pointer is read from.
+  const at =
+    point && Number.isFinite(point.x) && Number.isFinite(point.y)
+      ? { x: Math.round(point.x), y: Math.round(point.y) }
+      : {}
+  Menu.buildFromTemplate(template).popup({ window: win, ...at })
   return { ok: true }
 }
 
@@ -310,26 +330,30 @@ function destroyTray() {
   tray = null
 }
 
+// The tray menu is rebuilt rather than made once, so kiosk mode can take its Quit item away while the
+// tray is already on screen.
+function applyTrayMenu() {
+  if (!tray) return
+  const template = [
+    { label: 'Show launcher', click: showOverlay },
+    { label: 'Hide launcher', click: hideOverlay },
+    { label: 'Settings…', click: () => showSettings('wifi', 'tray') },
+  ]
+  if (!kioskMode) template.push({ type: 'separator' }, { label: 'Quit NetShell', click: () => app.quit() })
+  tray.setContextMenu(Menu.buildFromTemplate(template))
+}
+
 function createTray() {
   if (tray) return
   tray = new Tray(asset('tray.png'))
   tray.setToolTip(`NetShell — launcher (${TOGGLE_SHORTCUT})`)
-  const template = [
-    { label: 'Show launcher', click: showOverlay },
-    { label: 'Hide launcher', click: hideOverlay },
-  ]
-  template.push(
-    { label: 'Settings…', click: () => showSettings('wifi', 'tray') },
-    { type: 'separator' },
-    { label: 'Quit NetShell', click: () => app.quit() },
-  )
-  tray.setContextMenu(Menu.buildFromTemplate(template))
+  applyTrayMenu()
   tray.on('click', toggleOverlay)
 }
 
-// NetShell's own taskbar, tray host and Windows-key hook are the parts that make it the shell. They
-// come up when the app starts and stay for the session; whether Windows also starts NetShell at
-// sign-in is a separate, per-user setting (see shell-startup.js).
+// NetShell's own taskbar, tray host and Windows-key hook are what make it feel like a shell. They come
+// up when the app starts and stay for the session, and Explorer keeps running underneath the whole
+// time: nothing here changes what Windows starts or any registry value.
 function clearDesktopWatch() {
   if (!desktopWatch) return
   clearInterval(desktopWatch)
@@ -343,14 +367,15 @@ function activateShell() {
   status.close()
   hideOverlay()
   taskbar.takeOver()
-  // Wallpaper Engine looks for Explorer's Progman/WorkerW desktop. When Explorer is not running
-  // NetShell provides the same tree itself; with Explorer alive, its own desktop is left alone.
+  // Wallpaper Engine looks for Explorer's Progman/WorkerW desktop, so while Explorer is missing — it
+  // crashed, or someone closed it — the same window tree is stood up here and torn down again the
+  // moment Explorer is back. With Explorer alive its own desktop is left alone.
   const desktopHost = progman.start()
   if (desktopHost.ok) console.log('Desktop: Progman/WorkerW host ready')
   else if (desktopHost.error) console.warn(`Desktop: ${desktopHost.error}`)
-  // Explorer can be stopped and started while NetShell is already running. The shell can be
-  // checked for free: if Explorer's Progman is present there is nothing to do, and the process
-  // query is only needed while the fake host is up or the shell is in transition.
+  // Explorer can be stopped and started while NetShell is running. The check is free while it is up:
+  // if Explorer's Progman is present there is nothing to do, and the process query only runs while
+  // the stand-in host is up or Explorer is in transition.
   clearDesktopWatch()
   desktopWatch = setInterval(() => {
     if (desktopProbeBusy) return
@@ -358,7 +383,7 @@ function activateShell() {
     desktopProbeBusy = true
     execFile('tasklist', ['/FI', 'IMAGENAME eq explorer.exe', '/NH'], { windowsHide: true }, (error, stdout) => {
       desktopProbeBusy = false
-      // The switch may have handed the shell back while this query was running.
+      // The bar may have gone while this query was running.
       if (!shellActive) return
       const explorer = !error && /explorer\.exe/i.test(String(stdout || ''))
       if (explorer) {
@@ -380,6 +405,9 @@ function activateShell() {
   else console.warn(`Systray off: ${hosted.error}`)
   // The Windows key opens NetShell instead of Windows' Start menu; Win+<key> still works.
   winkey.start(toggleOverlay)
+  // The desktop's own right-click menu lands in the top left corner while NetShell's bar keeps the
+  // taskbar window hidden, so the desktop does not offer one.
+  desktopClick.start()
   shellActive = true
   console.log('Shell: switched to NetShell')
 }
@@ -397,12 +425,44 @@ function explorerRunning() {
   })
 }
 
-// A shell that does not come up must not leave the session with no desktop. The sign-in wrapper waits
-// for the ready marker and starts Explorer without one (see shell-startup.js); a failure in here does
-// the same, so the desktop is usable either way.
+// If Explorer has gone while the bar was up, quitting would leave the session with no taskbar and no
+// desktop, so it is started again on the way out. The check has to be synchronous: will-quit cannot
+// wait, and a second explorer.exe while Explorer is already up would open a folder window instead.
+// Windows' own bar is auto-hidden while NetShell runs, and Explorer keeps that setting: a logoff or
+// shutdown that never reaches will-quit would leave the Windows taskbar hidden for the next sign-in.
+// It is put back as soon as the session is known to be ending, and again on the way out. Both callers
+// can run, so this is safe to call twice.
+let taskbarReleased = false
+function releaseTaskbar() {
+  if (taskbarReleased) return
+  taskbarReleased = true
+  // The fake desktop goes away with the shell, before Windows' own taskbar is restored.
+  progman.stop()
+  // The tray host is ours; remove it before looking Explorer's taskbar back up.
+  trayHost.stop()
+  // Windows' bar comes back the way the user had it.
+  taskbar.release()
+}
+
+function handDesktopBack() {
+  try {
+    const listed = execFileSync('tasklist', ['/FI', 'IMAGENAME eq explorer.exe', '/NH'], {
+      windowsHide: true,
+      timeout: 1500,
+    })
+    if (/explorer\.exe/i.test(String(listed || ''))) return
+    spawnDetached('explorer.exe', [])
+    console.log('Shell: Explorer started so the desktop is not left empty')
+  } catch {
+    // No answer means no assumption: a stray window is worse than a taskbar that returns at the next
+    // sign-in.
+  }
+}
+
+// Explorer is the shell and stays it: NetShell only draws its own bar over the desktop. A start that
+// leaves no bar goes back to the plain desktop instead of a screen with nothing on it.
 async function desktopFallback(reason) {
-  shellStartup.notReady()
-  console.warn(`Shell: ${reason}; starting Explorer so the desktop stays usable`)
+  console.warn(`Bar: ${reason}; leaving Explorer's desktop in charge`)
   if (WINDOWED) return
   if (await explorerRunning()) return
   spawnDetached('explorer.exe', [])
@@ -415,17 +475,16 @@ function startShell() {
     desktopFallback(String((error && error.message) || error) || 'the shell did not start').catch(() => {})
     return
   }
-  // The bar is the shell's face: when it exists the start was good and the wrapper is told so. A bar
-  // that never appears is the same failure as one that never started.
+  // A bar that never appears is the one failure worth reporting, and Explorer's desktop is left alone.
   setTimeout(() => {
-    if (bar.running()) shellStartup.markReady()
-    else desktopFallback('the bar did not come up').catch(() => {})
+    if (!bar.running()) desktopFallback('the bar did not come up').catch(() => {})
   }, 8000)
 }
 
 // A custom image is resized once and stored as a data URL, so the launcher never needs access
 // to a path outside the app and a missing file cannot leave a tile or button blank.
-async function pickImage(title, buttonLabel, maxSize) {
+async function pickImage(title, buttonLabel, maxSize, options) {
+  const settings = options || {}
   const parent = overlayWin && !overlayWin.isDestroyed() ? overlayWin : undefined
   const result = await dialog.showOpenDialog(parent, {
     title,
@@ -443,8 +502,12 @@ async function pickImage(title, buttonLabel, maxSize) {
     scale < 1
       ? image.resize({ width: Math.max(1, Math.round(size.width * scale)), height: Math.max(1, Math.round(size.height * scale)) })
       : image
-  const dataUrl = resized.toDataURL()
-  if (!dataUrl || dataUrl.length > 400000) {
+  // A full-screen backdrop is stored as JPEG so a photograph fits in the store; icons stay PNG so
+  // their edges and transparency survive.
+  const dataUrl = settings.jpegQuality
+    ? `data:image/jpeg;base64,${resized.toJPEG(settings.jpegQuality).toString('base64')}`
+    : resized.toDataURL()
+  if (!dataUrl || dataUrl.length > (settings.maxChars || 400000)) {
     return { ok: false, error: 'That image is too large. Pick a smaller picture.' }
   }
   return { ok: true, dataUrl, name: path.basename(file) }
@@ -458,18 +521,32 @@ function pickIcon() {
   return pickImage('Choose an icon', 'Use icon', 256)
 }
 
-// Ending the session is the way out of shell mode: signing out leaves Explorer (or whatever is set
-// to start at sign-in) to come back, where quitting NetShell would leave no shell at all.
+function pickBackdrop() {
+  return pickImage('Choose a backdrop picture', 'Use picture', 1920, { jpegQuality: 80, maxChars: 1500000 })
+}
+
+// Ending the session: these are Windows' own commands, run only after the confirmation below. NetShell
+// is not started by Windows, so nothing here comes back until the user opens it again.
 const POWER_COMMANDS = {
   signout: { verb: 'Sign out', args: ['/l'] },
   restart: { verb: 'Restart', args: ['/r', '/t', '0'] },
   shutdown: { verb: 'Shut down', args: ['/s', '/t', '0'] },
 }
 
-function confirmPowerAction(action) {
+// The window a confirmation belongs to: the launcher when it is open, the bar otherwise. A dialog
+// with no parent can end up behind NetShell's own always-on-top windows, which looks like a frozen
+// shell and no way to end the session.
+function dialogParent() {
+  const shown = BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed() && win.isVisible())
+  return shown.find((win) => win === overlayWin) || shown[0]
+}
+
+// Ending the session asks first, but never with showMessageBoxSync: that blocks the main process, so
+// a dialog that is not visible leaves NetShell unresponsive and the sign-out never happens.
+async function confirmPowerAction(action) {
   const command = POWER_COMMANDS[action]
   if (!command) return { ok: false, error: `Unknown action: ${action}` }
-  const choice = dialog.showMessageBoxSync({
+  const question = {
     type: 'warning',
     buttons: ['Cancel', command.verb],
     defaultId: 0,
@@ -477,8 +554,20 @@ function confirmPowerAction(action) {
     title: 'NetShell',
     message: `${command.verb} this PC now?`,
     detail: 'Open apps will lose unsaved work.',
-  })
-  if (choice !== 1) return { ok: false, cancelled: true }
+  }
+  const parent = dialogParent()
+  // The parent window can go while the question is up — a logoff, or the launcher closed from
+  // elsewhere — and showMessageBox then rejects. Nothing has been run at that point, so this is a
+  // cancelled action rather than an error the renderer has to handle.
+  let choice
+  try {
+    choice = parent
+      ? await dialog.showMessageBox(parent, question)
+      : await dialog.showMessageBox(question)
+  } catch {
+    return { ok: false, cancelled: true }
+  }
+  if (choice.response !== 1) return { ok: false, cancelled: true }
   spawnDetached('shutdown.exe', command.args)
   return { ok: true }
 }
@@ -496,8 +585,10 @@ function systemAction(action) {
     case 'shutdown':
       return confirmPowerAction(action)
     case 'exit':
-      // Normal NetShell is the shell; quitting it belongs to windowed mode.
-      if (!WINDOWED) return { ok: false, error: 'Exit is unavailable while NetShell is the shell.' }
+      // Quitting is safe either way: Explorer is the shell, and the bar hands the taskbar back on its
+      // way out (see will-quit). Kiosk mode is the exception, and the refusal is here as well as in the
+      // menu so an old menu cannot get round it.
+      if (kioskMode) return { ok: false, error: 'Kiosk mode keeps NetShell running.' }
       setTimeout(() => app.quit(), 0)
       return { ok: true }
     default:
@@ -560,13 +651,20 @@ function registerIpc() {
   ipcMain.handle('shell:prefs', () => preferences.get())
   ipcMain.handle('shell:set-prefs', async (_event, input) => {
     const saved = await preferences.set(input || {})
+    kioskMode = Boolean(saved.kiosk)
+    applyTrayMenu()
     broadcastPrefs(saved)
     // The pointer is drawn from the accent, so a new colour is a new cursor file.
     cursor.apply(saved.accent).catch(() => {})
     return saved
   })
+  // Parental controls keep their own file (see parental.js): the pane can learn whether a PIN is set,
+  // and only that PIN turns the controls off.
+  ipcMain.handle('shell:parental', () => parental.state())
+  ipcMain.handle('shell:set-parental', (_event, input) => parental.save(input || {}))
   ipcMain.handle('shell:pick-start-icon', () => pickStartIcon())
   ipcMain.handle('shell:pick-icon', () => pickIcon())
+  ipcMain.handle('shell:pick-backdrop', () => pickBackdrop())
   ipcMain.handle('shell:pick-program-target', () => programs.pickTarget(overlayWin))
   ipcMain.handle('shell:system-status', async () => ({
     wifi: await wifi.status(true),
@@ -585,6 +683,9 @@ function registerIpc() {
   ipcMain.handle('shell:bluetooth-radio', (_event, on) => bluetooth.setRadio(Boolean(on)))
   ipcMain.handle('shell:audio-status', () => audio.status())
   ipcMain.handle('shell:audio-level', () => audio.level(0))
+  // The bar's battery: the same reading the Power pane shows, without the power plans the pane also
+  // needs — this is asked again every few seconds.
+  ipcMain.handle('shell:battery', () => power.battery())
   ipcMain.handle('shell:audio-default', (_event, flow, id) => audio.setDefault(Number(flow), String(id || '')))
   ipcMain.handle('shell:audio-volume', (_event, flow, value) => audio.setVolume(Number(flow), Number(value)))
   ipcMain.handle('shell:audio-mute', (_event, flow, mute) => audio.setMute(Number(flow), Boolean(mute)))
@@ -611,11 +712,6 @@ function registerIpc() {
     // The launcher keeps its content clear of the bar by this much; the bar claims no work area.
     barHeight: WINDOWED ? 0 : bar.height(),
   }))
-  // The shell Windows starts at sign-in, in this user's own settings (see shell-startup.js).
-  ipcMain.handle('shell:login-shell', () => shellStartup.status())
-  ipcMain.handle('shell:set-login-shell', (_event, mode) =>
-    String(mode) === 'netshell' ? shellStartup.enable() : shellStartup.disable(),
-  )
   ipcMain.handle('shell:action', (_event, action) => systemAction(String(action)))
   ipcMain.handle('shell:hide', () => hideOverlay())
   ipcMain.handle('shell:show-settings', (_event, section) => {
@@ -747,7 +843,14 @@ function registerIpc() {
     openStatusPanel(String(kind || 'wifi'))
     return { ok: true }
   })
-  ipcMain.handle('bar:status-menu', (event, kind) => showStatusMenu(String(kind || 'wifi'), event))
+  // The notifications panel reads the list the toasts were raised from, and acts on it: opening it
+  // marks the list as read, clicking a row runs the notification's action.
+  ipcMain.handle('notifications:state', () => toast.state())
+  ipcMain.handle('notifications:seen', () => toast.seen())
+  ipcMain.handle('notifications:dismiss', (_event, id) => toast.dismiss(Number(id)))
+  ipcMain.handle('notifications:clear', () => toast.clearHistory())
+  ipcMain.handle('notifications:activate', (_event, id) => toast.activate(Number(id)))
+  ipcMain.handle('bar:status-menu', (event, kind, point) => showStatusMenu(String(kind || 'wifi'), point, event))
   ipcMain.handle('bar:press', async (_event, key) => {
     const result = await bar.press(String(key))
     if (result && result.ok) hideOverlay()
@@ -779,6 +882,9 @@ if (!app.requestSingleInstanceLock()) {
     app.setAppUserModelId('com.netshell.launcher')
     registerIpc()
     createOverlay()
+    // Netscapes is the desktop wallpaper: it comes up with the launcher and stays windowless, so the
+    // desktop is dressed before anyone opens its panel. Missing or packaged out, this is a no-op.
+    programs.startBackground('netscapes')
     // A window restored by hand goes back up full screen: nothing is left floating on the screen.
     windowList.startWatch()
     // NetConnect: the shell serves the phone app on this network, and Settings → Devices shows the
@@ -797,8 +903,16 @@ if (!app.requestSingleInstanceLock()) {
     })
     netconnect.on('warn', (message) => console.warn(`NetConnect: ${message}`))
     netconnect.start()
-    // In shell mode the bar is the taskbar; a tray icon would only add a NetShell entry to
-    // NetShell's own notification area. Windowed mode keeps it for access from Explorer's tray.
+    // With the bar up its own notification area replaces Explorer's, so a tray icon would only double
+    // it; windowed mode keeps the tray for access from Explorer's corner.
+    // Kiosk mode decides whether that tray has a Quit item, so the saved value is read first.
+    preferences
+      .get()
+      .then((saved) => {
+        kioskMode = Boolean(saved.kiosk)
+        applyTrayMenu()
+      })
+      .catch(() => {})
     if (WINDOWED) createTray()
     else startShell()
     screen.on('display-metrics-changed', layout)
@@ -825,6 +939,9 @@ if (!app.requestSingleInstanceLock()) {
     const bridge = gamepad.start()
     if (bridge.failure) console.warn(`Controller bridge off: ${bridge.failure}`)
     else console.log('Controller bridge ready')
+    // NetShell is the only process that can read the pad, so it hands the samples on to programs
+    // like NetShell Play (pad-feed.js). Nothing listens most of the time, which costs a sample a tick.
+    padFeed.start()
     // The stick, triggers and shoulders drive the desktop mouse and shortcuts from the same pad
     // state (pointer.js). A fullscreen game in front, or the launcher's own switch, turns it off.
     const mapped = pointer.start({
@@ -930,9 +1047,9 @@ if (!app.requestSingleInstanceLock()) {
     setInterval(() => {
       watchEmulators().catch(() => {})
     }, EMULATOR_WATCH_MS)
-    // The on-screen keyboard types into whatever window has focus, so the launcher is put away
-    // first: its own overlay would otherwise be the window holding focus.
-    keyboard.start({ beforeOpen: hideOverlay })
+    // The on-screen keyboard types into whatever window has focus and never takes it, so the
+    // launcher stays up with it: that is how its search box and its forms get typed into.
+    keyboard.start()
     console.log('On-screen keyboard ready')
     if (!globalShortcut.register(TOGGLE_SHORTCUT, toggleOverlay)) {
       console.warn(`Could not register ${TOGGLE_SHORTCUT}; use the tray icon instead.`)
@@ -959,37 +1076,82 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.on('before-quit', (event) => {
+    // Kiosk mode holds against every way out, not just NetShell's own Exit: Alt+F4 on the last
+    // window, a window closed from the taskbar, or an app.quit from anywhere else lands here. Only
+    // the Settings switch clears the flag; a Windows logoff or shutdown sets sessionEnding first, so
+    // it still goes through and the cleanup below still runs.
+    if (kioskMode && !sessionEnding) {
+      event.preventDefault()
+      return
+    }
     quitting = true
+    // Nothing may put the bar back while the quit is on its way: a bar window closed by Windows during
+    // the pointer restore below would otherwise be recreated a second later, mid-shutdown.
+    bar.stop()
     // The pointer is system-wide state and the helper is torn down with this process, so quitting
     // waits for the desktop's own cursor to be back rather than racing that teardown.
-    if (pointerRestored) return
+    if (pointerRestored || sessionEnding) return
     event.preventDefault()
+    // Waiting on it forever would hold a sign-out open, which is worse than a pointer left behind:
+    // Windows puts the desktop cursor back itself when the process goes.
+    const giveUp = setTimeout(() => {
+      if (pointerRestored) return
+      pointerRestored = true
+      app.quit()
+    }, 1500)
+    giveUp.unref?.()
     cursor
       .restore()
       .catch(() => {})
       .finally(() => {
+        clearTimeout(giveUp)
         pointerRestored = true
         app.quit()
       })
   })
 
+  // On Windows a closed last window quits the app. Kiosk mode keeps the bar up instead, so a window
+  // closed out from under NetShell cannot take the shell with it; a session that is already ending
+  // needs no quit of ours.
+  app.on('window-all-closed', () => {
+    if (kioskMode || sessionEnding) return
+    app.quit()
+  })
+
+  // Windows is ending the session: nothing here may delay it, and Explorer should not be started on
+  // the way out because the next sign-in brings its own.
+  // A PC waking from sleep does not always give its always-on-top windows back on top, and the launcher
+  // would then sit under whatever window came back in front of it. It is put back on top as it wakes.
+  powerMonitor.on('resume', () => {
+    if (WINDOWED || !overlayWin || overlayWin.isDestroyed()) return
+    overlayWin.setAlwaysOnTop(true)
+  })
+
+  app.on('session-end', () => {
+    sessionEnding = true
+    pointerRestored = true
+    // Windows can end the session without the app ever reaching will-quit, so the shell is taken down
+    // here too: a bar left behind would be recreated into a session that is going away, and Explorer
+    // remembers an auto-hidden taskbar, which would greet the next sign-in still hidden.
+    bar.stop()
+    releaseTaskbar()
+  })
+
   app.on('will-quit', () => {
     clearDesktopWatch()
+    if (shellActive && !sessionEnding) handDesktopBack()
     shellActive = false
     destroyTray()
     globalShortcut.unregisterAll()
     winkey.stop()
+    desktopClick.stop()
     bar.stop()
     keyboard.stop()
     pointer.stop()
     controller.stop()
+    padFeed.stop()
     gamepad.stop()
-    // The fake desktop goes away with the shell, before Windows' own taskbar is restored.
-    progman.stop()
-    // The tray host is ours; remove it before looking Explorer's taskbar back up.
-    trayHost.stop()
-    // Windows' bar comes back the way the user had it.
-    taskbar.release()
+    releaseTaskbar()
     windowList.stop()
     netconnect.stop()
     toast.clear()

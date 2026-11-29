@@ -24,16 +24,21 @@ function dataFolder() {
 }
 
 /**
- * The launcher's own program. The beta installer puts it in Local AppData; both program folders are
- * checked as well, for a copy installed for every user.
+ * The places the launcher's own program can be: its setup installs for the current user, which is
+ * Local AppData, and both program folders are checked as well for a copy installed for everyone.
+ * The Gaming tab's tile for it is found from the same list, so the two cannot drift apart.
  */
-function launcherPath() {
-  const candidates = [
+function launcherPaths() {
+  return [
     LOCAL_APPDATA && path.join(LOCAL_APPDATA, 'RecompLauncher', 'recomplauncher.exe'),
     path.join(PROGRAM_FILES, 'RecompLauncher', 'recomplauncher.exe'),
     path.join(PROGRAM_FILES_X86, 'RecompLauncher', 'recomplauncher.exe'),
   ].filter(Boolean)
-  for (const candidate of candidates) if (fs.existsSync(candidate)) return candidate
+}
+
+/** The launcher's own program, or '' when it is not on this PC. */
+function launcherPath() {
+  for (const candidate of launcherPaths()) if (fs.existsSync(candidate)) return candidate
   return ''
 }
 
@@ -111,4 +116,4 @@ function launch(id) {
   )
 }
 
-module.exports = { list, launch, launcherPath, dataFolder }
+module.exports = { list, launch, launcherPath, launcherPaths, dataFolder }

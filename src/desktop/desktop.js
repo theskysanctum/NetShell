@@ -7,7 +7,13 @@ const gridRuleEl = document.getElementById('grid-rule')
 const webGamesGrid = document.getElementById('web-games-grid')
 const webGridRuleEl = document.getElementById('web-grid-rule')
 const gameFiltersEl = document.getElementById('game-filters')
-const gameFilterButtons = Array.from(document.querySelectorAll('.game-filter'))
+const webFiltersEl = document.getElementById('web-filters')
+const webKindButtons = Array.from(document.querySelectorAll('#web-filters .game-filter'))
+const xratedTypesEl = document.getElementById('xrated-types')
+const appsFiltersEl = document.getElementById('apps-filters')
+const appsKindButtons = Array.from(document.querySelectorAll('#apps-filters .game-filter'))
+const webXratedChip = document.querySelector('#web-filters .game-filter[data-kind="xrated"]')
+const gameFilterButtons = Array.from(document.querySelectorAll('#game-filters .game-filter'))
 const defaultGridEl = document.getElementById('default-grid')
 const programsEl = document.getElementById('programs')
 const emptyEl = document.getElementById('empty')
@@ -21,6 +27,9 @@ const addPcGame = document.getElementById('add-pc-game')
 const addRomGame = document.getElementById('add-rom-game')
 const addRomPlatform = document.getElementById('add-rom-platform')
 const gameError = document.getElementById('game-error')
+const editKindRow = document.getElementById('edit-kind-row')
+const editSiteKind = document.getElementById('edit-site-kind')
+const editXratedOption = editSiteKind.querySelector('option[value="xrated"]')
 const editPlatformRow = document.getElementById('edit-platform-row')
 const editPlatform = document.getElementById('edit-platform')
 const powerButton = document.getElementById('power')
@@ -37,6 +46,7 @@ const gameWebForm = document.getElementById('game-web-form')
 const gameWebUrl = document.getElementById('game-web-url')
 const gameWebName = document.getElementById('game-web-name')
 const addRomKind = document.getElementById('add-rom-kind')
+const gameKindNote = document.getElementById('game-kind-note')
 const addWebKind = document.getElementById('add-web-kind')
 const artRow = document.getElementById('art-row')
 const editArtLookup = document.getElementById('edit-art-lookup')
@@ -64,6 +74,10 @@ const webappName = document.getElementById('webapp-name')
 const webappError = document.getElementById('webapp-error')
 const siteUrl = document.getElementById('site-url')
 const siteName = document.getElementById('site-name')
+const siteKind = document.getElementById('site-kind')
+const siteXratedOption = siteKind.querySelector('option[value="xrated"]')
+const siteType = document.getElementById('site-type')
+const editSiteType = document.getElementById('edit-site-type')
 const siteError = document.getElementById('site-error')
 const editForm = document.getElementById('edit-form')
 const editTitle = document.getElementById('edit-title')
@@ -90,6 +104,14 @@ const settingsHeading = document.getElementById('settings-heading')
 const settingsSubtitle = document.getElementById('settings-subtitle')
 const apiForm = document.getElementById('api-form')
 const apiNote = document.getElementById('api-note')
+const xratedChip = document.querySelector('.game-filter[data-filter="xrated"]')
+const parentalEnabled = document.getElementById('parental-enabled')
+const parentalPin = document.getElementById('parental-pin')
+const parentalNewPin = document.getElementById('parental-new-pin')
+const parentalNote = document.getElementById('parental-note')
+const parentalStatus = document.getElementById('parental-status')
+const parentalSave = document.getElementById('parental-save')
+const parentalRemove = document.getElementById('parental-remove')
 const apiIgdbId = document.getElementById('api-igdb-id')
 const apiIgdbSecret = document.getElementById('api-igdb-secret')
 const apiRealDebridToken = document.getElementById('api-real-debrid-token')
@@ -122,20 +144,34 @@ const pointerDeadzone = document.getElementById('pointer-deadzone')
 const pointerDeadzoneValue = document.getElementById('pointer-deadzone-value')
 const pointerCurve = document.getElementById('pointer-curve')
 const pointerCurveValue = document.getElementById('pointer-curve-value')
-const triggerMode = document.getElementById('trigger-mode')
-const triggerStrength = document.getElementById('trigger-strength')
-const triggerStrengthValue = document.getElementById('trigger-strength-value')
+const pointerScroll = document.getElementById('pointer-scroll')
+const pointerScrollValue = document.getElementById('pointer-scroll-value')
+const pointerSpin = document.getElementById('pointer-spin')
+const pointerSpinValue = document.getElementById('pointer-spin-value')
+const triggerModeLeft = document.getElementById('trigger-mode-left')
+const triggerStrengthLeft = document.getElementById('trigger-strength-left')
+const triggerStrengthLeftValue = document.getElementById('trigger-strength-left-value')
+const triggerModeRight = document.getElementById('trigger-mode-right')
+const triggerStrengthRight = document.getElementById('trigger-strength-right')
+const triggerStrengthRightValue = document.getElementById('trigger-strength-right-value')
 const uiFontSelect = document.getElementById('ui-font')
-const accentSwatches = document.getElementById('accent-swatches')
-const accentShades = document.getElementById('accent-shades')
-const accentCustom = document.getElementById('accent-custom')
+// Theme → Theme colour: one hundred and twenty-eight swatches, each one colour blended through three
+// tones of itself.
+const paletteSwatches = document.getElementById('palette-swatches')
+const paletteShades = document.getElementById('palette-shades')
 const backdropDim = document.getElementById('backdrop-dim')
 const backdropDimValue = document.getElementById('backdrop-dim-value')
+const backdropImagePreview = document.getElementById('backdrop-image-preview')
+const backdropImageName = document.getElementById('backdrop-image-name')
+const backdropImageBrowse = document.getElementById('backdrop-image-browse')
+const backdropImageClear = document.getElementById('backdrop-image-clear')
+const backdropBlur = document.getElementById('backdrop-blur')
+const backdropBlurValue = document.getElementById('backdrop-blur-value')
+const ringSpeed = document.getElementById('ring-speed')
+const ringSpeedValue = document.getElementById('ring-speed-value')
 const controllerStatus = document.getElementById('controller-status')
 const aboutVersion = document.getElementById('about-version')
 const aboutElectron = document.getElementById('about-electron')
-const loginShell = document.getElementById('login-shell')
-const loginShellNote = document.getElementById('login-shell-note')
 const gamingRomsRoot = document.getElementById('gaming-roms-root')
 const gamingEmulatorsRoot = document.getElementById('gaming-emulators-root')
 const gamingRomsChange = document.getElementById('gaming-roms-change')
@@ -187,6 +223,8 @@ const powerStatus = document.getElementById('power-status')
 const powerDetail = document.getElementById('power-detail')
 const powerPlans = document.getElementById('power-plans')
 const powerActions = document.getElementById('power-actions')
+const kioskToggle = document.getElementById('kiosk-toggle')
+const kioskNote = document.getElementById('kiosk-note')
 
 let wifiState = {}
 let bluetoothState = {}
@@ -197,24 +235,50 @@ let audioState = { output: { devices: [], level: 0, mute: false }, input: { devi
 let powerState = { battery: null, plans: [], active: '' }
 let powerActionsBuilt = false
 let windowedMode = false
-// Whether Windows starts NetShell at sign-in, read from this user's own shell setting.
-let loginShellActive = false
 // The folders Games and the emulators are read from, as the Advanced pane last showed them.
 let gamingPathsState = null
 
 const POWER_ACTIONS = [
   { id: 'lock', label: 'Lock' },
   { id: 'sleep', label: 'Sleep' },
-  // The way out of shell mode: ending the session is what brings the desktop's own shell back.
   { id: 'signout', label: 'Sign out' },
   { id: 'restart', label: 'Restart' },
   { id: 'shutdown', label: 'Shut down', danger: true },
 ]
 
-// Exiting is only available in windowed mode; while NetShell is the shell there is no quit action.
+// Closing NetShell is safe now that Explorer is always the shell underneath: the bar hands the
+// taskbar back and the desktop is still there, so the way out is offered whether or not there is a
+// tray icon to quit from. Kiosk mode is the one thing that takes it away again.
 function powerActionList() {
-  return windowedMode ? [...POWER_ACTIONS, { id: 'exit', label: 'Exit NetShell' }] : POWER_ACTIONS
+  if (prefs.kiosk) return POWER_ACTIONS
+  return [...POWER_ACTIONS, { id: 'exit', label: 'Exit NetShell' }]
 }
+
+// Kiosk mode is the one preference that changes a menu rather than the look, so its switch says what
+// it will do next and the power menus are rebuilt the moment it changes.
+function renderKiosk() {
+  if (!kioskToggle) return
+  kioskToggle.textContent = prefs.kiosk ? 'Turn off kiosk mode' : 'Turn on kiosk mode'
+  kioskToggle.title = prefs.kiosk
+    ? 'Offer Exit NetShell in the power menu again'
+    : 'Take Exit NetShell out of the power menu'
+  kioskNote.textContent = prefs.kiosk
+    ? 'Kiosk mode is on: the power menu has no Exit NetShell, so the bar stays up until this switch is turned off.'
+    : 'Kiosk mode hides Exit NetShell from the power menu, so the bar cannot be closed from NetShell itself. Everything else stays usable, and this switch turns it back off.'
+}
+
+// Both places that draw the actions come from the same list, so both are rebuilt together.
+function refreshPowerActions() {
+  buildPowerMenu()
+  powerActions.textContent = ''
+  powerActionsBuilt = false
+  buildPowerActions()
+}
+
+kioskToggle.addEventListener('click', async () => {
+  await savePrefs({ kiosk: !prefs.kiosk })
+  refreshPowerActions()
+})
 
 let sites = []
 let webApps = []
@@ -238,6 +302,16 @@ let loaded = false
 let artLookupRunning = false
 // The kind chip pressed on the Games tab: the stores, since there is no "everything" view.
 let gameFilter = 'store'
+// The chip pressed on the Entertainment tab: video first, since that is most of what ships.
+let webFilter = 'video'
+// Which sort of X-rated site the grid is showing. There is no "All" tab: the strip is a choice of
+// one, and this is it.
+let xratedType = 'tube'
+// The chip pressed on the Applications tab: the programs on this PC, not the web applications.
+let appsFilter = 'native'
+// Whether the X-rated section belongs on the Games tab at all: it is there only while a PIN is set and
+// the switch in Settings is off.
+let xratedVisible = false
 // RecompLauncher's library, for the Recomps chip: read from that launcher's own file the first time
 // the chip is used, and refreshed whenever the Games tab is reopened.
 let recompGames = []
@@ -255,11 +329,12 @@ let ledsMirrored = false
 
 // The controller pointer: the left stick and triggers driving the desktop mouse, and its feel.
 // The mapping itself lives in electron/pointer.js; this only holds the saved choices.
-let pointer = { enabled: true, speed: 18, deadzone: 0.15, curve: 1.3 }
+let pointer = { enabled: true, speed: 18, deadzone: 0.15, curve: 1.3, scroll: 6, spin: 0.22 }
 let pointerTimer = null
 
-// The DualSense trigger motors use a fixed preset; the virtual Xbox pad cannot forward game effects.
-let triggerEffects = { mode: 'off', strength: 60 }
+// The DualSense trigger motors use a fixed preset each; the virtual Xbox pad cannot forward game
+// effects.
+let triggerEffects = { left: { mode: 'off', strength: 60 }, right: { mode: 'off', strength: 60 } }
 let triggerTimer = null
 
 function matches(item, query) {
@@ -279,17 +354,28 @@ function alphabetical(list) {
 
 function groupsForTab() {
   if (tab === 'web') {
+    // The Entertainment chips split the sites the way the Games chips split the games: a site has one
+    // kind, and the chip that is pressed is the only one drawn. A site older stores wrote without a
+    // kind is a video site.
+    const kindOf = (site) => site.kind || 'video'
+    // Inside X-Rated the type strip narrows it one more step, so a tube never sits beside a booru or
+    // a studio. Web applications live on the Applications tab and never on this one.
+    const here = (site) =>
+      site.section !== 'apps' &&
+      kindOf(site) === webFilter &&
+      (webFilter !== 'xrated' || (site.type || 'other') === xratedType)
     return {
-      defaults: sites.filter((site) => site.builtin),
-      added: sites.filter((site) => !site.builtin),
+      defaults: sites.filter((site) => site.builtin && here(site)),
+      added: sites.filter((site) => !site.builtin && here(site)),
     }
   }
   if (tab === 'apps') {
-    // NetShell's own programs have their own rail beside the grid, so the grid holds the rest. The
-    // web applications sit between the permanent programs and the user's own programs.
+    // The Applications tab has two chips. Web is only the web applications; Native is the programs —
+    // NetShell's own in the rail beside the grid, the permanent ones, and whatever was picked off
+    // this PC by hand.
+    if (appsFilter === 'web') return { defaults: [], web: webApps, added: [] }
     return {
       defaults: apps.filter((program) => program.permanent && !program.shipped),
-      web: webApps,
       added: apps.filter((program) => !program.permanent),
     }
   }
@@ -307,13 +393,55 @@ function emptyGamesText() {
       ? 'No recomps yet — install them in RecompLauncher'
       : 'No recomps yet — RecompLauncher is not installed'
   }
+  if (gameFilter === 'xrated') {
+    return 'Nothing here — parental controls keep the X-rated stores off this tab'
+  }
   return 'No games yet — add one with +'
+}
+
+// What the Entertainment tab says with nothing to show, in the words of the chip pressed.
+const WEB_KIND_WORDS = { video: 'video', music: 'music', social: 'social', cloud: 'cloud', xrated: 'X-rated' }
+
+// The X-rated grid is split by what each site is, down a strip on the left. There is no "All": the
+// strip is a choice of one sort of site, and the grid under it holds only that. The order is the
+// order the shipped list is grouped in.
+const XRATED_TYPES = [
+  { type: 'tube', label: 'Tubes', one: 'tube' },
+  { type: 'studio', label: 'Studios', one: 'studio' },
+  { type: 'cam', label: 'Cams', one: 'cam' },
+  { type: 'ai', label: 'AI', one: 'AI' },
+  { type: 'leak', label: 'Leaks', one: 'leak' },
+  { type: 'chat', label: 'Chat', one: 'chat' },
+  { type: 'vr', label: 'VR', one: 'VR' },
+  { type: 'hookup', label: 'Hookups', one: 'hookup' },
+  { type: 'booru', label: 'Boorus', one: 'booru' },
+  { type: 'board', label: 'Boards', one: 'image board' },
+  // Where a hand-added site lands when it is not filed under one of the others. It only gets a tab
+  // while something is in it, so a site can never end up with nowhere to be seen.
+  { type: 'other', label: 'Other', one: 'X-rated' },
+]
+const XRATED_TYPE_WORD = new Map(XRATED_TYPES.map((entry) => [entry.type, entry.one]))
+
+function emptyWebText() {
+  if (webFilter === 'xrated') {
+    return `No ${XRATED_TYPE_WORD.get(xratedType) || 'X-rated'} sites yet — add one with +`
+  }
+  return `No ${WEB_KIND_WORDS[webFilter] || 'entertainment'} sites yet — add one with +`
+}
+
+// What the Applications tab says with nothing to show, in the words of the chip pressed.
+function emptyAppsText() {
+  return appsFilter === 'web'
+    ? 'No web applications yet — add one with +'
+    : 'No applications yet — add a program with +'
 }
 
 // A storefront in the catalog carries no kind of its own, so Stores is what it counts as; everything
 // else says what it is. A game a store has installed is a PC game as far as the chips are concerned,
-// so PC shows those and the games added by hand alike.
+// so PC shows those and the games added by hand alike. The adult shops have a chip of their own, so
+// Stores is the rest of them.
 function gameKind(item) {
+  if (item.adult) return 'xrated'
   if (item.kind === 'store') return 'pc'
   return item.kind || 'store'
 }
@@ -374,8 +502,10 @@ function applyFilter() {
         : narrow(pick(groups.defaults))
   webVisible = alphabetical(narrow(pick(groups.web || [])))
   addedVisible = alphabetical(narrow(pick(groups.added)))
-  // NetShell's own programs ride in the fixed rail on every tab, clear of the tile groups.
-  programsVisible = pick(apps.filter((program) => program.shipped))
+  // NetShell's own programs ride in the fixed rail on every tab, clear of the tile groups — except
+  // under the Web chip, which is only about web applications.
+  programsVisible =
+    tab === 'apps' && appsFilter === 'web' ? [] : pick(apps.filter((program) => program.shipped))
   render()
 }
 
@@ -396,13 +526,27 @@ function logoUrl(url) {
   }
 }
 
+// A tile with no artwork of its own gets a colour rather than a grey plate. The hue comes from its
+// name, so the same site or game is the same colour every time the grid is drawn.
+function tintGlobe(globe, seed, tint) {
+  let hue = 0
+  for (const char of String(seed || '')) hue = (hue * 31 + char.codePointAt(0)) % 360
+  // A program can name its own hue — Downloads does — and everything else keeps the hashed one.
+  if (Number.isFinite(tint)) hue = tint
+  globe.style.background = `linear-gradient(145deg, hsl(${hue} 72% 56%), hsl(${(hue + 34) % 360} 68% 38%))`
+  globe.style.color = '#ffffff'
+  return globe
+}
+
 function iconNode(site) {
   const globe = document.createElement('span')
   globe.className = 'globe'
   // The icon NetShell already fetched for this site; the favicon service is the live fallback
   // while that first fetch is still running, and a globe glyph covers the sites that have neither.
   const src = (site && site.icon) || (site ? logoUrl(site.url) : '')
+  const seed = (site && (site.name || site.url)) || ''
   if (!src) {
+    tintGlobe(globe, seed)
     globe.append(icon('public'))
     return globe
   }
@@ -411,7 +555,10 @@ function iconNode(site) {
   logo.alt = ''
   logo.decoding = 'async'
   logo.src = src
-  logo.addEventListener('error', () => globe.replaceChildren(icon('public')))
+  logo.addEventListener('error', () => {
+    tintGlobe(globe, seed)
+    globe.replaceChildren(icon('public'))
+  })
   globe.append(logo)
   return globe
 }
@@ -505,7 +652,9 @@ function appIconNode(program) {
     image.src = program.icon
     wrap.append(image)
   } else {
-    // A program with no icon of its own draws its glyph, which NetShell's own programs set.
+    // A program with no icon of its own draws its glyph, which NetShell's own programs set, on a plate
+    // tinted from its name rather than a grey one.
+    tintGlobe(wrap, program.name || program.id, program.tint)
     wrap.append(icon(program.glyph || 'apps'))
   }
   return wrap
@@ -514,7 +663,13 @@ function appIconNode(program) {
 function appTile(program) {
   // NetShell's own programs carry a short label for the tile; the full name is kept for messages.
   const label = program.label || program.name
-  const tile = tileShell(program, program.missing ? `${label} — not on this PC` : label)
+  // Faded means the Store can install it, so its tooltip says that rather than "not on this PC".
+  const status = program.missing
+    ? program.installable
+      ? `${label} — not installed`
+      : `${label} — not on this PC`
+    : label
+  const tile = tileShell(program, status)
   if (program.missing) tile.classList.add('missing')
 
   const iconWrap = document.createElement('span')
@@ -535,8 +690,14 @@ function appTile(program) {
     tile.append(remove)
   }
   tile.addEventListener('click', () => {
-    // A program whose file is gone cannot start, so the click says so instead of failing quietly.
+    // A program whose file is gone cannot start. The family's own three are installed from the
+    // Store, so a faded one opens the Store; anything else says what is wrong.
     if (program.missing) {
+      if (program.installable) {
+        showGamesNote(`${label} is not installed — the Store installs it.`)
+        launchProgram({ id: 'netshell-store', name: 'NetShell Store', label: 'Store' })
+        return
+      }
       showGamesNote(
         program.permanent
           ? `${label} is not on this PC.`
@@ -560,6 +721,7 @@ function gameIconNode(game) {
     image.src = game.icon
     wrap.append(image)
   } else {
+    tintGlobe(wrap, game.name)
     const initial = document.createElement('span')
     initial.className = 'tile-initial'
     initial.textContent = (String(game.name || '').trim().charAt(0) || '?').toUpperCase()
@@ -586,6 +748,7 @@ function emulatorTile(emulator) {
   iconWrap.className = 'tile-icon'
   const globe = document.createElement('span')
   globe.className = 'globe'
+  tintGlobe(globe, emulator.name)
   globe.append(icon('sports_esports'))
   iconWrap.append(globe)
 
@@ -621,6 +784,7 @@ function recompTile(game) {
   iconWrap.className = 'tile-icon'
   const globe = document.createElement('span')
   globe.className = 'globe'
+  tintGlobe(globe, game.name)
   globe.append(romInitial(game.name))
   iconWrap.append(globe)
 
@@ -678,6 +842,13 @@ function render() {
   webGridRuleEl.hidden = true
   gridRuleEl.hidden = true
   gameFiltersEl.hidden = tab !== 'gaming'
+  appsFiltersEl.hidden = tab !== 'apps'
+  webFiltersEl.hidden = tab !== 'web'
+  // The type strip is the left column of the X-rated grid: there while that chip is pressed and the
+  // parental section is open, gone the moment another chip is or the section is shut.
+  const showXratedTypes = tab === 'web' && webFilter === 'xrated' && xratedVisible
+  xratedTypesEl.hidden = !showXratedTypes
+  document.body.classList.toggle('has-xrated-types', showXratedTypes)
   programsEl.hidden = true
   document.body.classList.remove('has-programs')
 
@@ -701,10 +872,10 @@ function render() {
     } else {
       emptyEl.textContent =
         tab === 'web'
-          ? 'No entertainment yet — add a website with +'
+          ? emptyWebText()
           : tab === 'gaming'
             ? emptyGamesText()
-            : 'No applications yet — add a program with +'
+            : emptyAppsText()
     }
     return
   }
@@ -852,7 +1023,10 @@ function applyRomArt(tile, game, platform, art) {
     image.loading = 'lazy'
     image.decoding = 'async'
     image.src = art.image
-    image.addEventListener('error', () => globe.replaceChildren(romInitial(game.title)))
+    image.addEventListener('error', () => {
+      tintGlobe(globe, game.title)
+      globe.replaceChildren(romInitial(game.title))
+    })
     globe.replaceChildren(image)
   }
 
@@ -1031,6 +1205,7 @@ function myGameTile(game) {
       image.src = game.icon
       globe.append(image)
     } else {
+      tintGlobe(globe, game.name)
       globe.append(romInitial(game.name))
     }
     iconWrap.append(globe)
@@ -1126,7 +1301,7 @@ function buildPowerMenu() {
     item.textContent = action.label
     item.addEventListener('click', async () => {
       powerMenu.hidden = true
-      if (api) await api.action(action.id)
+      if (api) await api.action(action.id).catch(() => {})
     })
     powerMenu.append(item)
   }
@@ -1146,7 +1321,63 @@ function setSites(result) {
   sites = [...defaults, ...added]
   webApps = webAppsList
   loaded = true
+  renderXratedTypes()
   applyFilter()
+}
+
+// The strip down the left of the X-rated grid: one tab per sort of site that has any, with how many
+// sites it holds. The counts are totals, not the search's results, so the strip never moves under
+// someone's fingers while they type.
+let xratedTypeButtons = []
+
+function xratedCounts() {
+  const counts = new Map()
+  for (const site of sites) {
+    if (site.section === 'apps' || (site.kind || 'video') !== 'xrated') continue
+    const type = site.type || 'other'
+    counts.set(type, (counts.get(type) || 0) + 1)
+  }
+  return counts
+}
+
+function firstXratedType() {
+  const counts = xratedCounts()
+  const first = XRATED_TYPES.find((entry) => counts.get(entry.type))
+  return first ? first.type : XRATED_TYPES[0].type
+}
+
+function renderXratedTypes() {
+  const counts = xratedCounts()
+  // A sort with nothing in it gets no tab, so the strip is never a column of dead ends.
+  const shown = XRATED_TYPES.filter((entry) => counts.get(entry.type))
+  if (!shown.some((entry) => entry.type === xratedType)) {
+    xratedType = shown.length ? shown[0].type : XRATED_TYPES[0].type
+  }
+  xratedTypesEl.textContent = ''
+  xratedTypeButtons = []
+  for (const entry of shown) {
+    const tabButton = document.createElement('button')
+    tabButton.type = 'button'
+    tabButton.className = 'xrated-type'
+    tabButton.setAttribute('role', 'tab')
+    tabButton.setAttribute('aria-selected', String(entry.type === xratedType))
+    tabButton.dataset.type = entry.type
+    const label = document.createElement('span')
+    label.textContent = entry.label
+    const count = document.createElement('span')
+    count.className = 'xrated-type-count'
+    count.textContent = String(counts.get(entry.type) || 0)
+    tabButton.append(label, count)
+    tabButton.addEventListener('click', () => {
+      xratedType = entry.type
+      for (const button of xratedTypeButtons) {
+        button.setAttribute('aria-selected', String(button.dataset.type === xratedType))
+      }
+      applyFilter()
+    })
+    xratedTypesEl.append(tabButton)
+    xratedTypeButtons.push(tabButton)
+  }
 }
 
 function setApps(result) {
@@ -1163,6 +1394,26 @@ async function loadPrograms() {
     setApps({ programs: [] })
   }
 }
+
+/**
+ * The Store installs a program while the launcher waits behind it, so the rail is read again when
+ * the launcher comes back to the front. It is not polled: a re-read rebuilds the grid, and doing that
+ * on a timer would move the focus out from under whoever is browsing. Nothing changed, nothing is
+ * redrawn.
+ */
+async function refreshProgramsIfChanged() {
+  if (!api) return
+  try {
+    const result = await api.programs()
+    const next = Array.isArray(result && result.programs) ? result.programs : []
+    const key = (list) => list.map((program) => program.id).sort().join('|')
+    if (key(next) !== key(apps)) setApps(result)
+  } catch {
+    // the rail keeps what it has; the next focus tries again
+  }
+}
+
+window.addEventListener('focus', refreshProgramsIfChanged)
 
 async function loadGames() {
   if (!api) return
@@ -1331,6 +1582,12 @@ function renderPointer() {
   pointerCurve.value = String(pointer.curve)
   pointerCurve.disabled = !pointer.enabled
   pointerCurveValue.textContent = `${Number(pointer.curve).toFixed(2)}×`
+  pointerScroll.value = String(pointer.scroll)
+  pointerScroll.disabled = !pointer.enabled
+  pointerScrollValue.textContent = String(pointer.scroll)
+  pointerSpin.value = String(Math.round(pointer.spin * 100))
+  pointerSpin.disabled = !pointer.enabled
+  pointerSpinValue.textContent = `${Math.round(pointer.spin * 100)}%`
 }
 
 async function applyPointer() {
@@ -1342,6 +1599,8 @@ async function applyPointer() {
     speed: pointer.speed,
     deadzone: pointer.deadzone,
     curve: pointer.curve,
+    scroll: pointer.scroll,
+    spin: pointer.spin,
   })
   renderPointer()
 }
@@ -1365,15 +1624,23 @@ async function loadPointer() {
 }
 
 function renderTriggerEffects() {
-  triggerMode.value = triggerEffects.mode
-  triggerStrength.value = String(triggerEffects.strength)
-  triggerStrengthValue.textContent = `${triggerEffects.strength}%`
-  triggerStrength.disabled = triggerEffects.mode !== 'fullClick'
+  for (const [mode, strength, label, effect] of [
+    [triggerModeLeft, triggerStrengthLeft, triggerStrengthLeftValue, triggerEffects.left],
+    [triggerModeRight, triggerStrengthRight, triggerStrengthRightValue, triggerEffects.right],
+  ]) {
+    mode.value = effect.mode
+    strength.value = String(effect.strength)
+    label.textContent = `${effect.strength}%`
+    strength.disabled = effect.mode === 'off'
+  }
 }
 
 async function applyTriggerEffects() {
   if (!api) return
-  await api.setTriggers({ mode: triggerEffects.mode, strength: triggerEffects.strength })
+  const saved = await api.setTriggers({ left: triggerEffects.left, right: triggerEffects.right })
+  if (saved && saved.left && saved.right) {
+    triggerEffects = { left: { ...saved.left }, right: { ...saved.right } }
+  }
   renderTriggerEffects()
 }
 
@@ -1388,7 +1655,9 @@ async function loadTriggerEffects() {
   if (!api) return
   try {
     const saved = await api.triggers()
-    if (saved) triggerEffects = { ...triggerEffects, ...saved }
+    if (saved && saved.left && saved.right) {
+      triggerEffects = { left: { ...saved.left }, right: { ...saved.right } }
+    }
   } catch {
     // keep the defaults
   }
@@ -1419,17 +1688,39 @@ pointerCurve.addEventListener('input', () => {
   applyPointerSoon()
 })
 
-triggerMode.addEventListener('change', () => {
-  triggerEffects.mode = triggerMode.value
-  renderTriggerEffects()
-  applyTriggerEffects()
+pointerScroll.addEventListener('input', () => {
+  pointer.scroll = Number(pointerScroll.value)
+  pointerScrollValue.textContent = String(pointer.scroll)
+  applyPointerSoon()
 })
 
-triggerStrength.addEventListener('input', () => {
-  triggerEffects.strength = Number(triggerStrength.value)
-  triggerStrengthValue.textContent = `${triggerEffects.strength}%`
-  applyTriggerEffectsSoon()
+pointerSpin.addEventListener('input', () => {
+  pointer.spin = Number(pointerSpin.value) / 100
+  pointerSpinValue.textContent = `${Math.round(pointer.spin * 100)}%`
+  applyPointerSoon()
 })
+
+for (const [side, mode] of [
+  ['left', triggerModeLeft],
+  ['right', triggerModeRight],
+]) {
+  mode.addEventListener('change', () => {
+    triggerEffects[side].mode = mode.value
+    renderTriggerEffects()
+    applyTriggerEffects()
+  })
+}
+
+for (const [side, strength, label] of [
+  ['left', triggerStrengthLeft, triggerStrengthLeftValue],
+  ['right', triggerStrengthRight, triggerStrengthRightValue],
+]) {
+  strength.addEventListener('input', () => {
+    triggerEffects[side].strength = Number(strength.value)
+    label.textContent = `${triggerEffects[side].strength}%`
+    applyTriggerEffectsSoon()
+  })
+}
 
 // The settings sheet's sections. Only the title and subtitle change with the section; the
 // controls stay in the page, so their ids keep working with the code that already knows them.
@@ -1444,10 +1735,11 @@ const SECTIONS = {
   display: { title: 'Display', subtitle: 'Monitors, resolution and the primary display.' },
   power: { title: 'Power', subtitle: 'Battery, power plans and shut down actions.' },
   devices: { title: 'Devices', subtitle: 'The NetConnect phone app, and the phones paired with this computer.' },
+  family: { title: 'Family', subtitle: 'The PIN that brings the X-rated section to the Games tab, and keeps it away.' },
   api: { title: 'API', subtitle: 'Keys for the services NetShell talks to.' },
   advanced: {
     title: 'Advanced',
-    subtitle: 'Where games and emulators live, and the shell Windows starts at sign-in.',
+    subtitle: 'Where games and emulators live.',
   },
   about: { title: 'About', subtitle: 'Version and shortcuts.' },
 }
@@ -1458,9 +1750,16 @@ let settingsOrigin = 'launcher'
 // The saved look: NetShell's UI font choice, an accent colour, backdrop dimming, and the
 // NetShell-style start button glyph or custom image.
 const DEFAULT_PREFS = {
+  kiosk: false,
   uiFont: 'gaming',
-  accent: '#f2f2f2',
+  palette: '',
+  accent: '#38bdf8',
+  secondary: '',
   dim: 0.9,
+  backdropImage: '',
+  backdropImageName: '',
+  backdropBlur: 0,
+  ringSpeed: 2.6,
   startIcon: 'grid_view',
   startIconImage: '',
   startIconImageName: '',
@@ -1493,6 +1792,7 @@ function showSection(name) {
   if (name === 'audio') refreshAudio()
   if (name === 'display') refreshDisplay()
   if (name === 'power') refreshPower()
+  if (name === 'family') refreshParental()
   if (name === 'api') refreshApiKeys()
   if (name === 'advanced') refreshGamingPaths()
 }
@@ -1577,14 +1877,37 @@ function applyTheme() {
 
 function renderTheme() {
   uiFontSelect.value = prefs.uiFont || 'gaming'
-  accentCustom.value = prefs.accent
-  for (const swatch of accentSwatches.querySelectorAll('.accent-swatch')) {
-    swatch.setAttribute('aria-pressed', String(swatch.dataset.accent === prefs.accent))
+  // A saved palette is the theme; older settings only have the accent, and that is what they picked.
+  const chosen = String(prefs.palette || prefs.accent || '').toLowerCase()
+  if (paletteSwatches) {
+    for (const swatch of paletteSwatches.querySelectorAll('.palette-swatch')) {
+      swatch.setAttribute('aria-pressed', String(swatch.dataset.colour === chosen))
+    }
   }
   renderShades()
-  backdropDim.value = String(Math.round(prefs.dim * 100))
-  backdropDimValue.textContent = `${Math.round(prefs.dim * 100)}%`
+  renderBackdrop()
   renderStartIcon()
+}
+
+function renderBackdrop() {
+  const ring = Number(prefs.ringSpeed)
+  ringSpeed.value = String(Number.isFinite(ring) ? ring : 2.6)
+  ringSpeedValue.textContent = `${(Number.isFinite(ring) ? ring : 2.6).toFixed(1)} s per lap`
+  const dim = Number(prefs.dim)
+  backdropDim.value = String(Math.round((Number.isFinite(dim) ? dim : 0.9) * 100))
+  backdropDimValue.textContent = `${Math.round((Number.isFinite(dim) ? dim : 0.9) * 100)}%`
+  const blur = Number(prefs.backdropBlur)
+  backdropBlur.value = String(Number.isFinite(blur) ? blur : 0)
+  backdropBlurValue.textContent = `${Number.isFinite(blur) ? blur : 0} px`
+  const image = String(prefs.backdropImage || '')
+  const hasImage = Boolean(image)
+  backdropImagePreview.hidden = !hasImage
+  if (hasImage) backdropImagePreview.src = image
+  else backdropImagePreview.removeAttribute('src')
+  backdropImageName.textContent = hasImage
+    ? `Picture${prefs.backdropImageName ? ` — ${prefs.backdropImageName}` : ''}`
+    : 'No picture — optional.'
+  backdropImageClear.hidden = !hasImage
 }
 
 function renderStartIcon() {
@@ -1606,6 +1929,7 @@ async function savePrefs(patch) {
   prefs = { ...prefs, ...patch }
   applyTheme()
   renderTheme()
+  renderKiosk()
   if (!api) return
   try {
     // The store clamps to the same ranges these controls allow, so its reply is not written back
@@ -1626,8 +1950,14 @@ function savePrefsSoon(patch) {
   prefsTimer = setTimeout(
     () =>
       savePrefs({
+        palette: prefs.palette,
         accent: prefs.accent,
+        secondary: prefs.secondary,
         dim: prefs.dim,
+        backdropImage: prefs.backdropImage,
+        backdropImageName: prefs.backdropImageName,
+        backdropBlur: prefs.backdropBlur,
+        ringSpeed: prefs.ringSpeed,
         startIcon: prefs.startIcon,
         startIconImage: prefs.startIconImage,
         startIconImageName: prefs.startIconImageName,
@@ -1636,14 +1966,28 @@ function savePrefsSoon(patch) {
   )
 }
 
-// One list, kept in src/theme.js beside the tokens it feeds, so every window offers the same six.
-const ACCENTS = (window.NetShell && window.NetShell.ACCENTS) || [
-  '#f2f2f2',
-  '#a78bfa',
-  '#2dd4bf',
+// The theme colours, kept in src/theme.js beside the tokens they feed, so every window offers the same
+// set. Picking one makes the shell's accent, its secondary and its backdrop from that single colour.
+// This short fallback only matters if theme.js failed to load at all.
+const PALETTES = (window.NetShell && window.NetShell.PALETTES) || [
+  '#ff2d55',
+  '#fb6fba',
+  '#f43f5e',
+  '#ff7849',
+  '#f59e0b',
+  '#eab308',
+  '#a3e635',
   '#4ade80',
-  '#fbbf24',
-  '#fb7185',
+  '#10b981',
+  '#2dd4bf',
+  '#06b6d4',
+  '#38bdf8',
+  '#3b82f6',
+  '#6366f1',
+  '#8b5cf6',
+  '#a855f7',
+  '#d946ef',
+  '#94a3b8',
 ]
 const SHADE_NAMES = ['100', '200', '300', '400', '500', '600']
 const START_ICONS = [
@@ -1652,27 +1996,30 @@ const START_ICONS = [
   { id: 'dashboard', label: 'Dashboard' },
 ]
 
-function buildAccents() {
-  for (const accent of ACCENTS) {
+function buildPalettes() {
+  if (!paletteSwatches) return
+  PALETTES.forEach((colour, index) => {
     const swatch = document.createElement('button')
     swatch.type = 'button'
-    swatch.className = 'accent-swatch'
-    swatch.dataset.accent = accent
-    swatch.title = accent
-    swatch.setAttribute('aria-label', `Accent colour ${accent}`)
-    swatch.style.background = accent
-    // The pressed ring is drawn in currentColor, so the button carries its own shade.
-    swatch.style.color = accent
-    swatch.addEventListener('click', () => savePrefs({ accent }))
-    accentSwatches.append(swatch)
-  }
+    swatch.className = 'palette-swatch'
+    swatch.dataset.colour = colour
+    swatch.title = colour
+    swatch.setAttribute('aria-label', `Theme colour ${colour}`)
+    // The swatch's glow and ring are the colour itself; the three tones inside it are made in CSS.
+    swatch.style.setProperty('--swatch', colour)
+    // A short stagger so the rows assemble instead of appearing all at once; it is capped so the
+    // last of the sixty-four is not left waiting.
+    swatch.style.animationDelay = `${Math.min(index * 12, 480)}ms`
+    swatch.addEventListener('click', () => savePrefs({ palette: colour, accent: colour }))
+    paletteSwatches.append(swatch)
+  })
 }
 
-// The six shades the chosen accent expands into. They are read back from the tokens theme.js just
+// The six shades the picked colour expands into. They are read back from the tokens theme.js just
 // set, so the strip always shows what the shell is actually drawing with.
 function renderShades() {
-  if (!accentShades) return
-  if (!accentShades.children.length) {
+  if (!paletteShades) return
+  if (!paletteShades.children.length) {
     for (const name of SHADE_NAMES) {
       const chip = document.createElement('div')
       chip.className = 'shade-chip'
@@ -1681,11 +2028,11 @@ function renderShades() {
       const label = document.createElement('span')
       label.textContent = name
       chip.append(fill, label)
-      accentShades.append(chip)
+      paletteShades.append(chip)
     }
   }
   const style = getComputedStyle(document.documentElement)
-  for (const chip of accentShades.children) {
+  for (const chip of paletteShades.children) {
     const fill = chip.querySelector('i')
     if (fill) fill.style.background = style.getPropertyValue(`--shade-${chip.dataset.shade}`).trim()
   }
@@ -1712,7 +2059,7 @@ function buildStartIcons() {
 }
 
 async function loadPrefs() {
-  buildAccents()
+  buildPalettes()
   buildStartIcons()
   renderTheme()
   if (!api) {
@@ -1727,36 +2074,12 @@ async function loadPrefs() {
   }
   applyTheme()
   renderTheme()
+  renderKiosk()
+  // The menu was drawn from the defaults before the saved preferences arrived, so kiosk mode only
+  // takes Exit NetShell away here.
+  refreshPowerActions()
 }
 
-// The shell Windows starts at sign-in. It is the user's own setting, so the button says what will
-// happen at the next sign-in rather than what is on screen now.
-function renderLoginShell(state) {
-  if (!loginShell) return
-  loginShellActive = Boolean(state && state.active)
-  loginShell.disabled = false
-  const value = String((state && state.value) || '')
-  loginShell.textContent = loginShellActive ? 'Start Explorer at sign-in' : 'Start NetShell at sign-in'
-  loginShell.title = loginShellActive ? 'Restore Windows Explorer as the shell' : 'Start NetShell when this PC signs in'
-  if (loginShellActive) {
-    loginShellNote.textContent =
-      'Windows starts NetShell when you sign in, through a small wrapper: if NetShell does not come up, the wrapper starts Explorer instead, so the session always has a desktop.'
-  } else if (value) {
-    loginShellNote.textContent = `Windows starts "${value}" when you sign in. Starting NetShell replaces that command with its own.`
-  } else {
-    loginShellNote.textContent =
-      'Windows starts Explorer when you sign in. Starting NetShell instead makes it the shell from sign-in: the bar, the tray and the desktop host come up with it and no Explorer runs.'
-  }
-}
-
-async function refreshLoginShell() {
-  if (!api || typeof api.loginShell !== 'function') return
-  try {
-    renderLoginShell(await api.loginShell())
-  } catch {
-    // the pane keeps what it was last shown
-  }
-}
 
 // The folders Games and the emulators are read from. A folder that is not on this PC yet is still
 // shown as chosen: it is where the games will go, and hiding it would look like the setting was lost.
@@ -1837,6 +2160,21 @@ async function changeGamingPath(action, folder) {
   }
 }
 
+// The programs rail hangs below the header, so the header measures itself and publishes its height
+// the way the bar does. The search box grows with the UI scale, so a constant here would put the
+// rail over the corner buttons again on any display where the header is taller than that constant.
+let headerHeightObserver = null
+function watchHeaderHeight() {
+  if (headerHeightObserver) return
+  const header = document.querySelector('.home-header')
+  if (!header) return
+  headerHeightObserver = new ResizeObserver(() => {
+    const height = Math.ceil(header.getBoundingClientRect().height)
+    document.documentElement.style.setProperty('--header-height', `${height}px`)
+  })
+  headerHeightObserver.observe(header)
+}
+
 async function loadInfo() {
   if (!api) return
   try {
@@ -1851,10 +2189,10 @@ async function loadInfo() {
       powerActionsBuilt = false
       buildPowerActions()
     }
-    await refreshLoginShell()
     // The launcher covers the whole screen, so its content is held above the bar by this much.
     const barHeight = Math.max(0, Math.round(Number(info && info.barHeight) || 0))
     document.documentElement.style.setProperty('--bar-height', `${barHeight}px`)
+    watchHeaderHeight()
   } catch {
     // these are labels only
   }
@@ -2486,7 +2824,9 @@ function buildPowerActions() {
     button.className = action.danger ? 'setting-button danger' : 'setting-button'
     button.textContent = action.label
     button.addEventListener('click', () => {
-      if (api && typeof api.action === 'function') api.action(action.id)
+      // The shell can be going away with the session: a refused action is not worth an unhandled
+      // rejection in the page.
+      if (api && typeof api.action === 'function') api.action(action.id).catch(() => {})
     })
     powerActions.append(button)
   }
@@ -2600,6 +2940,11 @@ function openEdit(kind, item) {
   editName.value = item.name
   editUrl.hidden = kind !== 'site' && !isWeb
   editUrl.value = kind === 'site' ? item.url : isWeb ? item.url : ''
+  // A website is edited with the chip it belongs to; a web application has no chip of its own.
+  editKindRow.hidden = kind !== 'site' || tab === 'apps'
+  if (kind === 'site') editSiteKind.value = item.kind || 'video'
+  if (kind === 'site') editSiteType.value = item.type || 'other'
+  syncTypeSelects()
   editTargetRow.hidden = kind !== 'app' && !isPc
   editTarget.value = kind === 'app' ? item.target : isPc ? item.target : ''
   editPlatformRow.hidden = !isRom
@@ -2619,7 +2964,11 @@ async function saveEditedEntry() {
   if (!api || !editing) return
   const current = editing
   const payload = { name: editName.value }
-  if (current.kind === 'site') payload.url = editUrl.value
+  if (current.kind === 'site') {
+    payload.url = editUrl.value
+    payload.kind = editSiteKind.value
+    if (editSiteKind.value === 'xrated') payload.type = editSiteType.value || 'other'
+  }
   else if (current.kind === 'game') {
     if (!editUrl.hidden) payload.url = editUrl.value
     if (!editTargetRow.hidden) payload.target = editTarget.value
@@ -2710,12 +3059,30 @@ addButton.addEventListener('click', (event) => {
   gameForm.hidden = tab !== 'gaming'
   siteForm.hidden = tab !== 'web'
   gameError.hidden = true
-  // The kind is picked first, so only one small form is ever on screen.
-  if (tab === 'gaming') resetGameMenu()
-  if (tab === 'apps') resetAppMenu()
+  // The Games + adds what the chip in view adds, the way the Applications one does: a PC game opens
+  // the program picker, an emulated game asks for its platform, a web game asks for its address.
+  // Stores and Recomps are not an add target of their own, so they keep the three kinds.
+  if (tab === 'gaming') {
+    if (gameFilter === 'pc') {
+      addMenu.hidden = true
+      addPcGameNow(true)
+      return
+    }
+    if (gameFilter === 'rom') showGamePanel('rom')
+    else if (gameFilter === 'web') showGamePanel('web')
+    else resetGameMenu()
+  }
+  if (tab === 'apps') {
+    // The chip in view is the kind the + adds, so there is no kind to pick first.
+    resetAppMenu()
+    showAppPanel(appsFilter === 'web' ? 'web' : 'program')
+  }
   addMenu.hidden = false
-  if (tab === 'apps') addProgramKind.focus()
-  else if (tab === 'web') siteUrl.focus()
+  if (tab === 'web') {
+    // The chip in view is the section the new site belongs to.
+    siteKind.value = webFilter
+    siteUrl.focus()
+  }
 })
 
 // The name is only a label; leaving it empty uses the file's own name.
@@ -2799,6 +3166,43 @@ editRemove.addEventListener('click', async () => {
   }
 })
 
+// What the Games + adds, in the words of the chip pressed. Stores and Recomps are where games sit
+// once added rather than where one is added, so their + offers all three kinds.
+const GAME_ADD_LABELS = {
+  store: 'Add a game',
+  recomp: 'Add a game',
+  xrated: 'Add an M+ game for PC',
+  pc: 'Add a PC game',
+  rom: 'Add an emulated game',
+  web: 'Add a web game',
+}
+
+function gamesAddLabel() {
+  return GAME_ADD_LABELS[gameFilter] || 'Add a game'
+}
+
+// What the + offers on what is in view. The X-Rated section is for M+ games on PC, so its button says
+// that and its menu offers the one kind with a line saying what belongs there, rather than listing
+// every way to add a game.
+function syncAddLabel() {
+  const xrated = tab === 'gaming' && gameFilter === 'xrated'
+  const label =
+    tab === 'apps'
+      ? appsFilter === 'web'
+        ? 'Add a web application'
+        : 'Add a program'
+      : tab === 'gaming'
+        ? gamesAddLabel()
+        : 'Add a website'
+  addButton.title = label
+  addButton.setAttribute('aria-label', label)
+  addPcGame.textContent = xrated ? 'Add an M+ game for PC…' : 'Add a PC game…'
+  addRomKind.hidden = xrated
+  addWebKind.hidden = xrated
+  gameKindNote.hidden = !xrated
+  gameKindNote.textContent = xrated ? 'This section is for M+ games on PC.' : ''
+}
+
 function switchTab(next) {
   if (tab === next) return
   tab = next
@@ -2809,9 +3213,7 @@ function switchTab(next) {
   // Every tab adds something now: programs, websites, and games (PC, emulated or web).
   addWrap.hidden = false
   if (tab === 'gaming' && !romsLoaded) loadRoms()
-  const addLabel = tab === 'apps' ? 'Add an application' : 'Add a website'
-  addButton.title = addLabel
-  addButton.setAttribute('aria-label', addLabel)
+  syncAddLabel()
   input.value = ''
   closeAddMenu()
   // The note belongs to the tab that raised it.
@@ -2838,31 +3240,147 @@ apiForm.addEventListener('submit', async (event) => {
   }
   apiNote.hidden = false
 })
-for (const tab of settingsTabs) tab.addEventListener('click', () => showSection(tab.dataset.section))
 
-async function toggleLoginShell() {
-  if (!api || typeof api.setLoginShell !== 'function' || loginShell.disabled) return
-  const next = loginShellActive ? 'explorer' : 'netshell'
-  loginShell.disabled = true
-  loginShellNote.textContent = next === 'netshell' ? 'Writing the sign-in shell…' : 'Restoring Explorer…'
+// Parental controls are read from the main process whenever the pane opens: it says whether the
+// controls are on and whether a PIN is set, never what the PIN is. The switch always shows what is
+// saved rather than what was clicked, so a wrong PIN leaves the controls where they were.
+let parentalSaved = { pinSet: false, hidden: false }
+
+async function refreshParental() {
+  if (!api || typeof api.parental !== 'function') return
   try {
-    const result = await api.setLoginShell(next)
-    renderLoginShell(result)
-    if (!result || !result.ok) {
-      loginShellNote.textContent = 'Windows would not take that change; the shell at sign-in is unchanged.'
-    }
+    const state = await api.parental()
+    parentalSaved = { pinSet: Boolean(state && state.pinSet), hidden: Boolean(state && state.hidden) }
   } catch {
-    loginShell.disabled = false
-    loginShellNote.textContent = 'Windows would not take that change; the shell at sign-in is unchanged.'
+    parentalSaved = { pinSet: false, hidden: false }
+  }
+  renderParental()
+}
+
+// The Games tab's X-Rated chip follows the saved state, not the click: it is there only while a PIN is
+// set and the switch off, and a chip that is gone cannot leave its tiles on screen.
+async function refreshParentalGate() {
+  if (!api || typeof api.parental !== 'function') return
+  let state = null
+  try {
+    state = await api.parental()
+  } catch {
+    state = null
+  }
+  xratedVisible = Boolean(state && state.pinSet && !state.hidden)
+  xratedChip.hidden = !xratedVisible
+  if (!xratedVisible && gameFilter === 'xrated') {
+    gameFilter = 'store'
+    for (const chip of gameFilterButtons) chip.setAttribute('aria-pressed', String(chip.dataset.filter === gameFilter))
+    syncAddLabel()
+    if (tab === 'gaming') applyFilter()
+  }
+  // The Entertainment tab has the same X-rated chip, and the add form's section list follows it.
+  webXratedChip.hidden = !xratedVisible
+  siteXratedOption.hidden = !xratedVisible
+  siteXratedOption.disabled = !xratedVisible
+  editXratedOption.hidden = !xratedVisible
+  editXratedOption.disabled = !xratedVisible
+  if (!xratedVisible && webFilter === 'xrated') {
+    webFilter = 'video'
+    for (const chip of webKindButtons) chip.setAttribute('aria-pressed', String(chip.dataset.kind === webFilter))
+    if (tab === 'web') applyFilter()
   }
 }
 
-loginShell.addEventListener('click', toggleLoginShell)
+function renderParental() {
+  // The switch is the section being shown, not the controls being on: on puts it on the Games tab,
+  // off keeps it away. Read the other way round it looked like the switch that enables the PIN, and
+  // turning it on was what took the section off the tab.
+  parentalEnabled.checked = !parentalSaved.hidden
+  parentalPin.value = ''
+  parentalNewPin.value = ''
+  // A new PIN and a removal only mean something once a PIN is in use.
+  parentalNewPin.hidden = !parentalSaved.pinSet
+  parentalRemove.hidden = !parentalSaved.pinSet
+  parentalPin.placeholder = parentalSaved.pinSet ? 'Current PIN' : '4 to 8 digits'
+  parentalStatus.textContent = !parentalSaved.pinSet ? 'No PIN' : parentalSaved.hidden ? 'Hidden' : 'Shown'
+  parentalStatus.classList.toggle('online', parentalSaved.pinSet && !parentalSaved.hidden)
+  parentalNote.hidden = false
+  parentalNote.textContent = !parentalSaved.pinSet
+    ? 'Choose a PIN to bring the X-rated section to the Games tab. Without one it never appears.'
+    : parentalSaved.hidden
+      ? 'Enter the PIN to change any of this. The section stays off the Games tab while this switch is off.'
+      : 'Enter the PIN to change any of this, or a new one below to change the PIN.'
+  parentalSave.textContent = parentalSaved.pinSet ? 'Save' : 'Set PIN'
+  parentalSave.disabled = false
+  parentalRemove.disabled = false
+}
+
+// Saving the pane and removing the PIN are the same trip: the main process checks the PIN, and the
+// pane shows what came back rather than what was clicked.
+async function applyParental(input) {
+  if (!api || typeof api.setParental !== 'function' || parentalSave.disabled) return
+  parentalSave.disabled = true
+  parentalRemove.disabled = true
+  let result
+  try {
+    result = await api.setParental(input)
+  } catch {
+    result = { ok: false, error: 'That PIN could not be saved.' }
+  }
+  if (!result || result.ok === false) {
+    // A wrong PIN changed nothing, so the switch goes back to the state that is actually saved.
+    parentalEnabled.checked = !parentalSaved.hidden
+    parentalSave.disabled = false
+    parentalRemove.disabled = false
+    parentalNote.textContent = (result && result.error) || 'That PIN could not be saved.'
+    parentalPin.select()
+    return
+  }
+  parentalSaved = { pinSet: false, hidden: false, ...(result.state || {}) }
+  renderParental()
+  parentalNote.textContent = !parentalSaved.pinSet
+    ? 'Removed. The X-rated section is away from the Games tab.'
+    : parentalSaved.hidden
+      ? 'Saved. The X-rated section is off the Games tab while this switch is off.'
+      : 'Saved. The X-rated section is on the Games tab.'
+  // The stores and the X-rated sites are filtered where those lists are built, so both are read
+  // again, and the chips follow the saved state as it is now.
+  loadGames()
+  loadSites()
+  refreshParentalGate()
+}
+
+parentalSave.addEventListener('click', () =>
+  applyParental({
+    hidden: !parentalEnabled.checked,
+    pin: parentalPin.value.trim(),
+    newPin: parentalNewPin.value.trim(),
+  }),
+)
+
+parentalRemove.addEventListener('click', () =>
+  applyParental({ remove: true, pin: parentalPin.value.trim() }),
+)
+
+for (const tab of settingsTabs) tab.addEventListener('click', () => showSection(tab.dataset.section))
+
 gamingRomsChange.addEventListener('click', () => changeGamingPath('roms'))
 gamingEmulatorsChange.addEventListener('click', () => changeGamingPath('emulators'))
 gamingPoolAdd.addEventListener('click', () => changeGamingPath('pool'))
-accentCustom.addEventListener('input', () => savePrefsSoon({ accent: accentCustom.value }))
 backdropDim.addEventListener('input', () => savePrefsSoon({ dim: Number(backdropDim.value) / 100 }))
+backdropBlur.addEventListener('input', () => savePrefsSoon({ backdropBlur: Number(backdropBlur.value) }))
+ringSpeed.addEventListener('input', () => savePrefsSoon({ ringSpeed: Number(ringSpeed.value) }))
+
+backdropImageBrowse.addEventListener('click', async () => {
+  if (!api || typeof api.pickBackdrop !== 'function') return
+  const result = await api.pickBackdrop()
+  if (result && result.ok) {
+    await savePrefs({ backdropImage: result.dataUrl, backdropImageName: result.name || '' })
+  } else if (result && result.error) {
+    backdropImageName.textContent = result.error
+  }
+})
+
+backdropImageClear.addEventListener('click', () => {
+  savePrefs({ backdropImage: '', backdropImageName: '' })
+})
 
 uiFontSelect.addEventListener('change', () => savePrefs({ uiFont: uiFontSelect.value }))
 
@@ -2912,17 +3430,41 @@ ledReset.addEventListener('click', async () => {
   await applyLeds()
 })
 
+// Only the X-rated kind is split further, so its type select is only on screen for that kind — in the
+// add form when X-rated is picked, and in the edit form when the site being edited is already one.
+function syncTypeSelects() {
+  siteType.hidden = siteKind.value !== 'xrated'
+  editSiteType.hidden = editKindRow.hidden || editSiteKind.value !== 'xrated'
+}
+
+siteKind.addEventListener('change', syncTypeSelects)
+editSiteKind.addEventListener('change', syncTypeSelects)
+
 siteForm.addEventListener('submit', async (event) => {
   event.preventDefault()
   if (!api) return
-  const input = { url: siteUrl.value, name: siteName.value }
+  // A website is added to the section its form shows; a web game has no section of its own.
+  const input =
+    tab === 'gaming'
+      ? { url: siteUrl.value, name: siteName.value }
+      : {
+          url: siteUrl.value,
+          name: siteName.value,
+          kind: siteKind.value,
+          type: siteKind.value === 'xrated' ? siteType.value || 'other' : '',
+        }
   const result = tab === 'gaming' ? await api.addWebGame(input) : await api.addSite(input)
   if (result && result.ok) {
     siteUrl.value = ''
     siteName.value = ''
     closeAddMenu()
     if (tab === 'gaming') setMyGames(result)
-    else setSites(result)
+    else {
+      // Land on the tab the new site belongs to, so a site added to X-rated is in front of the person
+      // who added it instead of behind another tab.
+      if (siteKind.value === 'xrated' && webFilter === 'xrated') xratedType = siteType.value || 'other'
+      setSites(result)
+    }
     input.focus()
   } else if (result && result.error) {
     showAddError(result.error)
@@ -2951,20 +3493,32 @@ webappForm.addEventListener('submit', async (event) => {
 
 // The two pickers behind the Games tab's +. A cancelled dialog comes back as null, which is not an
 // error: the menu simply stays where it was.
-addPcGame.addEventListener('click', async () => {
+// A PC game is chosen with the program dialog, so there is no small form for it: the kind button and
+// the Games + under the PC chip both come straight here.
+async function addPcGameNow(fromChip) {
   if (!api) return
   gameError.hidden = true
   const result = await api.addPcGame('')
   if (!result) return
   if (!result.ok) {
-    gameError.textContent = result.error || 'That game could not be added.'
+    const message = result.error || 'That game could not be added.'
+    // From the chip there is no form open to put the message in, so the grid's own note carries it.
+    if (fromChip) {
+      closeAddMenu()
+      showGamesNote(message)
+      return
+    }
+    gameError.textContent = message
     gameError.hidden = false
+    addMenu.hidden = false
     return
   }
   setMyGames(result)
   closeAddMenu()
   input.focus()
-})
+}
+
+addPcGame.addEventListener('click', addPcGameNow)
 
 addRomGame.addEventListener('click', async () => {
   if (!api) return
@@ -3165,7 +3719,34 @@ for (const button of gameFilterButtons) {
   button.addEventListener('click', () => {
     gameFilter = button.dataset.filter || 'store'
     for (const chip of gameFilterButtons) chip.setAttribute('aria-pressed', String(chip === button))
+    // A note outlives its chip otherwise: the + on the new chip reports in the same place.
+    showGamesNote('')
     if (gameFilter === 'recomp' && !recompsLoaded) loadRecomps()
+    syncAddLabel()
+    applyFilter()
+  })
+}
+
+// The Applications chips, the same way: Native is the programs and Web is the web applications.
+for (const button of appsKindButtons) {
+  button.addEventListener('click', () => {
+    appsFilter = button.dataset.apps || 'native'
+    for (const chip of appsKindButtons) chip.setAttribute('aria-pressed', String(chip === button))
+    // A form opened for one kind does not stay open for the other.
+    closeAddMenu()
+    syncAddLabel()
+    applyFilter()
+  })
+}
+
+// The Entertainment chips work the same way: one is always pressed, and it is what the grid holds.
+for (const button of webKindButtons) {
+  button.addEventListener('click', () => {
+    webFilter = button.dataset.kind || 'video'
+    // Pressing X-Rated starts at the first sort rather than remembering the last one: a filter nobody
+    // can see themselves setting is a filter that hides tiles for no visible reason.
+    if (webFilter === 'xrated') xratedType = firstXratedType()
+    for (const chip of webKindButtons) chip.setAttribute('aria-pressed', String(chip === button))
     applyFilter()
   })
 }
@@ -3199,6 +3780,8 @@ loadSites()
 loadGames()
 loadRoms()
 loadRecomps()
+syncAddLabel()
+refreshParentalGate()
 if (api && typeof api.onSites === 'function') api.onSites((payload) => mergeIcons(payload))
 // A cover looked up in the background after a game was added.
 if (api && typeof api.onGames === 'function') api.onGames((payload) => setMyGames(payload))

@@ -37,7 +37,6 @@ const runtime = {
   win: null,
   open: false,
   timer: null,
-  beforeOpen: () => {},
   lastButtons: [],
   nav: null, // the direction being repeated, and when it next fires
   navAt: 0,
@@ -111,9 +110,9 @@ function open() {
   runtime.open = true
   runtime.nav = null
   runtime.nintendo = null
-  // The launcher's own overlay is the focused window while it is up; putting it away first means
-  // the text goes to the app that was in front before.
-  runtime.beforeOpen()
+  // Nothing is put away here: the keyboard never takes focus itself, so the window that was in
+  // front — the launcher and the field in it as much as any app — keeps the keyboard and is what the
+  // keys are typed into.
 
   runtime.win.setBounds(frame())
   const show = () => {
@@ -212,9 +211,8 @@ function poll() {
   runtime.lastButtons = buttons
 }
 
-function start(options) {
+function start() {
   if (runtime.timer) return
-  runtime.beforeOpen = (options && options.beforeOpen) || (() => {})
   const fromKeyboard = (event) =>
     Boolean(runtime.win && !runtime.win.isDestroyed() && event.sender === runtime.win.webContents)
 

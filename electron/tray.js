@@ -32,7 +32,11 @@ const NIN_SELECT = 0x0400
 // Explorer's own speaker icon. NetShell draws its own volume control, so the system one is kept
 // out of the notification area instead of appearing twice.
 const WINDOWS_VOLUME_GUID = '7820ae73-23e3-4229-82c1-e41cb67d5b9c'
-const WINDOWS_VOLUME_TITLE = /^(speaker|speakers|volume)(?::\s*\d+%)?$/i
+// The battery meter is part of the taskbar rather than a notification icon, and the taskbar goes
+// with NetShell's own bar. What this catches is a battery icon Windows or a maker's battery tool
+// registers in the notification area: NetShell draws the charge itself, so that one would be the
+// second battery on the bar.
+const WINDOWS_STATUS_TITLE = /^(speaker|speakers|volume|battery|battery meter|battery status|power|power meter)(?::\s*\d+%)?$/i
 const WM_LBUTTONUP = 0x0202
 const WM_RBUTTONUP = 0x0205
 const WM_CONTEXTMENU = 0x007b
@@ -219,14 +223,14 @@ function notifyChanged() {
   })
 }
 
-function isWindowsVolumeIcon(icon) {
+function isWindowsStatusIcon(icon) {
   if (String(icon.guid || '').toLowerCase() === WINDOWS_VOLUME_GUID) return true
-  return WINDOWS_VOLUME_TITLE.test(String(icon.title || '').trim())
+  return WINDOWS_STATUS_TITLE.test(String(icon.title || '').trim())
 }
 
 function list() {
   return [...icons.values()]
-    .filter((icon) => !icon.hidden && !isWindowsVolumeIcon(icon))
+    .filter((icon) => !icon.hidden && !isWindowsStatusIcon(icon))
     .map((icon) => ({
       id: icon.id,
       title: icon.title,
