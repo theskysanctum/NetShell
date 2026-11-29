@@ -566,8 +566,10 @@ kbd {
 }
 
 .bar-tray-icon {
-  width: calc(var(--icon) * 0.8);
-  height: calc(var(--icon) * 0.8);
+  /* Tray icons are read at a glance from across the room, so they take the icon size itself rather
+     than the step below it. */
+  width: calc(var(--icon) * 1.1);
+  height: calc(var(--icon) * 1.1);
 }
 
 .bar-status {
@@ -582,7 +584,9 @@ kbd {
 }
 
 .bar-status-button .icon {
-  font-size: var(--icon);
+  /* Speaker, battery, Wi-Fi and Bluetooth carry their state in the glyph shape, so they sit a
+     quarter larger than the strip's other icons. */
+  font-size: calc(var(--icon) * 1.25);
 }
 
 .bar-clock {
