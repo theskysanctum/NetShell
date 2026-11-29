@@ -143,6 +143,13 @@
               autocorrect="off"
               spellcheck="false"
             />
+            <select id="site-kind" class="site-input" aria-label="Section">
+              <option value="video">Video</option>
+              <option value="music">Music</option>
+              <option value="social">Social</option>
+              <option value="cloud">Cloud</option>
+              <option value="xrated" hidden disabled>X-Rated</option>
+            </select>
             <p id="site-error" class="site-error" hidden></p>
             <button id="site-submit" class="site-submit" type="submit">Add</button>
           </form>
@@ -168,6 +175,15 @@
               autocorrect="off"
               spellcheck="false"
             />
+            <div id="edit-kind-row" class="edit-target-row" hidden>
+              <select id="edit-site-kind" class="site-input" aria-label="Section">
+                <option value="video">Video</option>
+                <option value="music">Music</option>
+                <option value="social">Social</option>
+                <option value="cloud">Cloud</option>
+                <option value="xrated" hidden disabled>X-Rated</option>
+              </select>
+            </div>
             <div id="edit-target-row" class="edit-target-row" hidden>
               <input
                 id="edit-target"
@@ -234,6 +250,17 @@
         <button class="game-filter" type="button" data-filter="recomp" aria-pressed="false">Recomps</button>
         <button class="game-filter" type="button" data-filter="xrated" aria-pressed="false" hidden>X-Rated</button>
         <button class="game-filter" type="button" data-filter="web" aria-pressed="false">Web</button>
+      </div>
+      <div id="apps-filters" class="game-filters" role="group" aria-label="Application kinds" hidden>
+        <button class="game-filter" type="button" data-apps="native" aria-pressed="true">Native</button>
+        <button class="game-filter" type="button" data-apps="web" aria-pressed="false">Web</button>
+      </div>
+      <div id="web-filters" class="game-filters" role="group" aria-label="Entertainment kinds" hidden>
+        <button class="game-filter" type="button" data-kind="video" aria-pressed="true">Video</button>
+        <button class="game-filter" type="button" data-kind="music" aria-pressed="false">Music</button>
+        <button class="game-filter" type="button" data-kind="social" aria-pressed="false">Social</button>
+        <button class="game-filter" type="button" data-kind="cloud" aria-pressed="false">Cloud</button>
+        <button class="game-filter" type="button" data-kind="xrated" aria-pressed="false" hidden>X-Rated</button>
       </div>
       <div id="default-grid" class="grid" role="listbox" hidden></div>
       <div id="web-grid-rule" class="grid-rule" role="separator" aria-orientation="horizontal" hidden></div>

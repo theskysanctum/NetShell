@@ -7,7 +7,12 @@ const gridRuleEl = document.getElementById('grid-rule')
 const webGamesGrid = document.getElementById('web-games-grid')
 const webGridRuleEl = document.getElementById('web-grid-rule')
 const gameFiltersEl = document.getElementById('game-filters')
-const gameFilterButtons = Array.from(document.querySelectorAll('.game-filter'))
+const webFiltersEl = document.getElementById('web-filters')
+const webKindButtons = Array.from(document.querySelectorAll('#web-filters .game-filter'))
+const appsFiltersEl = document.getElementById('apps-filters')
+const appsKindButtons = Array.from(document.querySelectorAll('#apps-filters .game-filter'))
+const webXratedChip = document.querySelector('#web-filters .game-filter[data-kind="xrated"]')
+const gameFilterButtons = Array.from(document.querySelectorAll('#game-filters .game-filter'))
 const defaultGridEl = document.getElementById('default-grid')
 const programsEl = document.getElementById('programs')
 const emptyEl = document.getElementById('empty')
@@ -21,6 +26,9 @@ const addPcGame = document.getElementById('add-pc-game')
 const addRomGame = document.getElementById('add-rom-game')
 const addRomPlatform = document.getElementById('add-rom-platform')
 const gameError = document.getElementById('game-error')
+const editKindRow = document.getElementById('edit-kind-row')
+const editSiteKind = document.getElementById('edit-site-kind')
+const editXratedOption = editSiteKind.querySelector('option[value="xrated"]')
 const editPlatformRow = document.getElementById('edit-platform-row')
 const editPlatform = document.getElementById('edit-platform')
 const powerButton = document.getElementById('power')
@@ -65,6 +73,8 @@ const webappName = document.getElementById('webapp-name')
 const webappError = document.getElementById('webapp-error')
 const siteUrl = document.getElementById('site-url')
 const siteName = document.getElementById('site-name')
+const siteKind = document.getElementById('site-kind')
+const siteXratedOption = siteKind.querySelector('option[value="xrated"]')
 const siteError = document.getElementById('site-error')
 const editForm = document.getElementById('edit-form')
 const editTitle = document.getElementById('edit-title')
@@ -247,6 +257,10 @@ let loaded = false
 let artLookupRunning = false
 // The kind chip pressed on the Games tab: the stores, since there is no "everything" view.
 let gameFilter = 'store'
+// The chip pressed on the Entertainment tab: video first, since that is most of what ships.
+let webFilter = 'video'
+// The chip pressed on the Applications tab: the programs on this PC, not the web applications.
+let appsFilter = 'native'
 // Whether the X-rated section belongs on the Games tab at all: it is there only while a PIN is set and
 // the switch in Settings is off.
 let xratedVisible = false
@@ -291,17 +305,24 @@ function alphabetical(list) {
 
 function groupsForTab() {
   if (tab === 'web') {
+    // The Entertainment chips split the sites the way the Games chips split the games: a site has one
+    // kind, and the chip that is pressed is the only one drawn. A site older stores wrote without a
+    // kind is a video site.
+    const kindOf = (site) => site.kind || 'video'
+    // Web applications live on the Applications tab and never on this one.
+    const here = (site) => site.section !== 'apps' && kindOf(site) === webFilter
     return {
-      defaults: sites.filter((site) => site.builtin),
-      added: sites.filter((site) => !site.builtin),
+      defaults: sites.filter((site) => site.builtin && here(site)),
+      added: sites.filter((site) => !site.builtin && here(site)),
     }
   }
   if (tab === 'apps') {
-    // NetShell's own programs have their own rail beside the grid, so the grid holds the rest. The
-    // web applications sit between the permanent programs and the user's own programs.
+    // The Applications tab has two chips. Web is only the web applications; Native is the programs —
+    // NetShell's own in the rail beside the grid, the permanent ones, and whatever was picked off
+    // this PC by hand.
+    if (appsFilter === 'web') return { defaults: [], web: webApps, added: [] }
     return {
       defaults: apps.filter((program) => program.permanent && !program.shipped),
-      web: webApps,
       added: apps.filter((program) => !program.permanent),
     }
   }
@@ -323,6 +344,20 @@ function emptyGamesText() {
     return 'Nothing here — parental controls keep the X-rated stores off this tab'
   }
   return 'No games yet — add one with +'
+}
+
+// What the Entertainment tab says with nothing to show, in the words of the chip pressed.
+const WEB_KIND_WORDS = { video: 'video', music: 'music', social: 'social', cloud: 'cloud', xrated: 'X-rated' }
+
+function emptyWebText() {
+  return `No ${WEB_KIND_WORDS[webFilter] || 'entertainment'} sites yet — add one with +`
+}
+
+// What the Applications tab says with nothing to show, in the words of the chip pressed.
+function emptyAppsText() {
+  return appsFilter === 'web'
+    ? 'No web applications yet — add one with +'
+    : 'No applications yet — add a program with +'
 }
 
 // A storefront in the catalog carries no kind of its own, so Stores is what it counts as; everything
@@ -391,8 +426,10 @@ function applyFilter() {
         : narrow(pick(groups.defaults))
   webVisible = alphabetical(narrow(pick(groups.web || [])))
   addedVisible = alphabetical(narrow(pick(groups.added)))
-  // NetShell's own programs ride in the fixed rail on every tab, clear of the tile groups.
-  programsVisible = pick(apps.filter((program) => program.shipped))
+  // NetShell's own programs ride in the fixed rail on every tab, clear of the tile groups — except
+  // under the Web chip, which is only about web applications.
+  programsVisible =
+    tab === 'apps' && appsFilter === 'web' ? [] : pick(apps.filter((program) => program.shipped))
   render()
 }
 
@@ -695,6 +732,8 @@ function render() {
   webGridRuleEl.hidden = true
   gridRuleEl.hidden = true
   gameFiltersEl.hidden = tab !== 'gaming'
+  appsFiltersEl.hidden = tab !== 'apps'
+  webFiltersEl.hidden = tab !== 'web'
   programsEl.hidden = true
   document.body.classList.remove('has-programs')
 
@@ -718,10 +757,10 @@ function render() {
     } else {
       emptyEl.textContent =
         tab === 'web'
-          ? 'No entertainment yet — add a website with +'
+          ? emptyWebText()
           : tab === 'gaming'
             ? emptyGamesText()
-            : 'No applications yet — add a program with +'
+            : emptyAppsText()
     }
     return
   }
@@ -2619,6 +2658,9 @@ function openEdit(kind, item) {
   editName.value = item.name
   editUrl.hidden = kind !== 'site' && !isWeb
   editUrl.value = kind === 'site' ? item.url : isWeb ? item.url : ''
+  // A website is edited with the chip it belongs to; a web application has no chip of its own.
+  editKindRow.hidden = kind !== 'site' || tab === 'apps'
+  if (kind === 'site') editSiteKind.value = item.kind || 'video'
   editTargetRow.hidden = kind !== 'app' && !isPc
   editTarget.value = kind === 'app' ? item.target : isPc ? item.target : ''
   editPlatformRow.hidden = !isRom
@@ -2638,7 +2680,10 @@ async function saveEditedEntry() {
   if (!api || !editing) return
   const current = editing
   const payload = { name: editName.value }
-  if (current.kind === 'site') payload.url = editUrl.value
+  if (current.kind === 'site') {
+    payload.url = editUrl.value
+    payload.kind = editSiteKind.value
+  }
   else if (current.kind === 'game') {
     if (!editUrl.hidden) payload.url = editUrl.value
     if (!editTargetRow.hidden) payload.target = editTarget.value
@@ -2731,10 +2776,17 @@ addButton.addEventListener('click', (event) => {
   gameError.hidden = true
   // The kind is picked first, so only one small form is ever on screen.
   if (tab === 'gaming') resetGameMenu()
-  if (tab === 'apps') resetAppMenu()
+  if (tab === 'apps') {
+    // The chip in view is the kind the + adds, so there is no kind to pick first.
+    resetAppMenu()
+    showAppPanel(appsFilter === 'web' ? 'web' : 'program')
+  }
   addMenu.hidden = false
-  if (tab === 'apps') addProgramKind.focus()
-  else if (tab === 'web') siteUrl.focus()
+  if (tab === 'web') {
+    // The chip in view is the section the new site belongs to.
+    siteKind.value = webFilter
+    siteUrl.focus()
+  }
 })
 
 // The name is only a label; leaving it empty uses the file's own name.
@@ -2823,7 +2875,14 @@ editRemove.addEventListener('click', async () => {
 // every way to add a game.
 function syncAddLabel() {
   const xrated = tab === 'gaming' && gameFilter === 'xrated'
-  const label = tab === 'apps' ? 'Add an application' : xrated ? 'Add an M+ game for PC' : 'Add a website'
+  const label =
+    tab === 'apps'
+      ? appsFilter === 'web'
+        ? 'Add a web application'
+        : 'Add a program'
+      : xrated
+        ? 'Add an M+ game for PC'
+        : 'Add a website'
   addButton.title = label
   addButton.setAttribute('aria-label', label)
   addPcGame.textContent = xrated ? 'Add an M+ game for PC…' : 'Add a PC game…'
@@ -2905,6 +2964,17 @@ async function refreshParentalGate() {
     syncAddLabel()
     if (tab === 'gaming') applyFilter()
   }
+  // The Entertainment tab has the same X-rated chip, and the add form's section list follows it.
+  webXratedChip.hidden = !xratedVisible
+  siteXratedOption.hidden = !xratedVisible
+  siteXratedOption.disabled = !xratedVisible
+  editXratedOption.hidden = !xratedVisible
+  editXratedOption.disabled = !xratedVisible
+  if (!xratedVisible && webFilter === 'xrated') {
+    webFilter = 'video'
+    for (const chip of webKindButtons) chip.setAttribute('aria-pressed', String(chip.dataset.kind === webFilter))
+    if (tab === 'web') applyFilter()
+  }
 }
 
 function renderParental() {
@@ -2956,9 +3026,10 @@ async function applyParental(input) {
     : parentalSaved.hidden
       ? 'Saved. The X-rated section stays away while this switch is on.'
       : 'Saved. The X-rated section is on the Games tab.'
-  // The stores are filtered where the Games list is built, so the tab is read again, and the chip
-  // follows the saved state as it is now.
+  // The stores and the X-rated sites are filtered where those lists are built, so both are read
+  // again, and the chips follow the saved state as it is now.
   loadGames()
+  loadSites()
   refreshParentalGate()
 }
 
@@ -3051,7 +3122,11 @@ ledReset.addEventListener('click', async () => {
 siteForm.addEventListener('submit', async (event) => {
   event.preventDefault()
   if (!api) return
-  const input = { url: siteUrl.value, name: siteName.value }
+  // A website is added to the section its form shows; a web game has no section of its own.
+  const input =
+    tab === 'gaming'
+      ? { url: siteUrl.value, name: siteName.value }
+      : { url: siteUrl.value, name: siteName.value, kind: siteKind.value }
   const result = tab === 'gaming' ? await api.addWebGame(input) : await api.addSite(input)
   if (result && result.ok) {
     siteUrl.value = ''
@@ -3303,6 +3378,27 @@ for (const button of gameFilterButtons) {
     for (const chip of gameFilterButtons) chip.setAttribute('aria-pressed', String(chip === button))
     if (gameFilter === 'recomp' && !recompsLoaded) loadRecomps()
     syncAddLabel()
+    applyFilter()
+  })
+}
+
+// The Applications chips, the same way: Native is the programs and Web is the web applications.
+for (const button of appsKindButtons) {
+  button.addEventListener('click', () => {
+    appsFilter = button.dataset.apps || 'native'
+    for (const chip of appsKindButtons) chip.setAttribute('aria-pressed', String(chip === button))
+    // A form opened for one kind does not stay open for the other.
+    closeAddMenu()
+    syncAddLabel()
+    applyFilter()
+  })
+}
+
+// The Entertainment chips work the same way: one is always pressed, and it is what the grid holds.
+for (const button of webKindButtons) {
+  button.addEventListener('click', () => {
+    webFilter = button.dataset.kind || 'video'
+    for (const chip of webKindButtons) chip.setAttribute('aria-pressed', String(chip === button))
     applyFilter()
   })
 }
