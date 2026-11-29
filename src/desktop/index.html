@@ -88,6 +88,7 @@
             </div>
           </div>
           <div id="game-form" class="site-form game-form" hidden>
+            <p id="game-kind-note" class="game-note" hidden></p>
             <div id="game-kinds" class="game-kinds">
               <button id="add-pc-game" class="site-secondary" type="button">Add a PC game…</button>
               <button id="add-rom-kind" class="site-secondary" type="button">Add an emulated game…</button>
@@ -231,6 +232,7 @@
         <button class="game-filter" type="button" data-filter="pc" aria-pressed="false">PC</button>
         <button class="game-filter" type="button" data-filter="rom" aria-pressed="false">Emulated</button>
         <button class="game-filter" type="button" data-filter="recomp" aria-pressed="false">Recomps</button>
+        <button class="game-filter" type="button" data-filter="xrated" aria-pressed="false" hidden>X-Rated</button>
         <button class="game-filter" type="button" data-filter="web" aria-pressed="false">Web</button>
       </div>
       <div id="default-grid" class="grid" role="listbox" hidden></div>
@@ -285,6 +287,9 @@
         </button>
         <button class="settings-tab" type="button" data-section="devices" aria-selected="false">
           <span class="icon" aria-hidden="true">smartphone</span>Devices
+        </button>
+        <button class="settings-tab" type="button" data-section="family" aria-selected="false">
+          <span class="icon" aria-hidden="true">key</span>Family
         </button>
         <button class="settings-tab" type="button" data-section="api" aria-selected="false">
           <span class="icon" aria-hidden="true">key</span>API
@@ -777,6 +782,53 @@
                 <button class="setting-button primary" type="submit">Save keys</button>
               </div>
             </form>
+          </section>
+
+          <section class="settings-pane" data-pane="family" hidden>
+            <div class="setting-row">
+              <div>
+                <h2>X-rated section</h2>
+                <p>
+                  The X-Rated section of the Games tab — Nutaku, Kagura Games, DLsite, JAST USA and
+                  MangaGamer — is only there once a PIN has been set, and this switch keeps it away
+                  afterwards. The PIN is kept as a hash, never as the digits themselves.
+                </p>
+              </div>
+              <label class="setting-switch">
+                <input id="parental-enabled" type="checkbox" />
+                <span aria-hidden="true"></span>
+              </label>
+            </div>
+            <div class="setting-field">
+              <span class="setting-label">
+                <span class="setting-title"><span class="icon" aria-hidden="true">key</span>PIN</span>
+                <span id="parental-status" class="setting-status">Checking…</span>
+              </span>
+              <input
+                id="parental-pin"
+                class="setting-input"
+                type="password"
+                inputmode="numeric"
+                maxlength="8"
+                placeholder="4 to 8 digits"
+                autocomplete="off"
+              />
+              <input
+                id="parental-new-pin"
+                class="setting-input"
+                type="password"
+                inputmode="numeric"
+                maxlength="8"
+                placeholder="New PIN"
+                autocomplete="off"
+                hidden
+              />
+              <p id="parental-note" class="setting-note">Choose a PIN to turn the controls on.</p>
+              <div class="setting-actions">
+                <button id="parental-save" class="setting-button primary" type="button">Set PIN</button>
+                <button id="parental-remove" class="setting-button danger" type="button" hidden>Remove PIN</button>
+              </div>
+            </div>
           </section>
 
           <section class="settings-pane" data-pane="advanced" hidden>

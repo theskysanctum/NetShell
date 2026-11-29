@@ -40,6 +40,7 @@ const power = require('./power')
 const pointer = require('./pointer')
 const preferences = require('./settings')
 const programs = require('./programs')
+const parental = require('./parental')
 const shellStartup = require('./shell-startup')
 const netconnect = require('./netconnect')
 const progman = require('./progman')
@@ -565,6 +566,10 @@ function registerIpc() {
     cursor.apply(saved.accent).catch(() => {})
     return saved
   })
+  // Parental controls keep their own file (see parental.js): the pane can learn whether a PIN is set,
+  // and only that PIN turns the controls off.
+  ipcMain.handle('shell:parental', () => parental.state())
+  ipcMain.handle('shell:set-parental', (_event, input) => parental.save(input || {}))
   ipcMain.handle('shell:pick-start-icon', () => pickStartIcon())
   ipcMain.handle('shell:pick-icon', () => pickIcon())
   ipcMain.handle('shell:pick-program-target', () => programs.pickTarget(overlayWin))

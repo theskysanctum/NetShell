@@ -37,6 +37,7 @@ const gameWebForm = document.getElementById('game-web-form')
 const gameWebUrl = document.getElementById('game-web-url')
 const gameWebName = document.getElementById('game-web-name')
 const addRomKind = document.getElementById('add-rom-kind')
+const gameKindNote = document.getElementById('game-kind-note')
 const addWebKind = document.getElementById('add-web-kind')
 const artRow = document.getElementById('art-row')
 const editArtLookup = document.getElementById('edit-art-lookup')
@@ -90,6 +91,14 @@ const settingsHeading = document.getElementById('settings-heading')
 const settingsSubtitle = document.getElementById('settings-subtitle')
 const apiForm = document.getElementById('api-form')
 const apiNote = document.getElementById('api-note')
+const xratedChip = document.querySelector('.game-filter[data-filter="xrated"]')
+const parentalEnabled = document.getElementById('parental-enabled')
+const parentalPin = document.getElementById('parental-pin')
+const parentalNewPin = document.getElementById('parental-new-pin')
+const parentalNote = document.getElementById('parental-note')
+const parentalStatus = document.getElementById('parental-status')
+const parentalSave = document.getElementById('parental-save')
+const parentalRemove = document.getElementById('parental-remove')
 const apiIgdbId = document.getElementById('api-igdb-id')
 const apiIgdbSecret = document.getElementById('api-igdb-secret')
 const apiRealDebridToken = document.getElementById('api-real-debrid-token')
@@ -238,6 +247,9 @@ let loaded = false
 let artLookupRunning = false
 // The kind chip pressed on the Games tab: the stores, since there is no "everything" view.
 let gameFilter = 'store'
+// Whether the X-rated section belongs on the Games tab at all: it is there only while a PIN is set and
+// the switch in Settings is off.
+let xratedVisible = false
 // RecompLauncher's library, for the Recomps chip: read from that launcher's own file the first time
 // the chip is used, and refreshed whenever the Games tab is reopened.
 let recompGames = []
@@ -307,13 +319,18 @@ function emptyGamesText() {
       ? 'No recomps yet — install them in RecompLauncher'
       : 'No recomps yet — RecompLauncher is not installed'
   }
+  if (gameFilter === 'xrated') {
+    return 'Nothing here — parental controls keep the X-rated stores off this tab'
+  }
   return 'No games yet — add one with +'
 }
 
 // A storefront in the catalog carries no kind of its own, so Stores is what it counts as; everything
 // else says what it is. A game a store has installed is a PC game as far as the chips are concerned,
-// so PC shows those and the games added by hand alike.
+// so PC shows those and the games added by hand alike. The adult shops have a chip of their own, so
+// Stores is the rest of them.
 function gameKind(item) {
+  if (item.adult) return 'xrated'
   if (item.kind === 'store') return 'pc'
   return item.kind || 'store'
 }
@@ -1444,6 +1461,7 @@ const SECTIONS = {
   display: { title: 'Display', subtitle: 'Monitors, resolution and the primary display.' },
   power: { title: 'Power', subtitle: 'Battery, power plans and shut down actions.' },
   devices: { title: 'Devices', subtitle: 'The NetConnect phone app, and the phones paired with this computer.' },
+  family: { title: 'Family', subtitle: 'The PIN that brings the X-rated section to the Games tab, and keeps it away.' },
   api: { title: 'API', subtitle: 'Keys for the services NetShell talks to.' },
   advanced: {
     title: 'Advanced',
@@ -1493,6 +1511,7 @@ function showSection(name) {
   if (name === 'audio') refreshAudio()
   if (name === 'display') refreshDisplay()
   if (name === 'power') refreshPower()
+  if (name === 'family') refreshParental()
   if (name === 'api') refreshApiKeys()
   if (name === 'advanced') refreshGamingPaths()
 }
@@ -2799,6 +2818,21 @@ editRemove.addEventListener('click', async () => {
   }
 })
 
+// What the + offers on what is in view. The X-Rated section is for M+ games on PC, so its button says
+// that and its menu offers the one kind with a line saying what belongs there, rather than listing
+// every way to add a game.
+function syncAddLabel() {
+  const xrated = tab === 'gaming' && gameFilter === 'xrated'
+  const label = tab === 'apps' ? 'Add an application' : xrated ? 'Add an M+ game for PC' : 'Add a website'
+  addButton.title = label
+  addButton.setAttribute('aria-label', label)
+  addPcGame.textContent = xrated ? 'Add an M+ game for PC…' : 'Add a PC game…'
+  addRomKind.hidden = xrated
+  addWebKind.hidden = xrated
+  gameKindNote.hidden = !xrated
+  gameKindNote.textContent = xrated ? 'This section is for M+ games on PC.' : ''
+}
+
 function switchTab(next) {
   if (tab === next) return
   tab = next
@@ -2809,9 +2843,7 @@ function switchTab(next) {
   // Every tab adds something now: programs, websites, and games (PC, emulated or web).
   addWrap.hidden = false
   if (tab === 'gaming' && !romsLoaded) loadRoms()
-  const addLabel = tab === 'apps' ? 'Add an application' : 'Add a website'
-  addButton.title = addLabel
-  addButton.setAttribute('aria-label', addLabel)
+  syncAddLabel()
   input.value = ''
   closeAddMenu()
   // The note belongs to the tab that raised it.
@@ -2838,6 +2870,110 @@ apiForm.addEventListener('submit', async (event) => {
   }
   apiNote.hidden = false
 })
+
+// Parental controls are read from the main process whenever the pane opens: it says whether the
+// controls are on and whether a PIN is set, never what the PIN is. The switch always shows what is
+// saved rather than what was clicked, so a wrong PIN leaves the controls where they were.
+let parentalSaved = { pinSet: false, hidden: false }
+
+async function refreshParental() {
+  if (!api || typeof api.parental !== 'function') return
+  try {
+    const state = await api.parental()
+    parentalSaved = { pinSet: Boolean(state && state.pinSet), hidden: Boolean(state && state.hidden) }
+  } catch {
+    parentalSaved = { pinSet: false, hidden: false }
+  }
+  renderParental()
+}
+
+// The Games tab's X-Rated chip follows the saved state, not the click: it is there only while a PIN is
+// set and the switch off, and a chip that is gone cannot leave its tiles on screen.
+async function refreshParentalGate() {
+  if (!api || typeof api.parental !== 'function') return
+  let state = null
+  try {
+    state = await api.parental()
+  } catch {
+    state = null
+  }
+  xratedVisible = Boolean(state && state.pinSet && !state.hidden)
+  xratedChip.hidden = !xratedVisible
+  if (!xratedVisible && gameFilter === 'xrated') {
+    gameFilter = 'store'
+    for (const chip of gameFilterButtons) chip.setAttribute('aria-pressed', String(chip.dataset.filter === gameFilter))
+    syncAddLabel()
+    if (tab === 'gaming') applyFilter()
+  }
+}
+
+function renderParental() {
+  parentalEnabled.checked = parentalSaved.hidden
+  parentalPin.value = ''
+  parentalNewPin.value = ''
+  // A new PIN and a removal only mean something once a PIN is in use.
+  parentalNewPin.hidden = !parentalSaved.pinSet
+  parentalRemove.hidden = !parentalSaved.pinSet
+  parentalPin.placeholder = parentalSaved.pinSet ? 'Current PIN' : '4 to 8 digits'
+  parentalStatus.textContent = !parentalSaved.pinSet ? 'No PIN' : parentalSaved.hidden ? 'Hidden' : 'Shown'
+  parentalStatus.classList.toggle('online', parentalSaved.pinSet && !parentalSaved.hidden)
+  parentalNote.hidden = false
+  parentalNote.textContent = !parentalSaved.pinSet
+    ? 'Choose a PIN to bring the X-rated section to the Games tab. Without one it never appears.'
+    : parentalSaved.hidden
+      ? 'Enter the PIN to change any of this. The section stays away while this switch is on.'
+      : 'Enter the PIN to change any of this, or a new one below to change the PIN.'
+  parentalSave.textContent = parentalSaved.pinSet ? 'Save' : 'Set PIN'
+  parentalSave.disabled = false
+  parentalRemove.disabled = false
+}
+
+// Saving the pane and removing the PIN are the same trip: the main process checks the PIN, and the
+// pane shows what came back rather than what was clicked.
+async function applyParental(input) {
+  if (!api || typeof api.setParental !== 'function' || parentalSave.disabled) return
+  parentalSave.disabled = true
+  parentalRemove.disabled = true
+  let result
+  try {
+    result = await api.setParental(input)
+  } catch {
+    result = { ok: false, error: 'That PIN could not be saved.' }
+  }
+  if (!result || result.ok === false) {
+    // A wrong PIN changed nothing, so the switch goes back to the state that is actually saved.
+    parentalEnabled.checked = parentalSaved.hidden
+    parentalSave.disabled = false
+    parentalRemove.disabled = false
+    parentalNote.textContent = (result && result.error) || 'That PIN could not be saved.'
+    parentalPin.select()
+    return
+  }
+  parentalSaved = { pinSet: false, hidden: false, ...(result.state || {}) }
+  renderParental()
+  parentalNote.textContent = !parentalSaved.pinSet
+    ? 'Removed. The X-rated section is away from the Games tab.'
+    : parentalSaved.hidden
+      ? 'Saved. The X-rated section stays away while this switch is on.'
+      : 'Saved. The X-rated section is on the Games tab.'
+  // The stores are filtered where the Games list is built, so the tab is read again, and the chip
+  // follows the saved state as it is now.
+  loadGames()
+  refreshParentalGate()
+}
+
+parentalSave.addEventListener('click', () =>
+  applyParental({
+    hidden: parentalEnabled.checked,
+    pin: parentalPin.value.trim(),
+    newPin: parentalNewPin.value.trim(),
+  }),
+)
+
+parentalRemove.addEventListener('click', () =>
+  applyParental({ remove: true, pin: parentalPin.value.trim() }),
+)
+
 for (const tab of settingsTabs) tab.addEventListener('click', () => showSection(tab.dataset.section))
 
 async function toggleLoginShell() {
@@ -3166,6 +3302,7 @@ for (const button of gameFilterButtons) {
     gameFilter = button.dataset.filter || 'store'
     for (const chip of gameFilterButtons) chip.setAttribute('aria-pressed', String(chip === button))
     if (gameFilter === 'recomp' && !recompsLoaded) loadRecomps()
+    syncAddLabel()
     applyFilter()
   })
 }
@@ -3199,6 +3336,8 @@ loadSites()
 loadGames()
 loadRoms()
 loadRecomps()
+syncAddLabel()
+refreshParentalGate()
 if (api && typeof api.onSites === 'function') api.onSites((payload) => mergeIcons(payload))
 // A cover looked up in the background after a game was added.
 if (api && typeof api.onGames === 'function') api.onGames((payload) => setMyGames(payload))

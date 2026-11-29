@@ -1606,6 +1606,14 @@ kbd {
   text-align: left;
 }
 
+/* What this section's + is for: the X-Rated section says so above its one kind. */
+.game-note {
+  margin: 0 0 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
 .game-back {
   align-self: flex-start;
   padding: 2px 4px;

@@ -8,6 +8,8 @@ const apps = require('./apps')
 const favicons = require('./favicons')
 const { launchMaximized } = require('./launch-maximized')
 const programs = require('./programs')
+const parental = require('./parental')
+const recomps = require('./recomps')
 const storefronts = require('./storefronts')
 
 const PROGRAM_FILES = process.env.ProgramFiles || 'C:\\Program Files'
@@ -43,6 +45,16 @@ const CATALOG = [
       path.join(PROGRAM_FILES_X86, 'Heroic Games Launcher', 'Heroic.exe'),
     ],
     url: 'https://heroicgameslauncher.com/',
+  },
+  // RecompLauncher is a launcher rather than a shop, but it sits among the stores because that is
+  // where it is pressed: its Recomps chip on the Games tab reads the library this tile opens. Where
+  // its program is found comes from the recomps module, so the tile and that chip cannot disagree.
+  {
+    id: 'recomplauncher',
+    name: 'RecompLauncher',
+    names: ['recomplauncher', 'recomp launcher'],
+    paths: recomps.launcherPaths(),
+    url: 'https://github.com/elripalda/RecompLauncher/releases/latest',
   },
   {
     id: 'epic',
@@ -124,12 +136,12 @@ const CATALOG = [
     url: 'https://socialclub.rockstargames.com/rockstar-games-launcher',
   },
   // The adult storefronts are shops and downloaders rather than launchers with a library to read, so
-  // their tile is the shop itself.
-  { id: 'nutaku', name: 'Nutaku', names: ['nutaku'], paths: [], url: 'https://www.nutaku.net/' },
-  { id: 'kagura', name: 'Kagura Games', names: ['kagura games'], paths: [], url: 'https://www.kaguragames.com/' },
-  { id: 'dlsite', name: 'DLsite', names: ['dlsite', 'dlsite nest'], paths: [], url: 'https://www.dlsite.com/' },
-  { id: 'jast', name: 'JAST USA', names: ['jast usa', 'jastusa'], paths: [], url: 'https://jastusa.com/' },
-  { id: 'mangagamer', name: 'MangaGamer', names: ['mangagamer'], paths: [], url: 'https://www.mangagamer.com/' },
+  // their tile is the shop itself. They are the ones parental controls hide.
+  { id: 'nutaku', name: 'Nutaku', names: ['nutaku'], paths: [], url: 'https://www.nutaku.net/', adult: true },
+  { id: 'kagura', name: 'Kagura Games', names: ['kagura games'], paths: [], url: 'https://www.kaguragames.com/', adult: true },
+  { id: 'dlsite', name: 'DLsite', names: ['dlsite', 'dlsite nest'], paths: [], url: 'https://www.dlsite.com/', adult: true },
+  { id: 'jast', name: 'JAST USA', names: ['jast usa', 'jastusa'], paths: [], url: 'https://jastusa.com/', adult: true },
+  { id: 'mangagamer', name: 'MangaGamer', names: ['mangagamer'], paths: [], url: 'https://www.mangagamer.com/', adult: true },
 ]
 
 // The web games. They used to sit on the Web tab as websites, but they are games: they live on the
@@ -357,8 +369,14 @@ async function list() {
   } catch {
     // the Apps list only widens what is found; the usual install places still count
   }
+  // The adult stores belong to the X-rated section, which only exists once a PIN has been set and the
+  // switch is off. While it does not, they are left out of the list itself: not drawn, and their
+  // names never reach the page.
+  const parentalControls = await parental.state().catch(() => ({ pinSet: false, hidden: false }))
+  const xratedGone = !parentalControls.pinSet || parentalControls.hidden
   const games = []
   for (const entry of CATALOG) {
+    if (xratedGone && entry.adult) continue
     const added = inApps(entry, apps)
     const target = added ? added.target : entry.paths.map(expand).find(exists) || ''
     const bundled = bundledLogo(entry.id)
@@ -372,6 +390,8 @@ async function list() {
       target,
       // The shop the tile opens when its client is not installed here.
       url: entry.url || '',
+      // Adult shops get their own chip on the Games tab, and parental controls take them away.
+      adult: Boolean(entry.adult),
       icon,
     })
   }

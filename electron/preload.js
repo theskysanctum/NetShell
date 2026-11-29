@@ -40,6 +40,8 @@ contextBridge.exposeInMainWorld('netshell', {
   onLinkClipboard: (callback) => ipcRenderer.on('shell:link-clipboard', (_event, clip) => callback(clip)),
   onPrefs: (callback) => ipcRenderer.on('shell:prefs-changed', (_event, prefs) => callback(prefs)),
   setPrefs: (input) => ipcRenderer.invoke('shell:set-prefs', input),
+  parental: () => ipcRenderer.invoke('shell:parental'),
+  setParental: (input) => ipcRenderer.invoke('shell:set-parental', input || {}),
   pickStartIcon: () => ipcRenderer.invoke('shell:pick-start-icon'),
   systemStatus: () => ipcRenderer.invoke('shell:system-status'),
   wifiStatus: () => ipcRenderer.invoke('shell:wifi-status'),
