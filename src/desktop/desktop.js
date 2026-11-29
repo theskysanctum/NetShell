@@ -3028,7 +3028,10 @@ async function refreshParentalGate() {
 }
 
 function renderParental() {
-  parentalEnabled.checked = parentalSaved.hidden
+  // The switch is the section being shown, not the controls being on: on puts it on the Games tab,
+  // off keeps it away. Read the other way round it looked like the switch that enables the PIN, and
+  // turning it on was what took the section off the tab.
+  parentalEnabled.checked = !parentalSaved.hidden
   parentalPin.value = ''
   parentalNewPin.value = ''
   // A new PIN and a removal only mean something once a PIN is in use.
@@ -3041,7 +3044,7 @@ function renderParental() {
   parentalNote.textContent = !parentalSaved.pinSet
     ? 'Choose a PIN to bring the X-rated section to the Games tab. Without one it never appears.'
     : parentalSaved.hidden
-      ? 'Enter the PIN to change any of this. The section stays away while this switch is on.'
+      ? 'Enter the PIN to change any of this. The section stays off the Games tab while this switch is off.'
       : 'Enter the PIN to change any of this, or a new one below to change the PIN.'
   parentalSave.textContent = parentalSaved.pinSet ? 'Save' : 'Set PIN'
   parentalSave.disabled = false
@@ -3062,7 +3065,7 @@ async function applyParental(input) {
   }
   if (!result || result.ok === false) {
     // A wrong PIN changed nothing, so the switch goes back to the state that is actually saved.
-    parentalEnabled.checked = parentalSaved.hidden
+    parentalEnabled.checked = !parentalSaved.hidden
     parentalSave.disabled = false
     parentalRemove.disabled = false
     parentalNote.textContent = (result && result.error) || 'That PIN could not be saved.'
@@ -3074,7 +3077,7 @@ async function applyParental(input) {
   parentalNote.textContent = !parentalSaved.pinSet
     ? 'Removed. The X-rated section is away from the Games tab.'
     : parentalSaved.hidden
-      ? 'Saved. The X-rated section stays away while this switch is on.'
+      ? 'Saved. The X-rated section is off the Games tab while this switch is off.'
       : 'Saved. The X-rated section is on the Games tab.'
   // The stores and the X-rated sites are filtered where those lists are built, so both are read
   // again, and the chips follow the saved state as it is now.
@@ -3085,7 +3088,7 @@ async function applyParental(input) {
 
 parentalSave.addEventListener('click', () =>
   applyParental({
-    hidden: parentalEnabled.checked,
+    hidden: !parentalEnabled.checked,
     pin: parentalPin.value.trim(),
     newPin: parentalNewPin.value.trim(),
   }),
