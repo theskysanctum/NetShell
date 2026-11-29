@@ -1,5 +1,6 @@
 'use strict'
 
+const fs = require('node:fs')
 const fsp = require('node:fs/promises')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
@@ -14,6 +15,30 @@ const { bravePath } = require('./required-apps')
 
 let cache = null
 let store = null
+
+// A mark shipped with the launcher, named after the site's id: some of the built-in tiles wear a
+// mark of their own rather than whatever favicon the site happens to serve. The file lives in
+// assets/sites, so a site whose icon is poor (or missing) gets a sharp one without a store entry.
+const SITE_ICONS = path.join(__dirname, '..', 'assets', 'sites')
+const siteMarks = new Map()
+
+function shippedIcon(id) {
+  if (siteMarks.has(id)) return siteMarks.get(id)
+  let url = ''
+  for (const extension of ['.svg', '.png']) {
+    const file = path.join(SITE_ICONS, `${id}${extension}`)
+    if (!fs.existsSync(file)) continue
+    const type = extension === '.svg' ? 'image/svg+xml' : 'image/png'
+    try {
+      url = `data:${type};base64,${fs.readFileSync(file).toString('base64')}`
+    } catch {
+      url = ''
+    }
+    break
+  }
+  siteMarks.set(id, url)
+  return url
+}
 
 // The chips the Entertainment tab is sorted by, in the order they are drawn.
 const KINDS = new Set(['video', 'music', 'social', 'cloud', 'xrated'])
@@ -392,8 +417,9 @@ async function build() {
     // What the site is, inside the kind: 'tube', 'booru', 'studio' and the rest. Empty for the kinds
     // that are not split any further.
     type: entry.type || '',
-    // A site with no icon to be had still gets its initial, so every tile has artwork.
-    icon: favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
+    // A shipped mark wins, then the site's favicon, and a site with neither still gets its
+    // initial, so every tile has artwork.
+    icon: shippedIcon(entry.id) || favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
   }))
   const listed = (entries) =>
     entries
@@ -416,7 +442,7 @@ async function build() {
       url: entry.url,
       builtin: true,
       section: 'apps',
-      icon: favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
+      icon: shippedIcon(entry.id) || favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
     })),
     ...listed(current.entries.filter((entry) => entry.section === 'apps')).map((entry) => ({
       ...entry,
