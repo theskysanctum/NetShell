@@ -337,6 +337,17 @@ body.closing::before {
   border-radius: 10px;
 }
 
+/* The rail's sizes come from the launcher's own tokens rather than from fixed pixels, so a display
+   large enough for a bigger --ui scales the strip with everything beside it. The fractions keep a
+   rail button a step smaller than a grid tile at every size, which is why the rail is not simply
+   --icon and --text-xs: at the 24px floor those would be a grid tile's sizes. */
+:root {
+  --rail-icon: calc(var(--icon) * 1.4); /* the plate the glyph sits on */
+  --rail-glyph: calc(var(--icon) * 1.05);
+  --rail-label: calc(var(--text-xs) * 0.42);
+  --rail-width: calc(var(--icon) * 4.33);
+}
+
 /* NetShell's own programs: one column down the centre right of the launcher. Held outside the
    scrolling grid so they stay where they are while the apps move past them. */
 .programs {
@@ -347,8 +358,8 @@ body.closing::before {
   z-index: 3;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  width: 104px;
+  gap: calc(var(--gap) * 0.75);
+  width: var(--rail-width);
   /* The rail is centred in the band the bar leaves free, so its own height has to stay inside that
      band: a sixth or seventh program must never reach up into the header's buttons or down into the
      bar. 116px is the header plus the breathing room it leaves. Past that it scrolls, which only a
@@ -372,44 +383,49 @@ body.closing::before {
    the bar on a 768px display, and they are a shortcut strip rather than the point of the launcher. */
 .programs .tile {
   flex: none;
-  height: clamp(60px, 9vh, 74px);
-  padding: 7px 5px 5px;
-  gap: 5px;
+  /* The viewport-based height keeps the strip compact on a short screen; the token-based one is the
+     floor it cannot go under, so a large display grows the button instead of clipping the glyph. */
+  height: max(
+    clamp(60px, 9vh, 74px),
+    calc(var(--rail-icon) + var(--rail-label) * 1.4 + var(--gap) * 2.2)
+  );
+  padding: calc(var(--gap) * 0.8) calc(var(--gap) * 0.6) calc(var(--gap) * 0.55);
+  gap: calc(var(--gap) * 0.6);
 }
 
 .programs .tile-icon {
-  width: 34px;
-  height: 34px;
+  width: var(--rail-icon);
+  height: var(--rail-icon);
 }
 
 .programs .tile-icon .icon {
-  font-size: 25px;
+  font-size: var(--rail-glyph);
 }
 
 /* A program's glyph lives inside the globe, and the responsive sheet sizes that glyph for a full
    grid tile (--text-2xl, 50px). In the rail's small box it then spilled over the label underneath,
    so the globe and its glyph are given the rail's own size. */
 .programs .tile-icon .globe {
-  width: 34px;
-  height: 34px;
+  width: var(--rail-icon);
+  height: var(--rail-icon);
 }
 
 .programs .tile-icon .globe .icon {
-  font-size: 25px;
+  font-size: var(--rail-glyph);
 }
 
 .programs .tile-icon .app-icon {
-  width: 34px;
-  height: 34px;
+  width: var(--rail-icon);
+  height: var(--rail-icon);
 }
 
 .programs .tile-name {
-  font-size: 10px;
+  font-size: var(--rail-label);
 }
 
 /* While the rail is on screen the grid stops short of it instead of running underneath. */
 body.has-programs .home {
-  padding-right: calc(clamp(20px, 3vw, 56px) + 128px);
+  padding-right: calc(clamp(20px, 3vw, 56px) + var(--rail-width) + 24px);
 }
 
 .tile {
