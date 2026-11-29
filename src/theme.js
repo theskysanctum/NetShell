@@ -201,7 +201,9 @@
       .join(', ')
     root.style.setProperty('--blend-fill', `linear-gradient(150deg, ${fillStops})`)
     root.style.setProperty('--blend-fill-reverse', `linear-gradient(330deg, ${fillStops})`)
-    root.style.setProperty('--blend-ring', `conic-gradient(from var(--tile-angle), ${stops})`)
+    // The ring's colours stay put: it is the lit stretch in front of them that turns, so the tile
+    // highlight reads as a line being traced rather than a wheel of colour spinning.
+    root.style.setProperty('--blend-ring', `conic-gradient(${stops})`)
     root.style.setProperty('--blend-rule', `linear-gradient(90deg, transparent, ${stops}, transparent)`)
 
     root.style.setProperty('--font', FONT_STACKS[font])

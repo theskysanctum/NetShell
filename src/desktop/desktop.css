@@ -541,17 +541,27 @@ body.has-xrated-types .home {
   transform: translateY(0);
 }
 
-/* NetShell's selection cue: a thin accent ring whose gradient turns once every 4s while its
-   brightness breathes between 35% and full over 1.2s. */
+/* NetShell's selection cue: the theme's colour line around the tile's edge with a lit stretch that
+   travels along it, so the highlight is a light being traced round the tile rather than a border
+   that brightens in place. */
 .tile::after {
   content: '';
   position: absolute;
   inset: 0;
   padding: 3px;
   border-radius: inherit;
-  background: var(--accent-line);
-  /* The ring turns through all eighteen colours of the theme. */
-  background: var(--blend-ring);
+  /* The ring keeps the theme's colours; a dim arc turns over it, leaving one stretch lit, so the
+     light runs the outline and the line behind it stays drawn. */
+  background:
+    conic-gradient(
+      from var(--tile-angle),
+      rgba(0, 0, 0, 0) 0deg,
+      rgba(0, 0, 0, 0.1) 30deg,
+      rgba(0, 0, 0, 0.45) 110deg,
+      rgba(0, 0, 0, 0.8) 200deg,
+      rgba(0, 0, 0, 0.8) 360deg
+    ),
+    var(--blend-ring);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -563,7 +573,7 @@ body.has-xrated-types .home {
 
 .tile:hover::after {
   opacity: 1;
-  animation: tile-ring-spin 4s linear infinite, tile-ring-breathe 1.2s ease-in-out infinite alternate;
+  animation: tile-ring-spin 2.6s linear infinite;
 }
 
 /* A gaming tile whose launcher is not on this PC yet: still on the tab, just dimmed. */

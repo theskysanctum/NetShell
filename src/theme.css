@@ -205,8 +205,9 @@ input {
 }
 
 /* NetShell's highlight, shared by everything that answers the pointer. It is the ring the grid's
-   tiles wear: a thin accent border drawn as a conic gradient that turns once every 4s while its
-   brightness breathes between 35% and full. Nothing is lit up with a pale wash behind it. */
+   tiles wear: a thin accent border with a bright head and a tail fading behind it, turning once
+   every 2.6s, so the outline is traced by a light rather than brightened in place. Nothing is lit
+   up with a pale wash behind it. */
 @property --tile-angle {
   syntax: '<angle>';
   inherits: false;
@@ -216,15 +217,6 @@ input {
 @keyframes tile-ring-spin {
   to {
     --tile-angle: 360deg;
-  }
-}
-
-@keyframes tile-ring-breathe {
-  from {
-    opacity: 0.35;
-  }
-  to {
-    opacity: 1;
   }
 }
 
@@ -253,9 +245,11 @@ input {
   border-radius: inherit;
   background: conic-gradient(
     from var(--tile-angle),
-    var(--shade-500) 0deg,
-    var(--accent) 180deg,
-    var(--shade-500) 360deg
+    var(--accent) 0deg,
+    var(--shade-500) 80deg,
+    var(--shade-600) 170deg,
+    var(--shade-600) 310deg,
+    var(--accent) 360deg
   );
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
@@ -281,7 +275,7 @@ input {
   .tile-edit, .tile-remove
 ):focus-visible::after {
   opacity: 1;
-  animation: tile-ring-spin 4s linear infinite, tile-ring-breathe 1.2s ease-in-out infinite alternate;
+  animation: tile-ring-spin 2.6s linear infinite;
 }
 
 /* NetShell's own pointer. The native pointer is hidden inside these windows and an accent dot takes
