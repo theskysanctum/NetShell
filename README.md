@@ -235,10 +235,10 @@ independent. Only the lightbar itself is full-range colour on every revision.
 
 The light report is sent half a second after the pad is picked up (and again two seconds later):
 written at the very moment SDL opens the device it is dropped. The colour and the dot pattern go
-out as two reports, colour first, the way `dualsensectl` sets the dots: a pattern of its own, with
-the no-fade bit set, is what the pad actually shows, while a pattern sharing a report with a colour
-change is often ignored. The trigger effect is sent when the pad connects or the setting changes;
-later light-only reports leave it running.
+out as two reports, colour first: the pattern is written in a frame of its own with the no-fade
+bit set, so it shows at once instead of fading from the old pattern, the way `dualsensectl` sets
+the dots. The trigger effect is sent when the pad connects or the setting changes; later light-only
+reports leave it running.
 
 ## On-screen keyboard
 

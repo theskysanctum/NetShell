@@ -558,9 +558,9 @@ function buildDualsenseReport(bluetooth, input) {
     report.set(triggerEffect(triggers.right.mode, triggers.right.strength), common + DS_TRIGGER_RIGHT_OFFSET)
     report.set(triggerEffect(triggers.left.mode, triggers.left.strength), common + DS_TRIGGER_LEFT_OFFSET)
   }
-  // The pad takes a pattern far more reliably in a report of its own, which is how dualsensectl
-  // sets it, so the launcher sends colour and dots as two frames. `lights` picks which half of
-  // the block this report carries.
+  // The dots go out in a report of their own, colour first, which is how dualsensectl sets them;
+  // `lights` picks which half of the block this report carries. Whether this pad ignores a pattern
+  // that shares a report with the colour is still unconfirmed, so nothing depends on that.
   const lights = state.lights === 'colour' || state.lights === 'dots' ? state.lights : 'both'
   if (lights !== 'dots') {
     report[common + 1] |= DS_FLAG_LIGHTBAR
