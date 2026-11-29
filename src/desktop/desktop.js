@@ -155,7 +155,7 @@ const triggerModeRight = document.getElementById('trigger-mode-right')
 const triggerStrengthRight = document.getElementById('trigger-strength-right')
 const triggerStrengthRightValue = document.getElementById('trigger-strength-right-value')
 const uiFontSelect = document.getElementById('ui-font')
-// Theme → Theme colour: eighteen swatches, each one colour blended through three tones of itself.
+// Theme → Theme colour: sixty-four swatches, each one colour blended through three tones of itself.
 const paletteSwatches = document.getElementById('palette-swatches')
 const paletteShades = document.getElementById('palette-shades')
 const backdropDim = document.getElementById('backdrop-dim')
@@ -1965,9 +1965,9 @@ function savePrefsSoon(patch) {
   )
 }
 
-// The eighteen theme colours, kept in src/theme.js beside the tokens they feed, so every window
-// offers the same set. Picking one makes the shell's accent, its secondary and its backdrop from that
-// single colour. The fallback only matters if theme.js failed to load.
+// The theme colours, kept in src/theme.js beside the tokens they feed, so every window offers the same
+// set. Picking one makes the shell's accent, its secondary and its backdrop from that single colour.
+// This short fallback only matters if theme.js failed to load at all.
 const PALETTES = (window.NetShell && window.NetShell.PALETTES) || [
   '#ff2d55',
   '#fb6fba',
@@ -2006,8 +2006,9 @@ function buildPalettes() {
     swatch.setAttribute('aria-label', `Theme colour ${colour}`)
     // The swatch's glow and ring are the colour itself; the three tones inside it are made in CSS.
     swatch.style.setProperty('--swatch', colour)
-    // A short stagger so the row assembles instead of appearing all at once.
-    swatch.style.animationDelay = `${index * 18}ms`
+    // A short stagger so the rows assemble instead of appearing all at once; it is capped so the
+    // last of the sixty-four is not left waiting.
+    swatch.style.animationDelay = `${Math.min(index * 12, 480)}ms`
     swatch.addEventListener('click', () => savePrefs({ palette: colour, accent: colour }))
     paletteSwatches.append(swatch)
   })
