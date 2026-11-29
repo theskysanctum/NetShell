@@ -211,6 +211,8 @@ const powerStatus = document.getElementById('power-status')
 const powerDetail = document.getElementById('power-detail')
 const powerPlans = document.getElementById('power-plans')
 const powerActions = document.getElementById('power-actions')
+const kioskToggle = document.getElementById('kiosk-toggle')
+const kioskNote = document.getElementById('kiosk-note')
 
 let wifiState = {}
 let bluetoothState = {}
@@ -234,10 +236,37 @@ const POWER_ACTIONS = [
 
 // Closing NetShell is safe now that Explorer is always the shell underneath: the bar hands the
 // taskbar back and the desktop is still there, so the way out is offered whether or not there is a
-// tray icon to quit from.
+// tray icon to quit from. Kiosk mode is the one thing that takes it away again.
 function powerActionList() {
+  if (prefs.kiosk) return POWER_ACTIONS
   return [...POWER_ACTIONS, { id: 'exit', label: 'Exit NetShell' }]
 }
+
+// Kiosk mode is the one preference that changes a menu rather than the look, so its switch says what
+// it will do next and the power menus are rebuilt the moment it changes.
+function renderKiosk() {
+  if (!kioskToggle) return
+  kioskToggle.textContent = prefs.kiosk ? 'Turn off kiosk mode' : 'Turn on kiosk mode'
+  kioskToggle.title = prefs.kiosk
+    ? 'Offer Exit NetShell in the power menu again'
+    : 'Take Exit NetShell out of the power menu'
+  kioskNote.textContent = prefs.kiosk
+    ? 'Kiosk mode is on: the power menu has no Exit NetShell, so the bar stays up until this switch is turned off.'
+    : 'Kiosk mode hides Exit NetShell from the power menu, so the bar cannot be closed from NetShell itself. Everything else stays usable, and this switch turns it back off.'
+}
+
+// Both places that draw the actions come from the same list, so both are rebuilt together.
+function refreshPowerActions() {
+  buildPowerMenu()
+  powerActions.textContent = ''
+  powerActionsBuilt = false
+  buildPowerActions()
+}
+
+kioskToggle.addEventListener('click', async () => {
+  await savePrefs({ kiosk: !prefs.kiosk })
+  refreshPowerActions()
+})
 
 let sites = []
 let webApps = []
@@ -1630,6 +1659,7 @@ let settingsOrigin = 'launcher'
 // The saved look: NetShell's UI font choice, an accent colour, backdrop dimming, and the
 // NetShell-style start button glyph or custom image.
 const DEFAULT_PREFS = {
+  kiosk: false,
   uiFont: 'gaming',
   accent: '#f2f2f2',
   dim: 0.9,
@@ -1779,6 +1809,7 @@ async function savePrefs(patch) {
   prefs = { ...prefs, ...patch }
   applyTheme()
   renderTheme()
+  renderKiosk()
   if (!api) return
   try {
     // The store clamps to the same ranges these controls allow, so its reply is not written back
@@ -1900,6 +1931,10 @@ async function loadPrefs() {
   }
   applyTheme()
   renderTheme()
+  renderKiosk()
+  // The menu was drawn from the defaults before the saved preferences arrived, so kiosk mode only
+  // takes Exit NetShell away here.
+  refreshPowerActions()
 }
 
 

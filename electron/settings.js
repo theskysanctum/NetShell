@@ -9,6 +9,9 @@ const { app } = require('electron')
 // custom image. They are saved next to the other NetShell stores.
 const DEFAULTS = {
   uiFont: 'gaming',
+  // Kiosk mode leaves NetShell with no way out of its own menus: the power menu drops Exit NetShell
+  // and the quit action refuses. Everything else stays usable, and Settings can turn it back off.
+  kiosk: false,
   accent: '#f2f2f2',
   // 90% opaque, the darkest this setting goes: the desktop still reads through the grid, and the
   // floor of 60% keeps the tiles legible over whatever is behind them.
@@ -43,6 +46,7 @@ function clean(input) {
   const startIconImage =
     /^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(image) && image.length <= MAX_ICON_CHARS ? image : ''
   return {
+    kiosk: Boolean(input && input.kiosk),
     uiFont: UI_FONTS.has(uiFont) ? uiFont : DEFAULTS.uiFont,
     accent: /^#[0-9a-f]{6}$/.test(accent) ? accent : DEFAULTS.accent,
     dim: Number.isFinite(dim) ? Math.max(0.6, Math.min(0.9, Math.round(dim * 100) / 100)) : DEFAULTS.dim,

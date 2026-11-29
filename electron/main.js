@@ -74,6 +74,8 @@ let tray = null
 let quitting = false
 // Set while Windows is ending the session: nothing in here may delay a sign-out.
 let sessionEnding = false
+// Read from the saved preferences: whether the menus offer a way out of NetShell at all.
+let kioskMode = false
 // The emulator the controller bridge is held out for. An emulator NetShell started keeps the virtual
 // pad away until its own window is gone, not just until it loses the screen; `seen` marks that the
 // window has appeared, so a launch that never shows one gives the hold up.
@@ -317,20 +319,24 @@ function destroyTray() {
   tray = null
 }
 
+// The tray menu is rebuilt rather than made once, so kiosk mode can take its Quit item away while the
+// tray is already on screen.
+function applyTrayMenu() {
+  if (!tray) return
+  const template = [
+    { label: 'Show launcher', click: showOverlay },
+    { label: 'Hide launcher', click: hideOverlay },
+    { label: 'Settings…', click: () => showSettings('wifi', 'tray') },
+  ]
+  if (!kioskMode) template.push({ type: 'separator' }, { label: 'Quit NetShell', click: () => app.quit() })
+  tray.setContextMenu(Menu.buildFromTemplate(template))
+}
+
 function createTray() {
   if (tray) return
   tray = new Tray(asset('tray.png'))
   tray.setToolTip(`NetShell — launcher (${TOGGLE_SHORTCUT})`)
-  const template = [
-    { label: 'Show launcher', click: showOverlay },
-    { label: 'Hide launcher', click: hideOverlay },
-  ]
-  template.push(
-    { label: 'Settings…', click: () => showSettings('wifi', 'tray') },
-    { type: 'separator' },
-    { label: 'Quit NetShell', click: () => app.quit() },
-  )
-  tray.setContextMenu(Menu.buildFromTemplate(template))
+  applyTrayMenu()
   tray.on('click', toggleOverlay)
 }
 
@@ -533,7 +539,9 @@ function systemAction(action) {
       return confirmPowerAction(action)
     case 'exit':
       // Quitting is safe either way: Explorer is the shell, and the bar hands the taskbar back on its
-      // way out (see will-quit).
+      // way out (see will-quit). Kiosk mode is the exception, and the refusal is here as well as in the
+      // menu so an old menu cannot get round it.
+      if (kioskMode) return { ok: false, error: 'Kiosk mode keeps NetShell running.' }
       setTimeout(() => app.quit(), 0)
       return { ok: true }
     default:
@@ -596,6 +604,8 @@ function registerIpc() {
   ipcMain.handle('shell:prefs', () => preferences.get())
   ipcMain.handle('shell:set-prefs', async (_event, input) => {
     const saved = await preferences.set(input || {})
+    kioskMode = Boolean(saved.kiosk)
+    applyTrayMenu()
     broadcastPrefs(saved)
     // The pointer is drawn from the accent, so a new colour is a new cursor file.
     cursor.apply(saved.accent).catch(() => {})
@@ -837,6 +847,14 @@ if (!app.requestSingleInstanceLock()) {
     netconnect.start()
     // With the bar up its own notification area replaces Explorer's, so a tray icon would only double
     // it; windowed mode keeps the tray for access from Explorer's corner.
+    // Kiosk mode decides whether that tray has a Quit item, so the saved value is read first.
+    preferences
+      .get()
+      .then((saved) => {
+        kioskMode = Boolean(saved.kiosk)
+        applyTrayMenu()
+      })
+      .catch(() => {})
     if (WINDOWED) createTray()
     else startShell()
     screen.on('display-metrics-changed', layout)
@@ -1000,6 +1018,13 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.on('before-quit', (event) => {
+    // Kiosk mode holds against every way out, not just NetShell's own Exit: Alt+F4 on the last
+    // window, a window closed from the taskbar, or an app.quit from anywhere else lands here. Only
+    // the Settings switch clears the flag, and an ending Windows session still goes through.
+    if (kioskMode && !sessionEnding) {
+      event.preventDefault()
+      return
+    }
     quitting = true
     // The pointer is system-wide state and the helper is torn down with this process, so quitting
     // waits for the desktop's own cursor to be back rather than racing that teardown.
@@ -1021,6 +1046,13 @@ if (!app.requestSingleInstanceLock()) {
         pointerRestored = true
         app.quit()
       })
+  })
+
+  // On Windows a closed last window quits the app. In kiosk mode the bar stays up instead, so a
+  // window closed out from under NetShell cannot take the shell with it.
+  app.on('window-all-closed', () => {
+    if (kioskMode && !sessionEnding) return
+    app.quit()
   })
 
   // Windows is ending the session: nothing here may delay it, and Explorer should not be started on
