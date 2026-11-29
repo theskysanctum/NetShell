@@ -95,6 +95,8 @@ contextBridge.exposeInMainWorld('netshell', {
   removeGamingPool: (folder) => ipcRenderer.invoke('gaming:remove-pool', folder),
   launchRom: (slug, romPath) => ipcRenderer.invoke('shell:launch-rom', slug, romPath),
   launchEmulator: (name) => ipcRenderer.invoke('shell:launch-emulator', name),
+  recomps: () => ipcRenderer.invoke('shell:recomps'),
+  launchRecomp: (id) => ipcRenderer.invoke('shell:launch-recomp', id),
   romArt: (slug, ids) => ipcRenderer.invoke('shell:rom-art', slug, ids),
   myGames: () => ipcRenderer.invoke('games:list'),
   gamePlatforms: () => ipcRenderer.invoke('games:platforms'),

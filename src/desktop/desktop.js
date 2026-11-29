@@ -238,6 +238,12 @@ let loaded = false
 let artLookupRunning = false
 // The kind chip pressed on the Games tab: the stores, since there is no "everything" view.
 let gameFilter = 'store'
+// RecompLauncher's library, for the Recomps chip: read from that launcher's own file the first time
+// the chip is used, and refreshed whenever the Games tab is reopened.
+let recompGames = []
+let recompAvailable = false
+let recompsLoaded = false
+let recompsLoading = false
 let editing = null
 let tab = 'gaming' // Games is the launcher's front page
 
@@ -291,6 +297,17 @@ function groupsForTab() {
   // and the games themselves — the ones the stores have installed and whatever was added by hand.
   // Each group gets its own place in the grid.
   return { defaults: games, web: webGames, added: [...storeGames, ...myGames] }
+}
+
+// What the Games tab says with nothing to show. The Recomps chip's emptiness is RecompLauncher's
+// doing — nothing installed, or nothing to install them with — so it says which.
+function emptyGamesText() {
+  if (gameFilter === 'recomp') {
+    return recompAvailable
+      ? 'No recomps yet — install them in RecompLauncher'
+      : 'No recomps yet — RecompLauncher is not installed'
+  }
+  return 'No games yet — add one with +'
 }
 
 // A storefront in the catalog carries no kind of its own, so Stores is what it counts as; everything
@@ -350,7 +367,9 @@ function applyFilter() {
   defaultVisible =
     tab === 'gaming' && gameFilter === 'rom'
       ? alphabetical(pick(emulatorDefaults()))
-      : sortDefaults
+      : tab === 'gaming' && gameFilter === 'recomp'
+        ? alphabetical(pick(recompGames))
+        : sortDefaults
         ? alphabetical(narrow(pick(groups.defaults)))
         : narrow(pick(groups.defaults))
   webVisible = alphabetical(narrow(pick(groups.web || [])))
@@ -404,6 +423,7 @@ function tileFor(item) {
   if (tab === 'gaming') {
     if (item.kind === 'store') return storeTile(item)
     if (item.kind === 'emulator') return emulatorTile(item)
+    if (item.kind === 'recomp') return recompTile(item)
     // A shipped web game is permanent; a web game added by hand is the user's to edit and remove.
     if (item.kind === 'web') return item.builtin ? webGameTile(item) : myGameTile(item)
     if (item.kind === 'pc' || item.kind === 'rom') return myGameTile(item)
@@ -589,6 +609,33 @@ function emulatorTile(emulator) {
   return tile
 }
 
+// A recomp RecompLauncher has installed. It is neither an emulator nor a storefront: the tile starts
+// the game through that launcher, which is what keeps its updates, saves and play time in one place.
+function recompTile(game) {
+  const tile = tileShell(
+    game,
+    `${game.name} — a recomp in RecompLauncher${game.version ? ` (${game.version})` : ''}`,
+  )
+
+  const iconWrap = document.createElement('span')
+  iconWrap.className = 'tile-icon'
+  const globe = document.createElement('span')
+  globe.className = 'globe'
+  globe.append(romInitial(game.name))
+  iconWrap.append(globe)
+
+  const name = document.createElement('span')
+  name.className = 'tile-name'
+  name.textContent = game.name
+
+  tile.append(iconWrap, name)
+  tile.addEventListener('click', async () => {
+    const result = await api.launchRecomp(game.recompId)
+    if (result && result.ok === false) showGamesNote(result.error)
+  })
+  return tile
+}
+
 // A launcher on the Gaming tab. The set is fixed, so there is nothing to remove; one that is not on
 // this PC yet is dimmed and does nothing until it is installed.
 function gameTile(game) {
@@ -656,7 +703,7 @@ function render() {
         tab === 'web'
           ? 'No entertainment yet — add a website with +'
           : tab === 'gaming'
-            ? 'No games yet — add one with +'
+            ? emptyGamesText()
             : 'No applications yet — add a program with +'
     }
     return
@@ -707,6 +754,25 @@ async function loadRoms() {
   renderRoms()
   // The Emulated row is drawn from the library, so the grid needs the emulators that just arrived.
   if (tab === 'gaming' && gameFilter === 'rom') applyFilter()
+}
+
+// RecompLauncher's library, for the Recomps chip. It is read from that launcher's own file rather
+// than kept in parallel: the tiles are what it has installed, and a click asks it to play the game,
+// so its updates, saves and play time stay in one place.
+async function loadRecomps() {
+  if (!api || typeof api.recomps !== 'function' || recompsLoading) return
+  recompsLoading = true
+  try {
+    const state = await api.recomps()
+    recompGames = (state && state.games) || []
+    recompAvailable = Boolean(state && state.available)
+  } catch {
+    recompGames = []
+    recompAvailable = false
+  }
+  recompsLoading = false
+  recompsLoaded = true
+  if (tab === 'gaming' && gameFilter === 'recomp') applyFilter()
 }
 
 function romPlatformButton(platform) {
@@ -3099,6 +3165,7 @@ for (const button of gameFilterButtons) {
   button.addEventListener('click', () => {
     gameFilter = button.dataset.filter || 'store'
     for (const chip of gameFilterButtons) chip.setAttribute('aria-pressed', String(chip === button))
+    if (gameFilter === 'recomp' && !recompsLoaded) loadRecomps()
     applyFilter()
   })
 }
@@ -3131,6 +3198,7 @@ loadPrograms()
 loadSites()
 loadGames()
 loadRoms()
+loadRecomps()
 if (api && typeof api.onSites === 'function') api.onSites((payload) => mergeIcons(payload))
 // A cover looked up in the background after a game was added.
 if (api && typeof api.onGames === 'function') api.onGames((payload) => setMyGames(payload))

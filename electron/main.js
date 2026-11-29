@@ -26,6 +26,7 @@ const fullscreen = require('./fullscreen')
 const gaming = require('./gaming')
 const games = require('./games')
 const roms = require('./roms')
+const recomps = require('./recomps')
 const gamingPaths = require('./gaming-paths')
 const gamepad = require('./gamepad')
 const keyboard = require('./keyboard')
@@ -645,6 +646,14 @@ function registerIpc() {
   // The Gaming tab's ROM grid: what is in the NetShell ROM root, one platform at a time (see
   // roms.js).
   ipcMain.handle('shell:roms', () => roms.scan())
+  // RecompLauncher's own library: the Recomps chip lists what it has installed, and a tile asks that
+  // launcher to play the game, so its updates, saves and play time stay in one place.
+  ipcMain.handle('shell:recomps', () => recomps.list())
+  ipcMain.handle('shell:launch-recomp', async (_event, id) => {
+    const result = await recomps.launch(String(id || ''))
+    if (result && result.ok) hideOverlay()
+    return result
+  })
   ipcMain.handle('shell:launch-rom', (_event, slug, romPath) => {
     const result = roms.launch(String(slug || ''), String(romPath || ''))
     if (result && result.ok) hideOverlay()
