@@ -71,7 +71,7 @@ const PROGRAMS = [
     name: 'NetShell Downloads',
     label: 'Downloads',
     folder: 'netshell-downloads',
-    description: 'An aria2 queue for links, magnets and torrents that files ROMs into the platform folders',
+    description: 'Watches the clipboard and downloads every copied link with aria2',
     glyph: 'download',
     // Instead of the hue hashed from its name, which lands on violet: Downloads' plate is orange.
     tint: 25,
