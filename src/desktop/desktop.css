@@ -1586,18 +1586,27 @@ body.settings-open .programs {
 
 /* One hundred and twenty-eight theme swatches: sixteen colour families, each in eight tones, blended
    through three tones of itself on the tile. The tones move the colour's own lightness, so a swatch is
-   never washed towards white. Eight columns make a row one family, pale to deep. */
+   never washed towards white. Sixteen columns put two families in each row, so the whole set is eight
+   rows of small tiles rather than sixteen rows of large ones. */
 .palette-grid {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 6px;
   margin: 4px 0 14px;
+}
+
+/* A narrow sheet keeps eight columns, where sixteen would leave tiles too small to aim at. */
+@media (max-width: 900px) {
+  .palette-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 8px;
+  }
 }
 
 .palette-swatch {
   position: relative;
   aspect-ratio: 1;
-  border-radius: 12px;
+  border-radius: 10px;
   background: linear-gradient(
     140deg,
     hsl(from var(--swatch) h s calc(l + 0.17)),
@@ -1624,7 +1633,7 @@ body.settings-open .programs {
   position: absolute;
   inset: -3px;
   padding: 2px;
-  border-radius: 15px;
+  border-radius: 13px;
   background: conic-gradient(
     from var(--tile-angle),
     transparent 0deg,
