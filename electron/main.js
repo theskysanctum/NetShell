@@ -20,6 +20,7 @@ const appList = require('./apps')
 const bar = require('./bar')
 const status = require('./status')
 const confirm = require('./confirm')
+const desktopClick = require('./desktop-click')
 const controller = require('./controller')
 const foreground = require('./foreground')
 const cursor = require('./cursor')
@@ -404,6 +405,9 @@ function activateShell() {
   else console.warn(`Systray off: ${hosted.error}`)
   // The Windows key opens NetShell instead of Windows' Start menu; Win+<key> still works.
   winkey.start(toggleOverlay)
+  // The desktop's own right-click menu lands in the top left corner while NetShell's bar keeps the
+  // taskbar window hidden, so the desktop does not offer one.
+  desktopClick.start()
   shellActive = true
   console.log('Shell: switched to NetShell')
 }
@@ -1140,6 +1144,7 @@ if (!app.requestSingleInstanceLock()) {
     destroyTray()
     globalShortcut.unregisterAll()
     winkey.stop()
+    desktopClick.stop()
     bar.stop()
     keyboard.stop()
     pointer.stop()
