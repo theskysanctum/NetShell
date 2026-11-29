@@ -234,11 +234,13 @@ each click as selecting the pair and says why under the dots; an earlier pad kee
 independent. Only the lightbar itself is full-range colour on every revision.
 
 The light report is sent half a second after the pad is picked up (and again two seconds later):
-written at the very moment SDL opens the device it is dropped. The colour and the dot pattern go
-out as two reports, colour first: the pattern is written in a frame of its own with the no-fade
-bit set, so it shows at once instead of fading from the old pattern, the way `dualsensectl` sets
-the dots. The trigger effect is sent when the pad connects or the setting changes; later light-only
-reports leave it running.
+written at the very moment SDL opens the device it is dropped. Each light change goes out as three
+reports: the pad's release-LEDs frame (`valid_flag1` bit `0x08`), then the colour, then the dot
+pattern in a frame of its own with the no-fade bit set, so it shows at once instead of fading from
+the old pattern, the way `dualsensectl` and SDL set the dots. The release frame is resent with
+every change because the pad can ignore it while its Bluetooth startup animation is still running.
+The trigger effect is sent when the pad connects or the setting changes; later light-only reports
+leave it running.
 
 ## On-screen keyboard
 

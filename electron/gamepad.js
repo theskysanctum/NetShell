@@ -50,6 +50,7 @@ const DS_SETUP_AT = 41 // lightbar_setup
 const DS_DOTS = 43
 const DS_RGB = 44
 const DS_FLAG_LIGHTBAR = 0x04
+const DS_FLAG_RELEASE = 0x08 // valid_flag1: take the LEDs back from the pad's own animation
 const DS_FLAG_DOTS = 0x10
 // player_leds bit 5: show the new dots at once instead of fading from the old pattern.
 const DS_DOT_NO_FADE = 0x20
@@ -558,20 +559,22 @@ function buildDualsenseReport(bluetooth, input) {
     report.set(triggerEffect(triggers.right.mode, triggers.right.strength), common + DS_TRIGGER_RIGHT_OFFSET)
     report.set(triggerEffect(triggers.left.mode, triggers.left.strength), common + DS_TRIGGER_LEFT_OFFSET)
   }
-  // The dots go out in a report of their own, colour first, which is how dualsensectl sets them;
-  // `lights` picks which half of the block this report carries. Whether this pad ignores a pattern
-  // that shares a report with the colour is still unconfirmed, so nothing depends on that.
-  const lights = state.lights === 'colour' || state.lights === 'dots' ? state.lights : 'both'
-  if (lights !== 'dots') {
+  // The lights go out as separate frames - the pad's release frame, the colour, then the dots in a
+  // report of their own, which is how dualsensectl and SDL set them; `lights` picks which part of
+  // the block this report carries. Whether this pad ignores a pattern that shares a report with
+  // the colour is still unconfirmed, so nothing depends on that.
+  const lights = ['colour', 'dots', 'release'].includes(state.lights) ? state.lights : 'both'
+  if (lights !== 'dots' && lights !== 'release') {
     report[common + 1] |= DS_FLAG_LIGHTBAR
     report[common + DS_RGB] = colour[0] || 0
     report[common + DS_RGB + 1] = colour[1] || 0
     report[common + DS_RGB + 2] = colour[2] || 0
   }
-  if (lights !== 'colour') {
+  if (lights !== 'colour' && lights !== 'release') {
     report[common + 1] |= DS_FLAG_DOTS
     report[common + DS_DOTS] = pattern | DS_DOT_NO_FADE
   }
+  if (lights === 'release') report[common + 1] |= DS_FLAG_RELEASE
   if (bluetooth) addBluetoothCrc(report)
   return report
 }
@@ -633,6 +636,9 @@ function lightPad(writeTriggers = false) {
   if (hidPath && !runtime.lightbarSetup) {
     runtime.lightbarSetup = writeLightbarSetup(hidPath, bluetooth)
   }
+  // Resent with every light change rather than once per connection: the pad can ignore the release
+  // while its Bluetooth startup animation is still running, and a change made later must land.
+  if (hidPath) writeDualsenseReport(hidPath, bluetooth, { lights: 'release' })
   if (hidPath && writeDualsenseReport(hidPath, bluetooth, colour)) {
     const dots = { colour: runtime.leds.colour, pattern: runtime.leds.pattern, lights: 'dots' }
     writeDualsenseReport(hidPath, bluetooth, dots)
