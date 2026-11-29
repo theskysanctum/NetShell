@@ -87,7 +87,7 @@ function create() {
 
 function relayout() {
   if (!isOpen()) return
-  win.setBounds(frame(current))
+  ui.settle(win, () => frame(current))
 }
 
 function listenForDisplayChanges() {
@@ -110,6 +110,9 @@ function show(kind) {
     win.show()
     win.focus()
     win.setAlwaysOnTop(true, 'screen-saver')
+    // Windows shows a frameless, transparent window placed while it was still hidden at the top left
+    // corner of the display; the frame is settled again now that the window is on screen.
+    ui.settle(win, () => frame(current))
     win.webContents.send('status:visible', true)
   })
 }

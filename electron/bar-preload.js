@@ -11,7 +11,7 @@ contextBridge.exposeInMainWorld('netshellBar', {
   launcher: () => ipcRenderer.invoke('bar:launcher'),
   settings: (section) => ipcRenderer.invoke('bar:settings', section),
   statusPanel: (kind) => ipcRenderer.invoke('bar:status-panel', kind),
-  statusMenu: (kind) => ipcRenderer.invoke('bar:status-menu', kind),
+  statusMenu: (kind, point) => ipcRenderer.invoke('bar:status-menu', kind, point),
   onStatusActive: (callback) => ipcRenderer.on('bar:status-active', (_event, kind) => callback(kind)),
   onStatusPaused: (callback) => ipcRenderer.on('bar:status-paused', (_event, paused) => callback(paused)),
   network: () => ipcRenderer.invoke('shell:system-status'),

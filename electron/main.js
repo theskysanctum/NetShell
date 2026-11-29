@@ -245,7 +245,7 @@ function openStatusPanel(kind) {
   status.toggle(String(kind))
 }
 
-async function showStatusMenu(kind, event) {
+async function showStatusMenu(kind, point, event) {
   const win = BrowserWindow.fromWebContents(event.sender)
   if (!win || win.isDestroyed()) return { ok: false }
   const template = []
@@ -291,7 +291,14 @@ async function showStatusMenu(kind, event) {
       },
     },
   )
-  Menu.buildFromTemplate(template).popup({ window: win })
+  // Left to itself a native menu opens at the pointer; it is given the control's place on screen
+  // instead, so it opens where the button the user right-clicked is rather than wherever the
+  // pointer is read from.
+  const at =
+    point && Number.isFinite(point.x) && Number.isFinite(point.y)
+      ? { x: Math.round(point.x), y: Math.round(point.y) }
+      : {}
+  Menu.buildFromTemplate(template).popup({ window: win, ...at })
   return { ok: true }
 }
 
@@ -839,7 +846,7 @@ function registerIpc() {
   ipcMain.handle('notifications:dismiss', (_event, id) => toast.dismiss(Number(id)))
   ipcMain.handle('notifications:clear', () => toast.clearHistory())
   ipcMain.handle('notifications:activate', (_event, id) => toast.activate(Number(id)))
-  ipcMain.handle('bar:status-menu', (event, kind) => showStatusMenu(String(kind || 'wifi'), event))
+  ipcMain.handle('bar:status-menu', (event, kind, point) => showStatusMenu(String(kind || 'wifi'), point, event))
   ipcMain.handle('bar:press', async (_event, key) => {
     const result = await bar.press(String(key))
     if (result && result.ok) hideOverlay()

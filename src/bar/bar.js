@@ -313,9 +313,16 @@ volumeButton.addEventListener(
 wifiButton.addEventListener('click', () => {
   if (api && typeof api.statusPanel === 'function') api.statusPanel('wifi')
 })
+// A native menu opens at the pointer unless it is told where to go; the button's own corner is
+// passed so the menu opens by the control that was right-clicked, wherever the pointer sits.
+function menuPoint(button) {
+  const rect = button.getBoundingClientRect()
+  return { x: Math.round(window.screenX + rect.left), y: Math.round(window.screenY + rect.top) }
+}
+
 wifiButton.addEventListener('contextmenu', (event) => {
   event.preventDefault()
-  if (api && typeof api.statusMenu === 'function') api.statusMenu('wifi')
+  if (api && typeof api.statusMenu === 'function') api.statusMenu('wifi', menuPoint(wifiButton))
 })
 batteryButton.addEventListener('click', () => {
   if (api && typeof api.settings === 'function') api.settings('power')
@@ -325,7 +332,7 @@ bluetoothButton.addEventListener('click', () => {
 })
 bluetoothButton.addEventListener('contextmenu', (event) => {
   event.preventDefault()
-  if (api && typeof api.statusMenu === 'function') api.statusMenu('bluetooth')
+  if (api && typeof api.statusMenu === 'function') api.statusMenu('bluetooth', menuPoint(bluetoothButton))
 })
 notificationsButton.addEventListener('click', () => {
   if (api && typeof api.statusPanel === 'function') api.statusPanel('notifications')

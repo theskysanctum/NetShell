@@ -142,7 +142,7 @@ function open() {
     displayListeners = true
     const relayout = () => {
       if (!win || win.isDestroyed()) return
-      win.setBounds(frame())
+      ui.settle(win, frame)
     }
     screen.on('display-metrics-changed', relayout)
     screen.on('display-added', relayout)
@@ -169,7 +169,7 @@ function remove(id) {
       win.close()
       return
     }
-    win.setBounds(frame())
+    ui.settle(win, frame)
   }, LEAVE_MS)
 }
 
@@ -209,7 +209,9 @@ function show(input) {
   timers.set(id, setTimeout(() => remove(id), Number.isFinite(duration) && duration > 0 ? duration : VISIBLE_MS))
   open()
   if (win && !win.isDestroyed()) {
-    win.setBounds(frame())
+    // A second card makes the window taller while it is already on screen, and a transparent window
+    // moved with setBounds can end up at the top left corner; settling re-applies the frame.
+    ui.settle(win, frame)
     push()
   }
   announce()
