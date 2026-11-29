@@ -278,6 +278,28 @@ input {
   animation: tile-ring-spin 2.6s linear infinite;
 }
 
+/* Reduced motion: the ring holds still. A parked head would leave the line bright in one corner
+   and dim everywhere else, so it is drawn evenly instead, in the accent's outline shade. */
+@media (prefers-reduced-motion: reduce) {
+  :is(
+    .power-button, .power-item, .rom-platform, .add-button, .add-item, .site-secondary, .site-cancel,
+    .site-danger, .settings-button, .settings-tab, .settings-back, .start-icon, .setting-button,
+    .scrape-candidate, .network-connect, .icon-button, .status-button, .button, .nav-switch,
+    .launcher-button, .bar-item, .bar-tray-button, .bar-status-button, .tab, .game-back, .game-filter,
+    .tile-edit, .tile-remove
+  ):hover:not(:disabled)::after,
+  :is(
+    .power-button, .power-item, .rom-platform, .add-button, .add-item, .site-secondary, .site-cancel,
+    .site-danger, .settings-button, .settings-tab, .settings-back, .start-icon, .setting-button,
+    .scrape-candidate, .network-connect, .icon-button, .status-button, .button, .nav-switch,
+    .launcher-button, .bar-item, .bar-tray-button, .bar-status-button, .tab, .game-back, .game-filter,
+    .tile-edit, .tile-remove
+  ):focus-visible::after {
+    animation: none;
+    background: var(--accent-line);
+  }
+}
+
 /* NetShell's own pointer. The native pointer is hidden inside these windows and an accent dot takes
    its place, breathing in the same rhythm as the system cursor the rest of the desktop shows. The
    dark edge is the one the cursor image carries, so the dot reads on light and dark surfaces alike. */

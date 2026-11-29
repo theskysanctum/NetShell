@@ -576,6 +576,14 @@ body.has-xrated-types .home {
   animation: tile-ring-spin 2.6s linear infinite;
 }
 
+/* Reduced motion: the line is still drawn on the tile, evenly, without a light travelling it. */
+@media (prefers-reduced-motion: reduce) {
+  .tile:hover::after {
+    animation: none;
+    background: var(--blend-ring);
+  }
+}
+
 /* A gaming tile whose launcher is not on this PC yet: still on the tab, just dimmed. */
 .tile.missing {
   opacity: 0.55;
