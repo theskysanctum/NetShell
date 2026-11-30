@@ -1041,7 +1041,7 @@ if (!app.requestSingleInstanceLock()) {
     // A game lights the pad as it opens it — RetroArch reads the controller through its own SDL,
     // which paints that SDL's player-1 blue and a single dot over the colour chosen here — so the
     // saved lights are written again once the game has had its say, and once more for a slow start.
-    const LIGHTS_AGAIN_MS = [1500, 4000]
+    const LIGHTS_AGAIN_MS = [1500, 4000, 8000]
     let padOwnerQuiet = false
     let padFeedOwner = false
     let padOwnerWatching = false

@@ -691,9 +691,22 @@ function setTriggers(input) {
 // The saved lights written again, for when something else has painted over them: a game reads the
 // controller through its own SDL, and that SDL lights the pad as its player 1 (its blue, one dot)
 // the moment it opens it. Nothing outside can tell it not to, so the launcher simply writes last.
+//
+// Written as frames straight to the pad rather than through SDL_SetGamepadLED, which is how the
+// dots already go: a colour handed to SDL waits on that driver's own Bluetooth start-up sequence,
+// and while another program holds the same pad that wait is long enough for its paint to be the one
+// that stays. Written this way each frame lands now, in the order the pad expects — release, colour,
+// then the dots.
 function relight() {
   if (!runtime.started || !runtime.gamepad) return false
-  lightPad()
+  const hidPath = dualsensePath()
+  if (!hidPath) return false
+  const bluetooth = !runtime.wired
+  const leds = { colour: runtime.leds.colour, pattern: runtime.leds.pattern }
+  writeDualsenseReport(hidPath, bluetooth, { ...leds, lights: 'release' })
+  writeDualsenseReport(hidPath, bluetooth, { ...leds, lights: 'colour' })
+  if (!writeDualsenseReport(hidPath, bluetooth, { ...leds, lights: 'dots' })) return false
+  console.log('Controller: pad lights set')
   return true
 }
 
