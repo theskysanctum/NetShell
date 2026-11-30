@@ -313,7 +313,7 @@ let artLookupRunning = false
 let gameFilter = 'store'
 // The category each categorised Games chip is showing down its strip. They are kept apart so
 // switching chip comes back to the category that chip was left on.
-let standaloneCategory = 'other'
+let standaloneCategory = 'action'
 let webGameCategory = 'arcade'
 // The chip pressed on the Entertainment tab: video first, since that is most of what ships.
 let webFilter = 'video'
@@ -444,6 +444,57 @@ const GAME_CATEGORIES = [
   { id: 'sports', label: 'Sports & Racing' },
   { id: 'puzzle', label: 'Puzzle' },
   { id: 'tabletop', label: 'Party & Tabletop' },
+  { id: 'shooter', label: 'Shooter' },
+  { id: 'fighting', label: 'Fighting' },
+  { id: 'platformer', label: 'Platformer' },
+  { id: 'beat-em-up', label: "Beat 'Em Up" },
+  { id: 'hack-and-slash', label: 'Hack & Slash' },
+  { id: 'stealth', label: 'Stealth' },
+  { id: 'survival', label: 'Survival' },
+  { id: 'horror', label: 'Horror' },
+  { id: 'roguelike', label: 'Roguelike' },
+  { id: 'metroidvania', label: 'Metroidvania' },
+  { id: 'battle-royale', label: 'Battle Royale' },
+  { id: 'bullet-hell', label: 'Bullet Hell' },
+  { id: 'shoot-em-up', label: "Shoot 'Em Up" },
+  { id: 'sandbox', label: 'Sandbox' },
+  { id: 'open-world', label: 'Open World' },
+  { id: 'mmo', label: 'MMO' },
+  { id: 'moba', label: 'MOBA' },
+  { id: 'rts', label: 'RTS' },
+  { id: 'turn-based', label: 'Turn-Based' },
+  { id: 'tactics', label: 'Tactics' },
+  { id: 'four-x', label: '4X' },
+  { id: 'tower-defense', label: 'Tower Defense' },
+  { id: 'auto-battler', label: 'Auto Battler' },
+  { id: 'deckbuilder', label: 'Deckbuilder' },
+  { id: 'card', label: 'Card Games' },
+  { id: 'casino', label: 'Casino' },
+  { id: 'management', label: 'Management' },
+  { id: 'tycoon', label: 'Tycoon' },
+  { id: 'building', label: 'Building' },
+  { id: 'farming', label: 'Farming' },
+  { id: 'life-sim', label: 'Life Sim' },
+  { id: 'flight', label: 'Flight & Space' },
+  { id: 'trivia', label: 'Trivia' },
+  { id: 'word', label: 'Word Games' },
+  { id: 'educational', label: 'Educational' },
+  { id: 'idle', label: 'Idle & Clicker' },
+  { id: 'escape-room', label: 'Escape Room' },
+  { id: 'hidden-object', label: 'Hidden Object' },
+  { id: 'physics', label: 'Physics' },
+  { id: 'rhythm', label: 'Rhythm' },
+  { id: 'music', label: 'Music' },
+  { id: 'creative', label: 'Art & Creative' },
+  { id: 'visual-novel', label: 'Visual Novel' },
+  { id: 'point-and-click', label: 'Point & Click' },
+  { id: 'casual', label: 'Casual' },
+  { id: 'retro', label: 'Retro' },
+  { id: 'endless-runner', label: 'Endless Runner' },
+  { id: 'match-3', label: 'Match-3' },
+  { id: 'typing', label: 'Typing' },
+  { id: 'coding', label: 'Coding' },
+  { id: 'fitness', label: 'Fitness' },
   { id: 'other', label: 'Other' },
 ]
 const GAME_CATEGORY_IDS = new Set(GAME_CATEGORIES.map((entry) => entry.id))
@@ -486,7 +537,7 @@ function gameCategoryCounts() {
 
 function firstGameCategory(counts) {
   const first = GAME_CATEGORIES.find((entry) => counts.get(entry.id))
-  return first ? first.id : 'other'
+  return first ? first.id : GAME_CATEGORIES[0].id
 }
 
 // A category can lose its last tile, so the strip follows the tiles instead of pointing at a
