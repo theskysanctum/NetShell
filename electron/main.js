@@ -140,6 +140,22 @@ async function playWindowUp() {
   }
 }
 
+/**
+ * Whether Play is the window in front right now. The Select+Start popup is the shell's menu, and
+ * Play's shelf keeps everything of the shell's off it, so the pair is turned away while Play has the
+ * front. An emulator Play started is the window in front instead, so the way out of a running game
+ * is untouched.
+ */
+async function playFrontmost() {
+  try {
+    const current = await windowList.windows()
+    const front = String(fullscreen.foregroundWindow())
+    return (current.items || []).some((item) => isPlayWindow(item) && String(item.hwnd) === front)
+  } catch {
+    return false
+  }
+}
+
 function isPadOwner(item) {
   const exe = String(item.exe || '').toLowerCase()
   if (EMULATOR_EXES.has(path.win32.basename(exe))) return true
@@ -1060,7 +1076,9 @@ if (!app.requestSingleInstanceLock()) {
       // says which way it went, since a pad that has stopped moving the pointer is otherwise a mystery.
       onInputToggle: async () => {
         // Select+Start opens the popup menu, whose first row leaves the game: one press more than a
-        // bare quit, and nothing closes by accident mid-game.
+        // bare quit, and nothing closes by accident mid-game. Not over Play, though — the menu is
+        // the shell's and its shelf has nothing of the shell's on it, so there the pair does nothing.
+        if (await playFrontmost()) return
         await menu.toggle()
       },
     })
