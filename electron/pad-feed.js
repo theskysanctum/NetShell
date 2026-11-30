@@ -35,6 +35,10 @@ let stopping = false
 const clients = new Set()
 let lastText = ''
 let lastSent = 0
+// Whether a program other than the frontend itself holds the pad. NetShell Play is a pad owner for the
+// virtual pad's sake, but it is the listener here: counting its own window would switch the navigation
+// it feeds off.
+let padOwner = false
 
 function feedFile() {
   return path.join(app.getPath('userData'), 'pad-feed.json')
@@ -45,7 +49,7 @@ function sample() {
   // Whether something else owns the pad this instant: NetShell stands its virtual pad down for a game
   // or an emulator in front, and a listener that navigates from these samples has to do the same or
   // the same stick moves both.
-  const owner = Boolean(gamepad.status().suspended)
+  const owner = padOwner
   // The SDL GUID travels too: an emulator that names a controller by GUID can only be pointed at this
   // pad from inside the process that has it open.
   const guid = gamepad.status().guid || ''
@@ -191,4 +195,8 @@ function stop() {
   lastPadText = ''
 }
 
-module.exports = { start, stop, feedFile }
+function setPadOwner(on) {
+  padOwner = Boolean(on)
+}
+
+module.exports = { start, stop, setPadOwner, feedFile }

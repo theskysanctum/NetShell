@@ -96,12 +96,18 @@ const EMULATOR_EXES = new Set(
 
 // Play runs on Electron, so with a checkout beside the launcher its executable says nothing and
 // its window title does; the folder is the other way to know it, for a copy started from a path.
+// Play is the one program that reads the feed rather than the pad, so its window is told apart: it
+// stands the virtual pad down like the others, but it must not switch its own navigation off.
+function isPlayWindow(item) {
+  if (String(item.exe || '').toLowerCase().includes('\\netshell-play\\')) return true
+  const program = netshellPrograms.matchWindow(item)
+  return Boolean(program && program.id === 'netshell-play')
+}
+
 function isPadOwner(item) {
   const exe = String(item.exe || '').toLowerCase()
   if (EMULATOR_EXES.has(path.win32.basename(exe))) return true
-  if (exe.includes('\\netshell-play\\')) return true
-  const program = netshellPrograms.matchWindow(item)
-  return Boolean(program && program.id === 'netshell-play')
+  return isPlayWindow(item)
 }
 let desktopWatch = null
 let desktopProbeBusy = false
@@ -1007,21 +1013,31 @@ if (!app.requestSingleInstanceLock()) {
     // poll costs nothing beyond the question.
     const PAD_OWNER_WATCH_MS = 700
     let padOwnerQuiet = false
+    let padFeedOwner = false
     let padOwnerWatching = false
     const watchPadOwners = async () => {
       if (padOwnerWatching) return
       padOwnerWatching = true
       try {
         let quiet = false
+        let elsewhere = padFeedOwner
         try {
           const current = await windowList.windows()
           // A guarded PC game is held by the windows its launch put up, not by its name.
           padGuard.observe(current.items)
-          quiet = current.items.some((item) => isPadOwner(item) || padGuard.matches(item))
+          const owners = current.items.filter((item) => isPadOwner(item) || padGuard.matches(item))
+          quiet = owners.length > 0
+          // Play's own window is the listener here, and an emulator left open behind the frontend is
+          // not reading the pad either: only an owner that is the window in front takes the samples
+          // away, which is the one case where the same stick would move two programs.
+          const front = fullscreen.foregroundWindow()
+          elsewhere = owners.some((item) => !isPlayWindow(item) && String(item.hwnd) === front)
         } catch {
           // The helper is busy: hold the answer rather than flicker the pad back.
           quiet = padOwnerQuiet
         }
+        padFeedOwner = elsewhere
+        padFeed.setPadOwner(elsewhere)
         if (quiet !== padOwnerQuiet) {
           padOwnerQuiet = quiet
           console.log(
