@@ -8,10 +8,13 @@
 // the panel has hidden again: Alt+F4 goes to the window in front, and the window in front has to be
 // the game, not this card.
 
+const path = require('node:path')
+
 const { BrowserWindow, ipcMain, screen } = require('electron')
 
 const gamepad = require('./gamepad')
 const pointer = require('./pointer')
+const retroarch = require('./retroarch')
 const toast = require('./toast')
 const windows = require('./windows')
 
@@ -29,6 +32,8 @@ const DIRECTION_DEADZONE = 0.55
 const ROWS = [
   { id: 'resume', label: 'Resume', icon: 'play_arrow' },
   { id: 'exit-game', label: 'Exit game', icon: 'power_settings_new', needsGame: true },
+  { id: 'save-state', label: 'Save state', icon: 'save', needsRetroarch: true },
+  { id: 'load-state', label: 'Load state', icon: 'restore', needsRetroarch: true },
   { id: 'media-playpause', label: 'Play / Pause', icon: 'pause' },
   { id: 'media-next', label: 'Next track', icon: 'skip_next' },
   { id: 'media-prev', label: 'Previous track', icon: 'skip_previous' },
@@ -57,9 +62,15 @@ let deps = {
   page: '',
   gameInFront: async () => null,
   exitGame: async () => ({ ok: false }),
+  endProcess: async () => ({ ok: false }),
+  pressKey: async () => ({ ok: false }),
+  windows: async () => ({ items: [] }),
   readPad: null,
 }
 let gameWindow = null
+// Where the running RetroArch keeps its states, when the game in front is RetroArch at all: the only
+// emulator the panel can save and load for, since its network commands are the only ones wired here.
+let retroarchGame = null
 let held = { direction: '', since: 0, last: 0 }
 let pressed = { confirm: false, back: false, combo: false }
 
@@ -114,6 +125,24 @@ async function pointerEnabled() {
   }
 }
 
+/**
+ * The running RetroArch, read off the window in front: its exe gives the install (and so the states
+ * folder) and its title carries the core, which is the folder states are kept in.
+ */
+function retroarchTarget(game) {
+  if (!game) return null
+  const exe = String(game.exe || '')
+  if (!/retroarch\.exe$/i.test(exe)) return null
+  const words = String(game.title || '').split(/\s+/)
+  return { installDir: path.dirname(exe), core: words.length > 1 ? words[1] : '' }
+}
+
+function stateEnabled(row) {
+  if (row.needsGame) return gameWindow !== null
+  if (row.needsRetroarch) return retroarchGame !== null
+  return true
+}
+
 /** What the card shows: every row, which of them can act, and the pointer's state. */
 async function state() {
   const pointerOn = await pointerEnabled()
@@ -124,7 +153,7 @@ async function state() {
       label: row.label,
       icon: row.icon,
       detail: row.id === 'pointer' ? (pointerOn ? 'On' : 'Off') : '',
-      enabled: row.needsGame ? gameWindow !== null : true,
+      enabled: stateEnabled(row),
     })),
   }
 }
@@ -237,6 +266,7 @@ async function open() {
   const window = create()
   // Captured before the panel takes the focus, because afterwards the window in front is this one.
   gameWindow = await deps.gameInFront()
+  retroarchGame = retroarchTarget(gameWindow)
   place()
   window.show()
   window.focus()
@@ -264,16 +294,66 @@ async function run(id) {
     // Hidden first: the game gets the focus back, so the keystroke lands on it and not on this card.
     close()
     if (game === null) return { ok: false }
-    // The focus does not always come back at the same speed — a game that was in exclusive
-    // fullscreen, or a window manager with its own idea about it — so the request is repeated a
-    // couple of times rather than reported as failed after the first look.
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? REFOCUS_MS : 350))
-      const ack = await deps.exitGame(game.hwnd)
-      if (ack && ack.ok) return { ok: true }
+    // "The keystroke went out" is not "the game is gone": an emulator that answers Alt+F4 with a
+    // question of its own leaves its window up, so each attempt is judged by the window list.
+    const gone = async () => {
+      try {
+        const list = await deps.windows()
+        return !(list.items || []).some(
+          (item) => String(item.hwnd) === String(game.hwnd) || Number(item.pid) === Number(game.pid),
+        )
+      } catch {
+        return false
+      }
     }
-    console.log(`Controller: Select+Start could not close "${game.title || ''}"`)
-    return { ok: false }
+    // The focus does not always come back at the same speed — a game in exclusive fullscreen, or a
+    // window manager with its own idea about it — so the request is repeated before giving up on it.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? REFOCUS_MS : 400))
+      await deps.exitGame(game.hwnd)
+      await new Promise((resolve) => setTimeout(resolve, 900))
+      if (await gone()) return { ok: true }
+    }
+    // A dialog of its own is holding it open: the process behind that window goes instead. The
+    // launcher would rather not, which is why the polite way is tried twice first.
+    console.log(`Controller: "${game.title || ''}" ignored the close request; ending its process`)
+    const ended = await deps.endProcess(game.pid)
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    const closed = await gone()
+    toast.show({
+      title: 'Exit game',
+      text: closed
+        ? `${String(game.title || 'The game')} was closed the hard way — it was holding a dialog.`
+        : 'The game would not close.',
+      icon: 'power_settings_new',
+    })
+    return { ok: closed && Boolean(ended && ended.ok) }
+  }
+
+  if (id === 'save-state' || id === 'load-state') {
+    const game = gameWindow
+    const target = retroarchGame
+    if (game === null || target === null) return { ok: false }
+    const saving = id === 'save-state'
+    // Hidden first, like Exit game: the key has to land on the game, and the game only has the
+    // keyboard once this card has let go of it.
+    close()
+    await new Promise((resolve) => setTimeout(resolve, REFOCUS_MS))
+    const press = async (key) => {
+      const ack = await deps.pressKey(game.hwnd, key)
+      return Boolean(ack && ack.ok)
+    }
+    const result = saving
+      ? await retroarch.save(target.installDir, target.core, press)
+      : await retroarch.load(target.installDir, target.core, press)
+    let text = saving ? 'Saved to the current slot.' : 'Loaded from the current slot.'
+    if (!result.ok) {
+      if (result.reason === 'empty') text = 'No saved state for this game yet.'
+      else if (result.reason === 'nothing') text = 'RetroArch did not write a state.'
+      else text = 'The game did not take the keyboard back.'
+    }
+    toast.show({ title: saving ? 'Save state' : 'Load state', text, icon: saving ? 'save' : 'restore' })
+    return { ok: result.ok, open: false }
   }
 
   if (id === 'pointer') {

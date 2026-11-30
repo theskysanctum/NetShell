@@ -1024,6 +1024,9 @@ if (!app.requestSingleInstanceLock()) {
       page: page('menu', 'index.html'),
       gameInFront,
       exitGame: (hwnd) => windowList.exitGame(hwnd),
+      endProcess: (pid) => windowList.endProcess(pid),
+      pressKey: (hwnd, key) => windowList.pressKey(hwnd, key),
+      windows: () => windowList.windows(),
     })
     // While a pad owner has a window open — NetShell Play, an emulator, or a PC game that asked for
     // the guard — the virtual pad stays unplugged and the pointer stands aside, wherever the focus

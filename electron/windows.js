@@ -306,6 +306,28 @@ async function close(hwnd) {
 }
 
 /**
+ * One function key (F2 saves a RetroArch state, F4 loads one) sent to a window, and only while that
+ * window is in front — a keystroke aimed at the wrong window would type into it instead.
+ */
+async function pressKey(hwnd, key) {
+  const handle = Number(hwnd)
+  const vk = Number(key)
+  if (!Number.isInteger(handle) || handle <= 0 || !Number.isInteger(vk) || vk <= 0) return { ok: false }
+  return ack(`key:${vk}:${handle}`)
+}
+
+/**
+ * The last resort for a game that answers Alt+F4 with a question of its own: the process is ended,
+ * and only ever the pid of the window that was in front. The helper refuses its own pid and the
+ * launcher's, so a bad number cannot take NetShell down.
+ */
+async function endProcess(pid) {
+  const target = Number(pid)
+  if (!Number.isInteger(target) || target <= 0) return { ok: false }
+  return ack(`end:${target}`, 6000)
+}
+
+/**
  * One of the keyboard's media or volume keys (playpause, next, prev, mute, volup, voldown). Whatever
  * is playing answers it, so no player has to be named.
  */
@@ -392,6 +414,8 @@ module.exports = {
   stopWatch,
   close,
   exitGame,
+  endProcess,
+  pressKey,
   mediaKey,
   navigate,
   state,
