@@ -65,6 +65,7 @@ let deps = {
   endProcess: async () => ({ ok: false }),
   pressKey: async () => ({ ok: false }),
   windows: async () => ({ items: [] }),
+  focusGame: () => false,
   setPanelOpen: () => {},
   readPad: null,
 }
@@ -280,8 +281,17 @@ async function open() {
 
 function close() {
   stopPolling()
+  // The card is the window in front while it is up, and RetroArch pauses the moment it loses the
+  // foreground. Going away is therefore not enough on its own — the game has to be put back in
+  // front, or Resume leaves a frozen picture that takes no input. The hide comes first so that this
+  // window is out of the way of the handoff, and the request is made again shortly after, because a
+  // foreground change asked for in the middle of a window going away is not always honoured.
   if (win && !win.isDestroyed()) win.hide()
   deps.setPanelOpen(false)
+  if (gameWindow !== null) {
+    const hwnd = gameWindow.hwnd
+    if (!deps.focusGame(hwnd)) setTimeout(() => deps.focusGame(hwnd), 180)
+  }
   return { open: false }
 }
 

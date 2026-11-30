@@ -1027,6 +1027,9 @@ if (!app.requestSingleInstanceLock()) {
       endProcess: (pid) => windowList.endProcess(pid),
       pressKey: (hwnd, key) => windowList.pressKey(hwnd, key),
       windows: () => windowList.windows(),
+      // Back to the game on the way out of the panel: it owns the keyboard again, and an emulator
+      // that pauses when it loses the focus is running again the moment it has it.
+      focusGame: (hwnd) => foreground.bring(hwnd),
       setPanelOpen: (open) => padFeed.setPanelOpen(open),
     })
     // While a pad owner has a window open — NetShell Play, an emulator, or a PC game that asked for
