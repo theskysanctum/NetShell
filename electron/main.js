@@ -1051,8 +1051,16 @@ if (!app.requestSingleInstanceLock()) {
           // Play's own window is the listener here, and an emulator left open behind the frontend is
           // not reading the pad either: only an owner that is the window in front takes the samples
           // away, which is the one case where the same stick would move two programs.
+          // NetShell's own windows — the Select+Start panel, the keyboard, a toast — take that focus
+          // for a moment, and an owner behind one of them has not lost the front: without this the
+          // frontend behind the panel reads the panel's presses and launches a second game.
           const front = fullscreen.foregroundWindow()
-          elsewhere = owners.some((item) => !isPlayWindow(item) && String(item.hwnd) === front)
+          const frontItem = current.items.find((item) => String(item.hwnd) === String(front))
+          const frontIsNetShell =
+            frontItem !== undefined && Number(frontItem.pid) === Number(process.pid)
+          elsewhere = owners.some(
+            (item) => !isPlayWindow(item) && (String(item.hwnd) === String(front) || frontIsNetShell),
+          )
         } catch {
           // The helper is busy: hold the answer rather than flicker the pad back.
           quiet = padOwnerQuiet
