@@ -133,3 +133,16 @@ if (api && typeof api.onMenuNav === 'function') {
 
 if (api && typeof api.onMenuState === 'function') api.onMenuState((state) => apply(state))
 if (api && typeof api.menuState === 'function') refresh()
+
+// The card wears the shell's theme like every other window: the accent on its focused row, the font
+// the user picked, and a wash of the same colour behind the title. The card is hidden rather than
+// destroyed between uses, so a theme changed in Settings reaches it while it is out of sight.
+if (window.applyNetShellTheme) {
+  const applyPrefs = (prefs) => window.applyNetShellTheme(prefs || {})
+  if (api && typeof api.prefs === 'function') {
+    api.prefs()
+      .then(applyPrefs)
+      .catch(() => {})
+  }
+  if (api && typeof api.onPrefs === 'function') api.onPrefs(applyPrefs)
+}

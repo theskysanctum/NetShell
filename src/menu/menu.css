@@ -24,9 +24,13 @@ body {
   margin: 10px;
   padding: 18px 18px 12px;
   border: 1px solid var(--stroke, rgba(255, 255, 255, 0.14));
-  border-radius: 22px;
-  background: rgba(10, 10, 14, 0.92);
-  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-lg, 16px);
+  /* The shell's own surface tokens, with the theme's colour breathed into the top corner the way the
+     close prompt does: black chrome, accent only where something is selected or named. */
+  background:
+    radial-gradient(320px 190px at 0% 0%, var(--accent-soft, transparent), transparent 72%),
+    var(--panel, rgba(10, 10, 14, 0.92));
+  box-shadow: var(--elev-3, 0 30px 70px rgba(0, 0, 0, 0.6)), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   backdrop-filter: blur(18px);
 }
 
