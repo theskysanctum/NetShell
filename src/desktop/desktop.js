@@ -220,6 +220,7 @@ const powerPlans = document.getElementById('power-plans')
 const powerActions = document.getElementById('power-actions')
 const kioskToggle = document.getElementById('kiosk-toggle')
 const kioskNote = document.getElementById('kiosk-note')
+const soundsToggle = document.getElementById('sounds-toggle')
 
 let wifiState = {}
 let bluetoothState = {}
@@ -262,6 +263,11 @@ function renderKiosk() {
     : 'Kiosk mode hides Exit NetShell from the power menu, so the bar cannot be closed from NetShell itself. Everything else stays usable, and this switch turns it back off.'
 }
 
+function renderSounds() {
+  if (!soundsToggle) return
+  soundsToggle.textContent = prefs.sounds ? 'Turn sounds off' : 'Turn on sounds'
+}
+
 // Both places that draw the actions come from the same list, so both are rebuilt together.
 function refreshPowerActions() {
   buildPowerMenu()
@@ -273,6 +279,10 @@ function refreshPowerActions() {
 kioskToggle.addEventListener('click', async () => {
   await savePrefs({ kiosk: !prefs.kiosk })
   refreshPowerActions()
+})
+
+soundsToggle.addEventListener('click', async () => {
+  await savePrefs({ sounds: !prefs.sounds })
 })
 
 let sites = []
@@ -1468,6 +1478,7 @@ let settingsOrigin = 'launcher'
 // NetShell-style start button glyph or custom image.
 const DEFAULT_PREFS = {
   kiosk: false,
+  sounds: true,
   uiFont: 'gaming',
   palette: '',
   accent: '#38bdf8',
@@ -1650,6 +1661,7 @@ async function savePrefs(patch) {
   applyTheme()
   renderTheme()
   renderKiosk()
+  renderSounds()
   if (!api) return
   try {
     // The store clamps to the same ranges these controls allow, so its reply is not written back
@@ -1795,6 +1807,7 @@ async function loadPrefs() {
   applyTheme()
   renderTheme()
   renderKiosk()
+  renderSounds()
   // The menu was drawn from the defaults before the saved preferences arrived, so kiosk mode only
   // takes Exit NetShell away here.
   refreshPowerActions()

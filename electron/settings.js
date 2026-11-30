@@ -12,6 +12,9 @@ const DEFAULTS = {
   // Kiosk mode leaves NetShell with no way out of its own menus: the power menu drops Exit NetShell
   // and the quit action refuses. Everything else stays usable, and Settings can turn it back off.
   kiosk: false,
+  // NetShell's own cues: the chime when it starts, a phone connecting or dropping, and a notification
+  // arriving. Off leaves the cards, the list and everything else exactly as they are.
+  sounds: true,
   // The picked theme colour. When it is set it makes the accent and the secondary at once (see
   // src/theme.js); empty means the separate accent/secondary saved before the picker existed.
   palette: '',
@@ -70,6 +73,8 @@ function clean(input) {
       : ''
   return {
     kiosk: Boolean(input && input.kiosk),
+    // Absent means on: a profile saved before there were sounds should still get them.
+    sounds: typeof (input && input.sounds) === 'boolean' ? input.sounds : DEFAULTS.sounds,
     uiFont: UI_FONTS.has(uiFont) ? uiFont : DEFAULTS.uiFont,
     palette: /^#[0-9a-f]{6}$/.test(palette) ? palette : '',
     accent: /^#[0-9a-f]{6}$/.test(accent) ? accent : DEFAULTS.accent,

@@ -8,6 +8,7 @@ const programs = require('./programs')
 const netshellPrograms = require('./netshell-programs')
 const fullscreen = require('./fullscreen')
 const appbar = require('./taskbar')
+const sfx = require('./sfx')
 const toast = require('./toast')
 const ui = require('./ui')
 const windowList = require('./windows')
@@ -294,6 +295,9 @@ function create() {
   })
   barWin.setAlwaysOnTop(true, 'screen-saver')
   place()
+  // The bar's page is what makes NetShell's sounds, so the cues follow it when it is recreated, and
+  // they wait for it to finish loading rather than being sent into an empty page.
+  sfx.attach(barWin.webContents)
   barWin.loadFile(path.join(__dirname, '..', 'src', 'bar', 'index.html'))
   barWin.webContents.on('did-finish-load', () => {
     place()

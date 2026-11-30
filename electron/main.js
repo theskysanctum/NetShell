@@ -48,11 +48,16 @@ const netconnect = require('./netconnect')
 const progman = require('./progman')
 const taskbar = require('./taskbar')
 const toast = require('./toast')
+const sfx = require('./sfx')
 const ui = require('./ui')
 const windowList = require('./windows')
 const netshellPrograms = require('./netshell-programs')
 const { wiring } = require('../vendor/netshell-core')
 const winkey = require('./winkey')
+
+// The bar's page makes NetShell's cues, and none of them follows a click of the user's, so the
+// autoplay policy would hold the first ones back and leave the start-up chime silent.
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 
 const WINDOWED = process.argv.includes('--windowed')
 const TOGGLE_SHORTCUT = 'CommandOrControl+Alt+Space'
@@ -867,7 +872,19 @@ if (!app.requestSingleInstanceLock()) {
     const tellOverlay = (channel, payload) => {
       if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send(channel, payload)
     }
-    netconnect.on('devices', (devices) => tellOverlay('shell:link-devices', devices))
+    // A phone appearing or dropping is what the connect and disconnect cues are for, so the phones
+    // that are reachable now are compared with the ones from the last report. The first report is the
+    // state the shell starts in, not a connection, and the start-up cue already covers it.
+    let reachablePhones = null
+    netconnect.on('devices', (devices) => {
+      tellOverlay('shell:link-devices', devices)
+      const now = new Set(devices.filter((device) => device.reachable).map((device) => device.id))
+      const before = reachablePhones
+      reachablePhones = now
+      if (!before) return
+      if ([...now].some((id) => !before.has(id))) sfx.play('connect')
+      else if ([...before].some((id) => !now.has(id))) sfx.play('disconnect')
+    })
     netconnect.on('clipboard', (clip) => tellOverlay('shell:link-clipboard', clip))
     netconnect.on('ping', (ping) => {
       tellOverlay('shell:link-ping', ping)
@@ -875,6 +892,7 @@ if (!app.requestSingleInstanceLock()) {
     })
     netconnect.on('notify', (note) => {
       toast.show({ title: note.title || 'NetConnect', text: note.text, icon: 'notifications_active' })
+      sfx.play('notify')
     })
     netconnect.on('warn', (message) => console.warn(`NetConnect: ${message}`))
     netconnect.start()
@@ -1028,6 +1046,7 @@ if (!app.requestSingleInstanceLock()) {
       })
       .catch(() => {})
     console.log(`NetShell ready${WINDOWED ? ' (windowed mode)' : ''}`)
+    sfx.play('startup')
   })
 
   app.on('before-quit', (event) => {
