@@ -13,9 +13,31 @@ const note = el('log')
 const PIXELS = 1.8
 const WHEEL_PER_PIXEL = 1.5
 
+// The token and the name were kept under the program's first name. A phone paired before the rename
+// still has those, so they are read when the new keys are not there yet and written forward under the
+// new name, which keeps this page and the computer's device list agreeing about the same token.
+function storedValue(key) {
+  const current = localStorage.getItem(`netshell-connect-${key}`)
+  if (current !== null) return current
+  const legacy = localStorage.getItem(`netconnect-${key}`)
+  if (legacy === null) return ''
+  storeValue(key, legacy)
+  return legacy
+}
+
+function storeValue(key, value) {
+  localStorage.setItem(`netshell-connect-${key}`, value)
+  localStorage.removeItem(`netconnect-${key}`)
+}
+
+function clearValue(key) {
+  localStorage.removeItem(`netshell-connect-${key}`)
+  localStorage.removeItem(`netconnect-${key}`)
+}
+
 const stored = {
-  token: localStorage.getItem('netshell-connect-token') || '',
-  name: localStorage.getItem('netshell-connect-name') || '',
+  token: storedValue('token'),
+  name: storedValue('name'),
 }
 
 // A QR code from the computer carries the address and the code, so opening that link is enough. The
@@ -182,8 +204,8 @@ function handle(message) {
   switch (message.t) {
     case 'paired':
       stored.token = message.token
-      localStorage.setItem('netshell-connect-token', message.token)
-      localStorage.setItem('netshell-connect-name', deviceName())
+      storeValue('token', message.token)
+      storeValue('name', deviceName())
       rememberTokenOnPhone(message.token)
       // The code has been spent; keeping it in the address bar would only confuse a reload.
       if (location.hash || location.search) history.replaceState(null, '', location.pathname)
@@ -198,7 +220,7 @@ function handle(message) {
       break
     case 'expired':
       stored.token = ''
-      localStorage.removeItem('netshell-connect-token')
+      clearValue('token')
       rememberTokenOnPhone('')
       showPair('This phone is not paired any more. Pair it again with the code on the computer.')
       // A fresh QR still works even when the phone was holding an old token.
@@ -561,7 +583,7 @@ el('note-send').addEventListener('click', () => {
 el('forget').addEventListener('click', () => {
   send({ t: 'forget' })
   stored.token = ''
-  localStorage.removeItem('netshell-connect-token')
+  clearValue('token')
   rememberTokenOnPhone('')
   showPair('This phone forgot the computer.')
 })
