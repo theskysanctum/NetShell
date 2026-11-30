@@ -182,8 +182,10 @@ function poll() {
   if (!runtime.open) {
     // L3 opens it from anywhere, so it needs no other button held with it. Nothing else in NetShell
     // uses the stick click, and the press is read on its edge so holding it cannot reopen the
-    // keyboard the moment it is closed.
-    if (pressed(BUTTON.L3)) open()
+    // keyboard the moment it is closed. A pad owner in front — Play, an emulator, a guarded game —
+    // is the exception: there the stick click belongs to whatever is playing, and a keyboard over
+    // the game would be the one thing it cannot answer.
+    if (!gamepad.status().suspended && pressed(BUTTON.L3)) open()
     runtime.lastButtons = buttons
     return
   }
