@@ -11,10 +11,39 @@ const http = require('node:http')
 const os = require('node:os')
 const path = require('node:path')
 const { EventEmitter } = require('node:events')
-const { app, clipboard } = require('electron')
 const QRCode = require('qrcode')
 
 const sendinput = require('./sendinput')
+
+// What NetConnect needs from whatever runs it: a folder for its files and a clipboard. NetShell hands
+// it Electron's; the standalone entry (netconnect.js at the top of the repository) hands it its own,
+// so the same server runs with or without the shell.
+const host = {
+  dataDir: '',
+  clipboard: {
+    read: () => '',
+    write: () => {},
+  },
+}
+
+function configure(options) {
+  const settings = options || {}
+  if (settings.dataDir) host.dataDir = String(settings.dataDir)
+  if (settings.clipboard) {
+    if (typeof settings.clipboard.read === 'function') host.clipboard.read = settings.clipboard.read
+    if (typeof settings.clipboard.write === 'function') host.clipboard.write = settings.clipboard.write
+  }
+}
+
+// Inside the shell nothing is configured, so Electron supplies the folder and the clipboard the first
+// time the server starts. Outside it, configure() has already said where both live.
+function useElectronHost() {
+  if (host.dataDir) return
+  const { app, clipboard } = require('electron')
+  host.dataDir = app.getPath('userData')
+  host.clipboard.read = () => String(clipboard.readText() ?? '')
+  host.clipboard.write = (text) => clipboard.writeText(text)
+}
 
 const PORT = 8787
 const WEB_ROOT = path.join(__dirname, '..', 'src', 'netconnect')
@@ -82,7 +111,7 @@ const PAIR_WAIT_MS = 10 * 60 * 1000
 const wrongCodes = new Map()
 
 function storePath() {
-  return path.join(app.getPath('userData'), 'netconnect.json')
+  return path.join(host.dataDir, 'netconnect.json')
 }
 
 function load() {
@@ -241,7 +270,7 @@ const APP_CHECK_MS = 10 * 60 * 1000
 // has no route to the internet at all, and the code the shell shows has to work on the network it
 // was shown on.
 function appCachePath() {
-  return path.join(app.getPath('userData'), 'netconnect.apk')
+  return path.join(host.dataDir, 'netconnect.apk')
 }
 
 // Which release the copy on disk came from has to be remembered beside it, or a stale build would
@@ -726,10 +755,10 @@ class Peer {
 
 // --- What a phone may ask for -----------------------------------------------------------------
 
-// Electron hands back undefined for an empty or unformatted clipboard rather than an empty string,
-// and every caller here wants a string it can measure.
+// The host may hand back undefined for an empty or unformatted clipboard rather than an empty string
+// (Electron does), and every caller here wants a string it can measure.
 function clipboardText() {
-  return String(clipboard.readText() ?? '')
+  return String(host.clipboard.read() ?? '')
 }
 
 function handle(peer, message) {
@@ -850,7 +879,7 @@ function handle(peer, message) {
   if (message.t === 'clip') {
     const text = String(message.text || '').slice(0, MAX_TEXT)
     if (!text) return
-    clipboard.writeText(text)
+    host.clipboard.write(text)
     events.emit('clipboard', { device: { name: peer.device.name }, text })
     return
   }
@@ -1022,6 +1051,7 @@ function upgrade(request, socket) {
 
 function start() {
   if (server) return { ok: true, port: PORT }
+  useElectronHost()
   load()
   newCode()
   server = http.createServer(serve)
@@ -1089,7 +1119,9 @@ function removeDevice(id) {
 }
 
 function sendClipboard(text) {
-  const value = String(text || '').slice(0, MAX_TEXT)
+  // No text means this computer's clipboard: the Devices pane's button sends what is on it, and the
+  // host is the only thing that knows where that clipboard lives.
+  const value = String(text || clipboardText()).slice(0, MAX_TEXT)
   if (!value) return 0
   let sent = 0
   for (const device of devices) {
@@ -1113,6 +1145,7 @@ function ping() {
 }
 
 module.exports = {
+  configure,
   start,
   stop,
   state,

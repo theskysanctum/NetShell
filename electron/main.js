@@ -652,7 +652,7 @@ function registerIpc() {
   ipcMain.handle('shell:link-remove', (_event, id) => netconnect.removeDevice(String(id || '')))
   // With no text the computer's own clipboard goes, which is what the Devices button offers.
   ipcMain.handle('shell:link-clipboard', (_event, text) =>
-    netconnect.sendClipboard(typeof text === 'string' && text ? text : require('electron').clipboard.readText() || ''),
+    netconnect.sendClipboard(typeof text === 'string' ? text : ''),
   )
   ipcMain.handle('shell:link-ping', () => netconnect.ping())
   ipcMain.handle('shell:prefs', () => preferences.get())
