@@ -1059,8 +1059,9 @@ if (!app.requestSingleInstanceLock()) {
       onLauncherNav: (direction) => {
         if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:tab-step', direction)
       },
-      // L2/R2 move along the kind chips under whichever tab is showing: Stores, PC, Emulated, Recomps,
-      // X-Rated and Web in Games, and the same row in Applications and Entertainment.
+      // L2/R2 move along the kind chips under whichever tab is showing: Stores, PC, Recomps, X-Rated
+      // and Web in Games, and the same row in Applications and Entertainment — and on into the X-rated
+      // sorts when that chip is the one pressed.
       onLauncherKind: (direction) => {
         if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:kind-step', direction)
       },

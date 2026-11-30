@@ -82,7 +82,7 @@ starts hidden; the tray icon or the shortcut brings it up.
 | Put the launcher away | `Esc`, `Alt` + `F4`, or the tray icon |
 | Add something | The `+` button, top right: a file picker in Apps, a form in Web |
 | Remove a tile | Hover it, click `×` |
-| Use the desktop from the controller | Left stick moves, X clicks and Circle right-clicks, right stick scrolls, L1/R1 step the launcher's tabs and go back and forward in Brave, L2/R2 step the chips under those tabs, L2 forward |
+| Use the desktop from the controller | Left stick moves, X clicks and Circle right-clicks, right stick scrolls, L1/R1 step the launcher's tabs and go back and forward in Brave, L2/R2 step the chips under those tabs and the X-rated sorts below them, L2 forward |
 | Type something | `Ctrl` + `Alt` + `K`, or press *L3* (click the left stick) |
 | Power options | The power button, top right |
 | Open settings | The gear button, top right, or tray menu → *Settings…* |
@@ -169,8 +169,9 @@ not recognise on its own.
 
 NetShell also does the desktop mapping itself, which is what replaces JoyXoff: the left stick moves
 the pointer, the south face button (X on a DualSense, A on an Xbox pad) holds the left mouse button
-and the east face (Circle, B) the right, L2/R2 step the kind chips under the launcher's tabs — L2
-forwards, R2 back — the right
+and the east face (Circle, B) the right, L2/R2 step the kind chips under the launcher's tabs and,
+under the Entertainment tab's X-Rated chip, the sorts below them — L2 forwards, R2 back, and the
+pressed sort is scrolled into the strip's band — the right
 stick scrolls up and down or, pushed left and right, side to side, and a DualShock/DualSense
 touchpad drags the pointer and clicks like a laptop trackpad. The wheel spins up as the stick is held and coasts a little when it
 is let go, rather than jumping straight to a fixed speed. L1/R1 send `Alt` + `←`/`→` only while

@@ -310,6 +310,10 @@ let webFilter = 'video'
 // Which sort of X-rated site the grid is showing. There is no "All" tab: the strip is a choice of
 // one, and this is it.
 let xratedType = 'tube'
+// Where a controller's kind walk stands in the X-rated section: on the chip, or on one of its sorts.
+// The chip stays pressed while a sort is selected, so the two states look alike and the walk needs
+// to be told which one it is standing on.
+let xratedWalkOnSort = false
 // The chip pressed on the Applications tab: the programs on this PC, not the web applications.
 let appsFilter = 'native'
 // Whether the X-rated section belongs on the Games tab at all: it is there only while a PIN is set and
@@ -769,6 +773,9 @@ function render() {
   const showXratedTypes = tab === 'web' && webFilter === 'xrated' && xratedVisible
   xratedTypesEl.hidden = !showXratedTypes
   document.body.classList.toggle('has-xrated-types', showXratedTypes)
+  // The strip scrolls once there are more sorts than the band holds, and the pressed one is the one
+  // worth seeing: it opens on its sort rather than wherever the strip was last scrolled to.
+  if (showXratedTypes) revealSort(xratedTypesEl.querySelector('.xrated-type[aria-selected="true"]'))
   programsEl.hidden = true
   document.body.classList.remove('has-programs')
 
@@ -1069,6 +1076,20 @@ function setSites(result) {
 // someone's fingers while they type.
 let xratedTypeButtons = []
 
+/**
+ * Keeps a sort in the strip's view. Eleven sorts are taller than the band between the header and the
+ * bar, so the strip scrolls; whatever was just pressed — by the pointer or by the pad walking the
+ * sorter — is brought into the band instead of being left below it. Only the strip scrolls.
+ */
+function revealSort(button) {
+  if (!button || xratedTypesEl.hidden) return
+  const frame = xratedTypesEl.getBoundingClientRect()
+  if (frame.height <= 0) return
+  const box = button.getBoundingClientRect()
+  if (box.top < frame.top) xratedTypesEl.scrollTop += box.top - frame.top - 8
+  else if (box.bottom > frame.bottom) xratedTypesEl.scrollTop += box.bottom - frame.bottom + 8
+}
+
 function xratedCounts() {
   const counts = new Map()
   for (const site of sites) {
@@ -1112,6 +1133,8 @@ function renderXratedTypes() {
       for (const button of xratedTypeButtons) {
         button.setAttribute('aria-selected', String(button.dataset.type === xratedType))
       }
+      xratedWalkOnSort = true
+      // render() brings the pressed sort into the strip's band on its way through applyFilter.
       applyFilter()
     })
     xratedTypesEl.append(tabButton)
@@ -3495,9 +3518,17 @@ for (const button of webKindButtons) {
   button.addEventListener('click', () => {
     webFilter = button.dataset.kind || 'video'
     // Pressing X-Rated starts at the first sort rather than remembering the last one: a filter nobody
-    // can see themselves setting is a filter that hides tiles for no visible reason.
-    if (webFilter === 'xrated') xratedType = firstXratedType()
+    // can see themselves setting is a filter that hides tiles for no visible reason. The strip's own
+    // highlight is set to it too, or it would keep pointing at the sort from before.
+    if (webFilter === 'xrated') {
+      xratedType = firstXratedType()
+      for (const sort of xratedTypeButtons) {
+        sort.setAttribute('aria-selected', String(sort.dataset.type === xratedType))
+      }
+    }
     for (const chip of webKindButtons) chip.setAttribute('aria-pressed', String(chip === button))
+    // A chip pressed is where the kind walk comes in and out of the sorts.
+    xratedWalkOnSort = false
     applyFilter()
   })
 }
@@ -3520,17 +3551,39 @@ if (api && typeof api.onTabStep === 'function') {
 }
 
 // A controller's triggers step along the kind chips under the tabs: Stores, PC, Recomps, X-Rated and
-// Web in Games, and the row the current tab shows. The chip is clicked rather than set here, so the
-// filter, its note and the + label all go through the one path a click takes. L2 arrives
+// Web in Games, and the row the current tab shows. Under Entertainment's X-Rated chip the sorts that
+// follow it down the same column join that walk, so a pad can reach one that is below the fold.
+// Whatever is chosen is clicked rather than set here, so the filter, its note and the + label all go
+// through the one path a click takes, and the strip scrolls the pressed sort into view. L2 arrives
 // as 'left', R2 as 'right', and a hidden chip is stepped over rather than selected.
 const KIND_ROWS = { apps: appsKindButtons, gaming: gameFilterButtons, web: webKindButtons }
 function stepKind(step) {
   if (settingsVisible) return
   const chips = (KIND_ROWS[tab] || []).filter((chip) => !chip.hidden)
-  if (!chips.length) return
-  const pressed = chips.findIndex((chip) => chip.getAttribute('aria-pressed') === 'true')
-  const index = pressed < 0 ? 0 : (pressed + step + chips.length) % chips.length
-  chips[index].click()
+  // The sorts exist only while the X-rated section is open, and they stand under the chips in the
+  // column, so they come after the chips in the walk: down from the chip enters the sorts, up from
+  // the first sort comes back to the chip, and past the last sort the walk starts again at the
+  // first chip.
+  const sorts = tab === 'web' && !xratedTypesEl.hidden ? xratedTypeButtons : []
+  const entries = sorts.length ? [...chips, ...sorts] : chips
+  if (!entries.length) return
+  const pressedChip = chips.findIndex((chip) => chip.getAttribute('aria-pressed') === 'true')
+  let at = pressedChip
+  if (sorts.length) {
+    const selected = sorts.findIndex((sort) => sort.getAttribute('aria-selected') === 'true')
+    if (xratedWalkOnSort) {
+      at = selected < 0 ? chips.length - 1 : chips.length + selected
+      // Up from the first sort leaves the section: the chip above it already looks pressed on that
+      // sort, so stopping there would be a press that changes nothing.
+      if (step < 0 && selected === 0) at = pressedChip
+    } else if (step > 0 && selected >= 0) {
+      // Down from the X-rated chip lands on the sort it has just pressed, so stepping forward moves
+      // on to the next one rather than standing still; stepping back still leaves the section.
+      at = chips.length + selected
+    }
+  }
+  const index = at < 0 ? 0 : (at + step + entries.length) % entries.length
+  entries[index].click()
 }
 if (api && typeof api.onKindStep === 'function') {
   api.onKindStep((direction) => stepKind(direction === 'left' ? -1 : 1))

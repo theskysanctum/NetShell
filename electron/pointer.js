@@ -7,7 +7,8 @@
 // the left mouse button and the east face (Circle, B) holds the right; the right stick scrolls — up
 // and down for the Y axis, side to side for the X — L1/R1 step along the launcher's tabs while it is
 // open and go back and forward with Alt+Left / Alt+Right while Brave is in front, L2/R2 step along
-// the kind chips under those tabs (L2 forwards, R2 back), and a DualShock/DualSense touchpad drags
+// the kind chips under those tabs and, under Entertainment's X-Rated chip, the sorts below them (L2
+// forwards, R2 back), and a DualShock/DualSense touchpad drags
 // the cursor and clicks like a laptop trackpad. Everything goes through sendinput.js, so it is ordinary mouse
 // and keyboard input to Windows: whatever has focus gets it.
 //
