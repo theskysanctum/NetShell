@@ -23,6 +23,8 @@ const gameForm = document.getElementById('game-form')
 const addPcGame = document.getElementById('add-pc-game')
 const gameError = document.getElementById('game-error')
 const editKindRow = document.getElementById('edit-kind-row')
+const editCategoryRow = document.getElementById('edit-category-row')
+const editCategorySelect = document.getElementById('edit-category')
 const editSiteKind = document.getElementById('edit-site-kind')
 const editXratedOption = editSiteKind.querySelector('option[value="xrated"]')
 const editPlatformRow = document.getElementById('edit-platform-row')
@@ -310,19 +312,12 @@ let webFilter = 'video'
 // Which sort of X-rated site the grid is showing. There is no "All" tab: the strip is a choice of
 // one, and this is it.
 let xratedType = 'tube'
-// Where a controller's kind walk stands in the X-rated section: on the chip, or on one of its sorts.
-// The chip stays pressed while a sort is selected, so the two states look alike and the walk needs
-// to be told which one it is standing on.
-let xratedWalkOnSort = false
 // The chip pressed on the Applications tab: the programs on this PC, not the web applications.
 let appsFilter = 'native'
 // The category each Applications chip is showing down its strip. They are kept apart so switching
 // chip comes back to the category that chip was left on.
 let nativeCategory = 'work'
 let webAppsCategory = 'work'
-// Where a controller's category walk stands on the Applications strip, the way xratedWalkOnSort
-// does under X-Rated: on the chip, or on one of its categories.
-let appWalkOnSort = false
 // Whether the X-rated section belongs on the Games tab at all: it is there only while a PIN is set and
 // the switch in Settings is off.
 let xratedVisible = false
@@ -1071,8 +1066,8 @@ let xratedTypeButtons = []
 
 /**
  * Keeps a sort in the strip's view. Eleven sorts are taller than the band between the header and the
- * bar, so the strip scrolls; whatever was just pressed — by the pointer or by the pad walking the
- * sorter — is brought into the band instead of being left below it. Only the strip scrolls.
+ * bar, so the strip scrolls; whatever was just pressed is brought into the band instead of being
+ * left below it. Only the strip scrolls.
  */
 function revealSort(strip, button) {
   if (!button || strip.hidden) return
@@ -1097,8 +1092,8 @@ function syncSortCue(strip) {
   strip.classList.toggle('has-more-above', above)
 }
 
-// The strips are scrolled by the pad's wheel as well as by the sort walk, and the band grows or
-// shrinks with the window, so each cue is worked out again whenever either changes.
+// The strips scroll with the pad's wheel, and the band grows or shrinks with the window, so each
+// cue is worked out again whenever either changes.
 xratedTypesEl.addEventListener('scroll', () => syncSortCue(xratedTypesEl))
 appCategoriesEl.addEventListener('scroll', () => syncSortCue(appCategoriesEl))
 window.addEventListener('resize', () => {
@@ -1149,7 +1144,6 @@ function renderXratedTypes() {
       for (const button of xratedTypeButtons) {
         button.setAttribute('aria-selected', String(button.dataset.type === xratedType))
       }
-      xratedWalkOnSort = true
       // render() brings the pressed sort into the strip's band on its way through applyFilter.
       applyFilter()
     })
@@ -1194,7 +1188,6 @@ function renderAppCategories() {
         for (const button of appCategoryButtons) {
           button.setAttribute('aria-selected', String(button.dataset.category === entry.id))
         }
-        appWalkOnSort = true
         // render() brings the pressed category into the strip's band on its way through applyFilter.
         applyFilter()
       })
@@ -2772,6 +2765,11 @@ function openEdit(kind, item) {
   if (kind === 'site') editSiteKind.value = item.kind || 'video'
   if (kind === 'site') editSiteType.value = item.type || 'other'
   syncTypeSelects()
+  // A hand-added program and a web application are filed by category; a website and a game are
+  // not, and the shipped entries have no Edit button to open this form with.
+  const categorizable = kind === 'app' || (kind === 'site' && tab === 'apps')
+  editCategoryRow.hidden = !categorizable
+  if (categorizable) editCategorySelect.value = item.category || 'other'
   editTargetRow.hidden = kind !== 'app' && !isPc
   editTarget.value = kind === 'app' ? item.target : isPc ? item.target : ''
   editPlatformRow.hidden = !isRom
@@ -2795,12 +2793,13 @@ async function saveEditedEntry() {
   if (!api || !editing) return
   const current = editing
   const payload = { name: editName.value }
+  const categorizable = !editCategoryRow.hidden
+  if (categorizable) payload.category = editCategorySelect.value
   if (current.kind === 'site') {
     payload.url = editUrl.value
     payload.kind = editSiteKind.value
     if (editSiteKind.value === 'xrated') payload.type = editSiteType.value || 'other'
-  }
-  else if (current.kind === 'game') {
+  } else if (current.kind === 'game') {
     if (!editUrl.hidden) payload.url = editUrl.value
     if (!editTargetRow.hidden) payload.target = editTarget.value
     if (!editPlatformRow.hidden) payload.platform = editPlatform.value
@@ -2818,9 +2817,16 @@ async function saveEditedEntry() {
       showEditError((result && result.error) || 'That entry could not be saved.')
       return
     }
-    if (current.kind === 'site') setSites(result)
-    else if (current.kind === 'game') setMyGames(result)
-    else setApps(result)
+    if (current.kind === 'site') {
+      // Follow a web application to the category it was moved to, so the saved tile stays in view.
+      if (categorizable) webAppsCategory = payload.category
+      setSites(result)
+    } else if (current.kind === 'game') {
+      setMyGames(result)
+    } else {
+      if (categorizable) nativeCategory = payload.category
+      setApps(result)
+    }
     closeAddMenu()
     input.focus()
   } catch {
@@ -3012,10 +3018,10 @@ function gamesAddLabel() {
   return GAME_ADD_LABELS[gameFilter] || 'Add a game'
 }
 
-// Every add form offers the same categories as the strip, so a hand-added program or web
-// application lands where the paper form says it does.
+// Every add and edit form offers the same categories as the strip, so a hand-added program or web
+// application lands where the form says it does.
 function fillCategorySelects() {
-  for (const select of [appCategorySelect, webappCategorySelect]) {
+  for (const select of [appCategorySelect, webappCategorySelect, editCategorySelect]) {
     select.textContent = ''
     for (const entry of APP_CATEGORIES) {
       const option = document.createElement('option')
@@ -3054,8 +3060,6 @@ function switchTab(next) {
   tabWeb.setAttribute('aria-selected', String(tab === 'web'))
   tabGaming.setAttribute('aria-selected', String(tab === 'gaming'))
   input.placeholder = tab === 'apps' ? 'Search applications' : tab === 'web' ? 'Search entertainment' : 'Search games'
-  // A tab change leaves any sort walk on that tab's chip behind.
-  appWalkOnSort = false
   // Every tab adds something now: programs, websites, and games (PC or web).
   addWrap.hidden = false
   syncAddLabel()
@@ -3579,8 +3583,6 @@ for (const button of appsKindButtons) {
   button.addEventListener('click', () => {
     appsFilter = button.dataset.apps || 'native'
     for (const chip of appsKindButtons) chip.setAttribute('aria-pressed', String(chip === button))
-    // A chip pressed is where the category walk comes in and out of the strip.
-    appWalkOnSort = false
     // A form opened for one kind does not stay open for the other.
     closeAddMenu()
     syncAddLabel()
@@ -3602,8 +3604,6 @@ for (const button of webKindButtons) {
       }
     }
     for (const chip of webKindButtons) chip.setAttribute('aria-pressed', String(chip === button))
-    // A chip pressed is where the kind walk comes in and out of the sorts.
-    xratedWalkOnSort = false
     applyFilter()
   })
 }
@@ -3626,52 +3626,18 @@ if (api && typeof api.onTabStep === 'function') {
 }
 
 // A controller's triggers step along the kind chips under the tabs: Stores, Standalone, X-Rated and
-// Web in Games, and the row the current tab shows. Under Entertainment's X-Rated chip the sorts that
-// follow it down the same column join that walk, so a pad can reach one that is below the fold.
-// Whatever is chosen is clicked rather than set here, so the filter, its note and the + label all go
-// through the one path a click takes, and the strip scrolls the pressed sort into view. L2 arrives
-// as 'left', R2 as 'right', and a hidden chip is stepped over rather than selected.
+// Web in Games, and the row the current tab shows. The strips down the left are left to the
+// pointer: the triggers only move along the pills at the top. Whatever is chosen is clicked rather
+// than set here, so the filter, its note and the + label all go through the one path a click takes.
+// L2 arrives as 'left', R2 as 'right', and a hidden chip is stepped over rather than selected.
 const KIND_ROWS = { apps: appsKindButtons, gaming: gameFilterButtons, web: webKindButtons }
 function stepKind(step) {
   if (settingsVisible) return
   const chips = (KIND_ROWS[tab] || []).filter((chip) => !chip.hidden)
-  // A strip's sorts stand under the chips in the column, so they come after the chips in the walk:
-  // down from a chip enters its sorts, up from the first sort leaves the section, and past the last
-  // sort the walk starts again at the first chip. The Applications strip and X-Rated's use the same
-  // walk.
-  const xSorts = tab === 'web' && !xratedTypesEl.hidden ? xratedTypeButtons : []
-  const appSorts = tab === 'apps' && !appCategoriesEl.hidden ? appCategoryButtons : []
-  const sorts = xSorts.length ? xSorts : appSorts
-  const onSort = xSorts.length ? xratedWalkOnSort : appWalkOnSort
-  const entries = sorts.length ? [...chips, ...sorts] : chips
-  if (!entries.length) return
-  const pressedChip = chips.findIndex((chip) => chip.getAttribute('aria-pressed') === 'true')
-  // Backwards from a chip stays among the chips: on the Applications tab the first chip would
-  // otherwise wrap onto the last category instead of the other chip.
-  if (sorts.length && !onSort && step < 0) {
-    chips[(pressedChip - 1 + chips.length) % chips.length].click()
-    return
-  }
-  let at = pressedChip
-  if (sorts.length) {
-    const selected = sorts.findIndex((sort) => sort.getAttribute('aria-selected') === 'true')
-    if (onSort) {
-      // Up from the first sort leaves the section and lands on the chip before it: the chip above
-      // already looks pressed on that sort, so stopping there would be a press that changes
-      // nothing. On the Applications tab that is the other chip, wrapping across the row.
-      if (step < 0 && selected === 0) {
-        if (chips.length) chips[(pressedChip - 1 + chips.length) % chips.length].click()
-        return
-      }
-      at = selected < 0 ? chips.length - 1 : chips.length + selected
-    } else if (step > 0 && selected >= 0) {
-      // Down from the X-rated chip lands on the sort it has just pressed, so stepping forward moves
-      // on to the next one rather than standing still; stepping back still leaves the section.
-      at = chips.length + selected
-    }
-  }
-  const index = at < 0 ? 0 : (at + step + entries.length) % entries.length
-  entries[index].click()
+  if (!chips.length) return
+  const pressed = chips.findIndex((chip) => chip.getAttribute('aria-pressed') === 'true')
+  const index = pressed < 0 ? 0 : (pressed + step + chips.length) % chips.length
+  chips[index].click()
 }
 if (api && typeof api.onKindStep === 'function') {
   api.onKindStep((direction) => stepKind(direction === 'left' ? -1 : 1))

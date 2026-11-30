@@ -678,6 +678,10 @@ async function editSite(id, input) {
   // The sort of site can be changed on its own, which is how a site filed under the wrong tab moves
   // out of it.
   if (input && Object.prototype.hasOwnProperty.call(input, 'type')) entry.type = cleanType(input.type)
+  // A web application can be moved between categories; a website has none.
+  if (entry.section === 'apps' && input && Object.prototype.hasOwnProperty.call(input, 'category')) {
+    entry.category = cleanAppCategory(input.category)
+  }
   if (input && Object.prototype.hasOwnProperty.call(input, 'icon')) entry.icon = cleanIcon(input.icon)
   await saveStore()
   return { ok: true, ...(await getSites()) }

@@ -343,6 +343,9 @@ async function update(id, input) {
 
   const chosen = String((input && input.name) || '').trim()
   program.name = chosen || path.basename(program.target, path.extname(program.target))
+  if (input && Object.prototype.hasOwnProperty.call(input, 'category')) {
+    program.category = cleanAppCategory(input.category)
+  }
   if (input && Object.prototype.hasOwnProperty.call(input, 'icon')) program.icon = cleanIcon(input.icon)
   if (targetChanged || (input && Object.prototype.hasOwnProperty.call(input, 'icon'))) {
     await clearIconCache(id)
