@@ -106,7 +106,9 @@ more folders on any drive, merged into the same library, so a collection split a
 reads as one list. The emulators folder is searched one level down
 (`Emulators/<emulator>/<program folder>/`), which is how a store install is laid out, so an emulator
 installed by NetShell is found the same way as one installed by hand. The Gaming tab's Emulated row
-lives in NetShell Play now, which reads that same folder. The choice is the family's,
+lives in NetShell Play now, which reads that same folder; there, Start opens a small menu —
+**Resume**, **Manage the library**, **Exit to NetShell** — walked with the d-pad instead of dropping
+straight into Manage. The choice is the family's,
 not one window's: it is kept in `%APPDATA%\netshell\gaming.json` and NetShell Store installs into
 that emulators folder while NetShell Play, Downloads and the other programs read that games folder
 and its pools, so a collection or an emulator on another drive is used by every one of them. The first run
@@ -177,13 +179,36 @@ white-listed so the bridge keeps reading it. Without HidHide the bridge still wo
 just listed twice.
 
 NetShell also steps aside for the programs that read the controller themselves: **NetShell Play**,
-and every emulator it knows how to wire — RetroArch, PCSX2, DuckStation, melonDS, MAME, Dolphin,
-RPCS3, shadPS4, Cemu, Vita3K, xemu, Xenia, Ruffle, Azahar, PPSSPP, Supermodel and Visual Pinball.
-While one of those has a window open, wherever the focus is, the virtual pad is unplugged and the
-pointer mapping stands aside: alt-tabbing away from a game does not put a second pad back in its
-port list, and the program sees one real controller and answers to it. Both come back when the last
-of their windows closes. The names are the core's emulator table, so an emulator installed under a
-renamed executable is not recognised as one.
+and every emulator it knows how to wire — PCSX2, DuckStation, melonDS, MAME, Dolphin, RPCS3,
+shadPS4, Cemu, Vita3K, xemu, Xenia, Ruffle, Azahar, PPSSPP, Supermodel and Visual Pinball. While one
+of those has a window open, wherever the focus is, the virtual pad is unplugged and the pointer
+mapping stands aside: alt-tabbing away from a game does not put a second pad back in its port list,
+and the program sees one real controller and answers to it. Both come back when the last of their
+windows closes. The names are the core's emulator table, so an emulator installed under a renamed
+executable is not recognised as one.
+
+**RetroArch is the exception, and it is wired the other way round.** Its config is given
+`input_joypad_driver = "xinput"`, which sees no HID controller at all, so RetroArch plays from
+NetShell's virtual Xbox pad rather than the real one: a PS1 or N64 core gets an ordinary Xbox pad,
+the same one an XInput game would get. Its window therefore keeps the pad plugged in even while
+NetShell Play is still on screen behind it — which is the moment a game starts, and the one case
+where asking "is any window open that is not RetroArch" would leave it with no controller at all.
+The launch also passes `netshell-retroarch.cfg` with `--appendconfig` (written by the core beside
+the emulator): no OSD, no menu combo, no save-state or fast-forward hotkeys on the pad, so a resting
+thumb cannot overwrite a save. Saving and loading are the launcher panel's rows instead, and they
+work by sending RetroArch one function key.
+
+A NetShell that is restarted — or killed and started again — beside a running game does not disturb
+it. The bridge comes up with its pad unplugged, the first window poll runs at once and decides from
+the windows already open whether the pad belongs (in for RetroArch, out for a game that reads the
+controller itself), and the pad is plugged within a second. Every plug-in says where it landed —
+`Controller bridge: virtual pad in XInput slot 0` — because the slot is the only thing RetroArch can
+see: it reads slots 0–3 and nothing else, so a pad that never arrived and a pad that arrived too high
+would both look like a dead controller. A killed NetShell leaves nothing behind: the device the
+bridge made goes within a sampling tick and its slot empties. Windows keeps a PnP record for every
+pad ever plugged in, which is why the device list grows one `Xbox 360 Controller for Windows` entry
+per launcher start, nearly all of them marked not present; they hold no slot, so one can never stand
+in front of the live pad.
 
 A PC game on the Games tab's **PC** chip can ask for the same guard from its Edit dialog: **Hold
 NetShell's pad back** is on for a game added by hand, and switching it off gives that game the
@@ -258,6 +283,11 @@ every change because the pad can ignore it while its Bluetooth startup animation
 The trigger effect is sent when the pad connects or the setting changes; later light-only reports
 leave it running.
 
+RetroArch reads the pad through XInput, so it cannot paint over any of this. Every game that opens
+the real controller itself can — SDL lights player 1 blue with a single dot as it opens the device —
+so for those the saved lights are written again 1.5, 4 and 8 seconds after the game's window appears,
+whichever of the two arrangements the game uses.
+
 ## On-screen keyboard
 
 A PS3-XMB-style key grid in a dark rounded panel, with the text typed so far and a caret above
@@ -288,14 +318,34 @@ paused, so the sticks move only the keyboard and the selection.
 ## Settings
 
 The gear button, top right, opens a two-pane settings sheet over the launcher: sections on the
-left, their controls on the right. **Input** shows what pad is connected, holds the controller
-pointer switch and speed and the keyboard shortcut, remembers the lightbar colour and player dots
-for each controller, and configures each DualSense trigger's effect; **Theme** sets the
-UI font, accent colour and how much the launcher dims the desktop behind it;
-**About** shows the version and the shortcuts. The sheet closes with its back button, `Esc`, or by
-hiding the launcher, and the tray's *Settings…* item opens it directly. Audio, Wi-Fi and Bluetooth
-opened from the bar close the launcher when you press Back or `Esc`; opened from Settings or the
-tray they return to the grid. The theme is saved to `settings.json` beside the other NetShell stores.
+left, their controls on the right — **Input**, **Theme**, **Wi-Fi**, **Bluetooth**, **Audio**,
+**Display**, **Power**, **Devices**, **Credentials**, **Advanced** and **About**. **Input** shows
+what pad is connected, holds the controller pointer switch and speed and the keyboard shortcut,
+remembers the lightbar colour and player dots for each controller, and configures each DualSense
+trigger's effect; **Theme** sets the UI font, accent colour and how much the launcher dims the
+desktop behind it; **Wi-Fi**, **Bluetooth** and **Audio** are the bar's quick controls with the room
+to spread out; **Display** lists the monitors and the brightness slider; **Power** shows the
+battery, the power plans and the power actions; **Devices** is NetShell Connect — the phone app's
+download, this computer's pairing code and paired phones, and the clipboard sent to one;
+**Credentials** is every API key the family uses (below); **Advanced** is the games folder, the emulators folder, the drive pools and the shell
+at sign-in; **About** shows the version and the shortcuts. The sheet closes with its back button,
+`Esc`, or by hiding the launcher, and the tray's *Settings…* item opens it directly. Audio, Wi-Fi and
+Bluetooth opened from the bar close the launcher when you press Back or `Esc`; opened from Settings
+or the tray they return to the grid. The theme is saved to `settings.json` beside the other NetShell
+stores.
+
+### API keys
+
+**Settings → Credentials** is the only place a key is typed, and every NetShell program reads the
+same file: `%APPDATA%\netshell\api.json`, owned by the core (`api-keys.js`) so the launcher, NetShell
+Play and NetShell Store share one store instead of keeping a copy each. It holds an **IGDB** client
+id and secret (box art for the Games tab), a **Real-Debrid** token, a **RetroAchievements** username
+and web API key (Play hands the pair to an emulator's RetroAchievements core and reads the
+trophies), and a **GitHub** token (Store uses it for release downloads when GitHub throttles the
+anonymous ones). Only those services and fields are read or written, so a hand-edited file cannot
+smuggle anything else in, and nothing in a repository or a release carries a key: they live in the
+profile, never in the app's folder. The pane says as much under the fields: IGDB is the box art,
+RetroAchievements the Play wiring, GitHub the Store's downloads.
 
 The bar's quick controls are their own small popover: the speaker has a slider and mute, Wi-Fi has
 the radio, scan list and password prompt, and Bluetooth has the radio and paired/nearby devices.
@@ -332,6 +382,13 @@ electron/taskbar.js   hides Windows' bar while NetShell runs
 electron/winkey.js    keeps the Windows key for NetShell
 electron/gamepad.js   SDL3 controller reading and the ViGEmBus virtual Xbox pad
 electron/pad-feed.js  the pad samples NetShell hands to other programs on a loopback socket
+electron/pad-guard.js the launched PC games whose windows keep the virtual pad away
+electron/retroarch.js the state save/load the panel sends RetroArch as one function key
+electron/windows.js   the request/answer client for `scripts/windows.ps1`
+electron/foreground.js  which window is in front, and putting one there
+electron/cursor.js    NetShell's accent-dot pointer, handed to Windows
+electron/cursor-format.js  the .ani and .cur bytes that pointer is built from
+electron/api-keys.js  the family's API keys, read from the one store in the profile
 src/desktop           the Apps/Web grid, search, clock, add/edit form, settings menu and power menu
 src/bar               NetShell's taskbar strip and its window buttons
 src/status            the compact audio, Wi-Fi and Bluetooth quick controls
@@ -376,6 +433,9 @@ in only when nothing has been fetched yet.
 - The launcher shortcut is `Ctrl` + `Alt` + `Space`; if another program already owns it, the tray
   icon still works.
 - Only one controller is forwarded at a time, and rumble is not passed back to it.
+- RetroArch is wired to XInput, so it gets an Xbox pad: the physical controller's rumble, gyro and
+touchpad do not reach it, and an adaptive-trigger effect it sets cannot reach a DualSense. Every
+other emulator NetShell wires reads the real controller and keeps all of that.
 - The pointer maps the sticks, triggers and shoulders; L1/R1 are the only per-button keyboard
   bindings, and they send `Alt` + `←`/`→` only while Brave is in front. The pointer is off while a
   fullscreen window is in front.
