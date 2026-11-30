@@ -17,15 +17,9 @@ const gameFilterButtons = Array.from(document.querySelectorAll('#game-filters .g
 const defaultGridEl = document.getElementById('default-grid')
 const programsEl = document.getElementById('programs')
 const emptyEl = document.getElementById('empty')
-const romsEl = document.getElementById('roms')
-const romPlatformsEl = document.getElementById('rom-platforms')
-const romGamesEl = document.getElementById('rom-games')
-const romsNoteEl = document.getElementById('roms-note')
 const gamesNoteEl = document.getElementById('games-note')
 const gameForm = document.getElementById('game-form')
 const addPcGame = document.getElementById('add-pc-game')
-const addRomGame = document.getElementById('add-rom-game')
-const addRomPlatform = document.getElementById('add-rom-platform')
 const gameError = document.getElementById('game-error')
 const editKindRow = document.getElementById('edit-kind-row')
 const editSiteKind = document.getElementById('edit-site-kind')
@@ -41,11 +35,9 @@ const siteForm = document.getElementById('site-form')
 const gameKinds = document.getElementById('game-kinds')
 const gamePanel = document.getElementById('game-panel')
 const gameBack = document.getElementById('game-back')
-const gameRomPanel = document.getElementById('game-rom-panel')
 const gameWebForm = document.getElementById('game-web-form')
 const gameWebUrl = document.getElementById('game-web-url')
 const gameWebName = document.getElementById('game-web-name')
-const addRomKind = document.getElementById('add-rom-kind')
 const gameKindNote = document.getElementById('game-kind-note')
 const addWebKind = document.getElementById('add-web-kind')
 const artRow = document.getElementById('art-row')
@@ -288,11 +280,6 @@ let defaultVisible = []
 let webVisible = []
 let addedVisible = []
 let programsVisible = []
-let romState = { root: '', platforms: [] }
-let romPlatform = ''
-let romsLoaded = false
-let romsLoading = false
-let romArtToken = 0
 let webGames = []
 let myGames = []
 // The games the storefronts have installed here, drawn with the user's own games below the launchers.
@@ -446,40 +433,6 @@ function gameKind(item) {
   return item.kind || 'store'
 }
 
-// The emulators the ROM library can start a game with, one entry per emulator, from the platforms
-// the scan found. A platform with no emulator set up has nothing to start, so it is left out.
-function emulatorDefaults() {
-  // What the scan found on this PC, so a tile can start the emulator's own program rather than only
-  // naming it: exePath is the path the Emulated row opens.
-  const installed = new Map((romState.emulators || []).map((emulator) => [emulator.name, emulator]))
-  const byName = new Map()
-  for (const platform of romState.platforms || []) {
-    if (!platform.emulator) continue
-    const entry = byName.get(platform.emulator) || {
-      id: `emulator:${platform.emulator}`,
-      kind: 'emulator',
-      name: platform.emulator,
-      exePath: (installed.get(platform.emulator) || {}).exePath || '',
-      platforms: [],
-    }
-    entry.platforms.push(platform)
-    byName.set(platform.emulator, entry)
-  }
-  // An emulator on this PC with no platform of its own still belongs on the row: before the first
-  // game is added, what is installed is the only thing the row can usefully show.
-  for (const emulator of romState.emulators || []) {
-    if (byName.has(emulator.name)) continue
-    byName.set(emulator.name, {
-      id: `emulator:${emulator.name}`,
-      kind: 'emulator',
-      name: emulator.name,
-      exePath: emulator.exePath || '',
-      platforms: [],
-    })
-  }
-  return [...byName.values()]
-}
-
 function applyFilter() {
   const query = input.value.trim().toLowerCase()
   const groups = groupsForTab()
@@ -490,12 +443,10 @@ function applyFilter() {
   // The Web tab's built-in sites and the gaming roster read A to Z; the Apps tab keeps its shipped
   // order, and user-added tiles are alphabetical on every tab.
   const sortDefaults = tab === 'web' || tab === 'gaming'
-  // Under Emulated the shipped row is the emulators themselves, not the launchers and web games
-  // that belong to the other kinds.
+  // Under Recomps the shipped row is that launcher's games, not the launchers and web games that
+  // belong to the other kinds.
   defaultVisible =
-    tab === 'gaming' && gameFilter === 'rom'
-      ? alphabetical(pick(emulatorDefaults()))
-      : tab === 'gaming' && gameFilter === 'recomp'
+    tab === 'gaming' && gameFilter === 'recomp'
         ? alphabetical(pick(recompGames))
         : sortDefaults
         ? alphabetical(narrow(pick(groups.defaults)))
@@ -569,7 +520,6 @@ function tileFor(item) {
   if (tab === 'apps' && item.url) return siteTile(item)
   if (tab === 'gaming') {
     if (item.kind === 'store') return storeTile(item)
-    if (item.kind === 'emulator') return emulatorTile(item)
     if (item.kind === 'recomp') return recompTile(item)
     // A shipped web game is permanent; a web game added by hand is the user's to edit and remove.
     if (item.kind === 'web') return item.builtin ? webGameTile(item) : myGameTile(item)
@@ -730,48 +680,6 @@ function gameIconNode(game) {
   return wrap
 }
 
-// An emulator on the Emulated filter: it stands for every platform it can start, and a click opens
-// the emulator itself, so what is installed can be set up before a first game exists. The platforms
-// it covers are listed in its title, and picking one of them below narrows the library.
-function emulatorTile(emulator) {
-  const platforms = emulator.platforms.length
-  const games = emulator.platforms.reduce((total, platform) => total + platform.count, 0)
-  const idle = platforms === 0
-  const tile = tileShell(
-    emulator,
-    idle
-      ? `${emulator.name} — installed, no games for it yet`
-      : `${emulator.name} — ${platforms} ${platforms === 1 ? 'platform' : 'platforms'}, ${games} ${games === 1 ? 'game' : 'games'}`,
-  )
-
-  const iconWrap = document.createElement('span')
-  iconWrap.className = 'tile-icon'
-  const globe = document.createElement('span')
-  globe.className = 'globe'
-  tintGlobe(globe, emulator.name)
-  globe.append(icon('sports_esports'))
-  iconWrap.append(globe)
-
-  const name = document.createElement('span')
-  name.className = 'tile-name'
-  name.textContent = emulator.name
-
-  tile.append(iconWrap, name)
-  tile.addEventListener('click', async () => {
-    if (!emulator.exePath) {
-      romsNoteEl.hidden = false
-      romsNoteEl.textContent = `${emulator.name} has no program NetShell can start.`
-      return
-    }
-    const result = await api.launchEmulator(emulator.name)
-    if (result && result.ok === false) {
-      romsNoteEl.hidden = false
-      romsNoteEl.textContent = result.error
-    }
-  })
-  return tile
-}
-
 // A recomp RecompLauncher has installed. It is neither an emulator nor a storefront: the tile starts
 // the game through that launcher, which is what keeps its updates, saves and play time in one place.
 function recompTile(game) {
@@ -830,7 +738,6 @@ function gameTile(game) {
 }
 
 function render() {
-  renderRoms()
   renderArtNote()
   defaultGridEl.textContent = ''
   webGamesGrid.textContent = ''
@@ -904,29 +811,6 @@ function render() {
   document.body.classList.toggle('has-programs', !programsEl.hidden)
 }
 
-// The Gaming tab's ROM library: a column of platforms, and the chosen platform's games in the grid
-// beside it. The scan is the launcher's own (electron/roms.js), so the tab works with only the
-// launcher installed.
-
-async function loadRoms() {
-  if (!api || typeof api.roms !== 'function' || romsLoading) return
-  romsLoading = true
-  try {
-    romState = await api.roms()
-  } catch {
-    romState = { root: '', platforms: [] }
-  }
-  romsLoading = false
-  romsLoaded = true
-  // Keep the platform that was picked; fall back to the first one when it has gone.
-  if (!romState.platforms.some((platform) => platform.slug === romPlatform)) {
-    romPlatform = romState.platforms.length > 0 ? romState.platforms[0].slug : ''
-  }
-  renderRoms()
-  // The Emulated row is drawn from the library, so the grid needs the emulators that just arrived.
-  if (tab === 'gaming' && gameFilter === 'rom') applyFilter()
-}
-
 // RecompLauncher's library, for the Recomps chip. It is read from that launcher's own file rather
 // than kept in parallel: the tiles are what it has installed, and a click asks it to play the game,
 // so its updates, saves and play time stay in one place.
@@ -946,163 +830,13 @@ async function loadRecomps() {
   if (tab === 'gaming' && gameFilter === 'recomp') applyFilter()
 }
 
-function romPlatformButton(platform) {
-  const button = document.createElement('button')
-  button.type = 'button'
-  button.className = 'rom-platform'
-  button.setAttribute('role', 'tab')
-  button.setAttribute('aria-selected', String(platform.slug === romPlatform))
-  button.title = platform.emulator
-    ? `${platform.name} — ${platform.emulator}`
-    : `${platform.name} — no emulator set up`
-
-  const name = document.createElement('span')
-  name.className = 'rom-platform-name'
-  name.textContent = platform.name
-
-  const count = document.createElement('span')
-  count.className = 'rom-count'
-  count.textContent = String(platform.count)
-
-  button.append(name, count)
-  button.addEventListener('click', () => {
-    romPlatform = platform.slug
-    romsNoteEl.hidden = true
-    renderRoms()
-  })
-  return button
-}
-
-// A ROM has no icon of its own, so its tile wears the game's initial, the way a launcher that is not
+// A tile with no icon of its own wears the name's first letter, the way a launcher that is not
 // installed here does.
-function romTile(platform, game) {
-  const tile = tileShell(game, `${game.title} — ${platform.name}`)
-
-  const iconWrap = document.createElement('span')
-  iconWrap.className = 'tile-icon'
-  const globe = document.createElement('span')
-  globe.className = 'globe'
-  const initial = document.createElement('span')
-  initial.className = 'tile-initial'
-  initial.textContent = (game.title.trim().charAt(0) || '?').toUpperCase()
-  globe.append(initial)
-  iconWrap.append(globe)
-
-  const name = document.createElement('span')
-  name.className = 'tile-name'
-  name.textContent = game.title
-
-  tile.append(iconWrap, name)
-  // No emulator for the platform yet: the tile stays readable and says why it cannot start.
-  if (!platform.emulator) tile.classList.add('missing')
-  tile.addEventListener('click', async () => {
-    const result = await api.launchRom(platform.slug, game.path)
-    if (result && result.ok === false) {
-      romsNoteEl.hidden = false
-      romsNoteEl.textContent = result.error
-    }
-  })
-  return tile
-}
-
 function romInitial(title) {
   const initial = document.createElement('span')
   initial.className = 'tile-initial'
   initial.textContent = (String(title || '').trim().charAt(0) || '?').toUpperCase()
   return initial
-}
-
-// Art arrives after the grid is drawn: ArcadeItalia and IGDB are network answers, and a tile that
-// waits for one would leave the grid empty on a slow line. The initial stands in until it lands.
-function applyRomArt(tile, game, platform, art) {
-  const globe = tile.querySelector('.globe')
-  if (art.image && globe) {
-    const image = document.createElement('img')
-    image.className = 'app-icon'
-    image.alt = ''
-    image.loading = 'lazy'
-    image.decoding = 'async'
-    image.src = art.image
-    image.addEventListener('error', () => {
-      tintGlobe(globe, game.title)
-      globe.replaceChildren(romInitial(game.title))
-    })
-    globe.replaceChildren(image)
-  }
-
-  const parts = [art.title || game.title, art.year, art.maker].filter(Boolean)
-  tile.title = `${parts.join(' · ')} — ${platform.name}`
-}
-
-async function fillRomArt(platform, tiles) {
-  if (!api || typeof api.romArt !== 'function' || tiles.length === 0) return
-  const token = romArtToken
-
-  let art = {}
-  try {
-    art = await api.romArt(platform.slug, tiles.map(({ game }) => game.id))
-  } catch {
-    return
-  }
-  // A later render (another platform, another search) owns the grid now.
-  if (token !== romArtToken || !art) return
-
-  for (const { game, tile } of tiles) {
-    const found = art[game.id]
-    if (found) applyRomArt(tile, game, platform, found)
-  }
-}
-
-function renderRoms() {
-  // The library is the Emulated view, so the launcher, web and PC filters put it away entirely.
-  const visible = tab === 'gaming' && romsLoaded && gameFilter === 'rom'
-  romsEl.hidden = !visible
-  if (!visible) return
-  // Any art still on its way belongs to the tiles this render is about to replace.
-  romArtToken += 1
-
-  const query = input.value.trim().toLowerCase()
-  const platform = romState.platforms.find((item) => item.slug === romPlatform) || romState.platforms[0]
-
-  romPlatformsEl.textContent = ''
-  romPlatformsEl.hidden = romState.platforms.length === 0
-  if (!romPlatformsEl.hidden) {
-    const buttons = document.createDocumentFragment()
-    romState.platforms.forEach((item) => buttons.append(romPlatformButton(item)))
-    romPlatformsEl.append(buttons)
-  }
-
-  romGamesEl.textContent = ''
-  if (!platform) {
-    romGamesEl.hidden = true
-    romsNoteEl.hidden = false
-    const where = (romState.roots || []).length > 1 ? 'any of the game folders' : romState.root || 'the games folder'
-    romsNoteEl.textContent = `No ROMs in ${where} yet — a folder per platform with games in it is all it takes.`
-    return
-  }
-
-  const games = query
-    ? platform.games.filter((game) => game.title.toLowerCase().includes(query))
-    : platform.games
-
-  romGamesEl.hidden = games.length === 0
-  romsNoteEl.hidden = games.length > 0
-  if (games.length === 0) {
-    romsNoteEl.textContent = query
-      ? `No ${platform.name} games match "${input.value.trim()}"`
-      : `No ${platform.name} games`
-    return
-  }
-
-  const tiles = []
-  const fragment = document.createDocumentFragment()
-  for (const game of games) {
-    const tile = romTile(platform, game)
-    tiles.push({ game, tile })
-    fragment.append(tile)
-  }
-  romGamesEl.append(fragment)
-  fillRomArt(platform, tiles)
 }
 
 async function launchProgram(program) {
@@ -2152,8 +1886,6 @@ async function changeGamingPath(action, folder) {
     if (result.paths) renderGamingPaths(result.paths)
     gamingPathsNote.hidden = false
     gamingPathsNote.textContent = 'Saved. The game library is being read again.'
-    await loadRoms()
-    if (tab === 'gaming' && gameFilter === 'rom') applyFilter()
   } catch {
     gamingPathsNote.hidden = false
     gamingPathsNote.textContent = 'That folder could not be used.'
@@ -2996,9 +2728,8 @@ async function saveEditedEntry() {
   }
 }
 
-// The Games + offers three kinds, one at a time: a PC game opens its picker straight away; an
-// emulated game asks for the platform first (a .chd is eighteen platforms, a .zip every arcade
-// board), a web game asks for its address.
+// The Games + offers two kinds, one at a time: a PC game opens its picker straight away, and a web
+// game asks for its address.
 // The Applications + picks a kind first, like the Games +: one small form at a time, with Back
 // returning to the two choices.
 function resetAppMenu() {
@@ -3024,7 +2755,6 @@ function showAppPanel(kind) {
 function resetGameMenu() {
   gameKinds.hidden = false
   gamePanel.hidden = true
-  gameRomPanel.hidden = true
   gameWebForm.hidden = true
   gameError.hidden = true
 }
@@ -3032,15 +2762,9 @@ function resetGameMenu() {
 function showGamePanel(kind) {
   gameKinds.hidden = true
   gamePanel.hidden = false
-  gameRomPanel.hidden = kind !== 'rom'
   gameWebForm.hidden = kind !== 'web'
   gameError.hidden = true
-  if (kind === 'rom') {
-    fillPlatformOptions(addRomPlatform, addRomPlatform.value || preferredPlatformSlug())
-    addRomGame.focus()
-  } else {
-    gameWebUrl.focus()
-  }
+  gameWebUrl.focus()
 }
 
 // Each tab adds its own kind of thing: a program asks for an optional name before the picker, a
@@ -3060,16 +2784,15 @@ addButton.addEventListener('click', (event) => {
   siteForm.hidden = tab !== 'web'
   gameError.hidden = true
   // The Games + adds what the chip in view adds, the way the Applications one does: a PC game opens
-  // the program picker, an emulated game asks for its platform, a web game asks for its address.
-  // Stores and Recomps are not an add target of their own, so they keep the three kinds.
+  // the program picker and a web game asks for its address. Stores and Recomps are not an add target
+  // of their own, so they keep the two kinds.
   if (tab === 'gaming') {
     if (gameFilter === 'pc') {
       addMenu.hidden = true
       addPcGameNow(true)
       return
     }
-    if (gameFilter === 'rom') showGamePanel('rom')
-    else if (gameFilter === 'web') showGamePanel('web')
+    if (gameFilter === 'web') showGamePanel('web')
     else resetGameMenu()
   }
   if (tab === 'apps') {
@@ -3173,7 +2896,6 @@ const GAME_ADD_LABELS = {
   recomp: 'Add a game',
   xrated: 'Add an M+ game for PC',
   pc: 'Add a PC game',
-  rom: 'Add an emulated game',
   web: 'Add a web game',
 }
 
@@ -3197,7 +2919,6 @@ function syncAddLabel() {
   addButton.title = label
   addButton.setAttribute('aria-label', label)
   addPcGame.textContent = xrated ? 'Add an M+ game for PC…' : 'Add a PC game…'
-  addRomKind.hidden = xrated
   addWebKind.hidden = xrated
   gameKindNote.hidden = !xrated
   gameKindNote.textContent = xrated ? 'This section is for M+ games on PC.' : ''
@@ -3210,9 +2931,8 @@ function switchTab(next) {
   tabWeb.setAttribute('aria-selected', String(tab === 'web'))
   tabGaming.setAttribute('aria-selected', String(tab === 'gaming'))
   input.placeholder = tab === 'apps' ? 'Search applications' : tab === 'web' ? 'Search entertainment' : 'Search games'
-  // Every tab adds something now: programs, websites, and games (PC, emulated or web).
+  // Every tab adds something now: programs, websites, and games (PC or web).
   addWrap.hidden = false
-  if (tab === 'gaming' && !romsLoaded) loadRoms()
   syncAddLabel()
   input.value = ''
   closeAddMenu()
@@ -3520,22 +3240,6 @@ async function addPcGameNow(fromChip) {
 
 addPcGame.addEventListener('click', addPcGameNow)
 
-addRomGame.addEventListener('click', async () => {
-  if (!api) return
-  gameError.hidden = true
-  const result = await api.addRomGame(addRomPlatform.value)
-  if (!result) return
-  if (!result.ok) {
-    gameError.textContent = result.error || 'That game could not be added.'
-    gameError.hidden = false
-    return
-  }
-  setMyGames(result)
-  closeAddMenu()
-  input.focus()
-})
-
-addRomKind.addEventListener('click', () => showGamePanel('rom'))
 addWebKind.addEventListener('click', () => showGamePanel('web'))
 gameBack.addEventListener('click', resetGameMenu)
 
@@ -3768,9 +3472,9 @@ if (api && typeof api.onTabStep === 'function') {
   api.onTabStep((direction) => stepTab(direction === 'left' ? -1 : 1))
 }
 
-// A controller's triggers step along the kind chips under the tabs: Stores, PC, Emulated, Recomps,
-// X-Rated and Web in Games, and the row the current tab shows. The chip is clicked rather than set
-// here, so the filter, its note and the + label all go through the one path a click takes. L2 arrives
+// A controller's triggers step along the kind chips under the tabs: Stores, PC, Recomps, X-Rated and
+// Web in Games, and the row the current tab shows. The chip is clicked rather than set here, so the
+// filter, its note and the + label all go through the one path a click takes. L2 arrives
 // as 'left', R2 as 'right', and a hidden chip is stepped over rather than selected.
 const KIND_ROWS = { apps: appsKindButtons, gaming: gameFilterButtons, web: webKindButtons }
 function stepKind(step) {
@@ -3795,7 +3499,6 @@ loadTriggerEffects()
 loadPrograms()
 loadSites()
 loadGames()
-loadRoms()
 loadRecomps()
 syncAddLabel()
 refreshParentalGate()

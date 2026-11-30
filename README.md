@@ -100,13 +100,13 @@ If the desktop is ever empty at sign-in anyway: `Ctrl` + `Alt` + `Del` → **Tas
 puts Windows' own shell back for good. The setting is per-user, so another account on the same PC
 still signs in to Explorer.
 
-Settings → **Advanced** also says where gaming and emulation live: the **games folder** the ROM
-library reads, the **emulators folder** NetShell Store installs into, and any number of **drive
-pools** — more folders on any drive, merged into the same library, so a collection split across
-drives still reads as one list. The launcher searches the emulators folder one level down
+Settings → **Advanced** also says where gaming and emulation live: the **games folder** the family
+reads, the **emulators folder** NetShell Store installs into, and any number of **drive pools** —
+more folders on any drive, merged into the same library, so a collection split across drives still
+reads as one list. The emulators folder is searched one level down
 (`Emulators/<emulator>/<program folder>/`), which is how a store install is laid out, so an emulator
-installed by NetShell is found the same way as one installed by hand. The Emulated row lists the
-emulators it finds even before the games folder holds a single game. The choice is the family's,
+installed by NetShell is found the same way as one installed by hand. The Gaming tab's Emulated row
+lives in NetShell Play now, which reads that same folder. The choice is the family's,
 not one window's: it is kept in `%APPDATA%\netshell\gaming.json` and NetShell Store installs into
 that emulators folder while NetShell Play, Downloads and the other programs read that games folder
 and its pools, so a collection or an emulator on another drive is used by every one of them. The first run

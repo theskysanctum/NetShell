@@ -27,7 +27,6 @@ const cursor = require('./cursor')
 const fullscreen = require('./fullscreen')
 const gaming = require('./gaming')
 const games = require('./games')
-const roms = require('./roms')
 const recomps = require('./recomps')
 const gamingPaths = require('./gaming-paths')
 const gamepad = require('./gamepad')
@@ -731,9 +730,6 @@ function registerIpc() {
     if (result && result.ok) hideOverlay()
     return result
   })
-  // The Gaming tab's ROM grid: what is in the NetShell ROM root, one platform at a time (see
-  // roms.js).
-  ipcMain.handle('shell:roms', () => roms.scan())
   // RecompLauncher's own library: the Recomps chip lists what it has installed, and a tile asks that
   // launcher to play the game, so its updates, saves and play time stay in one place.
   ipcMain.handle('shell:recomps', () => recomps.list())
@@ -742,60 +738,26 @@ function registerIpc() {
     if (result && result.ok) hideOverlay()
     return result
   })
-  ipcMain.handle('shell:launch-rom', (_event, slug, romPath) => {
-    const result = roms.launch(String(slug || ''), String(romPath || ''))
-    if (result && result.ok) hideOverlay()
-    return result
-  })
-  // An emulator tile on the Emulated row opens the emulator itself, the way a program tile does.
-  ipcMain.handle('shell:launch-emulator', async (_event, name) => {
-    // The virtual pad has to be gone before the emulator starts: an emulator reads its controllers
-    // at start-up, and one taken away afterwards stays in its list until it is restarted.
-    gamepad.setBridgeSuspended(true)
-    const result = await roms.launchEmulator(String(name || ''))
-    if (!result || !result.ok) {
-      gamepad.setBridgeSuspended(false)
-      return result
-    }
-    const hold = { exe: path.win32.basename(String(result.exePath || '')).toLowerCase(), seen: false }
-    emulatorHold = hold
-    setTimeout(() => {
-      if (emulatorHold === hold && !hold.seen) emulatorHold = null
-    }, EMULATOR_HOLD_MS)
-    hideOverlay()
-    return result
-  })
-  // Box art and years for the ROM grid, cached in this app's userData (see roms.js).
-  ipcMain.handle('shell:rom-art', (_event, slug, ids) => {
-    return roms.art(String(slug || ''), Array.isArray(ids) ? ids.map(String) : [])
-  })
   // Where the games are read from and where emulators are installed, with the drive pools beside
-  // them (see gaming-paths.js). A change drops the scan's cache, so the next answer is the new
-  // folders rather than the one the tab last drew.
+  // them (see gaming-paths.js). The file is shared, so a folder picked here is the one the other
+  // NetShell programs read too.
   ipcMain.handle('gaming:paths', () => gamingPaths.describe())
   ipcMain.handle('gaming:choose-path', async (_event, kind) => {
     const picked = await gamingPaths.choose(String(kind || ''), overlayWin)
     if (!picked.ok) return picked
-    const applied = gamingPaths.apply(String(kind || ''), picked.folder)
-    if (applied.ok) roms.invalidate()
-    return applied
+    return gamingPaths.apply(String(kind || ''), picked.folder)
   })
   ipcMain.handle('gaming:set-path', (_event, kind, folder) => {
-    const applied = gamingPaths.apply(String(kind || ''), String(folder || ''))
-    if (applied.ok) roms.invalidate()
-    return applied
+    return gamingPaths.apply(String(kind || ''), String(folder || ''))
   })
   ipcMain.handle('gaming:remove-pool', (_event, folder) => {
-    const result = gamingPaths.removePool(String(folder || ''))
-    roms.invalidate()
-    return result
+    return gamingPaths.removePool(String(folder || ''))
   })
   // The Games tab's own entries: PC games, emulated games and web games added by hand (see
   // games.js). Each returns the whole list so the grid can be redrawn from one answer.
   ipcMain.handle('games:list', () => games.list())
   ipcMain.handle('games:platforms', () => games.platforms())
   ipcMain.handle('games:add-pc', (_event, name) => games.addPc(overlayWin, String(name || '')))
-  ipcMain.handle('games:add-rom', (_event, slug) => games.addRom(overlayWin, String(slug || '')))
   ipcMain.handle('games:add-web', (_event, input) => games.addWeb(input || {}))
   ipcMain.handle('games:edit', (_event, id, input) => games.update(String(id), input || {}))
   ipcMain.handle('games:remove', (_event, id) => games.remove(String(id)))

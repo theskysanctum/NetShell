@@ -233,111 +233,6 @@ body.closing::before {
   display: none;
 }
 
-/* The Gaming tab's ROM library: a column of platforms, and the chosen platform's games in the
-   grid beside it, so picking a platform changes the grid instead of opening another window. Its
-   own thin rule separates it from the games grid above, the way added games are separated from
-   the shipped ones. */
-.roms {
-  display: grid;
-  grid-template-columns: minmax(168px, 216px) minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
-  margin-top: 40px;
-  padding-top: 20px;
-  border-top: 1px solid var(--stroke-strong, rgba(255, 255, 255, 0.14));
-}
-
-.roms[hidden] {
-  display: none;
-}
-
-/* With nothing scanned there is no platform column to sit beside, so the library takes the whole
-   width and its note reads as a sentence instead of a stack of words. */
-.roms:has(.rom-platforms[hidden]) .rom-library {
-  grid-column: 1 / -1;
-}
-
-.rom-platforms {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  max-height: 56vh;
-  overflow-y: auto;
-  padding-right: 4px;
-}
-
-.rom-platforms[hidden] {
-  display: none;
-}
-
-.rom-platform {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  border-radius: var(--radius-sm);
-  padding: 8px 12px;
-  color: #cfcfcf;
-  font-size: 12.5px;
-  text-align: left;
-  transition: background var(--speed) var(--ease), color var(--speed) var(--ease);
-}
-
-.rom-platform:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #ffffff;
-}
-
-.rom-platform[aria-selected='true'] {
-  background: var(--blend-fill);
-  color: var(--accent-ink);
-  box-shadow: 0 6px 18px -14px var(--accent-glow);
-}
-
-.rom-platform-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rom-count {
-  flex: none;
-  color: var(--muted, rgba(255, 255, 255, 0.55));
-  font-size: 11px;
-}
-
-.rom-platform[aria-selected='true'] .rom-count {
-  color: rgba(10, 10, 10, 0.62);
-}
-
-.rom-library {
-  min-width: 0;
-}
-
-.rom-library .grid {
-  margin: 0;
-  /* a ROM tile carries box art, so its rows are a little taller than an app's */
-  grid-auto-rows: 132px;
-}
-
-.rom-library .tile-icon,
-.rom-library .tile-icon .globe {
-  width: 56px;
-  height: 56px;
-}
-
-.rom-library .tile-icon .globe {
-  overflow: hidden;
-}
-
-/* Art is the point of the tile, so it is neither greyed out nor shrunk to an app icon's size. */
-.rom-library .tile-icon .app-icon {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 10px;
-}
-
 /* The rail's sizes come from the launcher's own tokens rather than from fixed pixels, so a display
    large enough for a bigger --ui scales the strip with everything beside it. The fractions keep a
    rail button a step smaller than a grid tile at every size, which is why the rail is not simply
@@ -1766,8 +1661,7 @@ kbd {
 /* Games +: one kind at a time, then only the fields that kind needs. */
 .game-kinds,
 .game-panel,
-.game-web-form,
-#game-rom-panel {
+.game-web-form {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1775,8 +1669,7 @@ kbd {
 
 .game-kinds[hidden],
 .game-panel[hidden],
-.game-web-form[hidden],
-#game-rom-panel[hidden] {
+.game-web-form[hidden] {
   display: none;
 }
 

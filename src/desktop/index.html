@@ -38,7 +38,6 @@
         <div id="game-filters" class="game-filters" role="group" aria-label="Game kinds" hidden>
           <button class="game-filter" type="button" data-filter="store" aria-pressed="true">Stores</button>
           <button class="game-filter" type="button" data-filter="pc" aria-pressed="false">PC</button>
-          <button class="game-filter" type="button" data-filter="rom" aria-pressed="false">Emulated</button>
           <button class="game-filter" type="button" data-filter="recomp" aria-pressed="false">Recomps</button>
           <button class="game-filter" type="button" data-filter="xrated" aria-pressed="false" hidden>X-Rated</button>
           <button class="game-filter" type="button" data-filter="web" aria-pressed="false">Web</button>
@@ -115,15 +114,10 @@
             <p id="game-kind-note" class="game-note" hidden></p>
             <div id="game-kinds" class="game-kinds">
               <button id="add-pc-game" class="site-secondary" type="button">Add a PC game…</button>
-              <button id="add-rom-kind" class="site-secondary" type="button">Add an emulated game…</button>
               <button id="add-web-kind" class="site-secondary" type="button">Add a web game…</button>
             </div>
             <div id="game-panel" class="game-panel" hidden>
               <button id="game-back" class="game-back" type="button">Back</button>
-              <div id="game-rom-panel" hidden>
-                <select id="add-rom-platform" class="site-input" aria-label="Platform"></select>
-                <button id="add-rom-game" class="site-submit" type="button">Choose game…</button>
-              </div>
               <form id="game-web-form" class="game-web-form" hidden>
                 <input
                   id="game-web-url"
@@ -305,14 +299,6 @@
         <span id="art-note-text"></span>
         <button id="art-note-button" class="site-secondary art-note-button" type="button">Look up box art</button>
       </p>
-
-      <section id="roms" class="roms" aria-label="ROM library" hidden>
-        <div id="rom-platforms" class="rom-platforms" role="tablist" aria-label="Platforms"></div>
-        <div class="rom-library">
-          <div id="rom-games" class="grid" role="listbox" aria-label="Games" hidden></div>
-          <p id="roms-note" class="empty" hidden></p>
-        </div>
-      </section>
     </main>
 
     <div id="programs" class="programs" role="listbox" aria-label="NetShell programs" hidden></div>
@@ -1026,8 +1012,8 @@
             <div class="setting-field">
               <span class="setting-label">Emulators folder</span>
               <p class="setting-note">
-                Where NetShell Store installs emulators. The launcher looks here for the emulators it
-                lists on the Emulated row and starts your games with.
+                Where NetShell Store installs emulators. NetShell Play and the other programs look here
+                for the emulators they start games with.
               </p>
               <p id="gaming-emulators-root" class="gaming-path">—</p>
               <div class="setting-actions">

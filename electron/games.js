@@ -18,7 +18,7 @@ const { app, dialog } = require('electron')
 
 const apps = require('./apps')
 const favicons = require('./favicons')
-const roms = require('./roms')
+const apiKeys = require('./api-keys')
 const { launchMaximized } = require('./launch-maximized')
 const core = require('../vendor/netshell-core')
 
@@ -97,7 +97,7 @@ async function artFor(entry) {
       await core.metadata.lookup({
         game: { id: entry.target, file: path.basename(entry.target), title: entry.name },
         platform,
-        igdb: roms.igdbCredentials(),
+        igdb: igdbCredentials(),
       }),
     )
   } catch {
@@ -138,24 +138,18 @@ function platforms() {
   return core.platforms.all().map((platform) => ({ slug: platform.slug, name: platform.name, category: platform.category }))
 }
 
-/** A ROM's platform is read from its extension; a .zip is an arcade set, which means MAME. */
-function guessPlatform(filePath) {
-  let extension = ''
-  try {
-    extension = path.extname(String(filePath || '')).toLowerCase()
-  } catch {
-    return null
+// IGDB is the one source of covers that needs credentials: the pair is entered in Settings →
+// Credentials (see api-keys.js), or set NETSHELL_IGDB_CLIENT_ID and NETSHELL_IGDB_CLIENT_SECRET for
+// a development run. Without them a lookup answers from the sources that need no key.
+function igdbCredentials() {
+  const fromEnv = {
+    clientId: process.env.NETSHELL_IGDB_CLIENT_ID || '',
+    clientSecret: process.env.NETSHELL_IGDB_CLIENT_SECRET || '',
   }
-  if (!extension) return null
+  if (fromEnv.clientId && fromEnv.clientSecret) return fromEnv
 
-  let matches = []
-  try {
-    matches = core.platforms.findByExtension(extension)
-  } catch {
-    return null
-  }
-  if (!Array.isArray(matches) || matches.length === 0) return null
-  return matches.find((platform) => platform.slug === 'mame') || matches[0]
+  const { igdb } = apiKeys.get()
+  return { clientId: igdb.clientId, clientSecret: igdb.clientSecret }
 }
 
 function samePath(a, b) {
@@ -192,53 +186,6 @@ async function addPc(parent, name = '') {
   current.entries.push(entry)
   await saveStore()
   // The cover is looked up after the answer is on its way, as for an emulated game.
-  catchUpArt(entry).catch(() => {})
-  return { ok: true, ...(await list()) }
-}
-
-/**
- * Adds one ROM file. With a platform slug the picker only offers that platform's extensions; without
- * one the platform is read from whatever file is chosen.
- */
-async function addRom(parent, slug = '', name = '') {
-  const wanted = String(slug || '')
-  const platform = wanted ? core.platforms.find(wanted) : null
-  if (wanted && platform === null) return { ok: false, error: `"${wanted}" is not a platform NetShell knows.` }
-
-  const extensions = platform
-    ? platform.extensions.map((extension) => extension.replace(/^\./, ''))
-    : [...new Set(core.platforms.all().flatMap((entry) => entry.extensions.map((extension) => extension.replace(/^\./, ''))))]
-
-  const result = await dialog.showOpenDialog(parent, {
-    title: platform ? `Add a ${platform.name} game` : 'Add an emulated game',
-    properties: ['openFile'],
-    filters: [{ name: platform ? platform.name : 'Games', extensions }],
-  })
-  if (result.canceled || result.filePaths.length === 0) return null
-
-  const target = result.filePaths[0]
-  const resolved = platform || guessPlatform(target)
-  if (!resolved) return { ok: false, error: `Nothing in the platform table plays ${path.basename(target)}.` }
-
-  const current = await getStore()
-  if (current.entries.some((entry) => entry.kind === 'rom' && samePath(entry.target, target))) {
-    return { ok: false, error: 'That game is already here.' }
-  }
-
-  const entry = {
-    id: randomUUID(),
-    kind: 'rom',
-    name: String(name || '').trim() || path.basename(target, path.extname(target)),
-    target,
-    platform: resolved.slug,
-    url: '',
-    icon: '',
-    art: null,
-  }
-  current.entries.push(entry)
-  await saveStore()
-  // The cover is looked up after the answer is on its way, so adding is instant and the tile's art
-  // turns up when the lookup finishes.
   catchUpArt(entry).catch(() => {})
   return { ok: true, ...(await list()) }
 }
@@ -403,7 +350,7 @@ async function scrape(id, query = '') {
     const candidates = await core.metadata.search({
       name: String(query || '').trim() || entry.name,
       platform,
-      igdb: roms.igdbCredentials(),
+      igdb: igdbCredentials(),
     })
     return { ok: true, candidates }
   } catch (error) {
@@ -436,9 +383,7 @@ async function applyArt(id, candidate = {}) {
 module.exports = {
   list,
   platforms,
-  guessPlatform,
   addPc,
-  addRom,
   addWeb,
   update,
   remove,
