@@ -310,7 +310,7 @@ electron/preload.js   contextBridge API exposed to the launcher page
 electron/apps.js      the website store, built-in NetShell sites and launching, one window per address
 electron/programs.js  the Apps store, icon extraction and launching
 electron/netshell-programs.js  NetShell's own programs, shipped as permanent Apps tiles
-netshell-play, netshell-store, netshell-downloads, Netscapes
+netshell-play, netshell-store, netshell-downloads, netshell-escapes
                       sibling programs, each its own repository, started by the rail on NetShell's Electron
 electron/gaming.js   the launchers the Gaming tab lists, and launching them
 electron/bar.js       NetShell's own taskbar window and its window list
@@ -387,7 +387,7 @@ in only when nothing has been fetched yet.
 - Without the ViGEmBus driver the launcher still runs; it just logs that the controller bridge is
   off and leaves controllers to whatever else handles them.
 
-## NetConnect without the shell
+## NetShell Connect without the shell
 
 The phone server asks only two things of whatever runs it — a folder for its files and a clipboard —
 so the shell and a plain terminal both host it. NetShell supplies Electron's; the entry at the top of
@@ -395,12 +395,12 @@ this repository supplies its own, reading and writing Windows' clipboard through
 `clip.exe`, so nothing needs a window:
 
 ```
-node netconnect.js                  serve the phone app on this network
-node netconnect.js --data-dir DIR   keep its files somewhere else
+node netshell-connect.js                  serve the phone app on this network
+node netshell-connect.js --data-dir DIR   keep its files somewhere else
 ```
 
 It serves the same pages and WebSocket, pairs the same way, prints its address and pairing code and
-stops with Ctrl+C. By default it keeps its paired phones in `%APPDATA%\NetConnect`; point `--data-dir`
+stops with Ctrl+C. By default it keeps its paired phones in `%APPDATA%\NetShell Connect`; point `--data-dir`
 at `%APPDATA%\netshell` and the phones already paired through the shell are paired here as well.
 Port 8787 is fixed, so only one of them can be serving at a time.
 

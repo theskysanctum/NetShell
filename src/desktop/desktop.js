@@ -1460,7 +1460,7 @@ const SECTIONS = {
   audio: { title: 'Audio', subtitle: 'Output, input, volume and mute.' },
   display: { title: 'Display', subtitle: 'Monitors, resolution and the primary display.' },
   power: { title: 'Power', subtitle: 'Battery, power plans and shut down actions.' },
-  devices: { title: 'Devices', subtitle: 'The NetConnect phone app, and the phones paired with this computer.' },
+  devices: { title: 'Devices', subtitle: 'The NetShell Connect phone app, and the phones paired with this computer.' },
   credentials: {
     title: 'Credentials',
     subtitle: 'The PIN that guards the X-rated section, and the keys for the services NetShell talks to.',
@@ -3543,7 +3543,7 @@ if (api && typeof api.onOpenSettings === 'function') {
 }
 if (api && typeof api.onHidden === 'function') api.onHidden(() => closeSettings())
 
-// --- Devices: NetConnect, the phone app this computer serves on the network --------------------
+// --- Devices: NetShell Connect, the phone app this computer serves on the network --------------------
 
 let linkList = []
 let linkInfo = { address: '', port: 0, code: '' }
@@ -3592,7 +3592,7 @@ function linkAgo(iso) {
 // Which build this computer would hand a phone, when it last looked for a newer one, and whether the
 // look after that failed — an old check and a failed one are different things to see.
 function describeAppBuild(info) {
-  const build = info.appBuild ? `Serving NetConnect ${info.appBuild}` : 'No build of NetConnect downloaded yet'
+  const build = info.appBuild ? `Serving NetShell Connect ${info.appBuild}` : 'No build of NetShell Connect downloaded yet'
   // A successful check rewrites the note without the failure, so anything left here is the last word.
   const parts = []
   if (info.appCheckedAt) parts.push(`last checked for a newer one ${linkAgo(new Date(info.appCheckedAt).toISOString())}`)
@@ -3619,11 +3619,11 @@ function describeLinkDevice(device) {
 
   let reason = ''
   if (device.reachable && device.native === false) {
-    reason = 'It is the page in a browser, which cannot read notifications — install and open the NetConnect app once so it can relay them.'
+    reason = 'It is the page in a browser, which cannot read notifications — install and open the NetShell Connect app once so it can relay them.'
   } else if (device.reachable && device.notifications === false) {
     reason = 'The phone has not allowed notification access, so nothing is being forwarded.'
   } else if (device.reachable && device.native === null) {
-    reason = 'It connected without saying whether it is the app or a browser — reopen NetConnect on the phone so it reports itself.'
+    reason = 'It connected without saying whether it is the app or a browser — reopen NetShell Connect on the phone so it reports itself.'
   } else if (device.reachable && device.native === true && device.notifications !== true) {
     reason = 'The app is here but did not say whether it may read notifications; open its Phone notifications card on the phone.'
   } else if (!device.reachable) {

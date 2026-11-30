@@ -3,7 +3,7 @@
 // Keeps the app's own files on the phone so it opens instantly, and still starts when the computer
 // is asleep (it then shows its own "reconnecting" state rather than a browser error page).
 
-const CACHE = 'netconnect-1'
+const CACHE = 'netshell-connect-1'
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png']
 
 self.addEventListener('install', (event) => {

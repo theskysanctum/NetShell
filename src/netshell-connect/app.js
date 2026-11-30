@@ -1,6 +1,6 @@
 'use strict'
 
-// The phone side of NetConnect: a trackpad and a keyboard for the computer, plus clipboard and the
+// The phone side of NetShell Connect: a trackpad and a keyboard for the computer, plus clipboard and the
 // odd ping. It talks to the shell over a WebSocket on the same origin it was loaded from, so there
 // is nothing to configure beyond the pairing code.
 
@@ -14,8 +14,8 @@ const PIXELS = 1.8
 const WHEEL_PER_PIXEL = 1.5
 
 const stored = {
-  token: localStorage.getItem('netconnect-token') || '',
-  name: localStorage.getItem('netconnect-name') || '',
+  token: localStorage.getItem('netshell-connect-token') || '',
+  name: localStorage.getItem('netshell-connect-name') || '',
 }
 
 // A QR code from the computer carries the address and the code, so opening that link is enough. The
@@ -52,7 +52,7 @@ function showPaired(host) {
   pairSection.hidden = true
   mainSection.hidden = false
   el('tabs').hidden = false
-  el('title').textContent = host || 'NetConnect'
+  el('title').textContent = host || 'NetShell Connect'
   showScreen(screen)
 }
 
@@ -182,8 +182,8 @@ function handle(message) {
   switch (message.t) {
     case 'paired':
       stored.token = message.token
-      localStorage.setItem('netconnect-token', message.token)
-      localStorage.setItem('netconnect-name', deviceName())
+      localStorage.setItem('netshell-connect-token', message.token)
+      localStorage.setItem('netshell-connect-name', deviceName())
       rememberTokenOnPhone(message.token)
       // The code has been spent; keeping it in the address bar would only confuse a reload.
       if (location.hash || location.search) history.replaceState(null, '', location.pathname)
@@ -198,7 +198,7 @@ function handle(message) {
       break
     case 'expired':
       stored.token = ''
-      localStorage.removeItem('netconnect-token')
+      localStorage.removeItem('netshell-connect-token')
       rememberTokenOnPhone('')
       showPair('This phone is not paired any more. Pair it again with the code on the computer.')
       // A fresh QR still works even when the phone was holding an old token.
@@ -471,7 +471,7 @@ function renderNotifyState() {
   if (!notifyState) return
   const enabled = notificationAccess()
   if (enabled === null) {
-    notifyState.textContent = "This phone's notifications are forwarded by the installed NetConnect app."
+    notifyState.textContent = "This phone's notifications are forwarded by the installed NetShell Connect app."
     if (notifyEnable) notifyEnable.hidden = true
     return
   }
@@ -561,7 +561,7 @@ el('note-send').addEventListener('click', () => {
 el('forget').addEventListener('click', () => {
   send({ t: 'forget' })
   stored.token = ''
-  localStorage.removeItem('netconnect-token')
+  localStorage.removeItem('netshell-connect-token')
   rememberTokenOnPhone('')
   showPair('This phone forgot the computer.')
 })

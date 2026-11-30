@@ -1,6 +1,6 @@
 'use strict'
 
-// NetConnect: the shell serves a small phone app on this network and talks to it over a WebSocket.
+// NetShell Connect: the shell serves a small phone app on this network and talks to it over a WebSocket.
 // The phone opens http://<this computer>:8787, installs the page to its home screen, and pairs with
 // the six-digit code shown in Settings → Devices. Nothing outside this network is involved.
 
@@ -15,8 +15,8 @@ const QRCode = require('qrcode')
 
 const sendinput = require('./sendinput')
 
-// What NetConnect needs from whatever runs it: a folder for its files and a clipboard. NetShell hands
-// it Electron's; the standalone entry (netconnect.js at the top of the repository) hands it its own,
+// What NetShell Connect needs from whatever runs it: a folder for its files and a clipboard. NetShell hands
+// it Electron's; the standalone entry (netshell-connect.js at the top of the repository) hands it its own,
 // so the same server runs with or without the shell.
 const host = {
   dataDir: '',
@@ -46,7 +46,7 @@ function useElectronHost() {
 }
 
 const PORT = 8787
-const WEB_ROOT = path.join(__dirname, '..', 'src', 'netconnect')
+const WEB_ROOT = path.join(__dirname, '..', 'src', 'netshell-connect')
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 const MAX_TEXT = 64 * 1024
 // How long a reply to a notification may be.
@@ -113,18 +113,28 @@ const PAIR_WAIT_MS = 10 * 60 * 1000
 const wrongCodes = new Map()
 
 function storePath() {
+  return path.join(host.dataDir, 'netshell-connect.json')
+}
+
+// The file was called netconnect.json until this program was named NetShell Connect. A phone paired
+// under the old name is still paired, so that file is read when the new one is not there yet.
+function legacyStorePath() {
   return path.join(host.dataDir, 'netconnect.json')
 }
 
 function load() {
-  try {
-    const raw = JSON.parse(fs.readFileSync(storePath(), 'utf8'))
-    if (Array.isArray(raw.devices)) {
-      devices = raw.devices.filter((device) => device && device.id && device.token)
+  for (const file of [storePath(), legacyStorePath()]) {
+    try {
+      const raw = JSON.parse(fs.readFileSync(file, 'utf8'))
+      if (Array.isArray(raw.devices)) {
+        devices = raw.devices.filter((device) => device && device.id && device.token)
+      }
+      return
+    } catch {
+      // Not there, or not a file this program wrote: the next name is tried.
     }
-  } catch {
-    devices = []
   }
+  devices = []
 }
 
 function save() {
@@ -162,7 +172,7 @@ function noteWrongCode(peer) {
   if (attempt.count >= PAIR_TRIES) {
     attempt.count = 0
     attempt.until = now + PAIR_WAIT_MS
-    events.emit('warn', `NetConnect: ${PAIR_TRIES} wrong pairing codes from ${peer.address}, which now waits ten minutes`)
+    events.emit('warn', `NetShell Connect: ${PAIR_TRIES} wrong pairing codes from ${peer.address}, which now waits ten minutes`)
   }
   wrongCodes.set(peer.address, attempt)
 }
@@ -250,19 +260,21 @@ async function refreshAddress() {
   shownAddress = current
   refreshQr()
   events.emit('devices', list())
-  console.log(`NetConnect: now http://${current}:${PORT}`)
+  console.log(`NetShell Connect: now http://${current}:${PORT}`)
 }
 
 // Two QRs save typing on the phone: the first downloads the app, the second opens it already paired.
 // A browser that opens the paired link reads the code from its own URL instead.
+// The scheme the installed phone app answers to: it is that app's own name, so it changes when the
+// app is next built there rather than here.
 function link() {
   return `netconnect://pair?address=${encodeURIComponent(page())}&code=${code}`
 }
 
 // The app comes from its own release rather than from a checkout of the shell, where no APK has been
 // built: the newest build is always at this one address.
-const APP_URL = 'https://github.com/theskysanctum/NetConnect/releases/latest/download/netconnect.apk'
-const APP_RELEASE = 'https://api.github.com/repos/theskysanctum/NetConnect/releases/latest'
+const APP_URL = 'https://github.com/theskysanctum/netshell-connect/releases/latest/download/netconnect.apk'
+const APP_RELEASE = 'https://api.github.com/repos/theskysanctum/netshell-connect/releases/latest'
 
 // How often the release is asked whether it has moved on. A download never waits for that answer: it
 // gets the build already on disk, and a newer one replaces that build behind it for the next phone.
@@ -272,7 +284,7 @@ const APP_CHECK_MS = 10 * 60 * 1000
 // has no route to the internet at all, and the code the shell shows has to work on the network it
 // was shown on.
 function appCachePath() {
-  return path.join(host.dataDir, 'netconnect.apk')
+  return path.join(host.dataDir, 'netshell-connect.apk')
 }
 
 // Which release the copy on disk came from has to be remembered beside it, or a stale build would
@@ -294,7 +306,7 @@ function writeAppMeta(meta) {
   try {
     fs.writeFileSync(appMetaPath(), JSON.stringify(meta))
   } catch (error) {
-    console.log(`NetConnect: could not record the app's release: ${error.message}`)
+    console.log(`NetShell Connect: could not record the app's release: ${error.message}`)
   }
 }
 
@@ -324,6 +336,8 @@ async function latestRelease() {
   if (!response.ok) throw new Error(`GitHub answered HTTP ${response.status}`)
   const release = await response.json()
   const assets = Array.isArray(release.assets) ? release.assets : []
+  // The release still publishes the app under its first name: that file name belongs to the phone
+  // app's own repository, and it changes when the app is next built there.
   const asset = assets.find((one) => one && one.name === 'netconnect.apk')
   return { tag: String(release.tag_name || ''), digest: String(asset?.digest || '') }
 }
@@ -351,7 +365,7 @@ async function downloadApp(release) {
     throw error
   }
   writeAppMeta({ tag: known.tag, checkedAt: Date.now() })
-  console.log(`NetConnect: app ${known.tag ? `${known.tag} ` : ''}verified and written to ${cached}`)
+  console.log(`NetShell Connect: app ${known.tag ? `${known.tag} ` : ''}verified and written to ${cached}`)
   return cached
 }
 
@@ -396,7 +410,7 @@ function refreshApp(force = false) {
     } catch (error) {
       // Kept beside the build it could not replace, so the pane can say the check itself failed.
       writeAppMeta({ ...readAppMeta(), failedAt: Date.now(), failedWhy: error.message })
-      console.log(`NetConnect: could not check for a newer app: ${error.message}`)
+      console.log(`NetShell Connect: could not check for a newer app: ${error.message}`)
       return cachedApp()
     } finally {
       checkingApp = null
@@ -416,12 +430,12 @@ function checkApp() {
 // Looking for a newer build never holds anyone up: a phone waiting for its download already has the
 // build that is here, and a check that fails says so in the pane instead of throwing at them.
 function lookForNewerApp() {
-  refreshApp().catch((error) => console.log(`NetConnect: could not refresh the app: ${error.message}`))
+  refreshApp().catch((error) => console.log(`NetShell Connect: could not refresh the app: ${error.message}`))
 }
 
 /** The address the "Get the app" code opens: this computer, not GitHub. */
 function appDownload() {
-  return `http://${address()}:${PORT}/netconnect.apk`
+  return `http://${address()}:${PORT}/netshell-connect.apk`
 }
 
 // A phone that opens this address in its browser gets a page instead of a bare 503 body: with nothing
@@ -435,7 +449,7 @@ function appUnavailablePage(reason) {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#08090b" />
-    <title>NetConnect is not ready</title>
+    <title>NetShell Connect is not ready</title>
     <style>
       body {
         margin: 0;
@@ -466,7 +480,7 @@ function appUnavailablePage(reason) {
   </head>
   <body>
     <main>
-      <h1>NetConnect is not ready yet</h1>
+      <h1>NetShell Connect is not ready yet</h1>
       <p>This computer has not got a copy of the app to give you: ${why}.</p>
       <p>
         On the computer, open NetShell's <strong>Settings → Devices</strong> and press
@@ -487,7 +501,7 @@ async function serveApp(response) {
     response.writeHead(200, {
       'Content-Type': 'application/vnd.android.package-archive',
       'Content-Length': bytes.length,
-      'Content-Disposition': 'attachment; filename="netconnect.apk"',
+      'Content-Disposition': 'attachment; filename="netshell-connect.apk"',
       // Always the newest build this computer has, never a cached one from last month.
       'Cache-Control': 'no-cache',
     })
@@ -739,7 +753,7 @@ class Peer {
       handle(this, message)
     } catch (error) {
       // One message that goes wrong must not take the shell with it: Electron turns an uncaught
-      // error here into a modal dialog, and while that is open NetConnect answers nothing at all.
+      // error here into a modal dialog, and while that is open NetShell Connect answers nothing at all.
       events.emit('warn', `a message from a phone failed: ${error.message}`)
     }
   }
@@ -1003,7 +1017,7 @@ function serve(request, response) {
   }
 
   // The app itself, so a phone needs no internet to install it.
-  if (url.pathname === '/netconnect.apk') {
+  if (url.pathname === '/netshell-connect.apk') {
     serveApp(response)
     return
   }
@@ -1073,10 +1087,10 @@ function start() {
     if (localOnly) {
       // Said plainly, with no address and no code: both would be for a phone that cannot arrive.
       console.warn(
-        'NetConnect: only this computer can reach the phone app — port 8787 came up on 127.0.0.1 instead of the network, so there is no address or pairing code to give a phone. Start NetShell without the listener hook that keeps servers on this machine and both come back.',
+        'NetShell Connect: only this computer can reach the phone app — port 8787 came up on 127.0.0.1 instead of the network, so there is no address or pairing code to give a phone. Start NetShell without the listener hook that keeps servers on this machine and both come back.',
       )
     } else {
-      console.log(`NetConnect: http://${address()}:${PORT} · code ${code}`)
+      console.log(`NetShell Connect: http://${address()}:${PORT} · code ${code}`)
       // The address is only settled once the route has been probed, so the QRs are drawn after that.
       refreshQr()
       // A new release should reach the first phone that asks, not the second.

@@ -1951,7 +1951,7 @@ kbd {
   opacity: 0.65;
 }
 
-/* Settings → Devices: the NetConnect address and its one-time pairing code. */
+/* Settings → Devices: the NetShell Connect address and its one-time pairing code. */
 .link-inline {
   display: flex;
   gap: 8px;

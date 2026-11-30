@@ -64,11 +64,11 @@ Source: "..\node_modules\*"; DestDir: "{app}\node_modules"; Flags: ignoreversion
 ; A program's own node_modules is left out: it holds a copy of Electron that this installer already
 ; ships at the top level, which is what those programs find when they start. createallsubdirs is not
 ; used, so skipping it leaves no empty node_modules folder behind.
-Source: "..\netshell-setup\*"; DestDir: "{app}\netshell-setup"; Excludes: "node_modules\*,*.log,.git\*"; Flags: ignoreversion recursesubdirs
-Source: "..\netshell-roms\*"; DestDir: "{app}\netshell-roms"; Excludes: "node_modules\*,*.log,.git\*"; Flags: ignoreversion recursesubdirs
+; Only the Store is laid down beside the launcher: every other program — Play, Downloads, RGSX and
+; Escapes — is installed from it, into this same folder, and started with this same runtime. NetShell
+; ROMs and NetShell Setup are gone altogether: their library, folders and wiring are screens inside
+; Play now.
 Source: "..\netshell-store\*"; DestDir: "{app}\netshell-store"; Excludes: "node_modules\*,*.log,.git\*"; Flags: ignoreversion recursesubdirs
-Source: "..\netshell-downloads\*"; DestDir: "{app}\netshell-downloads"; Excludes: "node_modules\*,*.log,.git\*"; Flags: ignoreversion recursesubdirs
-Source: "..\Netscapes\*"; DestDir: "{app}\Netscapes"; Excludes: "node_modules\*,*.log,.git\*"; Flags: ignoreversion recursesubdirs
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#ElectronExe}"; Parameters: "."; WorkingDir: "{app}"; Comment: "NetShell"

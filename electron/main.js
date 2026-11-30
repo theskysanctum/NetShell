@@ -45,7 +45,7 @@ const pointer = require('./pointer')
 const preferences = require('./settings')
 const programs = require('./programs')
 const parental = require('./parental')
-const netconnect = require('./netconnect')
+const netshellConnect = require('./netshell-connect')
 const progman = require('./progman')
 const taskbar = require('./taskbar')
 const toast = require('./toast')
@@ -651,16 +651,16 @@ function registerIpc() {
   })
   ipcMain.handle('shell:api-keys', () => apiKeys.get())
   ipcMain.handle('shell:set-api-keys', (_event, input) => apiKeys.set(input || {}))
-  ipcMain.handle('shell:link-state', () => netconnect.state())
-  ipcMain.handle('shell:link-devices', () => netconnect.list())
-  ipcMain.handle('shell:link-new-code', () => netconnect.rotateCode())
-  ipcMain.handle('shell:link-check-app', () => netconnect.checkApp())
-  ipcMain.handle('shell:link-remove', (_event, id) => netconnect.removeDevice(String(id || '')))
+  ipcMain.handle('shell:link-state', () => netshellConnect.state())
+  ipcMain.handle('shell:link-devices', () => netshellConnect.list())
+  ipcMain.handle('shell:link-new-code', () => netshellConnect.rotateCode())
+  ipcMain.handle('shell:link-check-app', () => netshellConnect.checkApp())
+  ipcMain.handle('shell:link-remove', (_event, id) => netshellConnect.removeDevice(String(id || '')))
   // With no text the computer's own clipboard goes, which is what the Devices button offers.
   ipcMain.handle('shell:link-clipboard', (_event, text) =>
-    netconnect.sendClipboard(typeof text === 'string' ? text : ''),
+    netshellConnect.sendClipboard(typeof text === 'string' ? text : ''),
   )
-  ipcMain.handle('shell:link-ping', () => netconnect.ping())
+  ipcMain.handle('shell:link-ping', () => netshellConnect.ping())
   ipcMain.handle('shell:prefs', () => preferences.get())
   ipcMain.handle('shell:set-prefs', async (_event, input) => {
     const saved = await preferences.set(input || {})
@@ -843,7 +843,7 @@ function registerIpc() {
   ipcMain.handle('notifications:reply', (_event, id, text) => {
     const found = toast.find(Number(id))
     if (!found || !found.replyTo) return { ok: false, reason: 'There is nothing to reply to.' }
-    return netconnect.reply(found.replyTo.id, found.title, text)
+    return netshellConnect.reply(found.replyTo.id, found.title, text)
   })
   ipcMain.handle('bar:status-menu', (event, kind, point) => showStatusMenu(String(kind || 'wifi'), point, event))
   ipcMain.handle('bar:press', async (_event, key) => {
@@ -875,12 +875,12 @@ if (!app.requestSingleInstanceLock()) {
     app.setAppUserModelId('com.netshell.launcher')
     registerIpc()
     createOverlay()
-    // Netscapes is the desktop wallpaper: it comes up with the launcher and stays windowless, so the
+    // Escapes is the desktop wallpaper: it comes up with the launcher and stays windowless, so the
     // desktop is dressed before anyone opens its panel. Missing or packaged out, this is a no-op.
-    programs.startBackground('netscapes')
+    programs.startBackground('netshell-escapes')
     // A window restored by hand goes back up full screen: nothing is left floating on the screen.
     windowList.startWatch()
-    // NetConnect: the shell serves the phone app on this network, and Settings → Devices shows the
+    // NetShell Connect: the shell serves the phone app on this network, and Settings → Devices shows the
     // address, the pairing code and the paired phones.
     const tellOverlay = (channel, payload) => {
       if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send(channel, payload)
@@ -889,7 +889,7 @@ if (!app.requestSingleInstanceLock()) {
     // that are reachable now are compared with the ones from the last report. The first report is the
     // state the shell starts in, not a connection, and the start-up cue already covers it.
     let reachablePhones = null
-    netconnect.on('devices', (devices) => {
+    netshellConnect.on('devices', (devices) => {
       tellOverlay('shell:link-devices', devices)
       const now = new Set(devices.filter((device) => device.reachable).map((device) => device.id))
       const before = reachablePhones
@@ -898,14 +898,14 @@ if (!app.requestSingleInstanceLock()) {
       if ([...now].some((id) => !before.has(id))) sfx.play('connect')
       else if ([...before].some((id) => !now.has(id))) sfx.play('disconnect')
     })
-    netconnect.on('clipboard', (clip) => tellOverlay('shell:link-clipboard', clip))
-    netconnect.on('ping', (ping) => {
+    netshellConnect.on('clipboard', (clip) => tellOverlay('shell:link-clipboard', clip))
+    netshellConnect.on('ping', (ping) => {
       tellOverlay('shell:link-ping', ping)
       toast.show({ title: 'Ping', text: `${ping.name} is looking for you.`, icon: 'notifications_active' })
     })
-    netconnect.on('notify', (note) => {
+    netshellConnect.on('notify', (note) => {
       toast.show({
-        title: note.title || 'NetConnect',
+        title: note.title || 'NetShell Connect',
         text: note.text,
         icon: 'notifications_active',
         // A phone's notification can be answered: the card remembers which phone to answer.
@@ -913,8 +913,8 @@ if (!app.requestSingleInstanceLock()) {
       })
       sfx.play('notify')
     })
-    netconnect.on('warn', (message) => console.warn(`NetConnect: ${message}`))
-    netconnect.start()
+    netshellConnect.on('warn', (message) => console.warn(`NetShell Connect: ${message}`))
+    netshellConnect.start()
     // In windowed mode Windows' own taskbar is left alone, so NetShell keeps a tray icon to reach the
     // launcher from its corner.
     // Kiosk mode decides whether that tray has a Quit item, so the saved value is read first.
@@ -1146,7 +1146,7 @@ if (!app.requestSingleInstanceLock()) {
     gamepad.stop()
     releaseTaskbar()
     windowList.stop()
-    netconnect.stop()
+    netshellConnect.stop()
     toast.clear()
   })
 }

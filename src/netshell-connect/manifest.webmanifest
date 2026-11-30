@@ -1,6 +1,6 @@
 {
-  "name": "NetConnect",
-  "short_name": "NetConnect",
+  "name": "NetShell Connect",
+  "short_name": "NetShell Connect",
   "description": "Ping, clipboard and notifications between this phone and the NetShell computer.",
   "start_url": "./",
   "scope": "./",

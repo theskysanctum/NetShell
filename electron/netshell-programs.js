@@ -78,11 +78,10 @@ const PROGRAMS = [
     glyph: 'cloud_download',
   },
   {
-    id: 'netscapes',
-    name: 'Netscapes',
-    // It has no NetShell prefix to drop, so its tile wears its own name.
-    label: 'Netscapes',
-    folder: 'Netscapes',
+    id: 'netshell-escapes',
+    name: 'NetShell Escapes',
+    label: 'Escapes',
+    folder: 'netshell-escapes',
     description: 'Animated desktop wallpapers: web, image, video and application wallpapers, with an editor and a creator',
     installable: true,
     glyph: 'wallpaper',
@@ -141,7 +140,7 @@ function available(base, { packaged = isPackaged() } = {}) {
     const directory = locate(program, base)
     // A program the Store installs keeps its tile when it is not on this PC: faded, and a click on
     // it opens the Store. The rail then says what the launcher can have instead of hiding it, which
-    // is the only way to find out that Downloads, RGSX or Netscapes exist before installing one.
+    // is the only way to find out that Downloads, RGSX or Escapes exist before installing one.
     if (!directory && program.installable !== true) continue
     present.push({
       id: program.id,
@@ -259,7 +258,7 @@ function launch(id, options = {}) {
 }
 
 /**
- * Starts a shipped program with its window shut: the launcher does this for Netscapes when it opens,
+ * Starts a shipped program with its window shut: the launcher does this for Escapes when it opens,
  * so the desktop wallpaper is already drawn before anyone opens the program's panel. The program is
  * handed its own background switch, so this never flashes a window on the screen.
  */
