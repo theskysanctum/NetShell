@@ -2674,7 +2674,9 @@ function openEdit(kind, item) {
   const isPc = kind === 'game' && item.kind === 'pc'
   const isRom = kind === 'game' && item.kind === 'rom'
   // A game a store scanned in: the name and the pad guard are the user's, everything else is the
-  // store's, and a game started through the store's own link has no exe for the guard to hold.
+  // store's — its address, platform and art all belong to the scanner, and a game started through
+  // the store's own link has no exe for the guard to hold.
+  const isScanned = kind === 'game' && item.kind === 'store'
 
   editTitle.textContent =
     kind === 'site'
@@ -2700,9 +2702,12 @@ function openEdit(kind, item) {
   // Offered for a game added by hand and for a scanned one started from its own exe.
   editGuardRow.hidden = !guardable
   editPadGuard.checked = item.padGuard !== false
-  artRow.hidden = kind !== 'game'
+  // Box art is looked up for a game added by hand, from a title and maybe a romset. A scanned game
+  // arrives with the cover its store cached, and nothing here could replace it, so the row and both
+  // of its buttons stay hidden rather than offering a lookup that answers nothing.
+  artRow.hidden = kind !== 'game' || isScanned
   // Retrying the automatic lookup is only offered where there is nothing to replace.
-  editArtLookup.hidden = kind !== 'game' || Boolean(item.art)
+  editArtLookup.hidden = kind !== 'game' || isScanned || Boolean(item.art)
   // A game's icon comes from its file or its site, so the icon buttons are for the other two kinds.
   editIconChoose.hidden = kind === 'game'
   editIconReset.hidden = kind === 'game'
