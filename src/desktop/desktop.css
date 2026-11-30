@@ -348,8 +348,11 @@ body.has-programs .home {
    There is no "All" — a tab is a choice of one sort of site. */
 .xrated-types {
   position: fixed;
-  /* Centred in the part of the screen the bar leaves free, like the rail. */
-  top: calc((100% - var(--bar-height, 0px)) / 2);
+  /* Hung from the header the way the programs rail is, not centred on a share of the screen: the
+     middle of a short screen reaches back up behind the search box, and a list of sorts is taller
+     than the few chips that used to live up there. --header-height is measured by the launcher. */
+  top: calc(var(--header-height, 88px) + 16px);
+  bottom: calc(var(--bar-height, 0px) + 16px);
   left: clamp(20px, 3vw, 56px);
   z-index: 3;
   display: flex;
@@ -357,11 +360,11 @@ body.has-programs .home {
   gap: calc(var(--gap) * 0.55);
   width: var(--xrated-width);
   /* Ten sorts of site have to fit the band between the header and the bar; past that the strip
-     scrolls the way the rail does. Its scrollbar stays hidden: it is reached with a pad, not a mouse. */
-  max-height: calc(100% - var(--bar-height, 0px) - 116px);
+     scrolls rather than pushing its first pills up over the header, and a short list stays centred.
+     Its scrollbar stays hidden: it is reached with a pad, not a mouse. */
+  justify-content: safe center;
   overflow-y: auto;
   scrollbar-width: none;
-  transform: translateY(-50%);
 }
 
 .xrated-types::-webkit-scrollbar {
