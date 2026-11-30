@@ -1052,8 +1052,6 @@ if (!app.requestSingleInstanceLock()) {
     let padOwnerQuiet = false
     // Whether the bridge's pad is currently out of the way for a game that reads the controller.
     let padBridgeOut = false
-    // Whether the pointer is currently replaced with one that draws nothing.
-    let padPointerAway = false
     let padFeedOwner = false
     let padOwnerWatching = false
     const watchPadOwners = async () => {
@@ -1064,8 +1062,6 @@ if (!app.requestSingleInstanceLock()) {
         // Whether a program that opens the pad itself — an emulator, not the frontend — is open.
         let gameOpen = false
         let bridgeOut = false
-        // Whether a pad-driven screen is the window in front, which is when the pointer is taken away.
-        let pointerAway = false
         let elsewhere = padFeedOwner
         try {
           const current = await windowList.windows()
@@ -1088,7 +1084,6 @@ if (!app.requestSingleInstanceLock()) {
           elsewhere = owners.some(
             (item) => !isPlayWindow(item) && (String(item.hwnd) === String(front) || frontIsNetShell),
           )
-          pointerAway = frontItem !== undefined && (isPadOwner(frontItem) || padGuard.matches(frontItem))
         } catch {
           // The helper is busy: hold the answer rather than flicker the pad back.
           quiet = padOwnerQuiet
@@ -1097,22 +1092,6 @@ if (!app.requestSingleInstanceLock()) {
         padFeed.setPadOwner(elsewhere)
         const opened = quiet !== padOwnerQuiet
         if (opened) padOwnerQuiet = quiet
-        // A pad-driven screen draws no pointer, but only while it is the window in front: a game
-        // left running behind the desktop must not take the cursor with it. Play hides its own
-        // pointer in its own window either way (netshell-play/styles.css).
-        if (pointerAway !== padPointerAway) {
-          padPointerAway = pointerAway
-          const pointerWork = pointerAway ? cursor.hide() : cursor.show()
-          pointerWork
-            .then((result) =>
-              console.log(
-                `Pointer: ${pointerAway ? 'hidden for the pad screen' : 'back'}${
-                  result && result.ok ? '' : ` (${(result && result.error) || 'the helper refused'})`
-                }`,
-              ),
-            )
-            .catch((error) => console.log(`Pointer: could not be changed (${String((error && error.message) || error)})`))
-        }
         if (bridgeOut !== padBridgeOut) {
           padBridgeOut = bridgeOut
           console.log(

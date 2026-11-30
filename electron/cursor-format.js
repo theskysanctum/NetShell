@@ -124,16 +124,9 @@ function animated(images) {
   return Buffer.concat([riff, chunk('anih', anih), frames])
 }
 
-// A pointer that draws nothing, for a screen the pad is driving: the same file format and the same
-// SetSystemCursor path that draws the dot, so erasing it needs no second mechanism.
-function blank() {
-  return image(Buffer.alloc(SIZE * SIZE * 4))
-}
-
-// The shapes: the plain dot for the arrow, the same dot with a vertical line through it for text and
-// for links, and the blank one a pad-driven screen wears.
+// Two shapes: the plain dot for the arrow, and the same dot with a vertical line through it for text
+// and for links.
 function build(accent, shape) {
-  if (shape === 'blank') return blank()
   const colour = accentColour(accent)
   const crossed = shape === 'crossed'
   const images = []
