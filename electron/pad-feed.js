@@ -42,9 +42,14 @@ function feedFile() {
 
 function sample() {
   const current = gamepad.read()
-  if (!current) return { connected: false }
+  // Whether something else owns the pad this instant: NetShell stands its virtual pad down for a game
+  // or an emulator in front, and a listener that navigates from these samples has to do the same or
+  // the same stick moves both.
+  const owner = Boolean(gamepad.status().suspended)
+  if (!current) return { connected: false, owner }
   return {
     connected: true,
+    owner,
     name: current.name || 'Controller',
     wired: Boolean(current.wired),
     buttons: current.buttons,
