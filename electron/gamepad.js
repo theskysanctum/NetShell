@@ -30,6 +30,9 @@ const NINTENDO_NAME = /nintendo switch (?:2 )?(?:pro controller|joy-?con|combine
 
 const POLL_MS = 8 // input polling
 const RESCAN_MS = 1000 // controller discovery
+// A DualSense holds the lightbar for its own Bluetooth animation for a couple of seconds and ignores
+// what is sent meanwhile, so the lights are set repeatedly rather than twice: whichever attempt lands
+// after the animation is the one that shows.
 const LED_DELAYS_MS = [500, 2500] // see scheduleLights
 const REFRESH_AFTER_MS = 1000 // wait this long after a controller is lost before resetting SDL
 const REFRESH_EVERY_MS = 3000 // then reset it this often while none is attached
@@ -45,8 +48,6 @@ const DS_FLAGS = 2
 // Offsets in the 47-byte common block, not in the whole report: lightbar_setup 41, brightness
 // 42, player LEDs 43, then red, green and blue. Writing the dots one byte early lands them on the
 // brightness byte and shifts the colour by a channel, which is a pad that ignores every choice.
-const DS_SETUP = 38 // valid_flag2
-const DS_SETUP_AT = 41 // lightbar_setup
 const DS_DOTS = 43
 const DS_RGB = 44
 const DS_FLAG_LIGHTBAR = 0x04
@@ -54,8 +55,6 @@ const DS_FLAG_RELEASE = 0x08 // valid_flag1: take the LEDs back from the pad's o
 const DS_FLAG_DOTS = 0x10
 // player_leds bit 5: show the new dots at once instead of fading from the old pattern.
 const DS_DOT_NO_FADE = 0x20
-const DS_FLAG_SETUP = 0x02 // valid_flag2: the lightbar setup byte is meaningful
-const DS_SETUP_LIGHT_OUT = 0x02 // fade the startup animation out, so a colour can take over
 const DS_TRIGGER_RIGHT = 0x04
 const DS_TRIGGER_LEFT = 0x08
 const DS_TRIGGER_RIGHT_OFFSET = 10 // in the common block
@@ -147,7 +146,6 @@ const runtime = {
   leds: { ...DEFAULT_LEDS }, // lightbar colour [r, g, b] and player dot bitmask
   triggers: { left: { ...DEFAULT_TRIGGERS.left }, right: { ...DEFAULT_TRIGGERS.right } }, // per-trigger presets
   btSeq: 0, // rolling 4-bit sequence for Bluetooth output reports
-  lightbarSetup: false, // the bar's startup state has been cleared for this connection
   onController: null, // called with the key when a different pad is picked
   ours: new Set(), // SDL ids that belong to the bridge's own pad
   snapshot: null, // SDL ids from just before the pad was plugged in
@@ -325,7 +323,6 @@ function closeGamepad() {
     runtime.wired = false
     runtime.nintendo = false
     runtime.type = 0
-    runtime.lightbarSetup = false
   }
 }
 
@@ -579,34 +576,6 @@ function buildDualsenseReport(bluetooth, input) {
   return report
 }
 
-// A DualSense that connects over Bluetooth plays a lightbar animation that keeps the bar for
-// itself; until the pad is told the animation may be replaced, a colour report is ignored. The
-// setup frame is a write of its own, and the colour sent straight after it takes. It goes out on
-// USB too, the way the Linux driver does: the bar is not on by default there either.
-function writeLightbarSetup(hidPath, bluetooth) {
-  const hid = hidApi()
-  const device = hid.openPath(hidPath)
-  if (!device) return false
-  try {
-    const report = new Uint8Array(bluetooth ? DS_BT_REPORT_SIZE : DS_REPORT_SIZE)
-    const common = bluetooth ? 3 : 1
-    if (bluetooth) {
-      report[0] = DS_BT_REPORT_ID
-      report[1] = runtime.btSeq << 4
-      runtime.btSeq = (runtime.btSeq + 1) & 0x0f
-      report[2] = DS_BT_TAG
-    } else {
-      report[0] = DS_REPORT_ID
-    }
-    report[common + DS_SETUP] = DS_FLAG_SETUP
-    report[common + DS_SETUP_AT] = DS_SETUP_LIGHT_OUT
-    if (bluetooth) addBluetoothCrc(report)
-    return Number(hid.write(device, report, report.length)) > 0
-  } finally {
-    hid.close(device)
-  }
-}
-
 function writeDualsenseReport(hidPath, bluetooth, input) {
   const hid = hidApi()
   const device = hid.openPath(hidPath)
@@ -629,28 +598,21 @@ function writeDualsenseReport(hidPath, bluetooth, input) {
 // trigger effect is added only when it is being changed, so a light update cannot restart it.
 function lightPad(writeTriggers = false) {
   if (!runtime.api || !runtime.gamepad) return
-  const hidPath = dualsensePath()
-  const bluetooth = !runtime.wired
-  const colour = { colour: runtime.leds.colour, pattern: runtime.leds.pattern, lights: 'colour' }
-  if (writeTriggers) colour.triggers = runtime.triggers
-  if (hidPath && !runtime.lightbarSetup) {
-    runtime.lightbarSetup = writeLightbarSetup(hidPath, bluetooth)
-  }
-  // Resent with every light change rather than once per connection: the pad can ignore the release
-  // while its Bluetooth startup animation is still running, and a change made later must land.
-  if (hidPath) writeDualsenseReport(hidPath, bluetooth, { lights: 'release' })
-  if (hidPath && writeDualsenseReport(hidPath, bluetooth, colour)) {
-    const dots = { colour: runtime.leds.colour, pattern: runtime.leds.pattern, lights: 'dots' }
-    writeDualsenseReport(hidPath, bluetooth, dots)
-    console.log(`Controller: ${writeTriggers ? 'trigger effect and pad lights' : 'pad lights'} set`)
-    return
-  }
-  // Everything that is not a DualSense gets SDL's colour handling.
+  // The colour goes through SDL: its PS5 driver knows the sequence this pad insists on over
+  // Bluetooth (wait out the startup animation, reset the bar, then set the colour) and remembers the
+  // colour as the pad's own, so its player-index blue is not painted back over it. The raw report
+  // below carries only what SDL has no setting for: the player dots.
   try {
     runtime.api.SDL_SetGamepadLED(runtime.gamepad, ...runtime.leds.colour)
   } catch {
     // lighting is cosmetic; never let it stop the forwarding
   }
+  const hidPath = dualsensePath()
+  if (!hidPath) return
+  const dots = { colour: runtime.leds.colour, pattern: runtime.leds.pattern, lights: 'dots' }
+  if (writeTriggers) dots.triggers = runtime.triggers
+  if (!writeDualsenseReport(hidPath, !runtime.wired, dots)) return
+  console.log(`Controller: ${writeTriggers ? 'trigger effect and pad lights' : 'pad lights'} set`)
 }
 
 // main.js registers a callback here so it can load the saved profile when a pad is picked.
@@ -758,8 +720,10 @@ function scan(now) {
     const identity = serial ? String(serial) : runtime.name || `type-${runtime.type}`
     runtime.key = `${vendor.toString(16).padStart(4, '0')}:${product.toString(16).padStart(4, '0')}:${identity.slice(0, 160)}`
     runtime.nintendo = usesNintendoLabels(runtime.type, runtime.name)
+    // The key is worth a line: it is what the saved light profile is filed under, and a pad that
+    // reconnects with a different identity is otherwise invisible until its colour falls back.
     console.log(
-      `Controller: ${runtime.name || 'gamepad'} over ${pick.wired ? 'USB' : 'Bluetooth'}${runtime.nintendo ? ' (Nintendo layout)' : ''}`,
+      `Controller: ${runtime.name || 'gamepad'} over ${pick.wired ? 'USB' : 'Bluetooth'}${runtime.nintendo ? ' (Nintendo layout)' : ''} - key ${runtime.key}`,
     )
     if (runtime.onController) {
       try {
