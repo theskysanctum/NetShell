@@ -66,6 +66,7 @@ let deps = {
   pressKey: async () => ({ ok: false }),
   windows: async () => ({ items: [] }),
   focusGame: () => false,
+  bringSelf: () => false,
   setPanelOpen: () => {},
   readPad: null,
 }
@@ -102,7 +103,20 @@ function create() {
     },
   })
   win.loadFile(deps.page)
+  // Above everything, including a fullscreen game: the card is the only thing the player should see.
+  win.setAlwaysOnTop(true, 'screen-saver')
   return win
+}
+
+/** The window's own handle, which is what Windows needs to put it in front. */
+function nativeHandle(window) {
+  try {
+    const buffer = window.getNativeWindowHandle()
+    const handle = typeof buffer.readBigUInt64LE === 'function' ? buffer.readBigUInt64LE(0) : buffer.readUInt32LE(0)
+    return Number(handle) || 0
+  } catch {
+    return 0
+  }
 }
 
 function place() {
@@ -272,6 +286,11 @@ async function open() {
   place()
   window.show()
   window.focus()
+  // `focus()` is a request, and once the game owns the foreground Windows refuses it from a
+  // background process: the card was shown a second time with the game still in front, so it sat
+  // behind a fullscreen picture and looked like it never came up. The launcher can put its own
+  // window in front for real, which is the same call that hands the focus back on the way out.
+  deps.bringSelf(nativeHandle(window))
   // The panel has the pad from here: whatever is behind it must stop reading the same presses.
   deps.setPanelOpen(true)
   startPolling()
@@ -290,7 +309,13 @@ function close() {
   deps.setPanelOpen(false)
   if (gameWindow !== null) {
     const hwnd = gameWindow.hwnd
-    if (!deps.focusGame(hwnd)) setTimeout(() => deps.focusGame(hwnd), 180)
+    // Asked, then asked again: the first request lands while the window is still going away, and a
+    // foreground change that arrives a moment early is simply refused.
+    if (!deps.focusGame(hwnd)) {
+      setTimeout(() => {
+        if (!deps.focusGame(hwnd)) setTimeout(() => deps.focusGame(hwnd), 250)
+      }, 180)
+    }
   }
   return { open: false }
 }
