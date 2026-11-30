@@ -215,6 +215,10 @@ NetShell's pad back** is on for a game added by hand, and switching it off gives
 virtual pad back, which an XInput-only game may need. A guarded game is held by the windows its
 launch puts up rather than by its executable, so a shortcut or a launcher exe counts the same; a
 game started from its own desktop shortcut is not seen, because nothing asked NetShell to start it.
+Which games asked is written to `pad-guard.json` beside the other NetShell stores the moment they
+ask, because a window handle does not outlive the launcher: one restarted — or killed and started
+again — beside a guarded game still keeps the pad away, and the entry goes as soon as the game's
+last window closes.
 
 For the same reason a sibling program cannot open the pad itself — NetShell holds it, and HidHide can
 hide it from everything else. So NetShell shares what it reads: `electron/pad-feed.js` serves a
