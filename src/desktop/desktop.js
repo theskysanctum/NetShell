@@ -384,9 +384,6 @@ function groupsForTab() {
 
 // What the Games tab says with nothing to show.
 function emptyGamesText() {
-  if (gameFilter === 'xrated') {
-    return 'Nothing here — parental controls keep the X-rated stores off this tab'
-  }
   return 'No games yet — add one with +'
 }
 
@@ -741,7 +738,10 @@ function render() {
     return
   }
 
-  if (!defaultVisible.length && !webVisible.length && !addedVisible.length && !programsVisible.length) {
+  // On the Games tab the pressed chip can be empty while the rail of NetShell's own programs is
+  // still drawn, so the note waits on the tiles alone. Every other tab still waits for the rail.
+  const noTiles = !defaultVisible.length && !webVisible.length && !addedVisible.length
+  if (noTiles && (tab === 'gaming' || !programsVisible.length)) {
     emptyEl.hidden = false
     if (input.value.trim()) {
       const what = tab === 'web' ? 'entertainment' : tab === 'gaming' ? 'games' : 'applications'
@@ -754,10 +754,11 @@ function render() {
             ? emptyGamesText()
             : emptyAppsText()
     }
-    return
+    // The Games tab goes on to draw its programs rail under the note; no other tab has more to add.
+    if (tab !== 'gaming') return
+  } else {
+    emptyEl.hidden = true
   }
-
-  emptyEl.hidden = true
   const appendTiles = (items, target, build = tileFor) => {
     if (!items.length) return
     target.hidden = false
@@ -3179,7 +3180,9 @@ webappForm.addEventListener('submit', async (event) => {
 async function addPcGameNow(fromChip) {
   if (!api) return
   gameError.hidden = true
-  const result = await api.addPcGame('')
+  // A game added while the X-Rated chip is pressed is filed with that section, so its tile stays
+  // where it was added rather than turning up under Standalone.
+  const result = await api.addPcGame('', { adult: tab === 'gaming' && gameFilter === 'xrated' })
   if (!result) return
   if (!result.ok) {
     const message = result.error || 'That game could not be added.'

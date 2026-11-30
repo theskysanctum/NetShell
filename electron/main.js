@@ -855,7 +855,9 @@ function registerIpc() {
   // grid can be redrawn from one answer.
   ipcMain.handle('games:list', () => games.list())
   ipcMain.handle('games:platforms', () => games.platforms())
-  ipcMain.handle('games:add-pc', (_event, name) => games.addPc(overlayWin, String(name || '')))
+  ipcMain.handle('games:add-pc', (_event, name, options) =>
+    games.addPc(overlayWin, String(name || ''), options && typeof options === 'object' ? options : {}),
+  )
   ipcMain.handle('games:add-web', (_event, input) => games.addWeb(input || {}))
   ipcMain.handle('games:edit', (_event, id, input) => games.update(String(id), input || {}))
   ipcMain.handle('games:remove', (_event, id) => games.remove(String(id)))

@@ -61,6 +61,8 @@ function cleanEntry(entry) {
     url: entry.kind === 'web' ? String(entry.url) : '',
     icon: typeof entry.icon === 'string' ? entry.icon : '',
     art: cleanArt(entry.art),
+    // A game added under the X-Rated chip belongs to that section, wherever its file lives.
+    adult: entry.adult === true,
     // A PC game is guarded unless it says otherwise; nothing else is started as a PC game.
     padGuard: entry.padGuard !== false,
   }
@@ -159,7 +161,7 @@ function samePath(a, b) {
   return path.resolve(String(a || '')).toLowerCase() === path.resolve(String(b || '')).toLowerCase()
 }
 
-async function addPc(parent, name = '') {
+async function addPc(parent, name = '', options = {}) {
   const result = await dialog.showOpenDialog(parent, {
     title: 'Add a PC game',
     properties: ['openFile'],
@@ -185,6 +187,8 @@ async function addPc(parent, name = '') {
     url: '',
     icon: '',
     art: null,
+    // The X-Rated chip's + files the game in that section; its tile then shows only there.
+    adult: options.adult === true,
     padGuard: true,
   }
   current.entries.push(entry)

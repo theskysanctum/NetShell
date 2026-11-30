@@ -113,7 +113,7 @@ contextBridge.exposeInMainWorld('netshell', {
   removeGamingPool: (folder) => ipcRenderer.invoke('gaming:remove-pool', folder),
   myGames: () => ipcRenderer.invoke('games:list'),
   gamePlatforms: () => ipcRenderer.invoke('games:platforms'),
-  addPcGame: (name) => ipcRenderer.invoke('games:add-pc', name || ''),
+  addPcGame: (name, options) => ipcRenderer.invoke('games:add-pc', name || '', options || {}),
   addWebGame: (input) => ipcRenderer.invoke('games:add-web', input || {}),
   editGame: (id, input) => ipcRenderer.invoke('games:edit', id, input || {}),
   removeGame: (id) => ipcRenderer.invoke('games:remove', id),
