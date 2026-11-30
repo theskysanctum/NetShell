@@ -131,6 +131,13 @@ function isPadOwner(item) {
   if (EMULATOR_EXES.has(path.win32.basename(exe))) return true
   return isPlayWindow(item)
 }
+
+// RetroArch reads NetShell's virtual Xbox pad — its config is wired to XInput, which sees nothing
+// else here — so its window must not take that pad away. Every other emulator opens the real
+// controller itself, and for those the bridge still stands down.
+function readsVirtualPad(item) {
+  return path.win32.basename(String(item.exe || '').toLowerCase()) === 'retroarch.exe'
+}
 let desktopWatch = null
 let desktopProbeBusy = false
 let shellActive = false
@@ -1043,6 +1050,8 @@ if (!app.requestSingleInstanceLock()) {
     // saved lights are written again once the game has had its say, and once more for a slow start.
     const LIGHTS_AGAIN_MS = [1500, 4000, 8000]
     let padOwnerQuiet = false
+    // Whether the bridge's pad is currently out of the way for a game that reads the controller.
+    let padBridgeOut = false
     let padFeedOwner = false
     let padOwnerWatching = false
     const watchPadOwners = async () => {
@@ -1052,6 +1061,7 @@ if (!app.requestSingleInstanceLock()) {
         let quiet = false
         // Whether a program that opens the pad itself — an emulator, not the frontend — is open.
         let gameOpen = false
+        let bridgeOut = false
         let elsewhere = padFeedOwner
         try {
           const current = await windowList.windows()
@@ -1060,6 +1070,7 @@ if (!app.requestSingleInstanceLock()) {
           const owners = current.items.filter((item) => isPadOwner(item) || padGuard.matches(item))
           quiet = owners.length > 0
           gameOpen = owners.some((item) => !isPlayWindow(item))
+          bridgeOut = owners.some((item) => !readsVirtualPad(item))
           // Play's own window is the listener here, and an emulator left open behind the frontend is
           // not reading the pad either: only an owner that is the window in front takes the samples
           // away, which is the one case where the same stick would move two programs.
@@ -1079,18 +1090,22 @@ if (!app.requestSingleInstanceLock()) {
         }
         padFeedOwner = elsewhere
         padFeed.setPadOwner(elsewhere)
-        if (quiet !== padOwnerQuiet) {
-          padOwnerQuiet = quiet
+        const opened = quiet !== padOwnerQuiet
+        if (opened) padOwnerQuiet = quiet
+        if (bridgeOut !== padBridgeOut) {
+          padBridgeOut = bridgeOut
           console.log(
-            quiet
-              ? 'Controller bridge: a pad owner is open, so the virtual pad is out'
+            bridgeOut
+              ? 'Controller bridge: this game reads the controller itself, so the virtual pad is out'
               : 'Controller bridge: virtual pad back',
           )
-          if (quiet && gameOpen) {
-            for (const delay of LIGHTS_AGAIN_MS) setTimeout(() => gamepad.relight(), delay)
-          }
         }
-        gamepad.setBridgeSuspended(quiet)
+        // A game that opens the pad itself can paint over the lights chosen for it; one reading the
+        // bridge's pad never touches them.
+        if (opened && quiet && bridgeOut && gameOpen) {
+          for (const delay of LIGHTS_AGAIN_MS) setTimeout(() => gamepad.relight(), delay)
+        }
+        gamepad.setBridgeSuspended(bridgeOut)
         pointer.setPadOwned(quiet)
       } finally {
         padOwnerWatching = false
