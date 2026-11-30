@@ -57,6 +57,7 @@ let deps = {
   page: '',
   gameInFront: async () => null,
   exitGame: async () => ({ ok: false }),
+  readPad: null,
 }
 let gameWindow = null
 let held = { direction: '', since: 0, last: 0 }
@@ -151,13 +152,33 @@ function stopPolling() {
   pressed = { confirm: false, back: false, combo: false }
 }
 
-function poll() {
-  let sample = null
+function readSample() {
   try {
-    sample = gamepad.read()
+    return deps.readPad ? deps.readPad() : gamepad.read()
   } catch {
-    sample = null
+    return null
   }
+}
+
+/**
+ * The pad that opened the panel is usually still holding Select+Start when the card appears, and this
+ * poll would read that as a fresh press and shut it again at once. So the buttons the pad is holding
+ * count as already seen: the panel closes on the next press of the pair, not on the one that opened it.
+ */
+function prime() {
+  const sample = readSample()
+  if (!sample) return
+  const buttons = sample.buttons || []
+  const down = (index) => Boolean(buttons[index])
+  pressed = {
+    confirm: down(BUTTON.A),
+    back: down(BUTTON.B),
+    combo: down(BUTTON.START) && down(BUTTON.BACK),
+  }
+}
+
+function poll() {
+  const sample = readSample()
   if (!sample) {
     pressed = { confirm: false, back: false, combo: false }
     return
@@ -177,8 +198,9 @@ function poll() {
   }
   pressed.combo = combo
 
-  // B, or Back on its own, is the way out of the card.
-  const back = down(BUTTON.B) || (down(BUTTON.BACK) && !down(BUTTON.START))
+  // B is the way out of the card. Select on its own is not: after the pair that opened the panel, one
+  // of the two buttons is always let go first, and that must not count as leaving.
+  const back = down(BUTTON.B)
   if (back && !pressed.back) {
     pressed.back = true
     close()
@@ -207,7 +229,7 @@ function poll() {
 function startPolling() {
   if (timer) return
   held = { direction: '', since: 0, last: 0 }
-  pressed = { confirm: false, back: false, combo: false }
+  prime()
   timer = setInterval(poll, NAV_MS)
 }
 
