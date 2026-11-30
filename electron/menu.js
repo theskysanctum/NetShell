@@ -65,6 +65,7 @@ let deps = {
   endProcess: async () => ({ ok: false }),
   pressKey: async () => ({ ok: false }),
   windows: async () => ({ items: [] }),
+  setPanelOpen: () => {},
   readPad: null,
 }
 let gameWindow = null
@@ -270,6 +271,8 @@ async function open() {
   place()
   window.show()
   window.focus()
+  // The panel has the pad from here: whatever is behind it must stop reading the same presses.
+  deps.setPanelOpen(true)
   startPolling()
   push(window, 'menu:state', await state())
   return { open: true }
@@ -278,6 +281,7 @@ async function open() {
 function close() {
   stopPolling()
   if (win && !win.isDestroyed()) win.hide()
+  deps.setPanelOpen(false)
   return { open: false }
 }
 

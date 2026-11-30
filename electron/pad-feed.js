@@ -39,6 +39,10 @@ let lastSent = 0
 // virtual pad's sake, but it is the listener here: counting its own window would switch the navigation
 // it feeds off.
 let padOwner = false
+// Whether NetShell's own panel is up. It is a window of the launcher's, not a game, so the owner test
+// above does not cover it — and while it is open the same presses are the panel's, never the
+// frontend's behind it.
+let panelOpen = false
 
 function feedFile() {
   return path.join(app.getPath('userData'), 'pad-feed.json')
@@ -53,10 +57,11 @@ function sample() {
   // The SDL GUID travels too: an emulator that names a controller by GUID can only be pointed at this
   // pad from inside the process that has it open.
   const guid = gamepad.status().guid || ''
-  if (!current) return { connected: false, owner, guid }
+  if (!current) return { connected: false, owner, panel: panelOpen, guid }
   return {
     connected: true,
     owner,
+    panel: panelOpen,
     guid,
     name: current.name || 'Controller',
     wired: Boolean(current.wired),
@@ -199,4 +204,12 @@ function setPadOwner(on) {
   padOwner = Boolean(on)
 }
 
-module.exports = { start, stop, setPadOwner, feedFile }
+/** The panel going up or down is told to the listeners at once, not at the next change. */
+function setPanelOpen(on) {
+  const next = Boolean(on)
+  if (next === panelOpen) return
+  panelOpen = next
+  broadcast(true)
+}
+
+module.exports = { start, stop, setPadOwner, setPanelOpen, feedFile }
