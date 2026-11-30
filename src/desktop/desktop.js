@@ -1095,15 +1095,17 @@ function revealSort(button) {
 }
 
 /**
- * Says whether there are sorts past the strip's bottom edge. The cue is the strip's own mask — the
- * last pill in view fades out instead of being cut square — so nothing is added to the layout and
- * nothing sits over the tiles. It goes as soon as the last sort has been scrolled to.
+ * Says which edges of the strip have sorts past them. The cue is the strip's own mask — the pill at
+ * that edge fades out instead of being cut square — so nothing is added to the layout and nothing
+ * sits over the tiles. Each fade goes as soon as there is nothing beyond its edge.
  */
 function syncSortCue() {
+  const shown = !xratedTypesEl.hidden
   const more =
-    !xratedTypesEl.hidden &&
-    xratedTypesEl.scrollTop + xratedTypesEl.clientHeight < xratedTypesEl.scrollHeight - 1
+    shown && xratedTypesEl.scrollTop + xratedTypesEl.clientHeight < xratedTypesEl.scrollHeight - 1
+  const above = shown && xratedTypesEl.scrollTop > 1
   xratedTypesEl.classList.toggle('has-more', more)
+  xratedTypesEl.classList.toggle('has-more-above', above)
 }
 
 // The strip is scrolled by the pad's wheel as well as by the sort walk, and the band grows or

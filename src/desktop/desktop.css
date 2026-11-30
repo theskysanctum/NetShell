@@ -371,11 +371,24 @@ body.has-programs .home {
   display: none;
 }
 
-/* More sorts fit below the band than are in view: the last one in view fades out at the bottom edge
-   rather than being cut square, so a pad user can see there is more to step down to. It is the
-   strip's own mask, so it adds no element and no space, and it goes once the last sort is in view. */
+/* Sorts past the strip's edge fade out rather than being cut square, so a pad user can see there is
+   more above or below. It is the strip's own mask, so it adds no element and no space, and each
+   edge's fade goes as soon as there is nothing beyond it. */
 .xrated-types.has-more {
   mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+}
+.xrated-types.has-more-above {
+  mask-image: linear-gradient(to bottom, transparent, #000 22px);
+}
+/* One mask with both fades: two mask layers would composite additively and cancel them out. */
+.xrated-types.has-more.has-more-above {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 22px,
+    #000 calc(100% - 22px),
+    transparent
+  );
 }
 
 .xrated-types[hidden] {
