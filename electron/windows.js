@@ -159,6 +159,7 @@ async function windows() {
         aumid: String(item.aumid || ''),
         width: Number(item.width) || 0,
         height: Number(item.height) || 0,
+        owned: Boolean(item.owned),
         minimized: Boolean(item.minimized),
         maximized: Boolean(item.maximized),
       })),
@@ -241,6 +242,9 @@ async function watchOnce() {
     // NetShell's own bar, launcher and notifications are not apps on the screen; a put-away window
     // is where the user left it.
     if (item.pid === process.pid || item.minimized || item.maximized) continue
+    // A window with an owner is a dialog or a save prompt hanging off another window, answered where
+    // it appears: putting it on screen full size is not the watch's business.
+    if (item.owned) continue
     if (refused.has(item.hwnd)) continue
     // Borderless fullscreen windows — most games, video players, emulators — are neither minimised
     // nor maximised, so without this the watch keeps maximising them and taking their focus away.
