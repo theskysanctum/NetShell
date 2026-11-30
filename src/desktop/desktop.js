@@ -775,7 +775,10 @@ function render() {
   document.body.classList.toggle('has-xrated-types', showXratedTypes)
   // The strip scrolls once there are more sorts than the band holds, and the pressed one is the one
   // worth seeing: it opens on its sort rather than wherever the strip was last scrolled to.
-  if (showXratedTypes) revealSort(xratedTypesEl.querySelector('.xrated-type[aria-selected="true"]'))
+  if (showXratedTypes) {
+    revealSort(xratedTypesEl.querySelector('.xrated-type[aria-selected="true"]'))
+    syncSortCue()
+  }
   programsEl.hidden = true
   document.body.classList.remove('has-programs')
 
@@ -1088,7 +1091,25 @@ function revealSort(button) {
   const box = button.getBoundingClientRect()
   if (box.top < frame.top) xratedTypesEl.scrollTop += box.top - frame.top - 8
   else if (box.bottom > frame.bottom) xratedTypesEl.scrollTop += box.bottom - frame.bottom + 8
+  syncSortCue()
 }
+
+/**
+ * Says whether there are sorts past the strip's bottom edge. The cue is the strip's own mask — the
+ * last pill in view fades out instead of being cut square — so nothing is added to the layout and
+ * nothing sits over the tiles. It goes as soon as the last sort has been scrolled to.
+ */
+function syncSortCue() {
+  const more =
+    !xratedTypesEl.hidden &&
+    xratedTypesEl.scrollTop + xratedTypesEl.clientHeight < xratedTypesEl.scrollHeight - 1
+  xratedTypesEl.classList.toggle('has-more', more)
+}
+
+// The strip is scrolled by the pad's wheel as well as by the sort walk, and the band grows or
+// shrinks with the window, so the cue is worked out again whenever either changes.
+xratedTypesEl.addEventListener('scroll', syncSortCue)
+window.addEventListener('resize', syncSortCue)
 
 function xratedCounts() {
   const counts = new Map()
