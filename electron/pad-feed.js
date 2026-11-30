@@ -61,7 +61,25 @@ function sample() {
   }
 }
 
+// The pad itself is published beside the port and token, rewritten only when it changes: a program
+// that wires emulators then knows which controller to expect without a socket of its own, and the GUID
+// is only readable in here.
+let lastPadText = ''
+function publishPad() {
+  const status = gamepad.status()
+  const pad = { name: status.controller || '', guid: status.guid || '' }
+  const text = JSON.stringify(pad)
+  if (text === lastPadText) return
+  lastPadText = text
+  try {
+    fs.writeFileSync(feedFile(), `${JSON.stringify({ port, token, pid: process.pid, pad })}\n`)
+  } catch {
+    // publish() reports a folder that cannot be written; this copy is not worth a second report
+  }
+}
+
 function broadcast(force) {
+  publishPad()
   if (clients.size === 0) return
   const text = JSON.stringify(sample())
   const now = Date.now()
@@ -81,7 +99,7 @@ function publish() {
   const file = feedFile()
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true })
-    fs.writeFileSync(file, `${JSON.stringify({ port, token, pid: process.pid })}\n`)
+    fs.writeFileSync(file, `${JSON.stringify({ port, token, pid: process.pid, pad: JSON.parse(lastPadText || '{}') })}\n`)
   } catch (error) {
     console.warn(`Pad feed: could not publish ${file}: ${String((error && error.message) || error)}`)
   }
@@ -170,6 +188,7 @@ function stop() {
   unpublish()
   lastText = ''
   lastSent = 0
+  lastPadText = ''
 }
 
 module.exports = { start, stop, feedFile }
