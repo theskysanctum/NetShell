@@ -428,17 +428,23 @@ $inStream = [Console]::OpenStandardInput()
 $reading = $null
 
 while ($true) {
-    if ($null -eq $reading) { $reading = $inStream.ReadAsync($buffer, 0, $buffer.Length) }
-    if (-not $reading.Wait(500)) {
-        if ($parentPid -gt 0 -and -not (Get-Process -Id $parentPid -ErrorAction SilentlyContinue)) { break }
+    # Everything already buffered is answered before more input is waited for. A burst of requests —
+    # the bar's poll, the window watch and a click arriving together — is one read, and answering
+    # only the first line of it left the rest sitting until the next command arrived, which put
+    # seconds between a click on the bar and the window it raised.
+    $breakAt = $pending.IndexOf("`n")
+    if ($breakAt -lt 0) {
+        if ($null -eq $reading) { $reading = $inStream.ReadAsync($buffer, 0, $buffer.Length) }
+        if (-not $reading.Wait(500)) {
+            if ($parentPid -gt 0 -and -not (Get-Process -Id $parentPid -ErrorAction SilentlyContinue)) { break }
+            continue
+        }
+        $count = $reading.Result
+        $reading = $null
+        if ($count -le 0) { break }
+        $pending += [System.Text.Encoding]::UTF8.GetString($buffer, 0, $count)
         continue
     }
-    $count = $reading.Result
-    $reading = $null
-    if ($count -le 0) { break }
-    $pending += [System.Text.Encoding]::UTF8.GetString($buffer, 0, $count)
-    $breakAt = $pending.IndexOf("`n")
-    if ($breakAt -lt 0) { continue }
     $line = $pending.Substring(0, $breakAt).Trim()
     $pending = $pending.Substring($breakAt + 1)
     if ($line -eq '') { continue }

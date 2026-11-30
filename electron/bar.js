@@ -474,20 +474,27 @@ async function pictureFor(group) {
   return (await windowIcon(group.windows[0])) || (await programIcon(group))
 }
 
-async function build() {
+// The windows as they are now, grouped for the buttons. This is the part of a poll a click needs:
+// no program list, no icons, and no waiting on a window that has none to give.
+async function pollGroups() {
   const found = await windowList.windows()
-  let entries = []
-  try {
-    entries = (await programs.list()).programs
-  } catch {
-    // the Apps list is only needed for the names and logos it holds
-  }
   // The launcher and this bar are not apps; nothing in their list is the user's work.
   lastFocusedWindow = String(found.focusedWindow || '0')
   const workWindow = found.items.find((item) => String(item.hwnd) === lastFocusedWindow)
   if (workWindow && !isNetshellWindow(workWindow)) focusReturn = lastFocusedWindow
   const mine = found.items.filter((item) => item.pid !== process.pid)
   const list = groupWindows(mine, found.focused, found.focusedWindow)
+  return list
+}
+
+async function build() {
+  const list = await pollGroups()
+  let entries = []
+  try {
+    entries = (await programs.list()).programs
+  } catch {
+    // the Apps list is only needed for the names and logos it holds
+  }
   const items = []
   for (const group of list) {
     // A window whose program was added to the Apps tab wears that tile's name and logo, so the
@@ -532,10 +539,12 @@ function nextWindow(group) {
   return group.windows[(index + 1) % group.windows.length] || null
 }
 
-// A click decides on the foreground as it is now, not as the last poll saw it.
+// A click decides on the foreground as it is now, not as the last poll saw it — but it needs the
+// windows only: rebuilding the buttons' names and icons first put the whole list between the click
+// and the window it was meant for.
 async function currentGroup(key) {
   try {
-    await build()
+    await pollGroups()
   } catch {
     // the window helper may be restarting; the last list is better than nothing
   }
