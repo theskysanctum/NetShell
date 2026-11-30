@@ -409,7 +409,7 @@ bluetoothScan.addEventListener('click', discoverBluetooth)
 
 /* --------------------------------------------------------- notifications */
 
-// The list the toast window keeps: a card is on screen for three seconds, and what it said reads
+// The list the toast window keeps: a card is on screen for five seconds, and what it said reads
 // here afterwards. Opening the panel marks it read, which is what the bar's badge counts.
 function timeAgo(at) {
   const seconds = Math.max(0, Math.round((Date.now() - Number(at)) / 1000))

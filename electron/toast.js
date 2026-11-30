@@ -9,19 +9,20 @@
 // desktop behind is covered and no click is swallowed outside a card.
 //
 // Every card is also kept in a short history, which the bar's notifications button reads: a card is
-// on screen for three seconds, and what it said should still be there when the screen was busy.
+// on screen for five seconds, and what it said should still be there when the screen was busy.
 
 const path = require('node:path')
 const { BrowserWindow, ipcMain, screen } = require('electron')
 const ui = require('./ui')
 
-// The card is read from across a room, so it is roomier than a desktop notification: 380 by 84
-// points, with the icon and both lines of text scaled to match (src/toast/toast.css).
-const CARD_WIDTH = 380
-const CARD_HEIGHT = 84
-const GAP = 10
-const MARGIN = 20
-const VISIBLE_MS = 3000
+// The card is read from a sofa, so it is sized for a television rather than a desktop notification:
+// 480 by 112 points, with the icon and both lines of text scaled to match (src/toast/toast.css), and
+// it stays up long enough to be read from that distance.
+const CARD_WIDTH = 480
+const CARD_HEIGHT = 112
+const GAP = 14
+const MARGIN = 28
+const VISIBLE_MS = 5000
 const LEAVE_MS = 220
 const MAX_CARDS = 3
 const HISTORY_MAX = 40
@@ -175,7 +176,7 @@ function remove(id) {
 
 /**
  * Raises a notification: a title, a line of text, a Material icon name, and an action to run when
- * the card is clicked. It goes on top of any others and disappears after three seconds unless the
+ * the card is clicked. It goes on top of any others and disappears after five seconds unless the
  * caller asks for longer. The card stays in the notifications list after it leaves the screen.
  */
 function show(input) {
