@@ -500,6 +500,50 @@ const GAME_CATEGORIES = [
 const GAME_CATEGORY_IDS = new Set(GAME_CATEGORIES.map((entry) => entry.id))
 const GAME_CATEGORY_LABEL = new Map(GAME_CATEGORIES.map((entry) => [entry.id, entry.label]))
 
+// The same categories gathered into the sections the add and edit pickers show, so the long list can
+// be scanned by kind instead of read top to bottom. A game is still filed, counted and drawn from
+// GAME_CATEGORIES above; these headings only decide where the picker places a category, and one left
+// out of a section is still offered under "More" rather than dropped from the form.
+const GAME_CATEGORY_GROUPS = [
+  {
+    label: 'Action & Adventure',
+    ids: [
+      'action',
+      'adventure',
+      'platformer',
+      'beat-em-up',
+      'hack-and-slash',
+      'stealth',
+      'metroidvania',
+      'open-world',
+    ],
+  },
+  {
+    label: 'Shooters & Fighting',
+    ids: ['shooter', 'fighting', 'bullet-hell', 'shoot-em-up', 'battle-royale'],
+  },
+  { label: 'RPG & Survival', ids: ['rpg', 'roguelike', 'survival', 'horror', 'mmo'] },
+  {
+    label: 'Strategy & Tactics',
+    ids: ['strategy', 'rts', 'turn-based', 'tactics', 'four-x', 'moba', 'tower-defense', 'auto-battler'],
+  },
+  {
+    label: 'Simulation & Building',
+    ids: ['simulation', 'management', 'tycoon', 'building', 'farming', 'life-sim', 'flight', 'sandbox'],
+  },
+  {
+    label: 'Puzzle & Learning',
+    ids: ['puzzle', 'trivia', 'word', 'escape-room', 'hidden-object', 'match-3', 'physics', 'educational'],
+  },
+  {
+    label: 'Arcade, Sports & Tabletop',
+    ids: ['arcade', 'retro', 'sports', 'tabletop', 'card', 'deckbuilder', 'casino'],
+  },
+  { label: 'Music, Story & Creative', ids: ['rhythm', 'music', 'creative', 'visual-novel', 'point-and-click'] },
+  { label: 'Casual & Hobbies', ids: ['casual', 'endless-runner', 'idle', 'typing', 'coding', 'fitness'] },
+  { label: 'Other', ids: ['other'] },
+]
+
 function gameCategoryOf(item) {
   const category = item && item.category
   return GAME_CATEGORY_IDS.has(category) ? category : 'other'
@@ -2971,11 +3015,8 @@ function openEdit(kind, item) {
   const categorizable = kind === 'app' || (kind === 'site' && tab === 'apps') || gameCategorized
   editCategoryRow.hidden = !categorizable
   if (categorizable) {
-    fillCategoryOptions(
-      editCategorySelect,
-      gameCategorized ? GAME_CATEGORIES : APP_CATEGORIES,
-      item.category || 'other',
-    )
+    if (gameCategorized) fillGameCategoryOptions(editCategorySelect, item.category || 'other')
+    else fillCategoryOptions(editCategorySelect, APP_CATEGORIES, item.category || 'other')
   }
   editTargetRow.hidden = kind !== 'app' && !isPc
   editTarget.value = kind === 'app' ? item.target : isPc ? item.target : ''
@@ -3238,16 +3279,44 @@ function gamesAddLabel() {
   return GAME_ADD_LABELS[gameFilter] || 'Add a game'
 }
 
+function categoryOption(entry, selected) {
+  const option = document.createElement('option')
+  option.value = entry.id
+  option.textContent = entry.label
+  if (selected !== undefined) option.selected = entry.id === selected
+  return option
+}
+
 // Every add and edit form offers the same categories as its strip, so a hand-added entry lands
 // where the form says it does.
 function fillCategoryOptions(select, categories, selected) {
   select.textContent = ''
-  for (const entry of categories) {
-    const option = document.createElement('option')
-    option.value = entry.id
-    option.textContent = entry.label
-    if (selected !== undefined) option.selected = entry.id === selected
-    select.append(option)
+  for (const entry of categories) select.append(categoryOption(entry, selected))
+}
+
+// The Games pickers draw the same categories under the section headings above; the Applications
+// pickers keep their short flat list.
+function fillGameCategoryOptions(select, selected) {
+  select.textContent = ''
+  const placed = new Set()
+  for (const group of GAME_CATEGORY_GROUPS) {
+    const section = document.createElement('optgroup')
+    section.label = group.label
+    for (const id of group.ids) {
+      const entry = GAME_CATEGORIES.find((category) => category.id === id)
+      if (!entry || placed.has(id)) continue
+      section.append(categoryOption(entry, selected))
+      placed.add(id)
+    }
+    if (section.children.length) select.append(section)
+  }
+  // Nothing should fall through, but a category missing from a section is still offered.
+  const leftover = GAME_CATEGORIES.filter((entry) => !placed.has(entry.id))
+  if (leftover.length) {
+    const section = document.createElement('optgroup')
+    section.label = 'More'
+    for (const entry of leftover) section.append(categoryOption(entry, selected))
+    select.append(section)
   }
 }
 
@@ -3255,8 +3324,8 @@ function fillCategorySelects() {
   fillCategoryOptions(appCategorySelect, APP_CATEGORIES)
   fillCategoryOptions(webappCategorySelect, APP_CATEGORIES)
   fillCategoryOptions(editCategorySelect, APP_CATEGORIES)
-  fillCategoryOptions(gamePcCategorySelect, GAME_CATEGORIES)
-  fillCategoryOptions(gameWebCategorySelect, GAME_CATEGORIES)
+  fillGameCategoryOptions(gamePcCategorySelect)
+  fillGameCategoryOptions(gameWebCategorySelect)
 }
 
 // What the + offers on what is in view. The X-Rated section is for M+ games on PC, so its button says
