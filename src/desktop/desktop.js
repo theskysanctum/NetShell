@@ -10,6 +10,7 @@ const gameFiltersEl = document.getElementById('game-filters')
 const webFiltersEl = document.getElementById('web-filters')
 const webKindButtons = Array.from(document.querySelectorAll('#web-filters .game-filter'))
 const xratedTypesEl = document.getElementById('xrated-types')
+const gameCategoriesEl = document.getElementById('game-categories')
 const appCategoriesEl = document.getElementById('app-categories')
 const appsFiltersEl = document.getElementById('apps-filters')
 const appsKindButtons = Array.from(document.querySelectorAll('#apps-filters .game-filter'))
@@ -41,6 +42,9 @@ const gameBack = document.getElementById('game-back')
 const gameWebForm = document.getElementById('game-web-form')
 const gameWebUrl = document.getElementById('game-web-url')
 const gameWebName = document.getElementById('game-web-name')
+const gameWebCategorySelect = document.getElementById('game-web-category')
+const gamePcForm = document.getElementById('game-pc-form')
+const gamePcCategorySelect = document.getElementById('game-pc-category')
 const gameKindNote = document.getElementById('game-kind-note')
 const addWebKind = document.getElementById('add-web-kind')
 const artRow = document.getElementById('art-row')
@@ -307,6 +311,10 @@ let loaded = false
 let artLookupRunning = false
 // The kind chip pressed on the Games tab: the stores, since there is no "everything" view.
 let gameFilter = 'store'
+// The category each categorised Games chip is showing down its strip. They are kept apart so
+// switching chip comes back to the category that chip was left on.
+let standaloneCategory = 'other'
+let webGameCategory = 'arcade'
 // The chip pressed on the Entertainment tab: video first, since that is most of what ships.
 let webFilter = 'video'
 // Which sort of X-rated site the grid is showing. There is no "All" tab: the strip is a choice of
@@ -389,8 +397,13 @@ function groupsForTab() {
   return { defaults: games, web: webGames, added: myGames }
 }
 
-// What the Games tab says with nothing to show.
+// What the Games tab says with nothing to show, in the words of the category its strip is showing
+// once the strip has drawn.
 function emptyGamesText() {
+  if (!gameCategoriesEl.hidden && gameCategoryMode()) {
+    const label = GAME_CATEGORY_LABEL.get(selectedGameCategory()) || 'Other'
+    return `No ${label} games yet — add one with +`
+  }
   return 'No games yet — add one with +'
 }
 
@@ -416,6 +429,72 @@ const XRATED_TYPES = [
   { type: 'other', label: 'Other', one: 'X-rated' },
 ]
 const XRATED_TYPE_WORD = new Map(XRATED_TYPES.map((entry) => [entry.type, entry.one]))
+
+// The Games strip's categories, in the order it draws them. Standalone and Web use the same list
+// and the same words as the add and edit forms; a category with no tiles in the chip in view gets
+// no tab. The shipped web games are filed in electron/gaming.js, and a hand-added game carries the
+// category it was added with.
+const GAME_CATEGORIES = [
+  { id: 'action', label: 'Action' },
+  { id: 'adventure', label: 'Adventure' },
+  { id: 'arcade', label: 'Arcade' },
+  { id: 'rpg', label: 'RPG' },
+  { id: 'strategy', label: 'Strategy' },
+  { id: 'simulation', label: 'Simulation' },
+  { id: 'sports', label: 'Sports & Racing' },
+  { id: 'puzzle', label: 'Puzzle' },
+  { id: 'tabletop', label: 'Party & Tabletop' },
+  { id: 'other', label: 'Other' },
+]
+const GAME_CATEGORY_IDS = new Set(GAME_CATEGORIES.map((entry) => entry.id))
+const GAME_CATEGORY_LABEL = new Map(GAME_CATEGORIES.map((entry) => [entry.id, entry.label]))
+
+function gameCategoryOf(item) {
+  const category = item && item.category
+  return GAME_CATEGORY_IDS.has(category) ? category : 'other'
+}
+
+// The two Games chips the strip files. Stores and X-Rated keep their single run of tiles.
+function gameCategoryMode() {
+  return tab === 'gaming' && (gameFilter === 'standalone' || gameFilter === 'web')
+}
+
+// The tiles the Games strip is counting: the shipped web games and the hand-added web games under
+// Web, and the hand-added Standalone games under Standalone.
+function gameCategoryItems() {
+  if (gameFilter === 'web') return [...webGames, ...myGames.filter((game) => gameKind(game) === 'web')]
+  return myGames.filter((game) => gameKind(game) === 'standalone')
+}
+
+function selectedGameCategory() {
+  return gameFilter === 'web' ? webGameCategory : standaloneCategory
+}
+
+function setSelectedGameCategory(category) {
+  if (gameFilter === 'web') webGameCategory = category
+  else standaloneCategory = category
+}
+
+function gameCategoryCounts() {
+  const counts = new Map()
+  for (const item of gameCategoryItems()) {
+    const category = gameCategoryOf(item)
+    counts.set(category, (counts.get(category) || 0) + 1)
+  }
+  return counts
+}
+
+function firstGameCategory(counts) {
+  const first = GAME_CATEGORIES.find((entry) => counts.get(entry.id))
+  return first ? first.id : 'other'
+}
+
+// A category can lose its last tile, so the strip follows the tiles instead of pointing at a
+// category that is no longer drawn.
+function syncGameCategory() {
+  const counts = gameCategoryCounts()
+  if (!counts.get(selectedGameCategory())) setSelectedGameCategory(firstGameCategory(counts))
+}
 
 // The Applications strip's categories, in the order it draws them. Both chips use the same list and
 // the same words as the add forms; a category with no tiles in the chip in view gets no tab. The
@@ -512,15 +591,23 @@ function gameKind(item) {
 }
 
 function applyFilter() {
-  // The strip's choice narrows the Applications grid before it is grouped, so a category with no
-  // tile under the chip in view is never left pressed while another one is drawn.
+  // A strip's choice narrows its grid before it is grouped, so a category with no tile under the
+  // chip in view is never left pressed while another one is drawn.
   if (tab === 'apps') syncAppCategory()
+  else if (tab === 'gaming' && gameCategoryMode()) syncGameCategory()
   const query = input.value.trim().toLowerCase()
   const groups = groupsForTab()
   const pick = (list) => (query ? list.filter((item) => matches(item, query)) : list)
-  // The kind chips narrow the Games tab to one sort of tile; a chip is always pressed.
+  // The kind chips narrow the Games tab to one sort of tile; a chip is always pressed. Under
+  // Standalone and Web the category strip narrows it one more step.
   const narrow = (list) =>
-    tab === 'gaming' ? list.filter((item) => gameKind(item) === gameFilter) : list
+    tab === 'gaming'
+      ? list.filter(
+          (item) =>
+            gameKind(item) === gameFilter &&
+            (!gameCategoryMode() || gameCategoryOf(item) === selectedGameCategory()),
+        )
+      : list
   // The Web tab's built-in sites and the gaming roster read A to Z; the Apps tab keeps its shipped
   // order, and user-added tiles are alphabetical on every tab.
   const sortDefaults = tab === 'web' || tab === 'gaming'
@@ -804,6 +891,16 @@ function render() {
   if (showXratedTypes) {
     revealSort(xratedTypesEl, xratedTypesEl.querySelector('.xrated-type[aria-selected="true"]'))
     syncSortCue(xratedTypesEl)
+  }
+  // The Games strip is the same column on Standalone and Web: it files the hand-added games and the
+  // shipped web games by category, and the grid beside it holds the one pressed.
+  if (tab === 'gaming' && gameCategoryMode()) renderGameCategories()
+  const showGameCategories = tab === 'gaming' && gameCategoryMode() && gameCategoryButtons.length > 0
+  gameCategoriesEl.hidden = !showGameCategories
+  document.body.classList.toggle('has-game-categories', showGameCategories)
+  if (showGameCategories) {
+    revealSort(gameCategoriesEl, gameCategoriesEl.querySelector('.xrated-type[aria-selected="true"]'))
+    syncSortCue(gameCategoriesEl)
   }
   // The Applications strip is the same column on both chips: it files the Native programs and the
   // Web applications by category, and the grid beside it holds the one pressed.
@@ -1095,9 +1192,11 @@ function syncSortCue(strip) {
 // The strips scroll with the pad's wheel, and the band grows or shrinks with the window, so each
 // cue is worked out again whenever either changes.
 xratedTypesEl.addEventListener('scroll', () => syncSortCue(xratedTypesEl))
+gameCategoriesEl.addEventListener('scroll', () => syncSortCue(gameCategoriesEl))
 appCategoriesEl.addEventListener('scroll', () => syncSortCue(appCategoriesEl))
 window.addEventListener('resize', () => {
   syncSortCue(xratedTypesEl)
+  syncSortCue(gameCategoriesEl)
   syncSortCue(appCategoriesEl)
 })
 
@@ -1149,6 +1248,54 @@ function renderXratedTypes() {
     })
     xratedTypesEl.append(tabButton)
     xratedTypeButtons.push(tabButton)
+  }
+}
+
+// The category strip down the left of the Games grids: one tab per category that has tiles in the
+// chip in view, with how many. Rebuilt only when the chip or the counts change, so pressing a
+// category does not pull the button out from under the pointer (or the keyboard) that pressed it.
+let gameCategoryButtons = []
+let gameCategorySignature = ''
+
+function renderGameCategories() {
+  const counts = gameCategoryCounts()
+  // A category with nothing in it gets no tab, so the strip is never a column of dead ends.
+  const shown = GAME_CATEGORIES.filter((entry) => counts.get(entry.id))
+  if (!shown.some((entry) => entry.id === selectedGameCategory())) {
+    setSelectedGameCategory(firstGameCategory(counts))
+  }
+  const signature = `${gameFilter}|${shown.map((entry) => `${entry.id}:${counts.get(entry.id)}`).join(',')}`
+  if (signature !== gameCategorySignature) {
+    gameCategorySignature = signature
+    gameCategoriesEl.textContent = ''
+    gameCategoryButtons = []
+    for (const entry of shown) {
+      const tabButton = document.createElement('button')
+      tabButton.type = 'button'
+      tabButton.className = 'xrated-type'
+      tabButton.setAttribute('role', 'tab')
+      tabButton.setAttribute('aria-selected', String(entry.id === selectedGameCategory()))
+      tabButton.dataset.category = entry.id
+      const label = document.createElement('span')
+      label.textContent = entry.label
+      const count = document.createElement('span')
+      count.className = 'xrated-type-count'
+      count.textContent = String(counts.get(entry.id) || 0)
+      tabButton.append(label, count)
+      tabButton.addEventListener('click', () => {
+        setSelectedGameCategory(entry.id)
+        for (const button of gameCategoryButtons) {
+          button.setAttribute('aria-selected', String(button.dataset.category === entry.id))
+        }
+        // render() brings the pressed category into the strip's band on its way through applyFilter.
+        applyFilter()
+      })
+      gameCategoriesEl.append(tabButton)
+      gameCategoryButtons.push(tabButton)
+    }
+  }
+  for (const button of gameCategoryButtons) {
+    button.setAttribute('aria-selected', String(button.dataset.category === selectedGameCategory()))
   }
 }
 
@@ -2765,11 +2912,20 @@ function openEdit(kind, item) {
   if (kind === 'site') editSiteKind.value = item.kind || 'video'
   if (kind === 'site') editSiteType.value = item.type || 'other'
   syncTypeSelects()
-  // A hand-added program and a web application are filed by category; a website and a game are
-  // not, and the shipped entries have no Edit button to open this form with.
-  const categorizable = kind === 'app' || (kind === 'site' && tab === 'apps')
+  // A hand-added program, a web application, a standalone game and a web game are filed by
+  // category; a website, an X-rated game and a game added as a ROM are not, and the shipped entries
+  // have no Edit button to open this form with.
+  const gameCategorized =
+    kind === 'game' && (item.kind === 'web' || (item.kind === 'pc' && !item.adult))
+  const categorizable = kind === 'app' || (kind === 'site' && tab === 'apps') || gameCategorized
   editCategoryRow.hidden = !categorizable
-  if (categorizable) editCategorySelect.value = item.category || 'other'
+  if (categorizable) {
+    fillCategoryOptions(
+      editCategorySelect,
+      gameCategorized ? GAME_CATEGORIES : APP_CATEGORIES,
+      item.category || 'other',
+    )
+  }
   editTargetRow.hidden = kind !== 'app' && !isPc
   editTarget.value = kind === 'app' ? item.target : isPc ? item.target : ''
   editPlatformRow.hidden = !isRom
@@ -2822,6 +2978,10 @@ async function saveEditedEntry() {
       if (categorizable) webAppsCategory = payload.category
       setSites(result)
     } else if (current.kind === 'game') {
+      if (categorizable) {
+        if (current.item.kind === 'web') webGameCategory = payload.category
+        else standaloneCategory = payload.category
+      }
       setMyGames(result)
     } else {
       if (categorizable) nativeCategory = payload.category
@@ -2861,14 +3021,27 @@ function showAppPanel(kind) {
 function resetGameMenu() {
   gameKinds.hidden = false
   gamePanel.hidden = true
+  gamePcForm.hidden = true
   gameWebForm.hidden = true
   gameError.hidden = true
+}
+
+function showGamePcForm() {
+  gameKinds.hidden = true
+  gamePanel.hidden = false
+  gamePcForm.hidden = false
+  gameWebForm.hidden = true
+  gamePcCategorySelect.value = standaloneCategory
+  gameError.hidden = true
+  gamePcCategorySelect.focus()
 }
 
 function showGameWebForm() {
   gameKinds.hidden = true
   gamePanel.hidden = false
+  gamePcForm.hidden = true
   gameWebForm.hidden = false
+  gameWebCategorySelect.value = webGameCategory
   gameError.hidden = true
   gameWebUrl.focus()
 }
@@ -2890,15 +3063,11 @@ addButton.addEventListener('click', (event) => {
   siteForm.hidden = tab !== 'web'
   gameError.hidden = true
   // The Games + adds what the chip in view adds, the way the Applications one does: a standalone
-  // game opens the program picker and a web game asks for its address. Stores is not an add target
-  // of its own, so it keeps the two kinds.
+  // game asks for its category before the program picker, and a web game asks for its address and
+  // category. Stores is not an add target of its own, so it keeps the two kinds.
   if (tab === 'gaming') {
-    if (gameFilter === 'standalone') {
-      addMenu.hidden = true
-      addPcGameNow(true)
-      return
-    }
-    if (gameFilter === 'web') showGameWebForm()
+    if (gameFilter === 'standalone') showGamePcForm()
+    else if (gameFilter === 'web') showGameWebForm()
     else resetGameMenu()
   }
   if (tab === 'apps') {
@@ -3018,18 +3187,25 @@ function gamesAddLabel() {
   return GAME_ADD_LABELS[gameFilter] || 'Add a game'
 }
 
-// Every add and edit form offers the same categories as the strip, so a hand-added program or web
-// application lands where the form says it does.
-function fillCategorySelects() {
-  for (const select of [appCategorySelect, webappCategorySelect, editCategorySelect]) {
-    select.textContent = ''
-    for (const entry of APP_CATEGORIES) {
-      const option = document.createElement('option')
-      option.value = entry.id
-      option.textContent = entry.label
-      select.append(option)
-    }
+// Every add and edit form offers the same categories as its strip, so a hand-added entry lands
+// where the form says it does.
+function fillCategoryOptions(select, categories, selected) {
+  select.textContent = ''
+  for (const entry of categories) {
+    const option = document.createElement('option')
+    option.value = entry.id
+    option.textContent = entry.label
+    if (selected !== undefined) option.selected = entry.id === selected
+    select.append(option)
   }
+}
+
+function fillCategorySelects() {
+  fillCategoryOptions(appCategorySelect, APP_CATEGORIES)
+  fillCategoryOptions(webappCategorySelect, APP_CATEGORIES)
+  fillCategoryOptions(editCategorySelect, APP_CATEGORIES)
+  fillCategoryOptions(gamePcCategorySelect, GAME_CATEGORIES)
+  fillCategoryOptions(gameWebCategorySelect, GAME_CATEGORIES)
 }
 
 // What the + offers on what is in view. The X-Rated section is for M+ games on PC, so its button says
@@ -3358,35 +3534,39 @@ webappForm.addEventListener('submit', async (event) => {
 })
 
 // The two pickers behind the Games tab's +. A cancelled dialog comes back as null, which is not an
-// error: the menu simply stays where it was.
-// A PC game is chosen with the program dialog, so there is no small form for it: the kind button and
-// the Games + under the PC chip both come straight here.
-async function addPcGameNow(fromChip) {
+// error: the menu simply stays where it was. A PC game is chosen with the program dialog, but its
+// category is picked in the small form first; the X-rated chip keeps its direct picker because that
+// section has no categories.
+async function addPcGameNow(category) {
   if (!api) return
   gameError.hidden = true
-  // A game added while the X-Rated chip is pressed is filed with that section, so its tile stays
-  // where it was added rather than turning up under Standalone.
-  const result = await api.addPcGame('', { adult: tab === 'gaming' && gameFilter === 'xrated' })
+  const adult = tab === 'gaming' && gameFilter === 'xrated'
+  const chosen = adult ? 'other' : category || standaloneCategory
+  // A game added under the X-Rated chip belongs to that section, wherever its file lives.
+  const result = await api.addPcGame('', { adult, category: chosen })
   if (!result) return
   if (!result.ok) {
-    const message = result.error || 'That game could not be added.'
-    // From the chip there is no form open to put the message in, so the grid's own note carries it.
-    if (fromChip) {
-      closeAddMenu()
-      showGamesNote(message)
-      return
-    }
-    gameError.textContent = message
+    gameError.textContent = result.error || 'That game could not be added.'
     gameError.hidden = false
     addMenu.hidden = false
     return
   }
+  // Land on the category the game was filed under, so its tile is in view once the menu closes.
+  if (!adult) standaloneCategory = chosen
   setMyGames(result)
   closeAddMenu()
   input.focus()
 }
 
-addPcGame.addEventListener('click', addPcGameNow)
+addPcGame.addEventListener('click', () => {
+  if (tab === 'gaming' && gameFilter === 'xrated') addPcGameNow('other')
+  else showGamePcForm()
+})
+
+gamePcForm.addEventListener('submit', async (event) => {
+  event.preventDefault()
+  await addPcGameNow(gamePcCategorySelect.value)
+})
 
 addWebKind.addEventListener('click', showGameWebForm)
 gameBack.addEventListener('click', resetGameMenu)
@@ -3395,13 +3575,15 @@ gameWebForm.addEventListener('submit', async (event) => {
   event.preventDefault()
   if (!api) return
   gameError.hidden = true
-  const result = await api.addWebGame({ url: gameWebUrl.value, name: gameWebName.value })
+  const category = gameWebCategorySelect.value || webGameCategory
+  const result = await api.addWebGame({ url: gameWebUrl.value, name: gameWebName.value, category })
   if (!result) return
   if (!result.ok) {
     gameError.textContent = result.error || 'That web game could not be added.'
     gameError.hidden = false
     return
   }
+  webGameCategory = category
   setMyGames(result)
   closeAddMenu()
   input.focus()

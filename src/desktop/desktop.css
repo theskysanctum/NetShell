@@ -433,6 +433,7 @@ body.has-programs .home {
 
 /* While either strip is on screen the grid stops short of it instead of running underneath. */
 body.has-xrated-types .home,
+body.has-game-categories .home,
 body.has-app-categories .home {
   padding-left: calc(clamp(20px, 3vw, 56px) + var(--xrated-width) + 24px);
 }
@@ -1735,6 +1736,7 @@ kbd {
 /* Games +: one kind at a time, then only the fields that kind needs. */
 .game-kinds,
 .game-panel,
+.game-pc-form,
 .game-web-form {
   display: flex;
   flex-direction: column;
@@ -1743,6 +1745,7 @@ kbd {
 
 .game-kinds[hidden],
 .game-panel[hidden],
+.game-pc-form[hidden],
 .game-web-form[hidden] {
   display: none;
 }

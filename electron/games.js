@@ -25,6 +25,17 @@ const core = require('../vendor/netshell-core')
 
 const KINDS = ['pc', 'rom', 'web']
 
+// The Games tab's Standalone and Web strips file hand-added games by category. The shipped web games
+// are filed in gaming.js. The same list is drawn in src/desktop/desktop.js; anything else is Other.
+const CATEGORIES = new Set([
+  'action', 'adventure', 'arcade', 'rpg', 'strategy', 'simulation', 'sports', 'puzzle', 'tabletop', 'other',
+])
+
+function cleanCategory(value) {
+  const category = String(value || '').trim().toLowerCase()
+  return CATEGORIES.has(category) ? category : 'other'
+}
+
 let store = null
 
 function storePath() {
@@ -63,6 +74,8 @@ function cleanEntry(entry) {
     art: cleanArt(entry.art),
     // A game added under the X-Rated chip belongs to that section, wherever its file lives.
     adult: entry.adult === true,
+    // Standalone and web games are filed by category; a game with none is Other.
+    category: cleanCategory(entry.category),
     // A PC game is guarded unless it says otherwise; nothing else is started as a PC game.
     padGuard: entry.padGuard !== false,
   }
@@ -189,6 +202,7 @@ async function addPc(parent, name = '', options = {}) {
     art: null,
     // The X-Rated chip's + files the game in that section; its tile then shows only there.
     adult: options.adult === true,
+    category: cleanCategory(options.category),
     padGuard: true,
   }
   current.entries.push(entry)
@@ -227,6 +241,7 @@ async function addWeb(input = {}) {
     url: normalized,
     icon: '',
     art: null,
+    category: cleanCategory(input.category),
   })
   await saveStore()
   return { ok: true, ...(await list()) }
@@ -256,6 +271,7 @@ async function update(id, input = {}) {
   const wasGuarded = entry.padGuard !== false
   const guardedTarget = entry.target
   if (entry.kind === 'pc' && typeof input.padGuard === 'boolean') entry.padGuard = input.padGuard
+  if (Object.prototype.hasOwnProperty.call(input, 'category')) entry.category = cleanCategory(input.category)
 
   if (entry.kind === 'rom' && hasText(input.platform)) {
     const platform = core.platforms.find(String(input.platform))

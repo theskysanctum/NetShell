@@ -218,6 +218,61 @@ const WEB_GAMES = [
   { id: 'tetris', name: 'Tetris', url: 'https://tetris.com/play-tetris' },
 ]
 
+// Where each shipped web game sits on the Games tab's Web category strip. The hand-added ones carry
+// their own category in games.json; anything not named here is Other.
+const WEB_GAME_CATEGORY = {
+  poki: 'arcade',
+  crazygames: 'arcade',
+  newgrounds: 'arcade',
+  'armor-games': 'arcade',
+  kongregate: 'arcade',
+  'game-jolt': 'arcade',
+  miniclip: 'arcade',
+  'coolmath-games': 'arcade',
+  y8: 'arcade',
+  friv: 'arcade',
+  silvergames: 'arcade',
+  'addicting-games': 'arcade',
+  agame: 'arcade',
+  nitrome: 'arcade',
+  html5games: 'arcade',
+  kizi: 'arcade',
+  primarygames: 'arcade',
+  gamesgames: 'arcade',
+  spele: 'arcade',
+  gameflare: 'arcade',
+  freeonlinegames: 'arcade',
+  pogo: 'arcade',
+  neopets: 'arcade',
+  4399: 'arcade',
+  'internet-arcade': 'arcade',
+  roblox: 'adventure',
+  'minecraft-classic': 'adventure',
+  slither: 'arcade',
+  agar: 'arcade',
+  diep: 'arcade',
+  shellshock: 'action',
+  krunker: 'action',
+  'zombs-royale': 'action',
+  venge: 'action',
+  bloxd: 'adventure',
+  'chess-com': 'strategy',
+  lichess: 'strategy',
+  'board-game-arena': 'tabletop',
+  skribbl: 'tabletop',
+  'gartic-phone': 'tabletop',
+  codenames: 'tabletop',
+  'geo-guessr': 'puzzle',
+  seterra: 'puzzle',
+  'nyt-games': 'puzzle',
+  sudoku: 'puzzle',
+  2048: 'puzzle',
+  minesweeper: 'puzzle',
+  solitaired: 'puzzle',
+  'cardgames-io': 'tabletop',
+  tetris: 'arcade',
+}
+
 // Icons are read once per run: this list is asked for when the launcher opens its page.
 const icons = new Map() // executable -> data URL
 
@@ -353,6 +408,7 @@ async function list() {
     builtin: true,
     name: entry.name,
     url: entry.url,
+    category: WEB_GAME_CATEGORY[entry.id] || 'other',
     icon: favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
   }))
   // Behind the list, a few at a time: the Web chip ships fifty games, and asking for every icon at
