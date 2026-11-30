@@ -10,6 +10,7 @@ const gameFiltersEl = document.getElementById('game-filters')
 const webFiltersEl = document.getElementById('web-filters')
 const webKindButtons = Array.from(document.querySelectorAll('#web-filters .game-filter'))
 const xratedTypesEl = document.getElementById('xrated-types')
+const appCategoriesEl = document.getElementById('app-categories')
 const appsFiltersEl = document.getElementById('apps-filters')
 const appsKindButtons = Array.from(document.querySelectorAll('#apps-filters .game-filter'))
 const webXratedChip = document.querySelector('#web-filters .game-filter[data-kind="xrated"]')
@@ -64,6 +65,8 @@ const webappForm = document.getElementById('webapp-form')
 const webappUrl = document.getElementById('webapp-url')
 const webappName = document.getElementById('webapp-name')
 const webappError = document.getElementById('webapp-error')
+const appCategorySelect = document.getElementById('app-category')
+const webappCategorySelect = document.getElementById('webapp-category')
 const siteUrl = document.getElementById('site-url')
 const siteName = document.getElementById('site-name')
 const siteKind = document.getElementById('site-kind')
@@ -313,6 +316,13 @@ let xratedType = 'tube'
 let xratedWalkOnSort = false
 // The chip pressed on the Applications tab: the programs on this PC, not the web applications.
 let appsFilter = 'native'
+// The category each Applications chip is showing down its strip. They are kept apart so switching
+// chip comes back to the category that chip was left on.
+let nativeCategory = 'work'
+let webAppsCategory = 'work'
+// Where a controller's category walk stands on the Applications strip, the way xratedWalkOnSort
+// does under X-Rated: on the chip, or on one of its categories.
+let appWalkOnSort = false
 // Whether the X-rated section belongs on the Games tab at all: it is there only while a PIN is set and
 // the switch in Settings is off.
 let xratedVisible = false
@@ -370,11 +380,13 @@ function groupsForTab() {
   if (tab === 'apps') {
     // The Applications tab has two chips. Web is only the web applications; Native is the programs —
     // NetShell's own in the rail beside the grid, the permanent ones, and whatever was picked off
-    // this PC by hand.
-    if (appsFilter === 'web') return { defaults: [], web: webApps, added: [] }
+    // this PC by hand. Each chip's grid holds one category of that list, chosen down its strip.
+    const category = selectedAppCategory()
+    const here = (item) => appCategoryOf(item) === category
+    if (appsFilter === 'web') return { defaults: [], web: webApps.filter(here), added: [] }
     return {
-      defaults: apps.filter((program) => program.permanent && !program.shipped),
-      added: apps.filter((program) => !program.permanent),
+      defaults: apps.filter((program) => program.permanent && !program.shipped && here(program)),
+      added: apps.filter((program) => !program.permanent && here(program)),
     }
   }
   // Games is three groups in order: the launchers and shops NetShell knows, the web games it ships,
@@ -410,6 +422,71 @@ const XRATED_TYPES = [
 ]
 const XRATED_TYPE_WORD = new Map(XRATED_TYPES.map((entry) => [entry.type, entry.one]))
 
+// The Applications strip's categories, in the order it draws them. Both chips use the same list and
+// the same words as the add forms; a category with no tiles in the chip in view gets no tab. The
+// shipped category for each program and web application comes from electron/programs.js and
+// electron/apps.js; one added by hand carries the category it was added with.
+const APP_CATEGORIES = [
+  { id: 'work', label: 'Work' },
+  { id: 'communication', label: 'Communication' },
+  { id: 'media', label: 'Media' },
+  { id: 'creative', label: 'Creative' },
+  { id: 'development', label: 'Development' },
+  { id: 'ai', label: 'AI' },
+  { id: 'learning', label: 'Learning' },
+  { id: 'utilities', label: 'Utilities' },
+  { id: 'internet', label: 'Internet' },
+  { id: 'other', label: 'Other' },
+]
+const APP_CATEGORY_IDS = new Set(APP_CATEGORIES.map((entry) => entry.id))
+const APP_CATEGORY_LABEL = new Map(APP_CATEGORIES.map((entry) => [entry.id, entry.label]))
+
+function appCategoryOf(item) {
+  const category = item && item.category
+  return APP_CATEGORY_IDS.has(category) ? category : 'other'
+}
+
+// The tiles the current chip's strip is counting: the web applications under Web, and the installed
+// programs plus the ones added by hand under Native. NetShell's own programs stay in the rail and
+// are not part of this list.
+function appCategoryItems() {
+  if (appsFilter === 'web') return webApps
+  return [
+    ...apps.filter((program) => program.permanent && !program.shipped),
+    ...apps.filter((program) => !program.permanent),
+  ]
+}
+
+function selectedAppCategory() {
+  return appsFilter === 'web' ? webAppsCategory : nativeCategory
+}
+
+function setSelectedAppCategory(category) {
+  if (appsFilter === 'web') webAppsCategory = category
+  else nativeCategory = category
+}
+
+function appCategoryCounts() {
+  const counts = new Map()
+  for (const item of appCategoryItems()) {
+    const category = appCategoryOf(item)
+    counts.set(category, (counts.get(category) || 0) + 1)
+  }
+  return counts
+}
+
+function firstAppCategory(counts) {
+  const first = APP_CATEGORIES.find((entry) => counts.get(entry.id))
+  return first ? first.id : APP_CATEGORIES[0].id
+}
+
+// A category can lose its last tile, so the strip follows the tiles instead of pointing at a
+// category that is no longer drawn.
+function syncAppCategory() {
+  const counts = appCategoryCounts()
+  if (!counts.get(selectedAppCategory())) setSelectedAppCategory(firstAppCategory(counts))
+}
+
 function emptyWebText() {
   if (webFilter === 'xrated') {
     return `No ${XRATED_TYPE_WORD.get(xratedType) || 'X-rated'} sites yet — add one with +`
@@ -417,11 +494,18 @@ function emptyWebText() {
   return `No ${WEB_KIND_WORDS[webFilter] || 'entertainment'} sites yet — add one with +`
 }
 
-// What the Applications tab says with nothing to show, in the words of the chip pressed.
+// What the Applications tab says with nothing to show, in the words of the chip pressed and, once
+// the strip has drawn, the category it is showing.
 function emptyAppsText() {
+  if (appCategoriesEl.hidden) {
+    return appsFilter === 'web'
+      ? 'No web applications yet — add one with +'
+      : 'No applications yet — add a program with +'
+  }
+  const label = APP_CATEGORY_LABEL.get(selectedAppCategory()) || 'Other'
   return appsFilter === 'web'
-    ? 'No web applications yet — add one with +'
-    : 'No applications yet — add a program with +'
+    ? `No ${label} web apps yet — add one with +`
+    : `No ${label} apps yet — add one with +`
 }
 
 // A launcher in the catalog carries no kind of its own, so Stores is what it counts as; a game added
@@ -433,6 +517,9 @@ function gameKind(item) {
 }
 
 function applyFilter() {
+  // The strip's choice narrows the Applications grid before it is grouped, so a category with no
+  // tile under the chip in view is never left pressed while another one is drawn.
+  if (tab === 'apps') syncAppCategory()
   const query = input.value.trim().toLowerCase()
   const groups = groupsForTab()
   const pick = (list) => (query ? list.filter((item) => matches(item, query)) : list)
@@ -720,8 +807,18 @@ function render() {
   // The strip scrolls once there are more sorts than the band holds, and the pressed one is the one
   // worth seeing: it opens on its sort rather than wherever the strip was last scrolled to.
   if (showXratedTypes) {
-    revealSort(xratedTypesEl.querySelector('.xrated-type[aria-selected="true"]'))
-    syncSortCue()
+    revealSort(xratedTypesEl, xratedTypesEl.querySelector('.xrated-type[aria-selected="true"]'))
+    syncSortCue(xratedTypesEl)
+  }
+  // The Applications strip is the same column on both chips: it files the Native programs and the
+  // Web applications by category, and the grid beside it holds the one pressed.
+  if (tab === 'apps') renderAppCategories()
+  const showAppCategories = tab === 'apps' && appCategoryButtons.length > 0
+  appCategoriesEl.hidden = !showAppCategories
+  document.body.classList.toggle('has-app-categories', showAppCategories)
+  if (showAppCategories) {
+    revealSort(appCategoriesEl, appCategoriesEl.querySelector('.xrated-type[aria-selected="true"]'))
+    syncSortCue(appCategoriesEl)
   }
   programsEl.hidden = true
   document.body.classList.remove('has-programs')
@@ -977,14 +1074,14 @@ let xratedTypeButtons = []
  * bar, so the strip scrolls; whatever was just pressed — by the pointer or by the pad walking the
  * sorter — is brought into the band instead of being left below it. Only the strip scrolls.
  */
-function revealSort(button) {
-  if (!button || xratedTypesEl.hidden) return
-  const frame = xratedTypesEl.getBoundingClientRect()
+function revealSort(strip, button) {
+  if (!button || strip.hidden) return
+  const frame = strip.getBoundingClientRect()
   if (frame.height <= 0) return
   const box = button.getBoundingClientRect()
-  if (box.top < frame.top) xratedTypesEl.scrollTop += box.top - frame.top - 8
-  else if (box.bottom > frame.bottom) xratedTypesEl.scrollTop += box.bottom - frame.bottom + 8
-  syncSortCue()
+  if (box.top < frame.top) strip.scrollTop += box.top - frame.top - 8
+  else if (box.bottom > frame.bottom) strip.scrollTop += box.bottom - frame.bottom + 8
+  syncSortCue(strip)
 }
 
 /**
@@ -992,19 +1089,22 @@ function revealSort(button) {
  * that edge fades out instead of being cut square — so nothing is added to the layout and nothing
  * sits over the tiles. Each fade goes as soon as there is nothing beyond its edge.
  */
-function syncSortCue() {
-  const shown = !xratedTypesEl.hidden
-  const more =
-    shown && xratedTypesEl.scrollTop + xratedTypesEl.clientHeight < xratedTypesEl.scrollHeight - 1
-  const above = shown && xratedTypesEl.scrollTop > 1
-  xratedTypesEl.classList.toggle('has-more', more)
-  xratedTypesEl.classList.toggle('has-more-above', above)
+function syncSortCue(strip) {
+  const shown = !strip.hidden
+  const more = shown && strip.scrollTop + strip.clientHeight < strip.scrollHeight - 1
+  const above = shown && strip.scrollTop > 1
+  strip.classList.toggle('has-more', more)
+  strip.classList.toggle('has-more-above', above)
 }
 
-// The strip is scrolled by the pad's wheel as well as by the sort walk, and the band grows or
-// shrinks with the window, so the cue is worked out again whenever either changes.
-xratedTypesEl.addEventListener('scroll', syncSortCue)
-window.addEventListener('resize', syncSortCue)
+// The strips are scrolled by the pad's wheel as well as by the sort walk, and the band grows or
+// shrinks with the window, so each cue is worked out again whenever either changes.
+xratedTypesEl.addEventListener('scroll', () => syncSortCue(xratedTypesEl))
+appCategoriesEl.addEventListener('scroll', () => syncSortCue(appCategoriesEl))
+window.addEventListener('resize', () => {
+  syncSortCue(xratedTypesEl)
+  syncSortCue(appCategoriesEl)
+})
 
 function xratedCounts() {
   const counts = new Map()
@@ -1055,6 +1155,55 @@ function renderXratedTypes() {
     })
     xratedTypesEl.append(tabButton)
     xratedTypeButtons.push(tabButton)
+  }
+}
+
+// The category strip down the left of the Applications grids: one tab per category that has tiles
+// in the chip in view, with how many. Rebuilt only when the chip or the counts change, so pressing
+// a category does not pull the button out from under the pointer (or the keyboard) that pressed it.
+let appCategoryButtons = []
+let appCategorySignature = ''
+
+function renderAppCategories() {
+  const counts = appCategoryCounts()
+  // A category with nothing in it gets no tab, so the strip is never a column of dead ends.
+  const shown = APP_CATEGORIES.filter((entry) => counts.get(entry.id))
+  if (!shown.some((entry) => entry.id === selectedAppCategory())) {
+    setSelectedAppCategory(firstAppCategory(counts))
+  }
+  const signature = `${appsFilter}|${shown.map((entry) => `${entry.id}:${counts.get(entry.id)}`).join(',')}`
+  if (signature !== appCategorySignature) {
+    appCategorySignature = signature
+    appCategoriesEl.textContent = ''
+    appCategoryButtons = []
+    for (const entry of shown) {
+      const tabButton = document.createElement('button')
+      tabButton.type = 'button'
+      tabButton.className = 'xrated-type'
+      tabButton.setAttribute('role', 'tab')
+      tabButton.setAttribute('aria-selected', String(entry.id === selectedAppCategory()))
+      tabButton.dataset.category = entry.id
+      const label = document.createElement('span')
+      label.textContent = entry.label
+      const count = document.createElement('span')
+      count.className = 'xrated-type-count'
+      count.textContent = String(counts.get(entry.id) || 0)
+      tabButton.append(label, count)
+      tabButton.addEventListener('click', () => {
+        setSelectedAppCategory(entry.id)
+        for (const button of appCategoryButtons) {
+          button.setAttribute('aria-selected', String(button.dataset.category === entry.id))
+        }
+        appWalkOnSort = true
+        // render() brings the pressed category into the strip's band on its way through applyFilter.
+        applyFilter()
+      })
+      appCategoriesEl.append(tabButton)
+      appCategoryButtons.push(tabButton)
+    }
+  }
+  for (const button of appCategoryButtons) {
+    button.setAttribute('aria-selected', String(button.dataset.category === selectedAppCategory()))
   }
 }
 
@@ -2747,7 +2896,10 @@ addButton.addEventListener('click', (event) => {
     else resetGameMenu()
   }
   if (tab === 'apps') {
-    // The chip in view is the kind the + adds, so there is no kind to pick first.
+    // The chip in view is the kind the + adds, so there is no kind to pick first. The category the
+    // chip's strip is showing is what a new tile is filed under unless the form says otherwise.
+    appCategorySelect.value = nativeCategory
+    webappCategorySelect.value = webAppsCategory
     resetAppMenu()
     showAppPanel(appsFilter === 'web' ? 'web' : 'program')
   }
@@ -2763,9 +2915,13 @@ addButton.addEventListener('click', (event) => {
 programForm.addEventListener('submit', async (event) => {
   event.preventDefault()
   if (!api) return
-  const result = await api.addProgram(appName.value)
+  const category = appCategorySelect.value || nativeCategory
+  const result = await api.addProgram(appName.value, category)
   if (result && result.ok) {
     appName.value = ''
+    // Land on the category the program was filed under, so its tile is in front of the person who
+    // added it instead of behind another category.
+    nativeCategory = category
     closeAddMenu()
     setApps(result)
     input.focus()
@@ -2856,6 +3012,20 @@ function gamesAddLabel() {
   return GAME_ADD_LABELS[gameFilter] || 'Add a game'
 }
 
+// Every add form offers the same categories as the strip, so a hand-added program or web
+// application lands where the paper form says it does.
+function fillCategorySelects() {
+  for (const select of [appCategorySelect, webappCategorySelect]) {
+    select.textContent = ''
+    for (const entry of APP_CATEGORIES) {
+      const option = document.createElement('option')
+      option.value = entry.id
+      option.textContent = entry.label
+      select.append(option)
+    }
+  }
+}
+
 // What the + offers on what is in view. The X-Rated section is for M+ games on PC, so its button says
 // that and its menu offers the one kind with a line saying what belongs there, rather than listing
 // every way to add a game.
@@ -2884,6 +3054,8 @@ function switchTab(next) {
   tabWeb.setAttribute('aria-selected', String(tab === 'web'))
   tabGaming.setAttribute('aria-selected', String(tab === 'gaming'))
   input.placeholder = tab === 'apps' ? 'Search applications' : tab === 'web' ? 'Search entertainment' : 'Search games'
+  // A tab change leaves any sort walk on that tab's chip behind.
+  appWalkOnSort = false
   // Every tab adds something now: programs, websites, and games (PC or web).
   addWrap.hidden = false
   syncAddLabel()
@@ -3161,10 +3333,18 @@ addWebappKind.addEventListener('click', () => showAppPanel('web'))
 webappForm.addEventListener('submit', async (event) => {
   event.preventDefault()
   if (!api) return
-  const result = await api.addSite({ url: webappUrl.value, name: webappName.value, section: 'apps' })
+  const category = webappCategorySelect.value || webAppsCategory
+  const result = await api.addSite({
+    url: webappUrl.value,
+    name: webappName.value,
+    section: 'apps',
+    category,
+  })
   if (result && result.ok) {
     webappUrl.value = ''
     webappName.value = ''
+    // The new web application is already in the category that was picked, so show that one.
+    webAppsCategory = category
     closeAddMenu()
     setSites(result)
     input.focus()
@@ -3399,6 +3579,8 @@ for (const button of appsKindButtons) {
   button.addEventListener('click', () => {
     appsFilter = button.dataset.apps || 'native'
     for (const chip of appsKindButtons) chip.setAttribute('aria-pressed', String(chip === button))
+    // A chip pressed is where the category walk comes in and out of the strip.
+    appWalkOnSort = false
     // A form opened for one kind does not stay open for the other.
     closeAddMenu()
     syncAddLabel()
@@ -3453,22 +3635,35 @@ const KIND_ROWS = { apps: appsKindButtons, gaming: gameFilterButtons, web: webKi
 function stepKind(step) {
   if (settingsVisible) return
   const chips = (KIND_ROWS[tab] || []).filter((chip) => !chip.hidden)
-  // The sorts exist only while the X-rated section is open, and they stand under the chips in the
-  // column, so they come after the chips in the walk: down from the chip enters the sorts, up from
-  // the first sort comes back to the chip, and past the last sort the walk starts again at the
-  // first chip.
-  const sorts = tab === 'web' && !xratedTypesEl.hidden ? xratedTypeButtons : []
+  // A strip's sorts stand under the chips in the column, so they come after the chips in the walk:
+  // down from a chip enters its sorts, up from the first sort leaves the section, and past the last
+  // sort the walk starts again at the first chip. The Applications strip and X-Rated's use the same
+  // walk.
+  const xSorts = tab === 'web' && !xratedTypesEl.hidden ? xratedTypeButtons : []
+  const appSorts = tab === 'apps' && !appCategoriesEl.hidden ? appCategoryButtons : []
+  const sorts = xSorts.length ? xSorts : appSorts
+  const onSort = xSorts.length ? xratedWalkOnSort : appWalkOnSort
   const entries = sorts.length ? [...chips, ...sorts] : chips
   if (!entries.length) return
   const pressedChip = chips.findIndex((chip) => chip.getAttribute('aria-pressed') === 'true')
+  // Backwards from a chip stays among the chips: on the Applications tab the first chip would
+  // otherwise wrap onto the last category instead of the other chip.
+  if (sorts.length && !onSort && step < 0) {
+    chips[(pressedChip - 1 + chips.length) % chips.length].click()
+    return
+  }
   let at = pressedChip
   if (sorts.length) {
     const selected = sorts.findIndex((sort) => sort.getAttribute('aria-selected') === 'true')
-    if (xratedWalkOnSort) {
+    if (onSort) {
+      // Up from the first sort leaves the section and lands on the chip before it: the chip above
+      // already looks pressed on that sort, so stopping there would be a press that changes
+      // nothing. On the Applications tab that is the other chip, wrapping across the row.
+      if (step < 0 && selected === 0) {
+        if (chips.length) chips[(pressedChip - 1 + chips.length) % chips.length].click()
+        return
+      }
       at = selected < 0 ? chips.length - 1 : chips.length + selected
-      // Up from the first sort leaves the section: the chip above it already looks pressed on that
-      // sort, so stopping there would be a press that changes nothing.
-      if (step < 0 && selected === 0) at = pressedChip
     } else if (step > 0 && selected >= 0) {
       // Down from the X-rated chip lands on the sort it has just pressed, so stepping forward moves
       // on to the next one rather than standing still; stepping back still leaves the section.
@@ -3482,6 +3677,7 @@ if (api && typeof api.onKindStep === 'function') {
   api.onKindStep((direction) => stepKind(direction === 'left' ? -1 : 1))
 }
 
+fillCategorySelects()
 buildPowerMenu()
 buildPowerActions()
 loadPrefs()

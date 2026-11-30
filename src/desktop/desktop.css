@@ -431,8 +431,9 @@ body.has-programs .home {
   font-variant-numeric: tabular-nums;
 }
 
-/* While the strip is on screen the grid stops short of it instead of running underneath. */
-body.has-xrated-types .home {
+/* While either strip is on screen the grid stops short of it instead of running underneath. */
+body.has-xrated-types .home,
+body.has-app-categories .home {
   padding-left: calc(clamp(20px, 3vw, 56px) + var(--xrated-width) + 24px);
 }
 

@@ -93,6 +93,7 @@
                   autocorrect="off"
                   spellcheck="false"
                 />
+                <select id="app-category" class="site-input" aria-label="Category"></select>
                 <p id="app-error" class="site-error" hidden></p>
                 <button class="site-submit" type="submit">Choose program…</button>
               </form>
@@ -115,6 +116,7 @@
                   autocorrect="off"
                   spellcheck="false"
                 />
+                <select id="webapp-category" class="site-input" aria-label="Category"></select>
                 <p id="webapp-error" class="site-error" hidden></p>
                 <button class="site-submit" type="submit">Add web application</button>
               </form>
@@ -304,6 +306,7 @@
     </header>
 
     <main class="home">
+      <div id="app-categories" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="Application categories" hidden></div>
       <div id="xrated-types" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="X-rated kinds" hidden></div>
       <div id="default-grid" class="grid" role="listbox" hidden></div>
       <div id="web-grid-rule" class="grid-rule" role="separator" aria-orientation="horizontal" hidden></div>

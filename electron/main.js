@@ -881,7 +881,9 @@ function registerIpc() {
     if (result && result.ok) hideOverlay()
     return result
   })
-  ipcMain.handle('shell:add-program', (_event, name) => programs.add(overlayWin, String(name || '')))
+  ipcMain.handle('shell:add-program', (_event, name, category) =>
+    programs.add(overlayWin, String(name || ''), String(category || '')),
+  )
   ipcMain.handle('shell:edit-program', (_event, id, input) => programs.update(String(id), input || {}))
   ipcMain.handle('shell:remove-program', (_event, id) => programs.remove(String(id)))
   ipcMain.handle('shell:launch-program', async (_event, id) => {

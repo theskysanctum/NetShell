@@ -316,6 +316,85 @@ function isSite(entry) {
 // A site is either an Entertainment website or a web application from the Applications tab. Older
 // entries carry no section, and they are entertainment websites.
 
+// The Applications tab files every tile under one category, the way X-Rated files its sites by sort.
+// The shipped web applications are filed here by id; a web application added by hand carries the
+// category it was added with. The list also lives in src/desktop/desktop.js, which draws the strip.
+const APP_CATEGORIES = new Set([
+  'work', 'communication', 'media', 'creative', 'development', 'ai', 'learning', 'utilities', 'internet', 'other',
+])
+
+function cleanAppCategory(value) {
+  const category = String(value || '').trim().toLowerCase()
+  return APP_CATEGORIES.has(category) ? category : 'other'
+}
+
+// Where each shipped web application belongs. Anything not named here, and anything added by hand
+// without a category, is Other.
+const WEB_APP_CATEGORY = {
+  'google-calendar': 'work',
+  'google-docs': 'work',
+  'google-sheets': 'work',
+  'google-slides': 'work',
+  'google-keep': 'work',
+  office: 'work',
+  zoho: 'work',
+  calendly: 'work',
+  notion: 'work',
+  trello: 'work',
+  asana: 'work',
+  clickup: 'work',
+  todoist: 'work',
+  evernote: 'work',
+  simplenote: 'work',
+  miro: 'work',
+  airtable: 'work',
+  coda: 'work',
+  monday: 'work',
+  basecamp: 'work',
+  linear: 'work',
+  gmail: 'communication',
+  outlook: 'communication',
+  'proton-mail': 'communication',
+  fastmail: 'communication',
+  'google-meet': 'communication',
+  teams: 'communication',
+  slack: 'communication',
+  zoom: 'communication',
+  figma: 'creative',
+  canva: 'creative',
+  photopea: 'creative',
+  excalidraw: 'creative',
+  pixlr: 'creative',
+  bandlab: 'creative',
+  github: 'development',
+  gitlab: 'development',
+  stackoverflow: 'development',
+  npm: 'development',
+  replit: 'development',
+  codesandbox: 'development',
+  codepen: 'development',
+  vercel: 'development',
+  netlify: 'development',
+  cloudflare: 'development',
+  chatgpt: 'ai',
+  claude: 'ai',
+  gemini: 'ai',
+  perplexity: 'ai',
+  copilot: 'ai',
+  deepseek: 'ai',
+  grok: 'ai',
+  huggingface: 'ai',
+  'khan-academy': 'learning',
+  duolingo: 'learning',
+  coursera: 'learning',
+  'google-maps': 'utilities',
+  'google-translate': 'utilities',
+  openstreetmap: 'utilities',
+  feedly: 'utilities',
+  speedtest: 'utilities',
+  wetransfer: 'utilities',
+}
+
 // What a site is inside its kind. Only X-Rated is split this far — tubes, boorus, studios and the
 // rest — but the field is read for every site so the store's shape does not change with the kind.
 // A site with nothing recorded reads as "other", which is a tab of its own, so a hand-added site is
@@ -330,12 +409,16 @@ function cleanType(value) {
 }
 
 function siteEntry(entry) {
+  const section = entry.section === 'apps' ? 'apps' : 'web'
   return {
     id: entry.id,
     name: entry.name,
     url: entry.url,
     icon: cleanIcon(entry.icon),
-    section: entry.section === 'apps' ? 'apps' : 'web',
+    section,
+    // Only web applications are filed by category; the Entertainment tab keeps its own X-rated
+    // sorts. A web application with none is Other, so it is always somewhere on the tab.
+    category: section === 'apps' ? cleanAppCategory(entry.category) : '',
     kind: cleanKind(entry.kind),
     type: cleanType(entry.type),
   }
@@ -430,6 +513,7 @@ async function build() {
         url: entry.url,
         kind: cleanKind(entry.kind),
         type: cleanType(entry.type),
+        category: entry.section === 'apps' ? cleanAppCategory(entry.category) : '',
         icon: entry.icon || favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
       }))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
@@ -442,6 +526,7 @@ async function build() {
       url: entry.url,
       builtin: true,
       section: 'apps',
+      category: cleanAppCategory(WEB_APP_CATEGORY[entry.id]),
       icon: shippedIcon(entry.id) || favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
     })),
     ...listed(current.entries.filter((entry) => entry.section === 'apps')).map((entry) => ({
@@ -543,6 +628,8 @@ async function addSite(input) {
     url: normalized,
     name,
     section,
+    // A web application keeps the category it was added under; a website has none.
+    category: section === 'apps' ? cleanAppCategory(input && input.category) : '',
     kind,
     // A site added to X-rated keeps the sort of site it was added as, so it lands in that tab.
     type: cleanType(input && input.type),

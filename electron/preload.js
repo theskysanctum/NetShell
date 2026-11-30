@@ -97,7 +97,7 @@ contextBridge.exposeInMainWorld('netshell', {
   onStatusNav: (callback) => ipcRenderer.on('status:nav', (_event, action) => callback(action)),
   onStatusVisible: (callback) => ipcRenderer.on('status:visible', (_event, visible) => callback(visible)),
   programs: () => ipcRenderer.invoke('shell:programs'),
-  addProgram: (name) => ipcRenderer.invoke('shell:add-program', name || ''),
+  addProgram: (name, category) => ipcRenderer.invoke('shell:add-program', name || '', category || ''),
   editProgram: (id, input) => ipcRenderer.invoke('shell:edit-program', id, input),
   pickProgramTarget: () => ipcRenderer.invoke('shell:pick-program-target'),
   removeProgram: (id) => ipcRenderer.invoke('shell:remove-program', id),

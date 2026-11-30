@@ -17,6 +17,42 @@ const PROGRAM_FILTERS = [
   { name: 'All files', extensions: ['*'] },
 ]
 
+// The Applications tab's Native strip files apps under the same categories as its Web strip. The
+// shipped programs are filed by id; a program added by hand carries the category it was added with.
+const APP_CATEGORIES = new Set([
+  'work', 'communication', 'media', 'creative', 'development', 'ai', 'learning', 'utilities', 'internet', 'other',
+])
+
+function cleanAppCategory(value) {
+  const category = String(value || '').trim().toLowerCase()
+  return APP_CATEGORIES.has(category) ? category : 'other'
+}
+
+// Where each of the installer's programs belongs, by the id required-apps.js gives it. Brave is the
+// browser NetShell's web apps open in. Anything not named here is Other.
+const PERMANENT_CATEGORY = {
+  '7zip': 'utilities',
+  audacity: 'media',
+  bitwarden: 'utilities',
+  brave: 'internet',
+  discord: 'communication',
+  dockerdesktop: 'development',
+  gimp: 'creative',
+  git: 'development',
+  githubdesktop: 'development',
+  greenshot: 'utilities',
+  handbrake: 'media',
+  libreoffice: 'work',
+  obsstudio: 'media',
+  putty: 'development',
+  telegram: 'communication',
+  thunderbird: 'communication',
+  vlc: 'media',
+  vscode: 'development',
+  whatsapp: 'communication',
+  winscp: 'development',
+}
+
 let store = null
 // The bar asks for this list on every poll, so each icon is read or extracted once. A program that
 // has no icon is remembered as such, rather than asking Windows again twice a second.
@@ -92,7 +128,13 @@ async function getStore() {
             typeof item.target === 'string' &&
             item.target.length > 0,
         )
-        .map((item) => ({ id: item.id, name: item.name, target: item.target, icon: cleanIcon(item.icon) })),
+        .map((item) => ({
+          id: item.id,
+          name: item.name,
+          target: item.target,
+          icon: cleanIcon(item.icon),
+          category: cleanAppCategory(item.category),
+        })),
     }
   } catch {
     store = { programs: [] }
@@ -195,6 +237,7 @@ async function list(check = false) {
       name: program.name,
       target: program.target,
       icon: shipped || (base64 ? `data:image/png;base64,${base64}` : ''),
+      category: cleanAppCategory(PERMANENT_CATEGORY[program.id]),
       permanent: true,
     })
   }
@@ -207,6 +250,7 @@ async function list(check = false) {
       name: program.name,
       target: program.target,
       icon: program.icon || (base64 ? `data:image/png;base64,${base64}` : ''),
+      category: cleanAppCategory(program.category),
     })
   }
 
@@ -222,7 +266,7 @@ async function list(check = false) {
 }
 
 // A name is optional: typed in by the user, or taken from the file that was picked.
-async function add(parent, name) {
+async function add(parent, name, category) {
   const current = await getStore()
   const result = await dialog.showOpenDialog(parent || undefined, {
     title: 'Add a program',
@@ -245,6 +289,7 @@ async function add(parent, name) {
     id: randomUUID(),
     name: chosen || path.basename(target, path.extname(target)),
     target,
+    category: cleanAppCategory(category),
   }
   current.programs.push(program)
   await saveStore()
