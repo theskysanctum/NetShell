@@ -81,6 +81,7 @@ const editPadGuard = document.getElementById('edit-pad-guard')
 const editTarget = document.getElementById('edit-target')
 const editBrowse = document.getElementById('edit-browse')
 const editIconPreview = document.getElementById('edit-icon-preview')
+const editIconRow = document.getElementById('edit-icon-row')
 const editIconChoose = document.getElementById('edit-icon-choose')
 const editIconReset = document.getElementById('edit-icon-reset')
 const editError = document.getElementById('edit-error')
@@ -2709,8 +2710,14 @@ function openEdit(kind, item) {
   // Retrying the automatic lookup is only offered where there is nothing to replace.
   editArtLookup.hidden = kind !== 'game' || isScanned || Boolean(item.art)
   // A game's icon comes from its file or its site, so the icon buttons are for the other two kinds.
+  // A scanned game's icon is the one its store drew, which nothing here can change, so its whole
+  // row goes rather than resting an unchangeable preview above the name.
+  editIconRow.hidden = isScanned
   editIconChoose.hidden = kind === 'game'
   editIconReset.hidden = kind === 'game'
+  // A game the stores scanned in is on the tab because the store has it installed; NetShell has
+  // nothing of its own to remove, so the button that removes a hand-added entry is left out.
+  editRemove.hidden = isScanned
   renderEditIcon()
   if (!editUrl.hidden) editUrl.focus()
   else editName.focus()
@@ -2903,12 +2910,15 @@ editRemove.addEventListener('click', async () => {
     const result =
       current.kind === 'site'
         ? await api.removeSite(current.id)
-        : await api.removeProgram(current.id)
+        : current.kind === 'game'
+          ? await api.removeGame(current.id)
+          : await api.removeProgram(current.id)
     if (!result || !result.ok) {
       showEditError((result && result.error) || 'That entry could not be removed.')
       return
     }
     if (current.kind === 'site') setSites(result)
+    else if (current.kind === 'game') setMyGames(result)
     else setApps(result)
     closeAddMenu()
     input.focus()
