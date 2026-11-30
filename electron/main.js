@@ -1038,6 +1038,10 @@ if (!app.requestSingleInstanceLock()) {
     // goes: alt-tabbing away from a game must not put a second pad back in its port list. The window list is a request to the helper that is already running, so a
     // poll costs nothing beyond the question.
     const PAD_OWNER_WATCH_MS = 700
+    // A game lights the pad as it opens it — RetroArch reads the controller through its own SDL,
+    // which paints that SDL's player-1 blue and a single dot over the colour chosen here — so the
+    // saved lights are written again once the game has had its say, and once more for a slow start.
+    const LIGHTS_AGAIN_MS = [1500, 4000]
     let padOwnerQuiet = false
     let padFeedOwner = false
     let padOwnerWatching = false
@@ -1046,6 +1050,8 @@ if (!app.requestSingleInstanceLock()) {
       padOwnerWatching = true
       try {
         let quiet = false
+        // Whether a program that opens the pad itself — an emulator, not the frontend — is open.
+        let gameOpen = false
         let elsewhere = padFeedOwner
         try {
           const current = await windowList.windows()
@@ -1053,6 +1059,7 @@ if (!app.requestSingleInstanceLock()) {
           padGuard.observe(current.items)
           const owners = current.items.filter((item) => isPadOwner(item) || padGuard.matches(item))
           quiet = owners.length > 0
+          gameOpen = owners.some((item) => !isPlayWindow(item))
           // Play's own window is the listener here, and an emulator left open behind the frontend is
           // not reading the pad either: only an owner that is the window in front takes the samples
           // away, which is the one case where the same stick would move two programs.
@@ -1079,6 +1086,9 @@ if (!app.requestSingleInstanceLock()) {
               ? 'Controller bridge: a pad owner is open, so the virtual pad is out'
               : 'Controller bridge: virtual pad back',
           )
+          if (quiet && gameOpen) {
+            for (const delay of LIGHTS_AGAIN_MS) setTimeout(() => gamepad.relight(), delay)
+          }
         }
         gamepad.setBridgeSuspended(quiet)
         pointer.setPadOwned(quiet)

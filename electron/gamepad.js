@@ -688,6 +688,15 @@ function setTriggers(input) {
   return { left: { ...runtime.triggers.left }, right: { ...runtime.triggers.right } }
 }
 
+// The saved lights written again, for when something else has painted over them: a game reads the
+// controller through its own SDL, and that SDL lights the pad as its player 1 (its blue, one dot)
+// the moment it opens it. Nothing outside can tell it not to, so the launcher simply writes last.
+function relight() {
+  if (!runtime.started || !runtime.gamepad) return false
+  lightPad()
+  return true
+}
+
 // A report written at the instant SDL opens the pad is silently dropped, so the lights are set
 // shortly afterwards, with a second attempt as insurance.
 function scheduleLights() {
@@ -979,6 +988,7 @@ module.exports = {
   setBridgeSuspended,
   setLeds,
   setTriggers,
+  relight,
   ledCaps,
   onController,
   toReport,
