@@ -17,10 +17,20 @@ body {
   cursor: default;
 }
 
+/* The card is only as tall as its rows, and the launcher sizes the window to it, so the card is
+   centred here to sit still while that window grows or shrinks around it. */
+body {
+  display: flex;
+  align-items: center;
+}
+
 .card {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  max-height: calc(100% - 20px);
   margin: 10px;
   padding: 18px 18px 12px;
   border: 1px solid var(--stroke, rgba(255, 255, 255, 0.14));
@@ -61,11 +71,16 @@ body {
   gap: 4px;
   flex: 1;
   min-height: 0;
+  /* A card taller than the screen scrolls its rows instead of hiding the last ones. */
+  overflow-y: auto;
+  scrollbar-width: none;
 }
 
 .row {
   display: flex;
   align-items: center;
+  /* Rows keep their own height so the list scrolls rather than squashing them. */
+  flex: 0 0 auto;
   gap: 12px;
   padding: 9px 12px;
   border: 1px solid transparent;

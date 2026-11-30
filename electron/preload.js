@@ -18,6 +18,8 @@ contextBridge.exposeInMainWorld('netshell', {
   // and hears the pad's movement from the launcher.
   menuState: () => ipcRenderer.invoke('menu:state'),
   menuAction: (id) => ipcRenderer.invoke('menu:action', id),
+  // The card reports the height its rows need, so the window around it fits them.
+  menuResize: (height) => ipcRenderer.invoke('menu:resize', height),
   menuClose: () => ipcRenderer.invoke('menu:close'),
   onMenuState: (callback) => ipcRenderer.on('menu:state', (_event, state) => callback(state)),
   onMenuNav: (callback) => ipcRenderer.on('menu:nav', (_event, event) => callback(event)),

@@ -19,7 +19,9 @@ const toast = require('./toast')
 const windows = require('./windows')
 
 const WIDTH = 460
-const HEIGHT = 516
+// The height the card opens at. It is a starting point: the page measures its rows and asks for the
+// height they need, so a row added later is never below the bottom of a window that stayed fixed.
+const HEIGHT = 600
 const NAV_MS = 50
 const FIRST_REPEAT_MS = 380
 const REPEAT_MS = 140
@@ -141,14 +143,21 @@ function handFocus(hwnd, stillWanted) {
   ask(HANDOFF_RETRIES)
 }
 
-function place() {
+/**
+ * Sizes the card to the rows it holds, centred and never taller than the screen: past that the card's
+ * own list scrolls rather than pushing its last rows out of the window.
+ */
+function place(height = HEIGHT) {
   const { workArea } = screen.getPrimaryDisplay()
+  const wanted = Math.round(Number(height)) || HEIGHT
+  const bounded = Math.max(240, Math.min(wanted, workArea.height - 24))
   win.setBounds({
     x: Math.round(workArea.x + (workArea.width - WIDTH) / 2),
-    y: Math.round(workArea.y + (workArea.height - HEIGHT) / 2),
+    y: Math.round(workArea.y + (workArea.height - bounded) / 2),
     width: WIDTH,
-    height: HEIGHT,
+    height: bounded,
   })
+  return { width: WIDTH, height: bounded }
 }
 
 function isOpen() {
@@ -438,6 +447,11 @@ function init(options = {}) {
   if (started) return
   started = true
   ipcMain.handle('menu:state', async () => state())
+  // The page reports the height its rows need; the window is the card, so it follows.
+  ipcMain.handle('menu:resize', (_event, height) => {
+    if (!win || win.isDestroyed()) return { ok: false }
+    return { ...place(height), ok: true }
+  })
   ipcMain.handle('menu:action', async (_event, id) => run(String(id || '')))
   ipcMain.handle('menu:close', async () => close())
 }

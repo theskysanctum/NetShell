@@ -22,6 +22,27 @@ function firstEnabled() {
   return open.length > 0 ? open[0] : -1
 }
 
+// The card holds as many rows as it has, so it tells the launcher how tall that is: the menu window
+// is the card, and a window kept at a fixed height loses its last rows — Mute among them — as soon as
+// one more is added. The launcher caps the request at the screen; the list then scrolls, and reveal()
+// keeps the pad's row in view.
+function fitToContent() {
+  if (!api || typeof api.menuResize !== 'function') return
+  const card = document.getElementById('card')
+  const gap = parseFloat(getComputedStyle(rowsEl).rowGap) || 0
+  let rowsHeight = 0
+  for (const row of canvas) rowsHeight += row.getBoundingClientRect().height
+  rowsHeight += gap * Math.max(0, canvas.length - 1)
+  // The head, the hints and the padding are the same whether or not the rows are scrolling.
+  const chrome = card.offsetHeight - rowsEl.offsetHeight
+  api.menuResize(Math.ceil(chrome + rowsHeight + 20))
+}
+
+function reveal() {
+  const row = canvas[focus]
+  if (row) row.scrollIntoView({ block: 'nearest' })
+}
+
 function render() {
   rowsEl.textContent = ''
   canvas = items.map((item, index) => {
@@ -60,10 +81,13 @@ function render() {
     rowsEl.append(row)
     return row
   })
+  fitToContent()
+  reveal()
 }
 
 function paintFocus() {
   for (const row of canvas) row.classList.toggle('focused', Number(row.dataset.index) === focus)
+  reveal()
 }
 
 function move(delta) {
