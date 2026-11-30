@@ -75,7 +75,6 @@
         >
           <span id="bluetooth-icon" class="icon" aria-hidden="true">bluetooth</span>
         </button>
-        <span id="bar-clock" class="bar-clock"></span>
         <button
           id="notifications"
           class="bar-status-button"
@@ -88,6 +87,9 @@
           <span id="notifications-icon" class="icon" aria-hidden="true">notifications</span>
           <span id="notifications-badge" class="bar-badge" aria-hidden="true" hidden></span>
         </button>
+        <!-- The clock is the last thing in the strip and sits against the right edge of the screen.
+             It must never move from here: no button, badge or status icon goes after it. -->
+        <span id="bar-clock" class="bar-clock"></span>
       </div>
     </div>
     <script src="../theme.js"></script>
