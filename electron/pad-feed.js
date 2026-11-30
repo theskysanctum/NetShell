@@ -46,10 +46,14 @@ function sample() {
   // or an emulator in front, and a listener that navigates from these samples has to do the same or
   // the same stick moves both.
   const owner = Boolean(gamepad.status().suspended)
-  if (!current) return { connected: false, owner }
+  // The SDL GUID travels too: an emulator that names a controller by GUID can only be pointed at this
+  // pad from inside the process that has it open.
+  const guid = gamepad.status().guid || ''
+  if (!current) return { connected: false, owner, guid }
   return {
     connected: true,
     owner,
+    guid,
     name: current.name || 'Controller',
     wired: Boolean(current.wired),
     buttons: current.buttons,

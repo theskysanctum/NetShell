@@ -115,6 +115,17 @@ const XUSB_REPORT = koffi.struct('XUSB_REPORT', {
   sThumbRY: 'int16',
 })
 
+// SDL's 16-byte device GUID. SDL_GUIDToString prints it as 32 hex characters, and that string is what
+// an emulator naming a controller by its GUID — Cemu's profiles do — has to be told.
+let SDL_GUID = null
+try {
+  SDL_GUID = koffi.struct('SDL_GUID', { data: 'uint8[16]' })
+} catch {
+  // An older koffi that cannot pass a struct back leaves the GUID empty, and the wiring that needs one
+  // is skipped instead of the controller being lost.
+  SDL_GUID = null
+}
+
 // hidapi's device list. The path is a narrow UTF-8 string even on Windows; the names are wide.
 const HID_DEVICE_INFO = koffi.struct('HID_DEVICE_INFO', {
   path: 'str',
@@ -138,6 +149,7 @@ const runtime = {
   suspended: false, // an emulator is in front, so the virtual pad is kept out of its way
   gamepad: null, // SDL handle of the real controller
   gamepadId: null, // that controller's SDL instance id
+  guid: '', // that controller's SDL GUID, 32 hex characters
   name: '',
   key: '', // stable identity for this controller's saved settings
   wired: false,
@@ -194,6 +206,38 @@ function sameReport(a, b) {
   return Object.keys(a).every((key) => a[key] === b[key])
 }
 
+/** The two SDL calls a GUID needs, or nulls when this koffi cannot pass a struct back. */
+function guidFunctions(sdl) {
+  const none = { SDL_GetJoystickGUID: null, SDL_GUIDToString: null }
+  if (!SDL_GUID) return none
+  try {
+    return {
+      SDL_GetJoystickGUID: sdl.func('SDL_GetJoystickGUID', 'SDL_GUID', ['void *']),
+      SDL_GUIDToString: sdl.func('SDL_GUIDToString', 'void', ['SDL_GUID', 'char *', 'int']),
+    }
+  } catch {
+    return none
+  }
+}
+
+/**
+ * The pad's SDL GUID, as the 32 characters SDL prints, or '' when it cannot be read: a profile that
+ * names a controller by its GUID is only worth writing with the GUID the pad really has.
+ */
+function guidOf(handle) {
+  const api = runtime.api
+  if (!api || !api.SDL_GetJoystickGUID) return ''
+  try {
+    const joystick = api.SDL_GetGamepadJoystick(handle)
+    if (!joystick) return ''
+    const buffer = Buffer.alloc(64)
+    api.SDL_GUIDToString(api.SDL_GetJoystickGUID(joystick), buffer, buffer.length)
+    return buffer.toString('utf8').replace(/\0[\s\S]*$/, '')
+  } catch {
+    return ''
+  }
+}
+
 function load() {
   // The NetShell SDL build loads libusb dynamically. Put vendor next to it on PATH so that
   // LoadLibrary finds libusb-1.0.dll when a wired Switch controller is first opened.
@@ -223,6 +267,8 @@ function load() {
     SDL_GetGamepadAxis: sdl.func('int16 SDL_GetGamepadAxis(void *gamepad, int axis)'),
     SDL_GetGamepadButton: sdl.func('uint8 SDL_GetGamepadButton(void *gamepad, int button)'),
     SDL_GetGamepadConnectionState: sdl.func('int SDL_GetGamepadConnectionState(void *gamepad)'),
+    SDL_GetGamepadJoystick: sdl.func('void *SDL_GetGamepadJoystick(void *gamepad)'),
+    ...guidFunctions(sdl),
     SDL_GetNumGamepadTouchpads: sdl.func('int SDL_GetNumGamepadTouchpads(void *gamepad)'),
     SDL_GetGamepadTouchpadFinger: sdl.func(
       'uint8 SDL_GetGamepadTouchpadFinger(void *gamepad, int touchpad, int finger, uint8 *down, float *x, float *y, float *pressure)',
@@ -320,6 +366,7 @@ function closeGamepad() {
     runtime.gamepadId = null
     runtime.name = ''
     runtime.key = ''
+    runtime.guid = ''
     runtime.wired = false
     runtime.nintendo = false
     runtime.type = 0
@@ -712,6 +759,7 @@ function scan(now) {
     runtime.type = Number(runtime.api.SDL_GetGamepadType(pick.handle))
     const name = runtime.api.SDL_GetGamepadName(pick.handle)
     runtime.name = name ? String(name) : ''
+    runtime.guid = guidOf(pick.handle)
     const serial = runtime.api.SDL_GetGamepadSerial(pick.handle)
     const vendor = Number(runtime.api.SDL_GetGamepadVendor(pick.handle)) || 0
     const product = Number(runtime.api.SDL_GetGamepadProduct(pick.handle)) || 0
@@ -912,6 +960,7 @@ function status() {
     suspended: runtime.suspended,
     controller: runtime.name,
     key: runtime.key,
+    guid: runtime.guid || '',
     transport: runtime.gamepad ? (runtime.wired ? 'USB' : 'Bluetooth') : '',
     nintendo: runtime.nintendo,
     failure: runtime.failure,
