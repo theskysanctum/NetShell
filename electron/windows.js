@@ -216,9 +216,19 @@ async function focus(hwnd) {
   return maximize(handle)
 }
 
+// A window a click has just put away stays away. The watch reads a poll that can be a moment old, and
+// one taken just before a minimize still describes the window as up — putting it straight back up is
+// what "minimise and it re-maximises" looks like. Two watch ticks is long enough for the poll to catch
+// up, and short enough that restoring the window by hand still brings it back.
+const heldBack = new Map() // hwnd -> the time it may be put back up again
+const HOLD_MS = 2000
+
 async function minimize(hwnd) {
   const handle = String(hwnd || '')
-  return handle ? ack(`minimize:${handle}`) : { ok: false }
+  if (!handle) return { ok: false }
+  const result = await ack(`minimize:${handle}`)
+  if (result.ok) heldBack.set(handle, Date.now() + HOLD_MS)
+  return result
 }
 
 // A window that is up but not full screen goes straight back up: restored by hand, dragged down, or
@@ -238,10 +248,13 @@ async function watchOnce() {
     return
   }
   const live = new Set(list.items.map((item) => item.hwnd))
+  const now = Date.now()
+  for (const [hwnd, until] of heldBack) if (until <= now) heldBack.delete(hwnd)
   for (const item of list.items) {
     // NetShell's own bar, launcher and notifications are not apps on the screen; a put-away window
     // is where the user left it.
     if (item.pid === process.pid || item.minimized || item.maximized) continue
+    if ((heldBack.get(item.hwnd) || 0) > now) continue
     // A window with an owner is a dialog or a save prompt hanging off another window, answered where
     // it appears: putting it on screen full size is not the watch's business.
     if (item.owned) continue
@@ -249,6 +262,11 @@ async function watchOnce() {
     // Borderless fullscreen windows — most games, video players, emulators — are neither minimised
     // nor maximised, so without this the watch keeps maximising them and taking their focus away.
     if (fullscreen.fillsDisplay(item.hwnd)) continue
+    // The poll was taken when this pass began, and a window can be minimised while it runs: the
+    // state is asked for again right before the window is touched, so a click that lands in between
+    // is not undone.
+    const info = await state(item.hwnd)
+    if (info.minimized) continue
     await maximize(item.hwnd)
     const after = await state(item.hwnd)
     if (!after.maximized) refused.add(item.hwnd)
@@ -268,7 +286,9 @@ function stopWatch() {
   if (!watchTimer) return
   clearInterval(watchTimer)
   watchTimer = null
+  // A hold is only about the watch's next pass: nothing is left over for a watch started later.
   refused.clear()
+  heldBack.clear()
 }
 
 // Back and Forward in one named window, for the bar's arrows: the helper brings that window to the

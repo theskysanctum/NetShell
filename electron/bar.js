@@ -58,6 +58,10 @@ const icons = new Map() // executable path -> data URL, so each icon is read onc
 const windowIcons = new Map() // window handle -> data URL of the icon that window shows
 const groups = new Map() // group key -> its windows, from the last poll
 const lastUsed = new Map() // group key -> the window its button dealt with last
+// How many clicks are deciding a window's state right now, so the bar's focus hand-back can stand
+// down while one is: it hands the keyboard to the window that had it, and that is the very window a
+// minimize is putting away.
+let pressBusy = 0
 
 // The bar grows with the display rather than staying a desktop-sized 46px strip: its clock and
 // window labels must remain readable from across a room. 52px is the floor even at 720p.
@@ -321,8 +325,15 @@ function create() {
   barWin.on('focus', () => {
     const back = focusReturn && focusReturn !== '0' ? focusReturn : ''
     if (!back || back === String(handle())) return
-    setTimeout(() => {
+    setTimeout(async () => {
+      // A click on a window's button decides that window's state, and handing the keyboard back
+      // would undo the decision: focusing a window Windows has just minimised restores it and
+      // maximises it, which is why minimising from the bar came straight back up. The hand-back is
+      // for the clock, the status buttons and the arrows.
+      if (pressBusy > 0) return
       if (!barWin || barWin.isDestroyed() || !barWin.isFocused()) return
+      const state = await windowList.state(back)
+      if (state.minimized) return
       Promise.resolve(windowList.focus(back)).catch(() => {})
     }, 60)
   })
@@ -484,6 +495,8 @@ async function pollGroups() {
   if (workWindow && !isNetshellWindow(workWindow)) focusReturn = lastFocusedWindow
   const mine = found.items.filter((item) => item.pid !== process.pid)
   const list = groupWindows(mine, found.focused, found.focusedWindow)
+  groups.clear()
+  for (const group of list) groups.set(group.key, group)
   return list
 }
 
@@ -524,8 +537,6 @@ async function build() {
       web: group.web,
     })
   }
-  groups.clear()
-  for (const group of list) groups.set(group.key, group)
   // The notifications button wears how much of the list has not been read yet; it rides in the same
   // push as the window buttons, so the badge updates with the poll. Only the count is asked for: the
   // bar has no use for the notifications themselves.
@@ -553,21 +564,34 @@ async function currentGroup(key) {
 
 // Left click: maximise what is behind the button, minimise it if it already has the foreground.
 async function press(key) {
-  // The click decides on the foreground as it is now: a grouping from up to a second and a half ago
-  // can still name the window that has just been covered, and the click would then put away the app
-  // the user is looking at instead of raising the one whose button they pressed.
+  pressBusy += 1
+  try {
+    return await pressWindow(key)
+  } finally {
+    pressBusy -= 1
+  }
+}
+
+async function pressWindow(key) {
+  // The click activates the bar, so by the time this runs the bar holds the foreground and no window
+  // is named as the app the click was aimed at. What had the foreground is what the last poll saw,
+  // and that is what decides whether this click raises the window or puts it away; the fresh poll
+  // still answers which windows exist and where they are.
+  const beforeClick = lastFocusedWindow
   const group = await currentGroup(key)
   if (!group || group.windows.length === 0) return { ok: false }
-  const current = group.foreground
+  const foregroundNow = group.foreground
     ? group.windows.find((item) => item.hwnd === group.foreground)
-    : nextWindow(group)
+    : null
+  const foregroundBefore = group.windows.find((item) => item.hwnd === beforeClick) || null
+  const current = foregroundNow || foregroundBefore || nextWindow(group)
   if (!current) return { ok: false }
   const target = current.hwnd
   // Nothing has taken the foreground since the button raised it, so this click puts it away again.
   // The foreground has to be the bar itself, not just this process: NetShell's fake Progman also
   // belongs to this process, but clicking a button from the bare desktop must raise the app.
   const raisedByUs =
-    lastUsed.get(group.key) === target && (lastFocusedWindow === '0' || lastFocusedWindow === String(handle()))
+    lastUsed.get(group.key) === target && (beforeClick === '0' || beforeClick === String(handle()))
   lastUsed.set(group.key, target)
 
   // Only a window that is already up full screen goes away; anything else comes up maximised, so a
@@ -578,7 +602,7 @@ async function press(key) {
   // maximised, so it is put away like any other window that already has the screen; the next click
   // brings it back without maximising it out of that mode.
   const up = info.maximized || info.fullscreen
-  const putAway = up && !info.minimized && (Boolean(group.foreground) || raisedByUs)
+  const putAway = up && !info.minimized && (Boolean(foregroundNow || foregroundBefore) || raisedByUs)
   const result = putAway ? await windowList.minimize(target) : await windowList.maximize(target)
   setTimeout(refresh, 400)
   return result
