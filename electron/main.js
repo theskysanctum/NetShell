@@ -329,7 +329,10 @@ function showSettings(section, origin = 'launcher') {
   overlayWin.webContents.send('shell:open-settings', request.section, request.origin)
 }
 
-function openStatusPanel(kind) {
+async function openStatusPanel(kind) {
+  // Play's shelf keeps the shell off itself, the quick controls included. Asked fresh, so a press
+  // right after Play opens is not missed by the poll that keeps the bar down.
+  if (await playFrontmost()) return
   if (launcherOpen()) hideOverlay()
   status.toggle(String(kind))
 }
@@ -1109,6 +1112,8 @@ if (!app.requestSingleInstanceLock()) {
     // saved lights are written again once the game has had its say, and once more for a slow start.
     const LIGHTS_AGAIN_MS = [1500, 4000, 8000]
     let padOwnerQuiet = false
+    // Whether Play was the window in front on the last pass, so the hold below is told once.
+    let playControlsHeld = false
     // Whether the bridge's pad is currently out of the way for a game that reads the controller.
     let padBridgeOut = false
     let padFeedOwner = false
@@ -1149,6 +1154,19 @@ if (!app.requestSingleInstanceLock()) {
           // frontend behind the panel reads the panel's presses and launches a second game.
           const front = fullscreen.foregroundWindow()
           const frontItem = current.items.find((item) => String(item.hwnd) === String(front))
+          // With Play in front, the bar's quick controls and the notification cards are held back
+          // too: they are the shell's, and the shelf has nothing of the shell's on it.
+          const playFront = frontItem !== undefined && isPlayWindow(frontItem)
+          if (playFront !== playControlsHeld) {
+            playControlsHeld = playFront
+            status.setHeld(playFront)
+            toast.setHeld(playFront)
+            console.log(
+              playFront
+                ? 'Play: quick controls and notifications held back'
+                : 'Play: quick controls and notifications back',
+            )
+          }
           const frontIsNetShell =
             frontItem !== undefined && Number(frontItem.pid) === Number(process.pid)
           elsewhere = owners.some(

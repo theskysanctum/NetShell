@@ -41,7 +41,9 @@ put down at once and the bottom edge cannot bring it back, because the frontend'
 the way out of it. The Windows key is held back the same way, so the launcher cannot be opened over
 Play either, and so is Select+Start: the popup menu is the shell's too, so with Play in front the
 pair does nothing at all (an emulator Play started is the window in front instead, and there the menu
-still opens to leave the game). All of them come back when Play has gone. The real bar is put back exactly as it was when NetShell quits. The battery, speaker, Wi-Fi and Bluetooth controls sit at the right of the bar, in that order. The
+still opens to leave the game). The volume, Wi-Fi and Bluetooth quick controls are held back with
+them, and so are the notification cards: a card raised while Play is in front is kept in the
+notifications list without ever being drawn over the shelf. All of them come back when Play has gone. The real bar is put back exactly as it was when NetShell quits. The battery, speaker, Wi-Fi and Bluetooth controls sit at the right of the bar, in that order. The
 battery fills with the charge and shows the percentage beside it, and a press opens **Settings →
 Power**; a machine without a battery shows no button at all. Clicking the speaker opens compact
 quick controls above the bar, scrolling over it adjusts the output volume, and right-click mutes it.
