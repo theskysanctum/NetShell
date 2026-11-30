@@ -242,6 +242,11 @@ body.closing::before {
   --rail-glyph: calc(var(--icon) * 1.3);
   --rail-label: calc(var(--text-xs) * 0.5);
   --rail-width: calc(var(--icon) * 5.4);
+  /* The X-rated strip is the one rail read from the couch rather than from the desk, so it is drawn
+     at its own larger scale: a wider column, taller pills, and words half again the rail's size. */
+  --xrated-width: calc(var(--icon) * 7);
+  --xrated-height: max(56px, calc(var(--rail-icon) * 1.1));
+  --xrated-label: calc(var(--text-xs) * 0.78);
 }
 
 /* NetShell's own programs: one column down the centre right of the launcher. Held outside the
@@ -350,7 +355,7 @@ body.has-programs .home {
   display: flex;
   flex-direction: column;
   gap: calc(var(--gap) * 0.55);
-  width: var(--rail-width);
+  width: var(--xrated-width);
   /* Ten sorts of site have to fit the band between the header and the bar; past that the strip
      scrolls the way the rail does. Its scrollbar stays hidden: it is reached with a pad, not a mouse. */
   max-height: calc(100% - var(--bar-height, 0px) - 116px);
@@ -375,14 +380,14 @@ body.has-programs .home {
   align-items: center;
   justify-content: space-between;
   gap: calc(var(--gap) * 0.4);
-  min-height: max(38px, calc(var(--rail-icon) * 0.82));
-  padding: 0 calc(var(--gap) * 0.65);
+  min-height: var(--xrated-height);
+  padding: 0 calc(var(--gap) * 0.8);
   border: 1px solid rgba(255, 255, 255, 0.13);
-  border-radius: calc(var(--gap) * 0.7);
+  border-radius: calc(var(--gap) * 0.75);
   background: rgba(255, 255, 255, 0.04);
   color: var(--muted);
   font: inherit;
-  font-size: var(--rail-label);
+  font-size: var(--xrated-label);
   line-height: 1.2;
   text-align: left;
   cursor: pointer;
@@ -405,7 +410,7 @@ body.has-programs .home {
 
 /* While the strip is on screen the grid stops short of it instead of running underneath. */
 body.has-xrated-types .home {
-  padding-left: calc(clamp(20px, 3vw, 56px) + var(--rail-width) + 24px);
+  padding-left: calc(clamp(20px, 3vw, 56px) + var(--xrated-width) + 24px);
 }
 
 .tile {

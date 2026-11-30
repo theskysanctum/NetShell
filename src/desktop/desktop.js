@@ -672,10 +672,7 @@ function gameIconNode(game) {
     wrap.append(image)
   } else {
     tintGlobe(wrap, game.name)
-    const initial = document.createElement('span')
-    initial.className = 'tile-initial'
-    initial.textContent = (String(game.name || '').trim().charAt(0) || '?').toUpperCase()
-    wrap.append(initial)
+    wrap.append(nameInitial(game.name))
   }
   return wrap
 }
@@ -693,7 +690,7 @@ function recompTile(game) {
   const globe = document.createElement('span')
   globe.className = 'globe'
   tintGlobe(globe, game.name)
-  globe.append(romInitial(game.name))
+  globe.append(nameInitial(game.name))
   iconWrap.append(globe)
 
   const name = document.createElement('span')
@@ -832,7 +829,7 @@ async function loadRecomps() {
 
 // A tile with no icon of its own wears the name's first letter, the way a launcher that is not
 // installed here does.
-function romInitial(title) {
+function nameInitial(title) {
   const initial = document.createElement('span')
   initial.className = 'tile-initial'
   initial.textContent = (String(title || '').trim().charAt(0) || '?').toUpperCase()
@@ -903,7 +900,7 @@ function showGamesNote(message) {
   gamesNoteEl.textContent = message || ''
 }
 
-// How many emulated games still have no cover, with one button to retry them all: this is the way
+// How many games still have no cover, with one button to retry them all: this is the way
 // back for a library added before IGDB was set up.
 function renderArtNote() {
   const missing = tab === 'gaming' && loaded ? myGames.filter((game) => game.kind !== 'web' && !game.art).length : 0
@@ -930,19 +927,7 @@ function myGameTile(game) {
     cover.src = game.art.image
     iconWrap.append(cover)
   } else {
-    const globe = document.createElement('span')
-    globe.className = 'globe'
-    if (game.icon) {
-      const image = document.createElement('img')
-      image.className = 'app-icon'
-      image.alt = ''
-      image.src = game.icon
-      globe.append(image)
-    } else {
-      tintGlobe(globe, game.name)
-      globe.append(romInitial(game.name))
-    }
-    iconWrap.append(globe)
+    iconWrap.append(gameIconNode(game))
   }
 
   const name = document.createElement('span')
@@ -988,12 +973,6 @@ async function loadPlatformChoices() {
     platformChoices = []
   }
   return platformChoices
-}
-
-// "mame" is what an arcade zip belongs to, so it is the first thing the add menu offers.
-function preferredPlatformSlug() {
-  const choices = platformChoices || []
-  return choices.some((platform) => platform.slug === 'mame') ? 'mame' : String((choices[0] && choices[0].slug) || '')
 }
 
 function fillPlatformOptions(select, selected) {
@@ -1460,8 +1439,7 @@ for (const [side, strength, label] of [
 // controls stay in the page, so their ids keep working with the code that already knows them.
 const SYSTEM_PANES = new Set(['audio', 'wifi', 'bluetooth'])
 const SECTIONS = {
-  input: { title: 'Input', subtitle: 'How the controller drives the desktop.' },
-  controller: { title: 'Controller', subtitle: 'The connected pad, its triggers and its lights.' },
+  input: { title: 'Input', subtitle: 'How the controller drives the desktop, and its triggers and lights.' },
   theme: { title: 'Theme', subtitle: 'Font, accent colour, start button and backdrop dimming.' },
   wifi: { title: 'Wi-Fi', subtitle: 'Wireless networks, radio and saved profiles.' },
   bluetooth: { title: 'Bluetooth', subtitle: 'Radio, paired devices and pairing.' },
@@ -1469,8 +1447,10 @@ const SECTIONS = {
   display: { title: 'Display', subtitle: 'Monitors, resolution and the primary display.' },
   power: { title: 'Power', subtitle: 'Battery, power plans and shut down actions.' },
   devices: { title: 'Devices', subtitle: 'The NetConnect phone app, and the phones paired with this computer.' },
-  family: { title: 'Family', subtitle: 'The PIN that brings the X-rated section to the Games tab, and keeps it away.' },
-  api: { title: 'API', subtitle: 'Keys for the services NetShell talks to.' },
+  credentials: {
+    title: 'Credentials',
+    subtitle: 'The PIN that guards the X-rated section, and the keys for the services NetShell talks to.',
+  },
   advanced: {
     title: 'Advanced',
     subtitle: 'Where games and emulators live.',
@@ -1512,7 +1492,7 @@ function showSection(name) {
   const backLabel = closeLauncher ? 'Close the launcher' : 'Back to the launcher'
   settingsBack.title = backLabel
   settingsBack.setAttribute('aria-label', backLabel)
-  if (name === 'controller') {
+  if (name === 'input') {
     // A different pad may be attached since the settings were last opened, with its own lights.
     refreshLeds()
     refreshController()
@@ -1526,8 +1506,11 @@ function showSection(name) {
   if (name === 'audio') refreshAudio()
   if (name === 'display') refreshDisplay()
   if (name === 'power') refreshPower()
-  if (name === 'family') refreshParental()
-  if (name === 'api') refreshApiKeys()
+  if (name === 'credentials') {
+    // The PIN and the service keys share the pane, so both are read when it opens.
+    refreshParental()
+    refreshApiKeys()
+  }
   if (name === 'advanced') refreshGamingPaths()
 }
 
@@ -2759,10 +2742,10 @@ function resetGameMenu() {
   gameError.hidden = true
 }
 
-function showGamePanel(kind) {
+function showGameWebForm() {
   gameKinds.hidden = true
   gamePanel.hidden = false
-  gameWebForm.hidden = kind !== 'web'
+  gameWebForm.hidden = false
   gameError.hidden = true
   gameWebUrl.focus()
 }
@@ -2792,7 +2775,7 @@ addButton.addEventListener('click', (event) => {
       addPcGameNow(true)
       return
     }
-    if (gameFilter === 'web') showGamePanel('web')
+    if (gameFilter === 'web') showGameWebForm()
     else resetGameMenu()
   }
   if (tab === 'apps') {
@@ -2890,7 +2873,7 @@ editRemove.addEventListener('click', async () => {
 })
 
 // What the Games + adds, in the words of the chip pressed. Stores and Recomps are where games sit
-// once added rather than where one is added, so their + offers all three kinds.
+// once added rather than where one is added, so their + offers both kinds.
 const GAME_ADD_LABELS = {
   store: 'Add a game',
   recomp: 'Add a game',
@@ -3240,7 +3223,7 @@ async function addPcGameNow(fromChip) {
 
 addPcGame.addEventListener('click', addPcGameNow)
 
-addWebKind.addEventListener('click', () => showGamePanel('web'))
+addWebKind.addEventListener('click', showGameWebForm)
 gameBack.addEventListener('click', resetGameMenu)
 
 gameWebForm.addEventListener('submit', async (event) => {

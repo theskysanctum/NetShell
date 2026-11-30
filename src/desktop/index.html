@@ -309,9 +309,6 @@
         <button class="settings-tab" type="button" data-section="input" aria-selected="true">
           <span class="icon" aria-hidden="true">sports_esports</span>Input
         </button>
-        <button class="settings-tab" type="button" data-section="controller" aria-selected="false">
-          <span class="icon" aria-hidden="true">lightbulb</span>Controller
-        </button>
         <button class="settings-tab" type="button" data-section="theme" aria-selected="false">
           <span class="icon" aria-hidden="true">palette</span>Theme
         </button>
@@ -333,11 +330,8 @@
         <button class="settings-tab" type="button" data-section="devices" aria-selected="false">
           <span class="icon" aria-hidden="true">smartphone</span>Devices
         </button>
-        <button class="settings-tab" type="button" data-section="family" aria-selected="false">
-          <span class="icon" aria-hidden="true">key</span>Family
-        </button>
-        <button class="settings-tab" type="button" data-section="api" aria-selected="false">
-          <span class="icon" aria-hidden="true">key</span>API
+        <button class="settings-tab" type="button" data-section="credentials" aria-selected="false">
+          <span class="icon" aria-hidden="true">key</span>Credentials
         </button>
         <button class="settings-tab" type="button" data-section="advanced" aria-selected="false">
           <span class="icon" aria-hidden="true">tune</span>Advanced
@@ -360,12 +354,32 @@
           </button>
           <div class="settings-heading">
             <h1 id="settings-heading">Input</h1>
-            <p id="settings-subtitle">How the controller drives the desktop.</p>
+            <p id="settings-subtitle">How the controller drives the desktop, and its triggers and lights.</p>
           </div>
         </header>
 
         <div class="settings-body">
           <section class="settings-pane" data-pane="input">
+            <div class="setting-field">
+              <span class="setting-label">Connected controller</span>
+              <span id="controller-status" class="setting-status">No controller connected</span>
+            </div>
+            <div class="setting-field">
+              <label class="setting-label" for="led-colour">Lightbar colour</label>
+              <input id="led-colour" class="led-colour setting-colour" type="color" value="#0000ff" />
+            </div>
+            <div class="setting-field">
+              <span class="setting-label">Player dots</span>
+              <div id="led-dots" class="led-dots"></div>
+              <p id="led-note" class="led-note" hidden></p>
+              <p class="setting-note">Player 1 is the centre dot; click a dot to add or remove it.</p>
+            </div>
+            <div class="setting-field">
+              <p id="led-profile-note" class="setting-note">Lights are saved separately for each controller.</p>
+              <div class="setting-actions">
+                <button id="led-reset" class="setting-button" type="button" disabled>Reset controller lights</button>
+              </div>
+            </div>
             <div class="setting-row">
               <div>
                 <h2>Controller pointer</h2>
@@ -469,13 +483,6 @@
                 <kbd>K</kbd>. It types into whatever window has focus.
               </p>
             </div>
-          </section>
-
-          <section class="settings-pane" data-pane="controller" hidden>
-            <div class="setting-field">
-              <span class="setting-label">Connected controller</span>
-              <span id="controller-status" class="setting-status">No controller connected</span>
-            </div>
             <div class="setting-field">
               <span class="setting-label">Adaptive triggers</span>
               <p class="setting-note">
@@ -530,22 +537,6 @@
                 Rigid resists from the top of travel, Pulse buzzes the trigger, and Full click puts a break near the
                 end. Strength sets how hard each one feels.
               </p>
-            </div>
-            <div class="setting-field">
-              <label class="setting-label" for="led-colour">Lightbar colour</label>
-              <input id="led-colour" class="led-colour setting-colour" type="color" value="#0000ff" />
-            </div>
-            <div class="setting-field">
-              <span class="setting-label">Player dots</span>
-              <div id="led-dots" class="led-dots"></div>
-              <p id="led-note" class="led-note" hidden></p>
-              <p class="setting-note">Player 1 is the centre dot; click a dot to add or remove it.</p>
-            </div>
-            <div class="setting-field">
-              <p id="led-profile-note" class="setting-note">Lights are saved separately for each controller.</p>
-              <div class="setting-actions">
-                <button id="led-reset" class="setting-button" type="button" disabled>Reset controller lights</button>
-              </div>
             </div>
           </section>
 
@@ -866,7 +857,7 @@
             </div>
           </section>
 
-          <section class="settings-pane" data-pane="api" hidden>
+          <section class="settings-pane" data-pane="credentials" hidden>
             <form id="api-form" class="setting-field">
               <p class="setting-note">
                 Keys are kept in your NetShell profile, not in the app's folder. IGDB is used for box
@@ -930,9 +921,6 @@
                 <button class="setting-button primary" type="submit">Save keys</button>
               </div>
             </form>
-          </section>
-
-          <section class="settings-pane" data-pane="family" hidden>
             <div class="setting-row">
               <div>
                 <h2>X-rated section</h2>
