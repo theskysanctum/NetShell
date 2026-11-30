@@ -81,7 +81,6 @@ const editPadGuard = document.getElementById('edit-pad-guard')
 const editTarget = document.getElementById('edit-target')
 const editBrowse = document.getElementById('edit-browse')
 const editIconPreview = document.getElementById('edit-icon-preview')
-const editIconRow = document.getElementById('edit-icon-row')
 const editIconChoose = document.getElementById('edit-icon-choose')
 const editIconReset = document.getElementById('edit-icon-reset')
 const editError = document.getElementById('edit-error')
@@ -298,8 +297,6 @@ let addedVisible = []
 let programsVisible = []
 let webGames = []
 let myGames = []
-// The games the storefronts have installed here, drawn with the user's own games below the launchers.
-let storeGames = []
 let platformChoices = null
 let loaded = false
 let artLookupRunning = false
@@ -319,12 +316,6 @@ let appsFilter = 'native'
 // Whether the X-rated section belongs on the Games tab at all: it is there only while a PIN is set and
 // the switch in Settings is off.
 let xratedVisible = false
-// RecompLauncher's library, for the Recomps chip: read from that launcher's own file the first time
-// the chip is used, and refreshed whenever the Games tab is reopened.
-let recompGames = []
-let recompAvailable = false
-let recompsLoaded = false
-let recompsLoading = false
 let editing = null
 let tab = 'gaming' // Games is the launcher's front page
 
@@ -387,19 +378,12 @@ function groupsForTab() {
     }
   }
   // Games is three groups in order: the launchers and shops NetShell knows, the web games it ships,
-  // and the games themselves — the ones the stores have installed and whatever was added by hand.
-  // Each group gets its own place in the grid.
-  return { defaults: games, web: webGames, added: [...storeGames, ...myGames] }
+  // and the games added by hand. Each group gets its own place in the grid.
+  return { defaults: games, web: webGames, added: myGames }
 }
 
-// What the Games tab says with nothing to show. The Recomps chip's emptiness is RecompLauncher's
-// doing — nothing installed, or nothing to install them with — so it says which.
+// What the Games tab says with nothing to show.
 function emptyGamesText() {
-  if (gameFilter === 'recomp') {
-    return recompAvailable
-      ? 'No recomps yet — install them in RecompLauncher'
-      : 'No recomps yet — RecompLauncher is not installed'
-  }
   if (gameFilter === 'xrated') {
     return 'Nothing here — parental controls keep the X-rated stores off this tab'
   }
@@ -443,13 +427,11 @@ function emptyAppsText() {
     : 'No applications yet — add a program with +'
 }
 
-// A storefront in the catalog carries no kind of its own, so Stores is what it counts as; everything
-// else says what it is. A game a store has installed is a PC game as far as the chips are concerned,
-// so PC shows those and the games added by hand alike. The adult shops have a chip of their own, so
-// Stores is the rest of them.
+// A launcher in the catalog carries no kind of its own, so Stores is what it counts as; a game added
+// by hand is a standalone game, and the adult shops have a chip of their own.
 function gameKind(item) {
   if (item.adult) return 'xrated'
-  if (item.kind === 'store') return 'pc'
+  if (item.kind === 'pc') return 'standalone'
   return item.kind || 'store'
 }
 
@@ -463,14 +445,9 @@ function applyFilter() {
   // The Web tab's built-in sites and the gaming roster read A to Z; the Apps tab keeps its shipped
   // order, and user-added tiles are alphabetical on every tab.
   const sortDefaults = tab === 'web' || tab === 'gaming'
-  // Under Recomps the shipped row is that launcher's games, not the launchers and web games that
-  // belong to the other kinds.
-  defaultVisible =
-    tab === 'gaming' && gameFilter === 'recomp'
-        ? alphabetical(pick(recompGames))
-        : sortDefaults
-        ? alphabetical(narrow(pick(groups.defaults)))
-        : narrow(pick(groups.defaults))
+  defaultVisible = sortDefaults
+    ? alphabetical(narrow(pick(groups.defaults)))
+    : narrow(pick(groups.defaults))
   webVisible = alphabetical(narrow(pick(groups.web || [])))
   addedVisible = alphabetical(narrow(pick(groups.added)))
   // NetShell's own programs ride in the fixed rail on every tab, clear of the tile groups — except
@@ -539,8 +516,6 @@ function tileFor(item) {
   // A web application is a tile with an address, so it opens the same way a website does.
   if (tab === 'apps' && item.url) return siteTile(item)
   if (tab === 'gaming') {
-    if (item.kind === 'store') return storeTile(item)
-    if (item.kind === 'recomp') return recompTile(item)
     // A shipped web game is permanent; a web game added by hand is the user's to edit and remove.
     if (item.kind === 'web') return item.builtin ? webGameTile(item) : myGameTile(item)
     if (item.kind === 'pc' || item.kind === 'rom') return myGameTile(item)
@@ -697,34 +672,6 @@ function gameIconNode(game) {
   return wrap
 }
 
-// A recomp RecompLauncher has installed. It is neither an emulator nor a storefront: the tile starts
-// the game through that launcher, which is what keeps its updates, saves and play time in one place.
-function recompTile(game) {
-  const tile = tileShell(
-    game,
-    `${game.name} — a recomp in RecompLauncher${game.version ? ` (${game.version})` : ''}`,
-  )
-
-  const iconWrap = document.createElement('span')
-  iconWrap.className = 'tile-icon'
-  const globe = document.createElement('span')
-  globe.className = 'globe'
-  tintGlobe(globe, game.name)
-  globe.append(nameInitial(game.name))
-  iconWrap.append(globe)
-
-  const name = document.createElement('span')
-  name.className = 'tile-name'
-  name.textContent = game.name
-
-  tile.append(iconWrap, name)
-  tile.addEventListener('click', async () => {
-    const result = await api.launchRecomp(game.recompId)
-    if (result && result.ok === false) showGamesNote(result.error)
-  })
-  return tile
-}
-
 // A launcher on the Gaming tab. The set is fixed, so there is nothing to remove; one that is not on
 // this PC yet is dimmed and does nothing until it is installed.
 function gameTile(game) {
@@ -834,25 +781,6 @@ function render() {
   document.body.classList.toggle('has-programs', !programsEl.hidden)
 }
 
-// RecompLauncher's library, for the Recomps chip. It is read from that launcher's own file rather
-// than kept in parallel: the tiles are what it has installed, and a click asks it to play the game,
-// so its updates, saves and play time stay in one place.
-async function loadRecomps() {
-  if (!api || typeof api.recomps !== 'function' || recompsLoading) return
-  recompsLoading = true
-  try {
-    const state = await api.recomps()
-    recompGames = (state && state.games) || []
-    recompAvailable = Boolean(state && state.available)
-  } catch {
-    recompGames = []
-    recompAvailable = false
-  }
-  recompsLoading = false
-  recompsLoaded = true
-  if (tab === 'gaming' && gameFilter === 'recomp') applyFilter()
-}
-
 // A tile with no icon of its own wears the name's first letter, the way a launcher that is not
 // installed here does.
 function nameInitial(title) {
@@ -871,35 +799,6 @@ async function launchProgram(program) {
   }
   input.value = ''
   applyFilter()
-}
-
-// A game a store has installed: it is on the tab because it is on the PC, so its tile carries the
-// cover the store cached for it (or its icon), and a click asks that store to start it.
-function storeTile(game) {
-  const tile = tileShell(game, `${game.name} — installed in ${game.store || 'Steam'}`)
-
-  const iconWrap = document.createElement('span')
-  iconWrap.className = 'tile-icon'
-  if (game.cover) {
-    const cover = document.createElement('img')
-    cover.className = 'tile-art'
-    cover.alt = ''
-    cover.src = game.cover
-    iconWrap.append(cover)
-  } else {
-    iconWrap.append(gameIconNode(game))
-  }
-
-  const name = document.createElement('span')
-  name.className = 'tile-name'
-  name.textContent = game.name
-
-  tile.append(iconWrap, name)
-  // A game the store scanned in is still the user's to name and to decide about the pad for, so it
-  // carries the same Edit button as one added by hand; the store's own files are never touched.
-  tile.append(tileEdit(game, () => openEdit('game', game)))
-  tile.addEventListener('click', () => launchGame(game))
-  return tile
 }
 
 // A web game on the Games tab: the same site icon a Web tile wears, opened by Brave in app mode.
@@ -949,7 +848,7 @@ function myGameTile(game) {
   const iconWrap = document.createElement('span')
   iconWrap.className = 'tile-icon'
   if (game.art && game.art.image) {
-    // The same cover the scanned library shows, so one game looks the same wherever it is listed.
+    // The box art IGDB found, so one game looks the same wherever it is listed.
     const cover = document.createElement('img')
     cover.className = 'tile-art'
     cover.alt = ''
@@ -981,13 +880,6 @@ function myGameTile(game) {
 
 function setMyGames(result) {
   myGames = Array.isArray(result && result.entries) ? result.entries : []
-  loaded = true
-  applyFilter()
-}
-
-/** The games the stores scanned in, redrawn after one of them is edited. */
-function setStoreGames(list) {
-  storeGames = Array.isArray(list) ? list : []
   loaded = true
   applyFilter()
 }
@@ -1212,18 +1104,11 @@ async function loadGames() {
   }
   const next = Array.isArray(result && result.games) ? result.games : []
   const nextWeb = Array.isArray(result && result.webGames) ? result.webGames : []
-  const nextStore = Array.isArray(result && result.installed) ? result.installed : []
-  // A launcher or a game installed while NetShell ran turns up on the next open; when nothing
-  // changed the tab is left as it is, so an open list is not rebuilt.
-  if (
-    JSON.stringify(next) === JSON.stringify(games) &&
-    JSON.stringify(nextWeb) === JSON.stringify(webGames) &&
-    JSON.stringify(nextStore) === JSON.stringify(storeGames)
-  )
-    return
+  // A launcher installed while NetShell ran turns up on the next open; when nothing changed the tab
+  // is left as it is, so an open list is not rebuilt.
+  if (JSON.stringify(next) === JSON.stringify(games) && JSON.stringify(nextWeb) === JSON.stringify(webGames)) return
   games = next
   webGames = nextWeb
-  storeGames = nextStore
   loaded = true
   applyFilter()
 }
@@ -2701,7 +2586,7 @@ function renderEditIcon() {
 
 function openEdit(kind, item) {
   if (!api || (kind !== 'site' && kind !== 'app' && kind !== 'game')) return
-  const guardable = kind === 'game' && (item.kind === 'pc' || (item.kind === 'store' && item.launch === 'exe'))
+  const guardable = kind === 'game' && item.kind === 'pc'
   editing = { kind, id: item.id, item, icon: String(item.icon || ''), iconChanged: false, guardable }
   clearAddErrors()
   showEditError('')
@@ -2720,10 +2605,6 @@ function openEdit(kind, item) {
   const isWeb = kind === 'game' && item.kind === 'web'
   const isPc = kind === 'game' && item.kind === 'pc'
   const isRom = kind === 'game' && item.kind === 'rom'
-  // A game a store scanned in: the name and the pad guard are the user's, everything else is the
-  // store's — its address, platform and art all belong to the scanner, and a game started through
-  // the store's own link has no exe for the guard to hold.
-  const isScanned = kind === 'game' && item.kind === 'store'
 
   editTitle.textContent =
     kind === 'site'
@@ -2746,24 +2627,15 @@ function openEdit(kind, item) {
   editPlatformRow.hidden = !isRom
   if (isRom) fillPlatformOptions(editPlatform, item.platform)
   // A game can ask for the pad guard: while it runs, NetShell's virtual pad stays out of its way.
-  // Offered for a game added by hand and for a scanned one started from its own exe.
   editGuardRow.hidden = !guardable
   editPadGuard.checked = item.padGuard !== false
-  // Box art is looked up for a game added by hand, from a title and maybe a romset. A scanned game
-  // arrives with the cover its store cached, and nothing here could replace it, so the row and both
-  // of its buttons stay hidden rather than offering a lookup that answers nothing.
-  artRow.hidden = kind !== 'game' || isScanned
+  // Box art is looked up from a title and maybe a romset, so the row is for a game added by hand.
+  artRow.hidden = kind !== 'game'
   // Retrying the automatic lookup is only offered where there is nothing to replace.
-  editArtLookup.hidden = kind !== 'game' || isScanned || Boolean(item.art)
+  editArtLookup.hidden = kind !== 'game' || Boolean(item.art)
   // A game's icon comes from its file or its site, so the icon buttons are for the other two kinds.
-  // A scanned game's icon is the one its store drew, which nothing here can change, so its whole
-  // row goes rather than resting an unchangeable preview above the name.
-  editIconRow.hidden = isScanned
   editIconChoose.hidden = kind === 'game'
   editIconReset.hidden = kind === 'game'
-  // A game the stores scanned in is on the tab because the store has it installed; NetShell has
-  // nothing of its own to remove, so the button that removes a hand-added entry is left out.
-  editRemove.hidden = isScanned
   renderEditIcon()
   if (!editUrl.hidden) editUrl.focus()
   else editName.focus()
@@ -2797,11 +2669,8 @@ async function saveEditedEntry() {
       return
     }
     if (current.kind === 'site') setSites(result)
-    else if (current.kind === 'game') {
-      // A scanned game's edit answers with the scanned list; the user's own with its entries.
-      if (Array.isArray(result.games)) setStoreGames(result.games)
-      else setMyGames(result)
-    } else setApps(result)
+    else if (current.kind === 'game') setMyGames(result)
+    else setApps(result)
     closeAddMenu()
     input.focus()
   } catch {
@@ -2864,11 +2733,11 @@ addButton.addEventListener('click', (event) => {
   gameForm.hidden = tab !== 'gaming'
   siteForm.hidden = tab !== 'web'
   gameError.hidden = true
-  // The Games + adds what the chip in view adds, the way the Applications one does: a PC game opens
-  // the program picker and a web game asks for its address. Stores and Recomps are not an add target
-  // of their own, so they keep the two kinds.
+  // The Games + adds what the chip in view adds, the way the Applications one does: a standalone
+  // game opens the program picker and a web game asks for its address. Stores is not an add target
+  // of its own, so it keeps the two kinds.
   if (tab === 'gaming') {
-    if (gameFilter === 'pc') {
+    if (gameFilter === 'standalone') {
       addMenu.hidden = true
       addPcGameNow(true)
       return
@@ -2973,13 +2842,12 @@ editRemove.addEventListener('click', async () => {
   }
 })
 
-// What the Games + adds, in the words of the chip pressed. Stores and Recomps are where games sit
-// once added rather than where one is added, so their + offers both kinds.
+// What the Games + adds, in the words of the chip pressed. Stores is where games sit once added
+// rather than where one is added, so its + offers both kinds.
 const GAME_ADD_LABELS = {
   store: 'Add a game',
-  recomp: 'Add a game',
   xrated: 'Add an M+ game for PC',
-  pc: 'Add a PC game',
+  standalone: 'Add a standalone game',
   web: 'Add a web game',
 }
 
@@ -3518,7 +3386,6 @@ for (const button of gameFilterButtons) {
     for (const chip of gameFilterButtons) chip.setAttribute('aria-pressed', String(chip === button))
     // A note outlives its chip otherwise: the + on the new chip reports in the same place.
     showGamesNote('')
-    if (gameFilter === 'recomp' && !recompsLoaded) loadRecomps()
     syncAddLabel()
     applyFilter()
   })
@@ -3573,7 +3440,7 @@ if (api && typeof api.onTabStep === 'function') {
   api.onTabStep((direction) => stepTab(direction === 'left' ? -1 : 1))
 }
 
-// A controller's triggers step along the kind chips under the tabs: Stores, PC, Recomps, X-Rated and
+// A controller's triggers step along the kind chips under the tabs: Stores, Standalone, X-Rated and
 // Web in Games, and the row the current tab shows. Under Entertainment's X-Rated chip the sorts that
 // follow it down the same column join that walk, so a pad can reach one that is below the fold.
 // Whatever is chosen is clicked rather than set here, so the filter, its note and the + label all go
@@ -3622,7 +3489,6 @@ loadTriggerEffects()
 loadPrograms()
 loadSites()
 loadGames()
-loadRecomps()
 syncAddLabel()
 refreshParentalGate()
 if (api && typeof api.onSites === 'function') api.onSites((payload) => mergeIcons(payload))

@@ -2,16 +2,13 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
-const { app, nativeImage, shell } = require('electron')
+const { app } = require('electron')
 
 const apps = require('./apps')
 const favicons = require('./favicons')
 const { launchMaximized } = require('./launch-maximized')
 const programs = require('./programs')
 const parental = require('./parental')
-const recomps = require('./recomps')
-const storefronts = require('./storefronts')
-const padGuard = require('./pad-guard')
 
 const PROGRAM_FILES = process.env.ProgramFiles || 'C:\\Program Files'
 const PROGRAM_FILES_X86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)'
@@ -47,14 +44,17 @@ const CATALOG = [
     ],
     url: 'https://heroicgameslauncher.com/',
   },
-  // RecompLauncher is a launcher rather than a shop, but it sits among the stores because that is
-  // where it is pressed: its Recomps chip on the Games tab reads the library this tile opens. Where
-  // its program is found comes from the recomps module, so the tile and that chip cannot disagree.
+  // RecompLauncher is a launcher rather than a shop, so its tile opens its own window; its usual
+  // per-user and per-machine install places are enough to find it.
   {
     id: 'recomplauncher',
     name: 'RecompLauncher',
     names: ['recomplauncher', 'recomp launcher'],
-    paths: recomps.launcherPaths(),
+    paths: [
+      LOCAL_APPDATA && path.join(LOCAL_APPDATA, 'RecompLauncher', 'recomplauncher.exe'),
+      path.join(PROGRAM_FILES, 'RecompLauncher', 'recomplauncher.exe'),
+      path.join(PROGRAM_FILES_X86, 'RecompLauncher', 'recomplauncher.exe'),
+    ],
     url: 'https://github.com/elripalda/RecompLauncher/releases/latest',
   },
   {
@@ -218,127 +218,6 @@ const WEB_GAMES = [
   { id: 'tetris', name: 'Tetris', url: 'https://tetris.com/play-tetris' },
 ]
 
-// The games Steam has installed. A launcher tile is not a game, so the Steam library is read from
-// the manifests Steam keeps: every library folder the client knows about, then each game's name and
-// the cover Steam cached for it. A game installed on a second drive turns up the same way.
-const STEAM_LIMIT = 120
-// Steam's own runtimes ride in the same manifests but play nothing.
-const NOT_A_GAME = /(^proton|steam linux runtime|common redistributables|steamworks common)/i
-
-const steamCovers = new Map() // appid -> data URL
-
-function steamClients() {
-  const steam = CATALOG.find((entry) => entry.id === 'steam')
-  const found = []
-  for (const target of steam.paths.map(expand)) {
-    if (!exists(target)) continue
-    const root = path.dirname(target)
-    if (!found.includes(root)) found.push(root)
-  }
-  return found
-}
-
-function vdfPaths(text) {
-  const paths = []
-  const pattern = /"path"\s+"([^"]+)"/g
-  let match
-  while ((match = pattern.exec(text)) !== null) paths.push(match[1].replace(/\\\\/g, '\\'))
-  return paths
-}
-
-// The Steam libraries on this PC: the client's own folder, plus every folder libraryfolders.vdf
-// lists, which is how a game installed on another drive gets here.
-function steamLibraries(clients) {
-  const libraries = []
-  for (const client of clients) {
-    if (!libraries.includes(client)) libraries.push(client)
-    const file = path.join(client, 'steamapps', 'libraryfolders.vdf')
-    let text = ''
-    try {
-      text = fs.readFileSync(file, 'utf8')
-    } catch {
-      continue
-    }
-    for (const library of vdfPaths(text)) if (!libraries.includes(library)) libraries.push(library)
-  }
-  return libraries
-}
-
-function steamManifest(file) {
-  let text = ''
-  try {
-    text = fs.readFileSync(file, 'utf8')
-  } catch {
-    return null
-  }
-  const pick = (key) => {
-    const match = text.match(new RegExp(`"${key}"\\s+"([^"]*)"`))
-    return match ? match[1] : ''
-  }
-  const appid = pick('appid')
-  const name = pick('name')
-  if (!appid || !name) return null
-  if (NOT_A_GAME.test(name) || /^steamworks shared$/i.test(pick('installdir'))) return null
-  return { appid, name }
-}
-
-// Steam's cached cover for a game, shrunk to a tile's size: the portrait cover when the client has
-// it, its wider header when it does not, and a lettered tile only when neither is there.
-function steamCover(client, appid) {
-  if (steamCovers.has(appid)) return steamCovers.get(appid)
-  let url = ''
-  for (const file of ['library_600x900.jpg', 'header.jpg']) {
-    const target = path.join(client, 'appcache', 'librarycache', appid, file)
-    if (!exists(target)) continue
-    try {
-      const image = nativeImage.createFromPath(target)
-      // A tile's cover is a hundred pixels tall on the biggest layout, so this is already sharp and
-      // a whole library of them still crosses the IPC in one go.
-      if (!image.isEmpty()) url = image.resize({ width: 120 }).toDataURL()
-    } catch {
-      url = ''
-    }
-    if (url) break
-  }
-  steamCovers.set(appid, url)
-  return url
-}
-
-// Every installed Steam game, A to Z. Read afresh on each listing, so a game bought or uninstalled
-// while NetShell runs turns up (or goes) on the next open.
-function installedSteamGames() {
-  const clients = steamClients()
-  const games = []
-  const seen = new Set()
-  for (const library of steamLibraries(clients)) {
-    const apps = path.join(library, 'steamapps')
-    let files = []
-    try {
-      files = fs.readdirSync(apps)
-    } catch {
-      continue
-    }
-    for (const file of files.sort()) {
-      if (!/^appmanifest_\d+\.acf$/i.test(file)) continue
-      const manifest = steamManifest(path.join(apps, file))
-      if (!manifest || seen.has(manifest.appid)) continue
-      seen.add(manifest.appid)
-      games.push({
-        id: `steam:${manifest.appid}`,
-        kind: 'store',
-        store: 'Steam',
-        name: manifest.name,
-        // Steam starts a game from its id, so this is the whole of launching one.
-        target: `steam://rungameid/${manifest.appid}`,
-        launch: 'url',
-        cover: clients.length ? steamCover(clients[0], manifest.appid) : '',
-      })
-    }
-  }
-  games.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
-  return games.slice(0, STEAM_LIMIT)
-}
-
 // Icons are read once per run: this list is asked for when the launcher opens its page.
 const icons = new Map() // executable -> data URL
 
@@ -432,51 +311,6 @@ function storeFavicon(url, name) {
 // games' favicons) just to read a target that is already known.
 let snapshot = null
 
-// A game the stores scanned in is not the user's own entry, so what the Edit dialog changes about it
-// is kept beside the scanner rather than in it: a name and whether it asks for the pad guard, keyed
-// by the id the scanner gives it. The store itself is never written to.
-let overrides = null
-
-function overridesFile() {
-  return path.join(app.getPath('userData'), 'store-games.json')
-}
-
-function loadOverrides() {
-  if (overrides) return overrides
-  try {
-    const data = JSON.parse(fs.readFileSync(overridesFile(), 'utf8'))
-    overrides = data && typeof data.games === 'object' && data.games ? data.games : {}
-  } catch {
-    overrides = {}
-  }
-  return overrides
-}
-
-function saveOverrides() {
-  try {
-    fs.mkdirSync(path.dirname(overridesFile()), { recursive: true })
-    fs.writeFileSync(overridesFile(), `${JSON.stringify({ games: overrides }, null, 2)}\n`, 'utf8')
-  } catch {
-    // The edit still shows for this run; it is remembered next time only when the write works.
-  }
-}
-
-/**
- * A scanned game with what the Edit dialog changed about it, and the scanner's own name kept beside
- * it as `noticeName` so typing that name back is how an override is undone.
- */
-function withOverride(game) {
-  // The scanner's own name and the default (guarded) come first, so an override that has just been
-  // removed really goes back to them instead of leaving the last edited values in place.
-  const next = { ...game, noticeName: game.noticeName || game.name, padGuard: true }
-  next.name = next.noticeName
-  const override = loadOverrides()[game.id]
-  if (!override) return next
-  if (override.name) next.name = override.name
-  if (typeof override.padGuard === 'boolean') next.padGuard = override.padGuard
-  return next
-}
-
 async function list() {
   let apps = []
   try {
@@ -525,17 +359,7 @@ async function list() {
   // once floods the network and rewrites the icon cache that many times in a row.
   refreshWebGameIcons()
 
-  // The games the stores have installed here, drawn under the launchers: Steam's read from its own
-  // manifests, the rest from wherever each storefront keeps its list.
-  const installed = [...installedSteamGames(), ...(await storefronts.installed())].map(withOverride)
-  installed.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
-  for (const game of installed) {
-    if (game.cover || game.icon) continue
-    // A store that gives its games a folder and an exe has an icon to read from it.
-    if (game.launch === 'exe' && game.target) game.icon = await iconOf(game.target)
-  }
-
-  snapshot = { games, webGames, installed }
+  snapshot = { games, webGames }
   return snapshot
 }
 
@@ -549,53 +373,6 @@ async function refreshWebGameIcons() {
   }
 }
 
-/**
- * The Edit dialog for a game the stores scanned in: a name and the pad guard are kept as an override
- * beside the scanner, never written into it, and the answer is the whole scanned list so the grid can
- * be redrawn from one reply.
- */
-async function updateScanned(id, input = {}) {
-  const key = String(id || '')
-  const found = snapshot || (await list())
-  const game = (found.installed || []).find((item) => item.id === key)
-  if (!game) return { ok: false, error: 'That game is not here.' }
-
-  const stored = loadOverrides()
-  const next = { ...(stored[key] || {}) }
-  const name = String(input.name || '').trim()
-  // Typed back to the store's own name, the override is dropped rather than kept as a copy of it.
-  if (name && name !== game.noticeName) next.name = name
-  else delete next.name
-  const wasGuarded = game.padGuard !== false
-  // Guarded is the default, so only the opt-out is written down: switching it back on clears the
-  // line rather than leaving a copy of the default in the file.
-  if (typeof input.padGuard === 'boolean') {
-    if (input.padGuard === false) next.padGuard = false
-    else delete next.padGuard
-  }
-
-  if (Object.keys(next).length > 0) stored[key] = next
-  else delete stored[key]
-  saveOverrides()
-
-  Object.assign(game, withOverride({ ...game }))
-  // Switched off, the guard goes with it: whatever its last launch wrote down is dropped and any of
-  // its windows still held are let go, so a restart does not keep the pad away on its behalf.
-  if (wasGuarded && game.padGuard === false && game.launch === 'exe') await padGuard.forget(game.target)
-  return { ok: true, games: found.installed }
-}
-
-// A store's own protocol link (steam://, uplay://, com.epicgames.launcher://) is how its games are
-// started, so the launcher is what plays them rather than NetShell finding an exe.
-async function openStoreTarget(target) {
-  try {
-    await shell.openExternal(String(target))
-  } catch {
-    return { ok: false, error: 'That store could not start the game.' }
-  }
-  return { ok: true }
-}
-
 async function launch(id) {
   const key = String(id || '')
   // A web game opens in Brave's app mode, the same path a website on the Web tab takes.
@@ -607,20 +384,6 @@ async function launch(id) {
 
   const found = snapshot || (await list())
 
-  // A game a storefront has installed: its exe is started, or its store is asked to start it.
-  const mine = (found.installed || []).find((item) => item.id === key)
-  if (mine) {
-    if (!mine.target) return { ok: false, error: `${mine.name} is not installed here.` }
-    // A store game started from its own exe asks for the pad guard the way a game added by hand
-    // does. One started through the store's protocol link has no exe to hold by name — the store's
-    // launcher is what starts it — so the switch is not offered for those.
-    const guarded = mine.launch === 'exe' && mine.padGuard !== false
-    if (guarded) await padGuard.arm(mine.name, mine.target)
-    const result = mine.launch === 'url' ? await openStoreTarget(mine.target) : await launchMaximized(mine.target)
-    if (guarded && !result.ok) padGuard.cancel()
-    return result
-  }
-
   const game = found.games.find((item) => item.id === key)
   if (!game) return { ok: false, error: 'That app is not installed.' }
   // A storefront with no client on this PC opens its shop, so the tile is never a dead end.
@@ -629,4 +392,4 @@ async function launch(id) {
   return launchMaximized(game.target)
 }
 
-module.exports = { list, launch, updateScanned, overridesFile, WEB_GAMES }
+module.exports = { list, launch, WEB_GAMES }

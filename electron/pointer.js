@@ -348,7 +348,7 @@ function tick() {
   if (launcher) {
     if (back) runtime.onLauncherNav('left')
     if (forward) runtime.onLauncherNav('right')
-    // The triggers walk the kind chips under the tabs — Stores, PC, Emulated, Recomps, Web — not the
+    // The triggers walk the kind chips under the tabs — Stores, Standalone, X-Rated, Web — not the
     // tabs themselves, which is what the shoulders are for. L2 moves forward along the row and R2
     // back, which is the way round the fingers already sit on the triggers.
     if (triggerStepLeft) runtime.onLauncherKind('right')

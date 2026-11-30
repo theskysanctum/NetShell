@@ -28,7 +28,6 @@ const fullscreen = require('./fullscreen')
 const gaming = require('./gaming')
 const games = require('./games')
 const kodi = require('./kodi')
-const recomps = require('./recomps')
 const gamingPaths = require('./gaming-paths')
 const gamepad = require('./gamepad')
 const padFeed = require('./pad-feed')
@@ -836,14 +835,6 @@ function registerIpc() {
     if (result && result.ok) hideOverlay()
     return result
   })
-  // RecompLauncher's own library: the Recomps chip lists what it has installed, and a tile asks that
-  // launcher to play the game, so its updates, saves and play time stay in one place.
-  ipcMain.handle('shell:recomps', () => recomps.list())
-  ipcMain.handle('shell:launch-recomp', async (_event, id) => {
-    const result = await recomps.launch(String(id || ''))
-    if (result && result.ok) hideOverlay()
-    return result
-  })
   // Where the games are read from and where emulators are installed, with the drive pools beside
   // them (see gaming-paths.js). The file is shared, so a folder picked here is the one the other
   // NetShell programs read too.
@@ -866,13 +857,7 @@ function registerIpc() {
   ipcMain.handle('games:platforms', () => games.platforms())
   ipcMain.handle('games:add-pc', (_event, name) => games.addPc(overlayWin, String(name || '')))
   ipcMain.handle('games:add-web', (_event, input) => games.addWeb(input || {}))
-  ipcMain.handle('games:edit', async (_event, id, input) => {
-    // A game the stores scanned in is not this store's own, so its edits are an override kept beside
-    // the scanner: the Edit dialog works for a game nobody added by hand the same way.
-    const stored = await games.findEntry(String(id))
-    if (stored) return games.update(String(id), input || {})
-    return gaming.updateScanned(String(id), input || {})
-  })
+  ipcMain.handle('games:edit', (_event, id, input) => games.update(String(id), input || {}))
   ipcMain.handle('games:remove', (_event, id) => games.remove(String(id)))
   // A cover looked up after the game was added reaches the launcher without a reload.
   games.onArt(async () => {
@@ -1059,7 +1044,7 @@ if (!app.requestSingleInstanceLock()) {
       onLauncherNav: (direction) => {
         if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:tab-step', direction)
       },
-      // L2/R2 move along the kind chips under whichever tab is showing: Stores, PC, Recomps, X-Rated
+      // L2/R2 move along the kind chips under whichever tab is showing: Stores, Standalone, X-Rated
       // and Web in Games, and the same row in Applications and Entertainment — and on into the X-rated
       // sorts when that chip is the one pressed.
       onLauncherKind: (direction) => {

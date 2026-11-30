@@ -111,8 +111,6 @@ contextBridge.exposeInMainWorld('netshell', {
   chooseGamingPath: (kind) => ipcRenderer.invoke('gaming:choose-path', kind),
   setGamingPath: (kind, folder) => ipcRenderer.invoke('gaming:set-path', kind, folder),
   removeGamingPool: (folder) => ipcRenderer.invoke('gaming:remove-pool', folder),
-  recomps: () => ipcRenderer.invoke('shell:recomps'),
-  launchRecomp: (id) => ipcRenderer.invoke('shell:launch-recomp', id),
   myGames: () => ipcRenderer.invoke('games:list'),
   gamePlatforms: () => ipcRenderer.invoke('games:platforms'),
   addPcGame: (name) => ipcRenderer.invoke('games:add-pc', name || ''),
