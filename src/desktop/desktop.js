@@ -112,6 +112,7 @@ const apiIgdbSecret = document.getElementById('api-igdb-secret')
 const apiRealDebridToken = document.getElementById('api-real-debrid-token')
 const apiRetroUsername = document.getElementById('api-retro-username')
 const apiRetroKey = document.getElementById('api-retro-key')
+const apiGithubToken = document.getElementById('api-github-token')
 const linkDevices = document.getElementById('link-devices')
 const linkNote = document.getElementById('link-note')
 const linkCopy = document.getElementById('link-copy')
@@ -1539,6 +1540,7 @@ async function refreshApiKeys() {
     apiRealDebridToken.value = (keys.realdebrid && keys.realdebrid.token) || ''
     apiRetroUsername.value = (keys.retroachievements && keys.retroachievements.username) || ''
     apiRetroKey.value = (keys.retroachievements && keys.retroachievements.key) || ''
+    apiGithubToken.value = (keys.github && keys.github.token) || ''
     apiNote.hidden = true
   } catch {
     // the fields keep whatever is in them; saving still reports its own failure
@@ -2965,6 +2967,7 @@ apiForm.addEventListener('submit', async (event) => {
       igdb: { clientId: apiIgdbId.value, clientSecret: apiIgdbSecret.value },
       realdebrid: { token: apiRealDebridToken.value },
       retroachievements: { username: apiRetroUsername.value, key: apiRetroKey.value },
+      github: { token: apiGithubToken.value },
     })
     apiNote.textContent = result && result.ok ? 'Saved.' : (result && result.error) || 'Those keys could not be saved.'
   } catch {

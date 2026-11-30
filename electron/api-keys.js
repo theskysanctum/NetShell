@@ -1,57 +1,27 @@
 'use strict'
 
-// API credentials for the services NetShell uses, kept in the app's own profile as
-// userData/api.json — never in the app folder, so they cannot be committed or shipped.
+// The family's API keys, read from and written to the one store in the profile. Settings → API is
+// the only editor; this file is how the launcher reaches it.
 //
-// Settings → API is the only editor. IGDB's pair is handed to the vendored core for box art; the
-// other two are stored for the features that use them. Environment variables still win for IGDB, so
-// a development run can keep its keys out of the profile.
+// The store itself lives in NetShell Core, so every program reads the same file: NetShell Play hands
+// RetroAchievements credentials to an emulator, NetShell Store reads the GitHub token for its
+// downloads, and neither keeps a copy of its own. Nothing here is committed or shipped.
 
-const fs = require('node:fs')
-const path = require('node:path')
 const { app } = require('electron')
+const core = require('../vendor/netshell-core')
 
-const SERVICES = {
-  igdb: ['clientId', 'clientSecret'],
-  realdebrid: ['token'],
-  retroachievements: ['username', 'key'],
+function options() {
+  return { appDataDir: app.getPath('appData') }
 }
 
-function filePath() {
-  return path.join(app.getPath('userData'), 'api.json')
-}
-
-// Only the known services and fields, as trimmed strings: a hand-edited file cannot smuggle
-// anything else into the store.
-function clean(input) {
-  const keys = {}
-  for (const [service, fields] of Object.entries(SERVICES)) {
-    const given = input && typeof input[service] === 'object' ? input[service] : {}
-    keys[service] = {}
-    for (const field of fields) {
-      keys[service][field] = typeof given[field] === 'string' ? given[field].trim() : ''
-    }
-  }
-  return keys
-}
-
+/** Every service, with empty strings for the fields that were never filled in. */
 function get() {
-  try {
-    return clean(JSON.parse(fs.readFileSync(filePath(), 'utf8')))
-  } catch {
-    return clean(null)
-  }
+  return core.apiKeys.get(options())
 }
 
+/** Writes the whole store: the form sends every field it shows, so the others survive. */
 function set(input) {
-  const keys = clean(input)
-  try {
-    fs.mkdirSync(path.dirname(filePath()), { recursive: true })
-    fs.writeFileSync(filePath(), `${JSON.stringify(keys, null, 2)}\n`, 'utf8')
-  } catch {
-    return { ok: false, error: 'Those keys could not be saved.' }
-  }
-  return { ok: true, keys }
+  return core.apiKeys.set(input, options())
 }
 
 module.exports = { get, set }

@@ -884,8 +884,9 @@
           <section class="settings-pane" data-pane="credentials" hidden>
             <form id="api-form" class="setting-field">
               <p class="setting-note">
-                Keys are kept in your NetShell profile, not in the app's folder. IGDB is used for box
-                art; the other two are stored ready for the features that use them.
+                Keys are kept in your NetShell profile, not in the app's folder, and every NetShell
+                program reads them from here: IGDB is used for box art, RetroAchievements for NetShell
+                Play's emulator wiring, and GitHub for NetShell Store's downloads.
               </p>
 
               <fieldset class="api-service">
@@ -936,6 +937,21 @@
                   class="setting-input"
                   type="password"
                   placeholder="Web API key"
+                  autocomplete="off"
+                />
+              </fieldset>
+
+              <fieldset class="api-service">
+                <legend class="setting-title">GitHub</legend>
+                <p class="setting-note">
+                  Optional. A token only raises GitHub's anonymous rate limit, which NetShell Store's
+                  program downloads use.
+                </p>
+                <input
+                  id="api-github-token"
+                  class="setting-input"
+                  type="password"
+                  placeholder="Token"
                   autocomplete="off"
                 />
               </fieldset>
