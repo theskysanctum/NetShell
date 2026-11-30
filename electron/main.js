@@ -1055,7 +1055,7 @@ if (!app.requestSingleInstanceLock()) {
       console.warn(`Could not register ${TOGGLE_SHORTCUT}; use the tray icon instead.`)
     }
     if (!globalShortcut.register(KEYBOARD_SHORTCUT, () => keyboard.toggle())) {
-      console.warn(`Could not register ${KEYBOARD_SHORTCUT}; use Select+Y on the controller.`)
+      console.warn(`Could not register ${KEYBOARD_SHORTCUT}; use L3 on the controller.`)
     }
     for (const [kind, accelerator] of Object.entries(STATUS_SHORTCUTS)) {
       if (!globalShortcut.register(accelerator, () => openStatusPanel(kind))) {

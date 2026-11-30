@@ -8,7 +8,7 @@
 //
 // Controls: D-pad moves, A types the selected key, X is backspace, Y is space, R3 is
 // shift (tap for one key, double-tap to lock), the right stick moves the window around, and B closes
-// it. Select/Back + Y opens it from anywhere, and so does Ctrl+Alt+K.
+// it. L3, the left stick's click, opens it from anywhere, and so does Ctrl+Alt+K.
 
 const path = require('node:path')
 const { BrowserWindow, ipcMain, screen } = require('electron')
@@ -25,7 +25,7 @@ const MOVE_PER_TICK = 14 // the right stick's window movement, px per tick at fu
 const WIDTH = 880
 const HEIGHT = 520
 
-const BUTTON = { A: 0, B: 1, X: 2, Y: 3, BACK: 4, R3: 8, UP: 11, DOWN: 12, LEFT: 13, RIGHT: 14 }
+const BUTTON = { A: 0, B: 1, X: 2, Y: 3, BACK: 4, L3: 7, R3: 8, UP: 11, DOWN: 12, LEFT: 13, RIGHT: 14 }
 const DIRECTIONS = [
   [BUTTON.UP, 'up'],
   [BUTTON.DOWN, 'down'],
@@ -180,9 +180,10 @@ function poll() {
   }
 
   if (!runtime.open) {
-    // Select/Back + Y opens it from anywhere. Y alone would fire all the time, so it needs the
-    // other button held with it.
-    if (buttons[BUTTON.Y] && buttons[BUTTON.BACK] && !runtime.lastButtons[BUTTON.Y]) open()
+    // L3 opens it from anywhere, so it needs no other button held with it. Nothing else in NetShell
+    // uses the stick click, and the press is read on its edge so holding it cannot reopen the
+    // keyboard the moment it is closed.
+    if (pressed(BUTTON.L3)) open()
     runtime.lastButtons = buttons
     return
   }

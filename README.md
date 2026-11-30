@@ -76,7 +76,7 @@ starts hidden; the tray icon or the shortcut brings it up.
 | Add something | The `+` button, top right: a file picker in Apps, a form in Web |
 | Remove a tile | Hover it, click `×` |
 | Use the desktop from the controller | Left stick moves, R2/L2 click, right stick scrolls, L1/R1 go back and forward in Brave |
-| Type something | `Ctrl` + `Alt` + `K`, or hold *Select/Back* and press *Y* |
+| Type something | `Ctrl` + `Alt` + `K`, or press *L3* (click the left stick) |
 | Power options | The power button, top right |
 | Open settings | The gear button, top right, or tray menu → *Settings…* |
 | Audio quick controls | Click the speaker, or `Ctrl` + `Alt` + `Shift` + `V` |
@@ -261,6 +261,8 @@ away from the app being typed into.
 | R3 | Shift — tap for one key, double-tap to lock |
 | Right stick | Drag the keyboard around the screen |
 | B, or *Done* | Close it |
+
+L3, the left stick's click, opens the keyboard from anywhere, and so does Ctrl+Alt+K.
 
 Ctrl, Alt and Win are keys on the bottom row: switch one on, then a letter or digit, and the
 combination is sent as a shortcut (Ctrl+C, Alt+Tab, Win+E) rather than typed. Shift's symbol is
