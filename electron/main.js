@@ -27,6 +27,7 @@ const cursor = require('./cursor')
 const fullscreen = require('./fullscreen')
 const gaming = require('./gaming')
 const games = require('./games')
+const kodi = require('./kodi')
 const recomps = require('./recomps')
 const gamingPaths = require('./gaming-paths')
 const gamepad = require('./gamepad')
@@ -808,6 +809,13 @@ function registerIpc() {
   ipcMain.handle('shell:remove-program', (_event, id) => programs.remove(String(id)))
   ipcMain.handle('shell:launch-program', async (_event, id) => {
     const result = await programs.launch(String(id))
+    if (result && result.ok) hideOverlay()
+    return result
+  })
+  // The header's Kodi button. Kodi is no NetShell program and has no tile of its own, so the only
+  // thing to do is find it and start it; without it, the answer says the Store installs it.
+  ipcMain.handle('shell:launch-kodi', () => {
+    const result = kodi.launch()
     if (result && result.ok) hideOverlay()
     return result
   })

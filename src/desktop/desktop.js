@@ -90,6 +90,7 @@ const tabApps = document.getElementById('tab-apps')
 const tabWeb = document.getElementById('tab-web')
 const tabGaming = document.getElementById('tab-gaming')
 const settingsButton = document.getElementById('settings-button')
+const kodiButton = document.getElementById('kodi-button')
 const settingsView = document.getElementById('settings')
 const settingsBack = document.getElementById('settings-back')
 const settingsTabs = Array.from(document.querySelectorAll('.settings-tab'))
@@ -2946,6 +2947,14 @@ function switchTab(next) {
 }
 
 settingsButton.addEventListener('click', () => openSettings())
+// Kodi is a Windows application, not a NetShell program, so it has no tile to click: this button
+// starts it straight from the header. Before the Store has installed it there is nothing to start,
+// and the note says where it comes from rather than leaving the click unanswered.
+kodiButton.addEventListener('click', async () => {
+  if (!api || typeof api.launchKodi !== 'function') return
+  const result = await api.launchKodi()
+  showGamesNote(result && result.ok ? '' : (result && result.error) || 'Kodi could not start.')
+})
 settingsBack.addEventListener('click', () => leaveSettings())
 
 apiForm.addEventListener('submit', async (event) => {

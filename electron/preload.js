@@ -95,6 +95,9 @@ contextBridge.exposeInMainWorld('netshell', {
   pickProgramTarget: () => ipcRenderer.invoke('shell:pick-program-target'),
   removeProgram: (id) => ipcRenderer.invoke('shell:remove-program', id),
   launchProgram: (id) => ipcRenderer.invoke('shell:launch-program', id),
+  // The header's Kodi button: Kodi is not one of our programs, so it is started from wherever it
+  // was installed rather than from a tile.
+  launchKodi: () => ipcRenderer.invoke('shell:launch-kodi'),
   gaming: () => ipcRenderer.invoke('shell:gaming'),
   launchGame: (id) => ipcRenderer.invoke('shell:launch-game', id),
   gamingPaths: () => ipcRenderer.invoke('gaming:paths'),
