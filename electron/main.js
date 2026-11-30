@@ -753,8 +753,9 @@ function registerIpc() {
   ipcMain.handle('gaming:remove-pool', (_event, folder) => {
     return gamingPaths.removePool(String(folder || ''))
   })
-  // The Games tab's own entries: PC games, emulated games and web games added by hand (see
-  // games.js). Each returns the whole list so the grid can be redrawn from one answer.
+  // The Games tab's own entries: PC and web games added by hand, and any emulated game added
+  // before NetShell Play took emulation over (see games.js). Each returns the whole list so the
+  // grid can be redrawn from one answer.
   ipcMain.handle('games:list', () => games.list())
   ipcMain.handle('games:platforms', () => games.platforms())
   ipcMain.handle('games:add-pc', (_event, name) => games.addPc(overlayWin, String(name || '')))
