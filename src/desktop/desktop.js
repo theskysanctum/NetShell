@@ -76,6 +76,8 @@ const editTitle = document.getElementById('edit-title')
 const editName = document.getElementById('edit-name')
 const editUrl = document.getElementById('edit-url')
 const editTargetRow = document.getElementById('edit-target-row')
+const editGuardRow = document.getElementById('edit-guard-row')
+const editPadGuard = document.getElementById('edit-pad-guard')
 const editTarget = document.getElementById('edit-target')
 const editBrowse = document.getElementById('edit-browse')
 const editIconPreview = document.getElementById('edit-icon-preview')
@@ -2664,6 +2666,9 @@ function openEdit(kind, item) {
   editTarget.value = kind === 'app' ? item.target : isPc ? item.target : ''
   editPlatformRow.hidden = !isRom
   if (isRom) fillPlatformOptions(editPlatform, item.platform)
+  // A PC game can ask for the pad guard: while it runs, NetShell's virtual pad stays out of its way.
+  editGuardRow.hidden = !isPc
+  editPadGuard.checked = item.padGuard !== false
   artRow.hidden = kind !== 'game'
   // Retrying the automatic lookup is only offered where there is nothing to replace.
   editArtLookup.hidden = kind !== 'game' || Boolean(item.art)
@@ -2688,6 +2693,7 @@ async function saveEditedEntry() {
     if (!editUrl.hidden) payload.url = editUrl.value
     if (!editTargetRow.hidden) payload.target = editTarget.value
     if (!editPlatformRow.hidden) payload.platform = editPlatform.value
+    if (current.item && current.item.kind === 'pc') payload.padGuard = editPadGuard.checked
   } else payload.target = editTarget.value
   if (current.iconChanged) payload.icon = current.icon
   try {

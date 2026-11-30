@@ -654,6 +654,34 @@ body.has-xrated-types .home {
   flex: 1;
 }
 
+/* The one switch a game carries: whether the launcher's pad steps out of its way. It sits with the
+   target row, above the icon buttons, because it is about how the game is started. */
+.edit-guard {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--muted, rgba(255, 255, 255, 0.72));
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.edit-guard[hidden] {
+  display: none;
+}
+
+.edit-guard input {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 1px 0 0;
+  accent-color: var(--accent, #7aa2f7);
+}
+
+.edit-guard-note {
+  display: block;
+  opacity: 0.72;
+}
+
 .edit-icon-preview {
   flex: none;
 }

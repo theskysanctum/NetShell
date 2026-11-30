@@ -31,6 +31,7 @@ const recomps = require('./recomps')
 const gamingPaths = require('./gaming-paths')
 const gamepad = require('./gamepad')
 const padFeed = require('./pad-feed')
+const padGuard = require('./pad-guard')
 const keyboard = require('./keyboard')
 const leds = require('./leds')
 const triggers = require('./triggers')
@@ -49,6 +50,8 @@ const taskbar = require('./taskbar')
 const toast = require('./toast')
 const ui = require('./ui')
 const windowList = require('./windows')
+const netshellPrograms = require('./netshell-programs')
+const { wiring } = require('../vendor/netshell-core')
 const winkey = require('./winkey')
 
 const WINDOWED = process.argv.includes('--windowed')
@@ -76,11 +79,24 @@ let quitting = false
 let sessionEnding = false
 // Read from the saved preferences: whether the menus offer a way out of NetShell at all.
 let kioskMode = false
-// The emulator the controller bridge is held out for. An emulator NetShell started keeps the virtual
-// pad away until its own window is gone, not just until it loses the screen; `seen` marks that the
-// window has appeared, so a launch that never shows one gives the hold up.
-const EMULATOR_HOLD_MS = 8000
-let emulatorHold = null // { exe, seen }
+// A pad owner reads the controller itself: NetShell Play, and every emulator NetShell knows how to
+// wire. While one is open the virtual pad is unplugged and the pointer mapping stands aside, so the
+// owner sees one real controller and answers to it instead of to a second, virtual one.
+const EMULATOR_EXES = new Set(
+  wiring.EMULATORS.flatMap((emulator) =>
+    (emulator.exeNames || []).map((name) => String(name).toLowerCase()),
+  ),
+)
+
+// Play runs on Electron, so with a checkout beside the launcher its executable says nothing and
+// its window title does; the folder is the other way to know it, for a copy started from a path.
+function isPadOwner(item) {
+  const exe = String(item.exe || '').toLowerCase()
+  if (EMULATOR_EXES.has(path.win32.basename(exe))) return true
+  if (exe.includes('\\netshell-play\\')) return true
+  const program = netshellPrograms.matchWindow(item)
+  return Boolean(program && program.id === 'netshell-play')
+}
 let desktopWatch = null
 let desktopProbeBusy = false
 let shellActive = false
@@ -772,7 +788,13 @@ function registerIpc() {
   ipcMain.handle('games:scrape', (_event, id, query) => games.scrape(String(id), String(query || '')))
   ipcMain.handle('games:apply-art', (_event, id, candidate) => games.applyArt(String(id), candidate || {}))
   ipcMain.handle('games:launch', async (_event, id) => {
+    // A PC game that asked for the guard is armed before it starts: the window list is taken
+    // now, so the windows the launch puts up are recognised as the game's own.
+    const entry = await games.findEntry(id)
+    const guarded = Boolean(entry && entry.kind === 'pc' && entry.padGuard !== false)
+    if (guarded) await padGuard.arm(entry.name, entry.target)
     const result = await games.launch(String(id))
+    if (!result || !result.ok) padGuard.cancel()
     if (result && result.ok) hideOverlay()
     return result
   })
@@ -942,69 +964,44 @@ if (!app.requestSingleInstanceLock()) {
       },
     })
     console.log('Controller Start button ready')
-    // An emulator reads the pad itself, so the bridge's virtual Xbox pad would be a second
-    // controller in its port list and press everything twice. While an emulator is in front the
-    // virtual pad is taken away; it comes back as soon as the emulator does not have the screen.
-    const EMULATOR_LIST_MS = 10000 // walking the emulator folders is not a per-poll job
-    const EMULATOR_WATCH_MS = 700
-    let emulatorImages = new Set()
-    let emulatorListAt = 0
-    let emulatorWatching = false
-    const watchEmulators = async () => {
-      if (emulatorWatching) return
-      emulatorWatching = true
+    // While a pad owner has a window open — NetShell Play, an emulator, or a PC game that asked for
+    // the guard — the virtual pad stays unplugged and the pointer stands aside, wherever the focus
+    // goes: alt-tabbing away from a game must not put a second pad back in its port list. The window list is a request to the helper that is already running, so a
+    // poll costs nothing beyond the question.
+    const PAD_OWNER_WATCH_MS = 700
+    let padOwnerQuiet = false
+    let padOwnerWatching = false
+    const watchPadOwners = async () => {
+      if (padOwnerWatching) return
+      padOwnerWatching = true
       try {
-        const now = Date.now()
-        if (now - emulatorListAt > EMULATOR_LIST_MS) {
-          emulatorListAt = now
-          try {
-            emulatorImages = new Set(
-              roms
-                .detectEmulators()
-                .map((emulator) => path.win32.basename(String(emulator.exePath || '')).toLowerCase())
-                .filter(Boolean),
-            )
-          } catch {
-            emulatorImages = new Set()
-          }
+        let quiet = false
+        try {
+          const current = await windowList.windows()
+          // A guarded PC game is held by the windows its launch put up, not by its name.
+          padGuard.observe(current.items)
+          quiet = current.items.some((item) => isPadOwner(item) || padGuard.matches(item))
+        } catch {
+          // The helper is busy: hold the answer rather than flicker the pad back.
+          quiet = padOwnerQuiet
         }
-        if (emulatorImages.size === 0) return
-        const image = foreground.image()
-        const name = image ? path.win32.basename(image).toLowerCase() : ''
-        const inFront = Boolean(name) && emulatorImages.has(name)
-        if (inFront) emulatorHold = { exe: name, seen: true }
-        // A hold outlives the foreground: the emulator is still open, so its window is what ends it,
-        // not the alt-tab that took the screen away.
-        const hold = emulatorHold
-        let stillOpen = false
-        if (hold) {
-          try {
-            const current = await windowList.windows()
-            stillOpen = current.items.some((item) =>
-              [item.exe, item.process].some((value) => String(value || '').toLowerCase().endsWith(hold.exe)),
-            )
-          } catch {
-            stillOpen = inFront
-          }
-          if (stillOpen) hold.seen = true
-          else if (hold.seen && emulatorHold === hold) emulatorHold = null
-        }
-        const suspended = inFront || Boolean(emulatorHold)
-        if (gamepad.status().suspended !== suspended) {
+        if (quiet !== padOwnerQuiet) {
+          padOwnerQuiet = quiet
           console.log(
-            suspended
-              ? `Controller bridge: ${(emulatorHold && emulatorHold.exe) || name} is open, so the virtual pad is out`
+            quiet
+              ? 'Controller bridge: a pad owner is open, so the virtual pad is out'
               : 'Controller bridge: virtual pad back',
           )
         }
-        gamepad.setBridgeSuspended(suspended)
+        gamepad.setBridgeSuspended(quiet)
+        pointer.setPadOwned(quiet)
       } finally {
-        emulatorWatching = false
+        padOwnerWatching = false
       }
     }
     setInterval(() => {
-      watchEmulators().catch(() => {})
-    }, EMULATOR_WATCH_MS)
+      watchPadOwners().catch(() => {})
+    }, PAD_OWNER_WATCH_MS)
     // The on-screen keyboard types into whatever window has focus and never takes it, so the
     // launcher stays up with it: that is how its search box and its forms get typed into.
     keyboard.start()

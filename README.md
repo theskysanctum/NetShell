@@ -176,6 +176,21 @@ HidHide from Nefarius can hide it from everything else; the launcher's own execu
 white-listed so the bridge keeps reading it. Without HidHide the bridge still works, controllers are
 just listed twice.
 
+NetShell also steps aside for the programs that read the controller themselves: **NetShell Play**,
+and every emulator it knows how to wire — RetroArch, PCSX2, DuckStation, melonDS, MAME, Dolphin,
+RPCS3, shadPS4, Cemu, Vita3K, xemu, Xenia, Ruffle, Azahar, PPSSPP, Supermodel and Visual Pinball.
+While one of those has a window open, wherever the focus is, the virtual pad is unplugged and the
+pointer mapping stands aside: alt-tabbing away from a game does not put a second pad back in its
+port list, and the program sees one real controller and answers to it. Both come back when the last
+of their windows closes. The names are the core's emulator table, so an emulator installed under a
+renamed executable is not recognised as one.
+
+A PC game on the Games tab's **PC** chip can ask for the same guard from its Edit dialog: **Hold
+NetShell's pad back** is on for a game added by hand, and switching it off gives that game the
+virtual pad back, which an XInput-only game may need. A guarded game is held by the windows its
+launch puts up rather than by its executable, so a shortcut or a launcher exe counts the same; a
+game started from its own desktop shortcut is not seen, because nothing asked NetShell to start it.
+
 For the same reason a sibling program cannot open the pad itself — NetShell holds it, and HidHide can
 hide it from everything else. So NetShell shares what it reads: `electron/pad-feed.js` serves a
 sample at 30 Hz on a loopback socket (name, buttons, axes, one JSON line each, plus a keep-alive when

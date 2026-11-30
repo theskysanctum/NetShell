@@ -60,6 +60,8 @@ function cleanEntry(entry) {
     url: entry.kind === 'web' ? String(entry.url) : '',
     icon: typeof entry.icon === 'string' ? entry.icon : '',
     art: cleanArt(entry.art),
+    // A PC game is guarded unless it says otherwise; nothing else is started as a PC game.
+    padGuard: entry.padGuard !== false,
   }
 }
 
@@ -182,6 +184,7 @@ async function addPc(parent, name = '') {
     url: '',
     icon: '',
     art: null,
+    padGuard: true,
   }
   current.entries.push(entry)
   await saveStore()
@@ -245,6 +248,7 @@ async function update(id, input = {}) {
   }
 
   if (entry.kind === 'pc' && hasText(input.target)) entry.target = String(input.target)
+  if (entry.kind === 'pc' && typeof input.padGuard === 'boolean') entry.padGuard = input.padGuard
 
   if (entry.kind === 'rom' && hasText(input.platform)) {
     const platform = core.platforms.find(String(input.platform))
@@ -270,7 +274,12 @@ async function launch(id) {
   const entry = current.entries.find((item) => item.id === String(id || ''))
   if (!entry) return { ok: false, error: 'That game is not here.' }
 
-  if (entry.kind === 'pc') return launchMaximized(entry.target)
+  // A PC game is guarded unless its entry says otherwise: the launcher's own virtual pad would
+  // otherwise turn up as a second controller in a game that reads pads itself.
+  if (entry.kind === 'pc') {
+    const result = await launchMaximized(entry.target)
+    return { ...result, name: entry.name, padGuard: entry.padGuard !== false }
+  }
   if (entry.kind === 'web') return apps.launchUrl(entry.url, entry.name, entry.icon)
 
   try {
@@ -380,8 +389,15 @@ async function applyArt(id, candidate = {}) {
   return { ok: true, ...(await list()) }
 }
 
+/** One stored game, for the launcher's own questions about it. */
+async function findEntry(id) {
+  const current = await getStore()
+  return current.entries.find((item) => item.id === String(id || '')) || null
+}
+
 module.exports = {
   list,
+  findEntry,
   platforms,
   addPc,
   addWeb,
