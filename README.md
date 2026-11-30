@@ -212,7 +212,8 @@ in front of the live pad.
 
 A PC game on the Games tab's **PC** chip can ask for the same guard from its Edit dialog: **Hold
 NetShell's pad back** is on for a game added by hand, and switching it off gives that game the
-virtual pad back, which an XInput-only game may need. A guarded game is held by the windows its
+virtual pad back, which an XInput-only game may need — and forgets the `pad-guard.json` entry its
+last launch wrote down, so a later restart does not keep the pad away on its behalf. A guarded game is held by the windows its
 launch puts up rather than by its executable, so a shortcut or a launcher exe counts the same; a
 game started from its own desktop shortcut is not seen, because nothing asked NetShell to start it.
 Which games asked is written to `pad-guard.json` beside the other NetShell stores the moment they

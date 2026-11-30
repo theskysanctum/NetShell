@@ -19,6 +19,7 @@ const { app, dialog } = require('electron')
 const apps = require('./apps')
 const favicons = require('./favicons')
 const apiKeys = require('./api-keys')
+const padGuard = require('./pad-guard')
 const { launchMaximized } = require('./launch-maximized')
 const core = require('../vendor/netshell-core')
 
@@ -248,6 +249,8 @@ async function update(id, input = {}) {
   }
 
   if (entry.kind === 'pc' && hasText(input.target)) entry.target = String(input.target)
+  const wasGuarded = entry.padGuard !== false
+  const guardedTarget = entry.target
   if (entry.kind === 'pc' && typeof input.padGuard === 'boolean') entry.padGuard = input.padGuard
 
   if (entry.kind === 'rom' && hasText(input.platform)) {
@@ -257,6 +260,13 @@ async function update(id, input = {}) {
   }
 
   await saveStore()
+  // Switched off here, so the guard goes with it: the saved entry its last launch wrote down is
+  // dropped, and a copy of the game that is still running lets go of the pad at the next look — a
+  // restart must not keep the pad away for a game that no longer asks for it.
+  if (entry.kind === 'pc' && wasGuarded && entry.padGuard === false) {
+    await padGuard.forget(entry.target)
+    if (guardedTarget !== entry.target) await padGuard.forget(guardedTarget)
+  }
   return { ok: true, ...(await list()) }
 }
 

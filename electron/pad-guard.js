@@ -13,7 +13,8 @@
 // Which games asked is written down as they ask, because the window handles are not: a NetShell
 // restarted (or killed and started again) beside a guarded game would otherwise have forgotten the
 // guard and plug its pad in next to the controller that game reads itself. The names are dropped
-// again as soon as the game's last window closes, so the file holds only what is running.
+// again as soon as the game's last window closes, and at once if its "Hold NetShell's pad back" is
+// switched off in the Edit dialog, so the file holds only games that are running and still asking.
 
 const fs = require('node:fs')
 const path = require('node:path')
@@ -27,7 +28,7 @@ const run = promisify(execFile)
 // that far — or a launcher killed before the game opened — not a guard to keep forever.
 const ARM_MS = 30000
 
-const holds = new Map() // hwnd -> the game's name, one entry per window the game has open
+const holds = new Map() // hwnd -> the game's executable name, one entry per window the game has open
 // executable name -> { label, seen, askedAt, restored }: the games that asked, kept on disk. `seen`
 // is whether this run has looked at the window list and found the game in it, so a window that has
 // closed can be told apart from one that has not opened yet.
@@ -100,6 +101,25 @@ function imageOf(item) {
 }
 
 /**
+ * A game that no longer asks for the guard stops being one: its entry leaves the store and any of its
+ * windows already held are let go there and then, so the pad can come back while it keeps running.
+ */
+async function forget(target) {
+  const name = await programName(target)
+  if (!name) return false
+  load()
+  const image = name.toLowerCase()
+  let changed = asked.delete(image)
+  for (const [hwnd, held] of [...holds]) {
+    if (held !== image) continue
+    holds.delete(hwnd)
+    changed = true
+  }
+  if (changed) save()
+  return changed
+}
+
+/**
  * Starts watching for a game's windows. Called before the game is started, so its very first window
  * is already inside the watch; a target with no executable behind it leaves the guard off, which is
  * the same as the game never asking for it. The ask is written down before the game runs, so the
@@ -139,7 +159,7 @@ function observe(items) {
   for (const [image, entry] of [...asked]) {
     const windows = list.filter((item) => imageOf(item) === image)
     if (windows.length > 0) {
-      for (const item of windows) holds.set(String(item.hwnd), entry.label)
+      for (const item of windows) holds.set(String(item.hwnd), image)
       if (!entry.seen) {
         entry.seen = true
         changed = true
@@ -171,4 +191,4 @@ function matches(item) {
   return image !== '' && asked.has(image)
 }
 
-module.exports = { arm, cancel, observe, matches, filePath }
+module.exports = { arm, cancel, forget, observe, matches, filePath }
