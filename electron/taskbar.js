@@ -2,7 +2,6 @@
 
 const koffi = require('koffi')
 const { screen } = require('electron')
-const trayHost = require('./tray')
 
 // While NetShell runs Explorer's taskbar has its auto-hide trigger disabled and is hidden, so it
 // cannot wake up over NetShell's bar. On quit the original flags and window state are restored.
@@ -59,6 +58,16 @@ function load() {
   return api
 }
 
+// Explorer's own taskbar window: the one whose flags are read and whose state is put back. NetShell
+// no longer hosts a Shell_TrayWnd of its own, so the class name finds the real taskbar.
+function explorerTray() {
+  try {
+    return load().bar('Shell_TrayWnd', null)
+  } catch {
+    return 0n
+  }
+}
+
 function blank() {
   return {
     cbSize: koffi.sizeof(APPBARDATA),
@@ -76,8 +85,7 @@ function blank() {
 function ensureHidden() {
   try {
     const { message, visible, show } = load()
-    // NetShell hosts a second Shell_TrayWnd for the systray. Only Explorer's real one is touched.
-    const hWnd = trayHost.explorerTray()
+    const hWnd = explorerTray()
     if (!hWnd) return
     // A failed takeover has no original state to put back, so it must not change the setting.
     if (restoreTo !== null) {
@@ -125,7 +133,7 @@ function widenWorkArea() {
 function takeOver() {
   try {
     const { message } = load()
-    const hWnd = trayHost.explorerTray()
+    const hWnd = explorerTray()
     if (!hWnd) return
     const data = blank()
     data.hWnd = hWnd
@@ -163,7 +171,7 @@ function release() {
   if (restoreTo === null) return
   try {
     const { message, show } = load()
-    const hWnd = trayHost.explorerTray()
+    const hWnd = explorerTray()
     if (hWnd) {
       show(hWnd, SW_SHOW)
       const data = blank()

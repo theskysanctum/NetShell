@@ -697,12 +697,6 @@ function start() {
   refresh()
 }
 
-// The tray host pushes its icons through this when apps add or remove a notification icon.
-function sendTray(icons) {
-  if (!barWin || barWin.isDestroyed() || barWin.webContents.isLoading()) return
-  barWin.webContents.send('bar:tray', icons)
-}
-
 // The launcher and the quick controls are the only things polling system state at that moment.
 function setStatusPaused(paused) {
   statusPaused = Boolean(paused)
@@ -757,7 +751,6 @@ module.exports = {
   press,
   target,
   closeWindow,
-  sendTray,
   navBack,
   navForward,
   autoHidden: () => autoHidden,

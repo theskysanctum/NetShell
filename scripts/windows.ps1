@@ -35,6 +35,9 @@ public class NsWindows {
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
 
+    [DllImport("user32.dll", EntryPoint = "GetClassNameW", CharSet = CharSet.Unicode)]
+    private static extern int GetClassNameW(IntPtr hWnd, StringBuilder name, int maxCount);
+
     [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
     private static extern int GetWindowLongW(IntPtr hWnd, int index);
 
@@ -465,7 +468,6 @@ while ($true) {
                 height  = [int]$w[5]
                 process = $proc.ProcessName
                 exe     = $proc.Path
-                owned   = [bool][NsWindows]::Owned([int64]$w[0])
                 minimized = [bool][NsWindows]::Minimized([int64]$w[0])
                 maximized = [bool][NsWindows]::Maximized([int64]$w[0])
             }

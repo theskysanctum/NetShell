@@ -159,7 +159,6 @@ async function windows() {
         aumid: String(item.aumid || ''),
         width: Number(item.width) || 0,
         height: Number(item.height) || 0,
-        owned: Boolean(item.owned),
         minimized: Boolean(item.minimized),
         maximized: Boolean(item.maximized),
       })),

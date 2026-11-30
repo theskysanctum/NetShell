@@ -2,7 +2,6 @@
 
 const api = window.netshellBar
 const itemsEl = document.getElementById('items')
-const trayEl = document.getElementById('tray')
 const launcherButton = document.getElementById('launcher')
 const launcherGlyph = document.getElementById('launcher-glyph')
 const launcherImage = document.getElementById('launcher-image')
@@ -217,49 +216,6 @@ async function toggleMute() {
   }
 }
 
-function renderTray(icons) {
-  const list = Array.isArray(icons) ? icons : []
-  trayEl.textContent = ''
-  trayEl.hidden = !list.length
-  for (const item of list) {
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.className = 'bar-tray-button'
-    button.title = item.title || 'Tray icon'
-    button.setAttribute('aria-label', item.title || 'Tray icon')
-    if (item.icon) {
-      const image = document.createElement('img')
-      image.className = 'bar-tray-icon'
-      image.alt = ''
-      image.src = item.icon
-      image.addEventListener('error', () => {
-        image.remove()
-        button.textContent = (item.title || '?').trim().charAt(0).toUpperCase() || '?'
-      })
-      button.append(image)
-    } else {
-      button.textContent = (item.title || '?').trim().charAt(0).toUpperCase() || '?'
-    }
-    button.addEventListener('click', () => {
-      if (api && typeof api.trayClick === 'function') api.trayClick(item.id, 'left')
-    })
-    button.addEventListener('contextmenu', (event) => {
-      event.preventDefault()
-      if (api && typeof api.trayClick === 'function') api.trayClick(item.id, 'right')
-    })
-    trayEl.append(button)
-  }
-}
-
-async function refreshTray() {
-  if (!api || typeof api.tray !== 'function') return
-  try {
-    renderTray(await api.tray())
-  } catch {
-    // the tray host may not be up yet
-  }
-}
-
 function tickClock() {
   clockEl.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
@@ -366,7 +322,6 @@ setInterval(() => {
 // single IOCTL, which is why it can be asked at all from a bar that is only visible some of the time.
 refreshBattery()
 setInterval(refreshBattery, 20000)
-refreshTray()
 
 // A program NetShell ships draws its Material glyph here too, with no picture or initial behind it:
 // the button and the program's tile then wear the same mark.
@@ -491,7 +446,6 @@ function applyPrefs(next) {
 if (api) {
   if (api.prefs) api.prefs().then(applyPrefs).catch(() => applyPrefs({}))
   if (api.onPrefs) api.onPrefs(applyPrefs)
-  if (api.onTray) api.onTray(renderTray)
   if (api.onStatusActive) api.onStatusActive(applyStatusActive)
   if (api.onStatusPaused) api.onStatusPaused(applyStatusPaused)
   api.onWindows((payload) => {

@@ -544,20 +544,6 @@ kbd {
   font-size: var(--text-xs);
 }
 
-.bar-tray-button {
-  width: var(--bar-control);
-  height: var(--bar-control);
-  border-radius: calc(var(--radius) - 3px);
-  font-size: var(--text-xs);
-}
-
-.bar-tray-icon {
-  /* Tray icons are read at a glance from across the room, so they take the icon size itself rather
-     than the step below it. */
-  width: calc(var(--icon) * 1.1);
-  height: calc(var(--icon) * 1.1);
-}
-
 .bar-status {
   gap: 2px;
 }

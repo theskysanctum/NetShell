@@ -48,7 +48,6 @@ const netconnect = require('./netconnect')
 const progman = require('./progman')
 const taskbar = require('./taskbar')
 const toast = require('./toast')
-const trayHost = require('./tray')
 const ui = require('./ui')
 const windowList = require('./windows')
 const winkey = require('./winkey')
@@ -398,11 +397,6 @@ function activateShell() {
     })
   }, 2000)
   bar.start()
-  // The tray host is created after Explorer's taskbar has been hidden, and sends TaskbarCreated
-  // so existing apps register their icons with NetShell's bar.
-  const hosted = trayHost.start((icons) => bar.sendTray(icons))
-  if (hosted.ok) console.log('Systray: notification area ready')
-  else console.warn(`Systray off: ${hosted.error}`)
   // The Windows key opens NetShell instead of Windows' Start menu; Win+<key> still works.
   winkey.start(toggleOverlay)
   // The desktop's own right-click menu lands in the top left corner while NetShell's bar keeps the
@@ -438,8 +432,6 @@ function releaseTaskbar() {
   taskbarReleased = true
   // The fake desktop goes away with the shell, before Windows' own taskbar is restored.
   progman.stop()
-  // The tray host is ours; remove it before looking Explorer's taskbar back up.
-  trayHost.stop()
   // Windows' bar comes back the way the user had it.
   taskbar.release()
 }
@@ -857,8 +849,6 @@ function registerIpc() {
     return result
   })
   // A right click asks before it closes, and the question is asked once per window.
-  ipcMain.handle('bar:tray', () => trayHost.icons())
-  ipcMain.handle('bar:tray-click', (_event, id, button) => trayHost.click(String(id || ''), String(button || 'left')))
   ipcMain.handle('bar:close', async (_event, key) => {
     const found = await bar.target(String(key))
     if (!found) return { ok: false }
@@ -903,8 +893,8 @@ if (!app.requestSingleInstanceLock()) {
     })
     netconnect.on('warn', (message) => console.warn(`NetConnect: ${message}`))
     netconnect.start()
-    // With the bar up its own notification area replaces Explorer's, so a tray icon would only double
-    // it; windowed mode keeps the tray for access from Explorer's corner.
+    // In windowed mode Windows' own taskbar is left alone, so NetShell keeps a tray icon to reach the
+    // launcher from its corner.
     // Kiosk mode decides whether that tray has a Quit item, so the saved value is read first.
     preferences
       .get()

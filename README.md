@@ -39,11 +39,10 @@ surfaces never do. The real bar is put back exactly as it was when NetShell quit
 battery fills with the charge and shows the percentage beside it, and a press opens **Settings →
 Power**; a machine without a battery shows no button at all. Clicking the speaker opens compact
 quick controls above the bar, scrolling over it adjusts the output volume, and right-click mutes it.
-Wi-Fi and Bluetooth have a right-click menu for their radio and settings. Windows' own volume tray
-icon, and a battery icon that Windows or a maker's tool registers in the notification area, are left
-out of NetShell's notification area so they do not appear twice — the taskbar's own battery meter
-goes with the taskbar in shell mode, and windowed mode leaves Windows' taskbar, meter included,
-alone: Windows keeps that setting in a key only an administrator can write.
+Wi-Fi and Bluetooth have a right-click menu for their radio and settings. The bar has no notification
+area of its own, so a tray icon an app registers stays in Windows' notification area: it comes back
+with the taskbar when NetShell quits, and windowed mode leaves Windows' taskbar, meter included,
+alone — Windows keeps that setting in a key only an administrator can write.
 
 The launcher, bar, quick controls, keyboard and close dialog all scale from the short side of the
 display, with 28px body text and a 24px floor for secondary copy, so they stay legible on a
@@ -92,8 +91,8 @@ applies to this user only — so Windows runs NetShell instead of Explorer at si
 a small wrapper in `%APPDATA%\netshell\shell-start.ps1`: it starts NetShell, waits for the bar to say
 it is on screen, and starts Explorer itself if that never happens, so a bad start costs the NetShell
 shell rather than the desktop. The button then reads *Start Explorer at sign-in* and removes the
-value and the wrapper. Whether or not NetShell is the registered shell, it takes the taskbar, the
-notification area and the desktop host while it runs.
+value and the wrapper. Whether or not NetShell is the registered shell, it takes the taskbar and the
+desktop host while it runs.
 
 If the desktop is ever empty at sign-in anyway: `Ctrl` + `Alt` + `Del` → **Task Manager** →
 **File** → **Run new task** → `explorer.exe` brings the taskbar back, and
@@ -209,7 +208,7 @@ lights: SDL is told not to touch the player LEDs before its input starts, and `l
 player dots — player 1 is a single centre dot. USB uses report `0x02`; Bluetooth uses `0x31` with
 the sequence/tag header and Sony's CRC32. Pads that are not a DualSense use SDL's colour handling.
 
-The lightbar colour and the dot pattern are chosen in **Settings → Controller**: a colour picker
+The lightbar colour and the dot pattern are chosen in **Settings → Input**: a colour picker
 and five dots that toggle the pattern (centre dot alone is player 1). Each controller gets its own
 saved values in `leds.json`, keyed by its vendor/product and serial number (or model name when the
 pad exposes no serial), so swapping pads swaps their lights; the values saved before this change
@@ -272,9 +271,9 @@ paused, so the sticks move only the keyboard and the selection.
 ## Settings
 
 The gear button, top right, opens a two-pane settings sheet over the launcher: sections on the
-left, their controls on the right. **Input** holds the controller pointer switch and speed and the
-keyboard shortcut; **Controller** shows what pad is connected, remembers the lightbar colour and
-player dots for each controller, and configures each DualSense trigger's effect; **Theme** sets the
+left, their controls on the right. **Input** shows what pad is connected, holds the controller
+pointer switch and speed and the keyboard shortcut, remembers the lightbar colour and player dots
+for each controller, and configures each DualSense trigger's effect; **Theme** sets the
 UI font, accent colour and how much the launcher dims the desktop behind it;
 **About** shows the version and the shortcuts. The sheet closes with its back button, `Esc`, or by
 hiding the launcher, and the tray's *Settings…* item opens it directly. Audio, Wi-Fi and Bluetooth
