@@ -40,6 +40,11 @@ let hiddenForFullscreen = false
 // Something of NetShell's own is open over the bar's strip; while it is, resting on the bottom edge
 // must not bring the bar back up over it.
 let panelHold = false
+// NetShell Play owns the screen while it is up. The bar steps aside for it the way it does for any
+// fullscreen app, but without the second poll that keeps an alt-tab from making it blink, and with
+// no way back from the bottom edge: the frontend's own start menu is the way out of it, and nothing
+// of NetShell's belongs over its shelf.
+let playHold = false
 // The launcher's grid is open over the whole display; the bar belongs on top of it and stays up.
 let launcherOpenNow = false
 let autoHidden = false
@@ -104,7 +109,7 @@ function reset() {
 // Shown without focus so whatever the user was typing in keeps it, and re-asserted as topmost in
 // case Windows dropped that while a fullscreen app came and went.
 function show() {
-  if (!barWin || barWin.isDestroyed()) return
+  if (!barWin || barWin.isDestroyed() || playHold) return
   barWin.setAlwaysOnTop(true, 'screen-saver')
   if (typeof barWin.showInactive === 'function') barWin.showInactive()
   else barWin.show()
@@ -205,8 +210,25 @@ function setLauncherOpen(open) {
   show()
 }
 
+/**
+ * Whether NetShell Play is up. Down at once and down for as long as it is, so the bar never crosses
+ * the frontend's shelf; when it goes, the bar waits below the edge for the pointer like it always
+ * does rather than appearing by itself.
+ */
+function setPlayHold(on) {
+  const next = Boolean(on)
+  if (next === playHold) return
+  playHold = next
+  autoHidden = true
+  restingSince = 0
+  awaySince = 0
+  clearInterval(slideTimer)
+  slideTimer = null
+  if (barWin && !barWin.isDestroyed() && !hiddenForFullscreen) barWin.hide()
+}
+
 function reveal() {
-  if (!barWin || barWin.isDestroyed() || !autoHidden || panelHold) return
+  if (!barWin || barWin.isDestroyed() || !autoHidden || panelHold || playHold) return
   autoHidden = false
   restingSince = 0
   if (hiddenForFullscreen) return
@@ -232,6 +254,16 @@ function cursorTick() {
     restingSince = 0
   }
   lastTick = now
+  // Play has the screen: nothing at the bottom edge brings the bar up over it.
+  if (playHold) {
+    restingSince = 0
+    awaySince = 0
+    if (barWin.isVisible()) {
+      autoHidden = true
+      barWin.hide()
+    }
+    return
+  }
   const point = screen.getCursorScreenPoint()
   const bottom = screen.getPrimaryDisplay().bounds.y + screen.getPrimaryDisplay().bounds.height
   // The grid is open: the bar sits over it, so neither the pointer being off the bar nor a
@@ -681,9 +713,11 @@ function syncVisibility() {
   if (!barWin || barWin.isDestroyed()) return
   // The launcher is a fullscreen window of NetShell's own: only another program's fullscreen window
   // makes the bar step aside.
-  const full = !launcherOpenNow && fullscreen.isFullscreenOnPrimary()
+  // Play's window counts as the fullscreen app it is, from the moment it is known rather than after
+  // the second poll that keeps an alt-tab from making the bar blink.
+  const full = playHold || (!launcherOpenNow && fullscreen.isFullscreenOnPrimary())
   fullscreenPolls = full ? fullscreenPolls + 1 : 0
-  const hide = full && fullscreenPolls >= HIDE_AFTER_POLLS
+  const hide = full && (playHold || fullscreenPolls >= HIDE_AFTER_POLLS)
   if (hide === hiddenForFullscreen) return
   hiddenForFullscreen = hide
   // An auto-hidden bar stays down until the pointer brings it back, whichever way it went down.
@@ -797,6 +831,7 @@ module.exports = {
   hideForPanel,
   releasePanel,
   setLauncherOpen,
+  setPlayHold,
   setStatusPaused,
   setStatusActive,
   build,

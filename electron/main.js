@@ -126,6 +126,20 @@ function isPlayWindow(item) {
   return Boolean(program && program.id === 'netshell-play')
 }
 
+// Whether Play has a window up at all: fullscreen over its shelf, or minimized while an emulator
+// holds the screen. Both count, because the shell never lays its bar or its launcher over either.
+let playUp = false
+
+async function playWindowUp() {
+  try {
+    const current = await windowList.windows()
+    return (current.items || []).some(isPlayWindow)
+  } catch {
+    // The helper is busy: what the last poll saw is the best answer there is.
+    return playUp
+  }
+}
+
 function isPadOwner(item) {
   const exe = String(item.exe || '').toLowerCase()
   if (EMULATOR_EXES.has(path.win32.basename(exe))) return true
@@ -256,6 +270,9 @@ function createOverlay() {
 }
 
 function showOverlay() {
+  // Not while Play has the screen: its own start menu is the way out, and nothing of the shell's
+  // belongs on the shelf.
+  if (playUp) return
   status.close()
   if (!overlayWin || overlayWin.isDestroyed()) createOverlay()
   const wasVisible = overlayWin.isVisible()
@@ -375,8 +392,21 @@ function hideOverlay() {
 }
 
 function toggleOverlay() {
-  if (overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible()) hideOverlay()
-  else showOverlay()
+  if (launcherOpen()) {
+    hideOverlay()
+    return
+  }
+  // Play is asked about afresh as well as from the poll: the Windows key, the tray icon and the
+  // controller's Start button all come through here, and none of them may open the launcher over a
+  // running frontend.
+  playWindowUp()
+    .then((up) => {
+      playUp = up
+      bar.setPlayHold(up)
+      if (up || launcherOpen()) return
+      showOverlay()
+    })
+    .catch(() => {})
 }
 
 function destroyTray() {
@@ -1076,6 +1106,14 @@ if (!app.requestSingleInstanceLock()) {
         let elsewhere = padFeedOwner
         try {
           const current = await windowList.windows()
+          // Play's window is what keeps the shell's bar down and its launcher shut (see toggleOverlay).
+          const playOpen = current.items.some(isPlayWindow)
+          if (playOpen !== playUp) {
+            playUp = playOpen
+            bar.setPlayHold(playOpen)
+            console.log(playOpen ? 'Play: bar and launcher held back' : 'Play: bar and launcher back')
+            if (playOpen && launcherOpen()) hideOverlay()
+          }
           // A guarded PC game is held by the windows its launch put up, not by its name.
           padGuard.observe(current.items)
           const owners = current.items.filter((item) => isPadOwner(item) || padGuard.matches(item))

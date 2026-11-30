@@ -35,7 +35,11 @@ entirely while a fullscreen window (a game, a video, `F11`) is in front — only
 has stayed fullscreen across a second check, so a window that passes through it cannot make the bar
 blink out and back. Exclusive-fullscreen frontends can leave Windows with no foreground window at
 all, so a lone window filling the display counts the same way, while the desktop and Windows' own
-surfaces never do. The real bar is put back exactly as it was when NetShell quits. The battery, speaker, Wi-Fi and Bluetooth controls sit at the right of the bar, in that order. The
+surfaces never do. NetShell Play is the one program the bar is told about rather than finding out:
+while its window is up — fullscreen over the shelf, or minimized behind an emulator — the bar is
+put down at once and the bottom edge cannot bring it back, because the frontend's own start menu is
+the way out of it. The Windows key is held back the same way, so the launcher cannot be opened over
+Play either; both come back when Play has gone. The real bar is put back exactly as it was when NetShell quits. The battery, speaker, Wi-Fi and Bluetooth controls sit at the right of the bar, in that order. The
 battery fills with the charge and shows the percentage beside it, and a press opens **Settings →
 Power**; a machine without a battery shows no button at all. Clicking the speaker opens compact
 quick controls above the bar, scrolling over it adjusts the output volume, and right-click mutes it.
@@ -108,7 +112,9 @@ reads as one list. The emulators folder is searched one level down
 installed by NetShell is found the same way as one installed by hand. The Gaming tab's Emulated row
 lives in NetShell Play now, which reads that same folder; there, Start opens a small menu —
 **Resume**, **Manage the library**, **Exit to NetShell** — walked with the d-pad instead of dropping
-straight into Manage. The choice is the family's,
+straight into Manage. Exit is the only way out of it: the window has no frame, a close asked for any
+other way is turned down, and while it is open NetShell's bar and its Windows-key launcher stay off
+the screen. The choice is the family's,
 not one window's: it is kept in `%APPDATA%\netshell\gaming.json` and NetShell Store installs into
 that emulators folder while NetShell Play, Downloads and the other programs read that games folder
 and its pools, so a collection or an emulator on another drive is used by every one of them. The first run
