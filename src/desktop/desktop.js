@@ -126,6 +126,7 @@ const netAppCheck = document.getElementById('net-app-check')
 const netAppCopy = document.getElementById('net-app-copy')
 const netCode = document.getElementById('net-code')
 const netNewCode = document.getElementById('net-new-code')
+const netLocalNote = document.getElementById('net-local-note')
 const ledColour = document.getElementById('led-colour')
 const ledDots = document.getElementById('led-dots')
 const ledNote = document.getElementById('led-note')
@@ -3532,6 +3533,13 @@ function showQr(image, source) {
 }
 
 function renderLinkInfo() {
+  // Bound to this computer alone: the pane says so plainly instead of showing an address and a code
+  // a phone has no way to use.
+  const localOnly = Boolean(linkInfo.localOnly)
+  if (netLocalNote) netLocalNote.hidden = !localOnly
+  if (netCopy) netCopy.disabled = localOnly
+  if (netAppCopy) netAppCopy.disabled = localOnly
+  if (netNewCode) netNewCode.disabled = localOnly
   if (netAddress) netAddress.value = linkInfo.address ? `http://${linkInfo.address}:${linkInfo.port}/` : ''
   // The download address is typed or pasted when the phone's camera cannot scan the code. It points
   // at this computer rather than GitHub, so the phone only needs the network it is already on.

@@ -176,6 +176,11 @@ let addressTimer = null
 // The address the page and the codes were last drawn with.
 let shownAddress = ''
 
+// Whether the port came up on this computer alone. Asking for 0.0.0.0 is not the same as getting it:
+// a hook or a rule on this computer can keep a server on 127.0.0.1, and then no phone can reach it,
+// so an address and a code would only send someone into silence.
+let localOnly = false
+
 // Every private IPv4 address, for when there is no route to probe.
 function address() {
   if (routed) return routed
@@ -207,6 +212,8 @@ function page() {
 // field are built from it, so the pane is told as well.
 async function refreshAddress() {
   routed = await probeAddress()
+  // A server on loopback has no address to announce, whatever the network around it looks like.
+  if (localOnly) return
   const current = address()
   if (current === shownAddress) return
   shownAddress = current
@@ -484,6 +491,8 @@ function draw(name, wanted) {
 }
 
 function refreshQr() {
+  // A code is only drawn when there is something a phone could actually reach.
+  if (localOnly) return
   draw('pair', link())
   draw('app', appDownload())
 }
@@ -522,21 +531,24 @@ function list() {
 
 function state() {
   const appMeta = readAppMeta()
+  // A server only this computer can reach has nothing to hand a phone, so the pane is told that
+  // plainly and given no address, code or codes to draw.
   return {
-    address: address(),
+    localOnly,
+    address: localOnly ? '' : address(),
     port: PORT,
-    code,
-    link: link(),
+    code: localOnly ? '' : code,
+    link: localOnly ? '' : link(),
     // What the "Get the app" code opens, so the pane can show it in words as well.
-    download: appDownload(),
+    download: localOnly ? '' : appDownload(),
     // Which build this computer serves, when it last asked the release for a newer one, and the
     // last attempt that could not get an answer.
     appBuild: appMeta.tag || '',
     appCheckedAt: appMeta.checkedAt || 0,
     appCheckFailedAt: appMeta.failedAt || 0,
     appCheckWhy: appMeta.failedWhy || '',
-    qr: codes.pair.image,
-    appQr: codes.app.image,
+    qr: localOnly ? '' : codes.pair.image,
+    appQr: localOnly ? '' : codes.app.image,
     devices: list(),
   }
 }
@@ -692,7 +704,13 @@ class Peer {
       return
     }
     if (!message || typeof message.t !== 'string') return
-    handle(this, message)
+    try {
+      handle(this, message)
+    } catch (error) {
+      // One message that goes wrong must not take the shell with it: Electron turns an uncaught
+      // error here into a modal dialog, and while that is open NetConnect answers nothing at all.
+      events.emit('warn', `a message from a phone failed: ${error.message}`)
+    }
   }
 
   drop() {
@@ -707,6 +725,12 @@ class Peer {
 }
 
 // --- What a phone may ask for -----------------------------------------------------------------
+
+// Electron hands back undefined for an empty or unformatted clipboard rather than an empty string,
+// and every caller here wants a string it can measure.
+function clipboardText() {
+  return String(clipboard.readText() ?? '')
+}
 
 function handle(peer, message) {
   if (message.t === 'pair') {
@@ -832,7 +856,7 @@ function handle(peer, message) {
   }
 
   if (message.t === 'clip-get') {
-    peer.send({ t: 'clip', text: clipboard.readText().slice(0, MAX_TEXT) })
+    peer.send({ t: 'clip', text: clipboardText().slice(0, MAX_TEXT) })
     return
   }
 
@@ -1006,15 +1030,26 @@ function start() {
     events.emit('warn', error.code === 'EADDRINUSE' ? `port ${PORT} is already in use` : error.message)
   })
   server.listen(PORT, '0.0.0.0', async () => {
+    const bound = server.address()
+    // The port as it actually came up, not as it was asked for: where something keeps servers on
+    // this machine, 0.0.0.0 turns into 127.0.0.1 and a phone cannot reach the app at all.
+    localOnly = Boolean(bound && (bound.address === '127.0.0.1' || bound.address === '::1'))
     routed = await probeAddress()
     shownAddress = address()
-    console.log(`NetConnect: http://${address()}:${PORT} · code ${code}`)
-    // The address is only settled once the route has been probed, so the QRs are drawn after that.
-    refreshQr()
+    if (localOnly) {
+      // Said plainly, with no address and no code: both would be for a phone that cannot arrive.
+      console.warn(
+        'NetConnect: only this computer can reach the phone app — port 8787 came up on 127.0.0.1 instead of the network, so there is no address or pairing code to give a phone. Start NetShell without the listener hook that keeps servers on this machine and both come back.',
+      )
+    } else {
+      console.log(`NetConnect: http://${address()}:${PORT} · code ${code}`)
+      // The address is only settled once the route has been probed, so the QRs are drawn after that.
+      refreshQr()
+      // A new release should reach the first phone that asks, not the second.
+      lookForNewerApp()
+    }
     events.emit('devices', list())
     if (!addressTimer) addressTimer = setInterval(refreshAddress, ADDRESS_CHECK_MS)
-    // A new release should reach the first phone that asks, not the second.
-    lookForNewerApp()
   })
   return { ok: true, port: PORT }
 }
