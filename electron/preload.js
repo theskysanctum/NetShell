@@ -77,6 +77,8 @@ contextBridge.exposeInMainWorld('netshell', {
   onHidden: (callback) => ipcRenderer.on('shell:hidden', () => callback()),
   // L1/R1 on a controller while the launcher is open: step along the tab strip.
   onTabStep: (callback) => ipcRenderer.on('shell:tab-step', (_event, direction) => callback(direction)),
+  // L2/R2 on a controller while the launcher is open: step along the kind chips under the tabs.
+  onKindStep: (callback) => ipcRenderer.on('shell:kind-step', (_event, direction) => callback(direction)),
   openSettings: (section) => ipcRenderer.invoke('shell:show-settings', section),
   notificationsState: () => ipcRenderer.invoke('notifications:state'),
   notificationsSeen: () => ipcRenderer.invoke('notifications:seen'),

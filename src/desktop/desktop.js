@@ -3768,6 +3768,23 @@ if (api && typeof api.onTabStep === 'function') {
   api.onTabStep((direction) => stepTab(direction === 'left' ? -1 : 1))
 }
 
+// A controller's triggers step along the kind chips under the tabs: Stores, PC, Emulated, Recomps,
+// X-Rated and Web in Games, and the row the current tab shows. The chip is clicked rather than set
+// here, so the filter, its note and the + label all go through the one path a click takes. L2 arrives
+// as 'left', R2 as 'right', and a hidden chip is stepped over rather than selected.
+const KIND_ROWS = { apps: appsKindButtons, gaming: gameFilterButtons, web: webKindButtons }
+function stepKind(step) {
+  if (settingsVisible) return
+  const chips = (KIND_ROWS[tab] || []).filter((chip) => !chip.hidden)
+  if (!chips.length) return
+  const pressed = chips.findIndex((chip) => chip.getAttribute('aria-pressed') === 'true')
+  const index = pressed < 0 ? 0 : (pressed + step + chips.length) % chips.length
+  chips[index].click()
+}
+if (api && typeof api.onKindStep === 'function') {
+  api.onKindStep((direction) => stepKind(direction === 'left' ? -1 : 1))
+}
+
 buildPowerMenu()
 buildPowerActions()
 loadPrefs()

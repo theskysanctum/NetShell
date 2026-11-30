@@ -1934,7 +1934,18 @@ kbd {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin: 0 0 14px;
+  margin: 0;
+}
+
+/* The tabs and the chips that belong to them: one column, so every tab's chips start on the tabs'
+   own left edge instead of wherever the row happens to be wide. */
+.tab-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .game-filters[hidden] {

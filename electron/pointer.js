@@ -3,11 +3,12 @@
 // The desktop pointer and a few shortcuts, from a controller: the job JoyXoff used to do through
 // the virtual pad, done by NetShell itself.
 //
-// The left stick moves the cursor, R2 and L2 hold the left and right mouse buttons, the right stick
-// scrolls — up and down for the Y axis, side to side for the X — L1/R1 step along the launcher's tab
-// strip while it is open and go back and forward with
-// Alt+Left / Alt+Right while Brave is in front, and a DualShock/DualSense touchpad drags the cursor
-// and clicks like a laptop trackpad. Everything goes through sendinput.js, so it is ordinary mouse
+// The left stick moves the cursor; the south face button (X on a DualSense, A on an Xbox pad) holds
+// the left mouse button and the east face (Circle, B) holds the right; the right stick scrolls — up
+// and down for the Y axis, side to side for the X — L1/R1 step along the launcher's tabs while it is
+// open and go back and forward with Alt+Left / Alt+Right while Brave is in front, L2/R2 step along
+// the kind chips under those tabs (L2 forwards, R2 back), and a DualShock/DualSense touchpad drags
+// the cursor and clicks like a laptop trackpad. Everything goes through sendinput.js, so it is ordinary mouse
 // and keyboard input to Windows: whatever has focus gets it.
 //
 // Three things keep it out of the way. A fullscreen window in front (a game, a video, F11) switches
@@ -50,7 +51,10 @@ const VK_ALT = 0x12
 const VK_LEFT = 0x25
 const VK_RIGHT = 0x27
 
-// SDL's button order, as gamepad.js reads it, and its axis order.
+// SDL's button order, as gamepad.js reads it, and its axis order. The face buttons are read by
+// position rather than by letter: the same button is A on an Xbox pad and X on a DualSense.
+const BUTTON_SOUTH = 0 // X on a DualSense, A on an Xbox pad: the left mouse button
+const BUTTON_EAST = 1 // Circle on a DualSense, B on an Xbox pad: the right mouse button
 const BUTTON_LEFT_SHOULDER = 9
 const BUTTON_RIGHT_SHOULDER = 10
 const AXIS = { leftX: 0, leftY: 1, rightX: 2, rightY: 3, leftTrigger: 4, rightTrigger: 5 }
@@ -64,6 +68,7 @@ const runtime = {
   read: null, // where a sample comes from; gamepad.read unless a test passes its own
   launcherOpen: () => false, // the launcher is a fullscreen window of our own, not a game
   onLauncherNav: () => {}, // where a shoulder press goes while the launcher is open
+  onLauncherKind: () => {}, // where a trigger press goes: the kind chips under the tabs
   keyboardOpen: () => false, // the on-screen keyboard owns the pad while it is up
   leftDown: false,
   rightDown: false,
@@ -310,27 +315,42 @@ function tick() {
   const rightTrigger = triggerPressed(step.rightLevel, runtime.triggerRest.right, runtime.triggerRight)
   runtime.triggerRest.left = learnTrigger(runtime.triggerRest.left, step.leftLevel, leftTrigger)
   runtime.triggerRest.right = learnTrigger(runtime.triggerRest.right, step.rightLevel, rightTrigger)
+  // A trigger held since the last tick is not a new tab step.
+  const triggerStepLeft = leftTrigger && !runtime.triggerLeft
+  const triggerStepRight = rightTrigger && !runtime.triggerRight
   runtime.triggerLeft = leftTrigger
   runtime.triggerRight = rightTrigger
 
+  // The face buttons click, held for a drag rather than tapped: the menu a right click opens belongs
+  // under the button the hand is already on. The triggers are no longer mouse buttons — they change
+  // the launcher's tabs, below.
+  const held = sample.buttons || []
+  const faceLeft = Boolean(held[BUTTON_SOUTH])
+  const faceRight = Boolean(held[BUTTON_EAST])
   const touchpadClick = touchpadStep(sample)
-  setButton(leftTrigger || touchpadClick, sendinput.FLAGS.leftDown, sendinput.FLAGS.leftUp, 'leftDown')
-  setButton(rightTrigger, sendinput.FLAGS.rightDown, sendinput.FLAGS.rightUp, 'rightDown')
+  setButton(faceLeft || touchpadClick, sendinput.FLAGS.leftDown, sendinput.FLAGS.leftUp, 'leftDown')
+  setButton(faceRight, sendinput.FLAGS.rightDown, sendinput.FLAGS.rightUp, 'rightDown')
 
-  // Held shoulders would fire a new Alt+Left every tick; only a fresh press counts. With the
-  // launcher open the same buttons step its tab strip instead, so a controller never has to reach
-  // for the stick to change tabs. Browser back/forward is intentionally Brave-only.
-  const buttons = sample.buttons || []
+  // Held shoulders and triggers would fire a new step every tick; only a fresh press counts. With
+  // the launcher open, L1/R1 and L2/R2 move along the tabs under the search bar, so a controller
+  // never has to reach for the stick to change tabs. Outside the launcher the shoulders keep their
+  // own job, browser back/forward, which is intentionally Brave-only.
   const launcher = runtime.launcherOpen()
-  if (step.back && !runtime.lastButtons[BUTTON_LEFT_SHOULDER]) {
-    if (launcher) runtime.onLauncherNav('left')
-    else if (brave.isForeground()) sendinput.press(VK_LEFT, [VK_ALT])
+  const back = step.back && !runtime.lastButtons[BUTTON_LEFT_SHOULDER]
+  const forward = step.forward && !runtime.lastButtons[BUTTON_RIGHT_SHOULDER]
+  if (launcher) {
+    if (back) runtime.onLauncherNav('left')
+    if (forward) runtime.onLauncherNav('right')
+    // The triggers walk the kind chips under the tabs — Stores, PC, Emulated, Recomps, Web — not the
+    // tabs themselves, which is what the shoulders are for. L2 moves forward along the row and R2
+    // back, which is the way round the fingers already sit on the triggers.
+    if (triggerStepLeft) runtime.onLauncherKind('right')
+    if (triggerStepRight) runtime.onLauncherKind('left')
+  } else {
+    if (back && brave.isForeground()) sendinput.press(VK_LEFT, [VK_ALT])
+    if (forward && brave.isForeground()) sendinput.press(VK_RIGHT, [VK_ALT])
   }
-  if (step.forward && !runtime.lastButtons[BUTTON_RIGHT_SHOULDER]) {
-    if (launcher) runtime.onLauncherNav('right')
-    else if (brave.isForeground()) sendinput.press(VK_RIGHT, [VK_ALT])
-  }
-  runtime.lastButtons = buttons
+  runtime.lastButtons = held
 }
 
 function start(options) {
@@ -338,6 +358,7 @@ function start(options) {
   runtime.read = (options && options.sample) || (() => gamepad.read())
   runtime.launcherOpen = (options && options.launcherOpen) || (() => false)
   runtime.onLauncherNav = (options && options.onLauncherNav) || (() => {})
+  runtime.onLauncherKind = (options && options.onLauncherKind) || (() => {})
   runtime.keyboardOpen = (options && options.keyboardOpen) || (() => false)
   try {
     sendinput.ready()

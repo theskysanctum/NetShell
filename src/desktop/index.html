@@ -26,10 +26,34 @@
         />
       </div>
 
-      <div class="tabs" role="tablist" aria-label="Launcher tabs">
+      <div class="tab-stack">
+        <div class="tabs" role="tablist" aria-label="Launcher tabs">
         <button id="tab-apps" class="tab" type="button" role="tab" aria-selected="false">Applications</button>
         <button id="tab-gaming" class="tab" type="button" role="tab" aria-selected="true">Games</button>
         <button id="tab-web" class="tab" type="button" role="tab" aria-selected="false">Entertainment</button>
+        </div>
+
+        <!-- The kind chips sit under the tabs they belong to, so the row starts at the same edge
+             whichever tab is showing, however many chips it has. -->
+        <div id="game-filters" class="game-filters" role="group" aria-label="Game kinds" hidden>
+          <button class="game-filter" type="button" data-filter="store" aria-pressed="true">Stores</button>
+          <button class="game-filter" type="button" data-filter="pc" aria-pressed="false">PC</button>
+          <button class="game-filter" type="button" data-filter="rom" aria-pressed="false">Emulated</button>
+          <button class="game-filter" type="button" data-filter="recomp" aria-pressed="false">Recomps</button>
+          <button class="game-filter" type="button" data-filter="xrated" aria-pressed="false" hidden>X-Rated</button>
+          <button class="game-filter" type="button" data-filter="web" aria-pressed="false">Web</button>
+        </div>
+        <div id="apps-filters" class="game-filters" role="group" aria-label="Application kinds" hidden>
+          <button class="game-filter" type="button" data-apps="native" aria-pressed="true">Native</button>
+          <button class="game-filter" type="button" data-apps="web" aria-pressed="false">Web</button>
+        </div>
+        <div id="web-filters" class="game-filters" role="group" aria-label="Entertainment kinds" hidden>
+          <button class="game-filter" type="button" data-kind="video" aria-pressed="true">Video</button>
+          <button class="game-filter" type="button" data-kind="music" aria-pressed="false">Music</button>
+          <button class="game-filter" type="button" data-kind="social" aria-pressed="false">Social</button>
+          <button class="game-filter" type="button" data-kind="cloud" aria-pressed="false">Cloud</button>
+          <button class="game-filter" type="button" data-kind="xrated" aria-pressed="false" hidden>X-Rated</button>
+        </div>
       </div>
 
       <div class="settings-wrap">
@@ -269,25 +293,6 @@
     </header>
 
     <main class="home">
-      <div id="game-filters" class="game-filters" role="group" aria-label="Game kinds" hidden>
-        <button class="game-filter" type="button" data-filter="store" aria-pressed="true">Stores</button>
-        <button class="game-filter" type="button" data-filter="pc" aria-pressed="false">PC</button>
-        <button class="game-filter" type="button" data-filter="rom" aria-pressed="false">Emulated</button>
-        <button class="game-filter" type="button" data-filter="recomp" aria-pressed="false">Recomps</button>
-        <button class="game-filter" type="button" data-filter="xrated" aria-pressed="false" hidden>X-Rated</button>
-        <button class="game-filter" type="button" data-filter="web" aria-pressed="false">Web</button>
-      </div>
-      <div id="apps-filters" class="game-filters" role="group" aria-label="Application kinds" hidden>
-        <button class="game-filter" type="button" data-apps="native" aria-pressed="true">Native</button>
-        <button class="game-filter" type="button" data-apps="web" aria-pressed="false">Web</button>
-      </div>
-      <div id="web-filters" class="game-filters" role="group" aria-label="Entertainment kinds" hidden>
-        <button class="game-filter" type="button" data-kind="video" aria-pressed="true">Video</button>
-        <button class="game-filter" type="button" data-kind="music" aria-pressed="false">Music</button>
-        <button class="game-filter" type="button" data-kind="social" aria-pressed="false">Social</button>
-        <button class="game-filter" type="button" data-kind="cloud" aria-pressed="false">Cloud</button>
-        <button class="game-filter" type="button" data-kind="xrated" aria-pressed="false" hidden>X-Rated</button>
-      </div>
       <div id="xrated-types" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="X-rated kinds" hidden></div>
       <div id="default-grid" class="grid" role="listbox" hidden></div>
       <div id="web-grid-rule" class="grid-rule" role="separator" aria-orientation="horizontal" hidden></div>
@@ -379,9 +384,10 @@
               <div>
                 <h2>Controller pointer</h2>
                 <p>
-                  The left stick moves the desktop pointer, R2 and L2 click, the right stick scrolls
-                  up and down or, pushed left and right, side to side, and L1 and R1 go back and
-                  forward in Brave.
+                  The left stick moves the desktop pointer, X clicks and Circle right-clicks, L2
+                  and R2 step the chips under the launcher's tabs — L2 forward — the right stick
+                  scrolls up and down or, pushed left and right, side to side, and L1 and R1 go
+                  back and forward in Brave.
                 </p>
               </div>
               <label class="setting-switch">

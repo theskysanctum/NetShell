@@ -178,7 +178,6 @@ body {
    screen, so they take the same touch target and body text as the rest of the launcher. */
 .game-filters {
   gap: calc(var(--gap) * 0.6);
-  margin-bottom: calc(var(--gap) * 0.8);
 }
 
 .game-filter {
