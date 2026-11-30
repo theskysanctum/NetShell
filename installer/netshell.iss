@@ -6,7 +6,7 @@
 ; node_modules — because the programs beside it are started with that same runtime (electron.exe and
 ; an app folder), which is also what makes their tiles appear on the Apps tab. Alongside them it can
 ; run one Ninite installer, so a fresh PC also gets the usual Windows programs in the same sitting,
-; and fetch RecompLauncher's own setup, which is what the Recomps chip in Games reads.
+; and fetch RecompLauncher's own setup, so its launcher tile on the Games tab is live from the start.
 
 #define AppName "NetShell"
 #define AppVersion "0.1.0"
@@ -48,7 +48,7 @@ CloseApplications=yes
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: checkedonce
 Name: "essentials"; Description: "Install the usual programs too with Ninite (7-Zip, Brave, Discord, Steam, VLC, VS Code and the rest of the bundle)"; GroupDescription: "Extra programs:"; Flags: checkedonce
-Name: "recomps"; Description: "Install RecompLauncher for PC recomps (the Recomps chip in Games reads its library)"; GroupDescription: "Extra programs:"; Flags: checkedonce
+Name: "recomps"; Description: "Install RecompLauncher (it gets a launcher tile on the Games tab)"; GroupDescription: "Extra programs:"; Flags: checkedonce
 
 [Files]
 ; The launcher itself.
@@ -83,8 +83,8 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#ElectronExe}"; Parameters: 
 ; nothing to complain about, so no message box stops the install for a file that was never fetched.
 Filename: "{tmp}\{#NiniteExe}"; StatusMsg: "Installing the usual programs — this part takes a few minutes…"; Flags: waituntilterminated skipifdoesntexist; Tasks: essentials; Check: NiniteDownloaded
 ; RecompLauncher's setup is a quiet NSIS installer: /S takes it without a window and installs for
-; the current user, which is %LOCALAPPDATA%\RecompLauncher — where the Recomps chip and its store
-; tile look for it. Bumping its RecompLauncher without this installer is fine too: it updates itself.
+; the current user, which is %LOCALAPPDATA%\RecompLauncher — where the Games tab's RecompLauncher
+; tile looks for it. Bumping its RecompLauncher without this installer is fine too: it updates itself.
 Filename: "{tmp}\{#RecompExe}"; Parameters: "/S"; StatusMsg: "Installing RecompLauncher…"; Flags: waituntilterminated skipifdoesntexist; Tasks: recomps; Check: RecompDownloaded
 Filename: "{app}\{#ElectronExe}"; Parameters: "."; WorkingDir: "{app}"; Description: "Start {#AppName}"; Flags: nowait postinstall skipifsilent
 
@@ -130,7 +130,7 @@ begin
   Result := LooksLikeProgram(ExtrasFile('{#NiniteExe}'));
 end;
 
-{ The same for RecompLauncher's setup, which the Recomps chip on the Games tab reads the library of. }
+{ The same for RecompLauncher's setup, which gives the Games tab's RecompLauncher tile its program. }
 function RecompDownloaded: Boolean;
 begin
   Result := LooksLikeProgram(ExtrasFile('{#RecompExe}'));
