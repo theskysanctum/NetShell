@@ -884,6 +884,9 @@ function storeTile(game) {
   name.textContent = game.name
 
   tile.append(iconWrap, name)
+  // A game the store scanned in is still the user's to name and to decide about the pad for, so it
+  // carries the same Edit button as one added by hand; the store's own files are never touched.
+  tile.append(tileEdit(game, () => openEdit('game', game)))
   tile.addEventListener('click', () => launchGame(game))
   return tile
 }
@@ -967,6 +970,13 @@ function myGameTile(game) {
 
 function setMyGames(result) {
   myGames = Array.isArray(result && result.entries) ? result.entries : []
+  loaded = true
+  applyFilter()
+}
+
+/** The games the stores scanned in, redrawn after one of them is edited. */
+function setStoreGames(list) {
+  storeGames = Array.isArray(list) ? list : []
   loaded = true
   applyFilter()
 }
@@ -2644,7 +2654,8 @@ function renderEditIcon() {
 
 function openEdit(kind, item) {
   if (!api || (kind !== 'site' && kind !== 'app' && kind !== 'game')) return
-  editing = { kind, id: item.id, item, icon: String(item.icon || ''), iconChanged: false }
+  const guardable = kind === 'game' && (item.kind === 'pc' || (item.kind === 'store' && item.launch === 'exe'))
+  editing = { kind, id: item.id, item, icon: String(item.icon || ''), iconChanged: false, guardable }
   clearAddErrors()
   showEditError('')
   appForm.hidden = true
@@ -2662,6 +2673,8 @@ function openEdit(kind, item) {
   const isWeb = kind === 'game' && item.kind === 'web'
   const isPc = kind === 'game' && item.kind === 'pc'
   const isRom = kind === 'game' && item.kind === 'rom'
+  // A game a store scanned in: the name and the pad guard are the user's, everything else is the
+  // store's, and a game started through the store's own link has no exe for the guard to hold.
 
   editTitle.textContent =
     kind === 'site'
@@ -2683,8 +2696,9 @@ function openEdit(kind, item) {
   editTarget.value = kind === 'app' ? item.target : isPc ? item.target : ''
   editPlatformRow.hidden = !isRom
   if (isRom) fillPlatformOptions(editPlatform, item.platform)
-  // A PC game can ask for the pad guard: while it runs, NetShell's virtual pad stays out of its way.
-  editGuardRow.hidden = !isPc
+  // A game can ask for the pad guard: while it runs, NetShell's virtual pad stays out of its way.
+  // Offered for a game added by hand and for a scanned one started from its own exe.
+  editGuardRow.hidden = !guardable
   editPadGuard.checked = item.padGuard !== false
   artRow.hidden = kind !== 'game'
   // Retrying the automatic lookup is only offered where there is nothing to replace.
@@ -2710,7 +2724,7 @@ async function saveEditedEntry() {
     if (!editUrl.hidden) payload.url = editUrl.value
     if (!editTargetRow.hidden) payload.target = editTarget.value
     if (!editPlatformRow.hidden) payload.platform = editPlatform.value
-    if (current.item && current.item.kind === 'pc') payload.padGuard = editPadGuard.checked
+    if (current.guardable) payload.padGuard = editPadGuard.checked
   } else payload.target = editTarget.value
   if (current.iconChanged) payload.icon = current.icon
   try {
@@ -2725,8 +2739,11 @@ async function saveEditedEntry() {
       return
     }
     if (current.kind === 'site') setSites(result)
-    else if (current.kind === 'game') setMyGames(result)
-    else setApps(result)
+    else if (current.kind === 'game') {
+      // A scanned game's edit answers with the scanned list; the user's own with its entries.
+      if (Array.isArray(result.games)) setStoreGames(result.games)
+      else setMyGames(result)
+    } else setApps(result)
     closeAddMenu()
     input.focus()
   } catch {

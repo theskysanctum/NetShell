@@ -120,6 +120,14 @@ entries; your own websites and programs go in the second grid. Websites are stil
 programs are picked by hand. Hover a user-added tile to edit its name, address or program path and
 its icon, or to remove it.
 
+A game the stores scanned in — Steam's own manifests, Epic, GOG and Ubisoft — carries the same Edit
+button, for the two things that are the user's rather than a shop's: its name, and whether it asks
+for the pad guard (offered when the game starts from its own exe, since a game started through the
+shop's link has no exe to hold by name). What that dialog changes is kept in `store-games.json`
+beside NetShell's other stores, keyed by the id the scanner gave the game, so the shop's own files
+are never written to and the edit survives the next scan; typing the shop's own name back removes
+the rename.
+
 ## Gaming
 
 The **Gaming** tab is a fixed set of tiles: RetroBat, Steam, Heroic and Playnite, kept
@@ -210,9 +218,9 @@ pad ever plugged in, which is why the device list grows one `Xbox 360 Controller
 per launcher start, nearly all of them marked not present; they hold no slot, so one can never stand
 in front of the live pad.
 
-A PC game on the Games tab's **PC** chip can ask for the same guard from its Edit dialog: **Hold
-NetShell's pad back** is on for a game added by hand, and switching it off gives that game the
-virtual pad back, which an XInput-only game may need — and forgets the `pad-guard.json` entry its
+A PC game on the Games tab's **PC** chip can ask for the same guard from its Edit dialog — a game
+added by hand, or one the stores scanned in that starts from its own exe. **Hold NetShell's pad
+back** is on for both, and switching it off gives that game the virtual pad back, which an XInput-only game may need — and forgets the `pad-guard.json` entry its
 last launch wrote down, so a later restart does not keep the pad away on its behalf. A guarded game is held by the windows its
 launch puts up rather than by its executable, so a shortcut or a launcher exe counts the same; a
 game started from its own desktop shortcut is not seen, because nothing asked NetShell to start it.

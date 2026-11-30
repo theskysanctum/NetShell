@@ -817,7 +817,13 @@ function registerIpc() {
   ipcMain.handle('games:platforms', () => games.platforms())
   ipcMain.handle('games:add-pc', (_event, name) => games.addPc(overlayWin, String(name || '')))
   ipcMain.handle('games:add-web', (_event, input) => games.addWeb(input || {}))
-  ipcMain.handle('games:edit', (_event, id, input) => games.update(String(id), input || {}))
+  ipcMain.handle('games:edit', async (_event, id, input) => {
+    // A game the stores scanned in is not this store's own, so its edits are an override kept beside
+    // the scanner: the Edit dialog works for a game nobody added by hand the same way.
+    const stored = await games.findEntry(String(id))
+    if (stored) return games.update(String(id), input || {})
+    return gaming.updateScanned(String(id), input || {})
+  })
   ipcMain.handle('games:remove', (_event, id) => games.remove(String(id)))
   // A cover looked up after the game was added reaches the launcher without a reload.
   games.onArt(async () => {

@@ -11,6 +11,7 @@ const programs = require('./programs')
 const parental = require('./parental')
 const recomps = require('./recomps')
 const storefronts = require('./storefronts')
+const padGuard = require('./pad-guard')
 
 const PROGRAM_FILES = process.env.ProgramFiles || 'C:\\Program Files'
 const PROGRAM_FILES_X86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)'
@@ -417,6 +418,51 @@ function storeFavicon(url, name) {
 // games' favicons) just to read a target that is already known.
 let snapshot = null
 
+// A game the stores scanned in is not the user's own entry, so what the Edit dialog changes about it
+// is kept beside the scanner rather than in it: a name and whether it asks for the pad guard, keyed
+// by the id the scanner gives it. The store itself is never written to.
+let overrides = null
+
+function overridesFile() {
+  return path.join(app.getPath('userData'), 'store-games.json')
+}
+
+function loadOverrides() {
+  if (overrides) return overrides
+  try {
+    const data = JSON.parse(fs.readFileSync(overridesFile(), 'utf8'))
+    overrides = data && typeof data.games === 'object' && data.games ? data.games : {}
+  } catch {
+    overrides = {}
+  }
+  return overrides
+}
+
+function saveOverrides() {
+  try {
+    fs.mkdirSync(path.dirname(overridesFile()), { recursive: true })
+    fs.writeFileSync(overridesFile(), `${JSON.stringify({ games: overrides }, null, 2)}\n`, 'utf8')
+  } catch {
+    // The edit still shows for this run; it is remembered next time only when the write works.
+  }
+}
+
+/**
+ * A scanned game with what the Edit dialog changed about it, and the scanner's own name kept beside
+ * it as `noticeName` so typing that name back is how an override is undone.
+ */
+function withOverride(game) {
+  // The scanner's own name and the default (guarded) come first, so an override that has just been
+  // removed really goes back to them instead of leaving the last edited values in place.
+  const next = { ...game, noticeName: game.noticeName || game.name, padGuard: true }
+  next.name = next.noticeName
+  const override = loadOverrides()[game.id]
+  if (!override) return next
+  if (override.name) next.name = override.name
+  if (typeof override.padGuard === 'boolean') next.padGuard = override.padGuard
+  return next
+}
+
 async function list() {
   let apps = []
   try {
@@ -467,7 +513,7 @@ async function list() {
 
   // The games the stores have installed here, drawn under the launchers: Steam's read from its own
   // manifests, the rest from wherever each storefront keeps its list.
-  const installed = [...installedSteamGames(), ...(await storefronts.installed())]
+  const installed = [...installedSteamGames(), ...(await storefronts.installed())].map(withOverride)
   installed.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
   for (const game of installed) {
     if (game.cover || game.icon) continue
@@ -487,6 +533,42 @@ async function refreshWebGameIcons() {
     const batch = WEB_GAMES.slice(index, index + ICON_BATCH)
     await Promise.all(batch.map((entry) => favicons.refresh(entry.url).catch(() => {})))
   }
+}
+
+/**
+ * The Edit dialog for a game the stores scanned in: a name and the pad guard are kept as an override
+ * beside the scanner, never written into it, and the answer is the whole scanned list so the grid can
+ * be redrawn from one reply.
+ */
+async function updateScanned(id, input = {}) {
+  const key = String(id || '')
+  const found = snapshot || (await list())
+  const game = (found.installed || []).find((item) => item.id === key)
+  if (!game) return { ok: false, error: 'That game is not here.' }
+
+  const stored = loadOverrides()
+  const next = { ...(stored[key] || {}) }
+  const name = String(input.name || '').trim()
+  // Typed back to the store's own name, the override is dropped rather than kept as a copy of it.
+  if (name && name !== game.noticeName) next.name = name
+  else delete next.name
+  const wasGuarded = game.padGuard !== false
+  // Guarded is the default, so only the opt-out is written down: switching it back on clears the
+  // line rather than leaving a copy of the default in the file.
+  if (typeof input.padGuard === 'boolean') {
+    if (input.padGuard === false) next.padGuard = false
+    else delete next.padGuard
+  }
+
+  if (Object.keys(next).length > 0) stored[key] = next
+  else delete stored[key]
+  saveOverrides()
+
+  Object.assign(game, withOverride({ ...game }))
+  // Switched off, the guard goes with it: whatever its last launch wrote down is dropped and any of
+  // its windows still held are let go, so a restart does not keep the pad away on its behalf.
+  if (wasGuarded && game.padGuard === false && game.launch === 'exe') await padGuard.forget(game.target)
+  return { ok: true, games: found.installed }
 }
 
 // A store's own protocol link (steam://, uplay://, com.epicgames.launcher://) is how its games are
@@ -515,8 +597,14 @@ async function launch(id) {
   const mine = (found.installed || []).find((item) => item.id === key)
   if (mine) {
     if (!mine.target) return { ok: false, error: `${mine.name} is not installed here.` }
-    if (mine.launch === 'url') return openStoreTarget(mine.target)
-    return launchMaximized(mine.target)
+    // A store game started from its own exe asks for the pad guard the way a game added by hand
+    // does. One started through the store's protocol link has no exe to hold by name — the store's
+    // launcher is what starts it — so the switch is not offered for those.
+    const guarded = mine.launch === 'exe' && mine.padGuard !== false
+    if (guarded) await padGuard.arm(mine.name, mine.target)
+    const result = mine.launch === 'url' ? await openStoreTarget(mine.target) : await launchMaximized(mine.target)
+    if (guarded && !result.ok) padGuard.cancel()
+    return result
   }
 
   const game = found.games.find((item) => item.id === key)
@@ -527,4 +615,4 @@ async function launch(id) {
   return launchMaximized(game.target)
 }
 
-module.exports = { list, launch, WEB_GAMES }
+module.exports = { list, launch, updateScanned, overridesFile, WEB_GAMES }
