@@ -34,19 +34,16 @@ body::before {
 .home-header,
 .home,
 .settings,
-.programs,
-.kind-rail {
+.programs {
   transition: transform 320ms cubic-bezier(0.33, 1, 0.68, 1);
 }
 
 body.booting .home-header,
 body.booting .home,
 body.booting .settings,
-body.booting .kind-rail,
 body.closing .home-header,
 body.closing .home,
-body.closing .settings,
-body.closing .kind-rail {
+body.closing .settings {
   transform: translateX(-100vw);
 }
 
@@ -346,58 +343,25 @@ body.has-programs .home {
   padding-right: calc(clamp(20px, 3vw, 56px) + var(--rail-width) + 24px);
 }
 
-/* The sorter: the tab's kinds, and under X-Rated the sorts of site, as one column down the left of
-   the tiles — the mirror of the programs rail on the right, held outside the scrolling grid so it
-   stays put while the tiles move past it. It lives in the band the header leaves, so a short screen
-   scrolls it instead of lifting its first pills up behind the search box, which is where it used to
-   end up when it was centred on the whole window. */
-.kind-rail {
+/* The X-rated grid's type strip: one column down the left of the tiles, the mirror of the programs
+   rail on the right, held outside the scrolling grid so it stays put while the tiles move past it.
+   There is no "All" — a tab is a choice of one sort of site. */
+.xrated-types {
   position: fixed;
-  top: calc(var(--header-height, 88px) + 16px);
-  bottom: calc(var(--bar-height, 0px) + 16px);
+  /* Centred in the part of the screen the bar leaves free, like the rail. */
+  top: calc((100% - var(--bar-height, 0px)) / 2);
   left: clamp(20px, 3vw, 56px);
   z-index: 3;
   display: flex;
   flex-direction: column;
-  /* Centred when the list fits, top-aligned when it does not: a centred scroller would clip its own
-     first pill instead of scrolling to it. */
-  justify-content: safe center;
   gap: calc(var(--gap) * 0.55);
   width: var(--xrated-width);
-  /* The kinds and, under X-Rated, ten sorts of site have to fit the band between the header and the
-     bar; past that the sorter scrolls. Its scrollbar stays hidden: it is reached with a pad, not a
-     mouse. */
+  /* Ten sorts of site have to fit the band between the header and the bar; past that the strip
+     scrolls the way the rail does. Its scrollbar stays hidden: it is reached with a pad, not a mouse. */
+  max-height: calc(100% - var(--bar-height, 0px) - 116px);
   overflow-y: auto;
   scrollbar-width: none;
-}
-
-.kind-rail::-webkit-scrollbar {
-  display: none;
-}
-
-/* The kinds are the same pills stood on their end, at the X-rated strip's couch scale. */
-.kind-rail .game-filters {
-  flex: none;
-  flex-direction: column;
-  gap: calc(var(--gap) * 0.55);
-}
-
-.kind-rail .game-filter {
-  justify-content: flex-start;
-  min-height: var(--xrated-height);
-  padding: 0 calc(var(--gap) * 0.8);
-  border-radius: calc(var(--gap) * 0.75);
-  font-size: var(--xrated-label);
-  text-align: left;
-}
-
-/* The sorts of X-rated site are the sorter's second list rather than a strip of their own. */
-.xrated-types {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--gap) * 0.55);
-  width: 100%;
+  transform: translateY(-50%);
 }
 
 .xrated-types::-webkit-scrollbar {
@@ -444,8 +408,10 @@ body.has-programs .home {
   font-variant-numeric: tabular-nums;
 }
 
-/* The sorter is down the left of every tab; the grid stops short of it in responsive.css, where the
-   page's own padding is set. */
+/* While the strip is on screen the grid stops short of it instead of running underneath. */
+body.has-xrated-types .home {
+  padding-left: calc(clamp(20px, 3vw, 56px) + var(--xrated-width) + 24px);
+}
 
 .tile {
   position: relative;
@@ -951,8 +917,7 @@ body.has-programs .home {
    scrolls on its own, so a long section never moves the navigation. */
 body.settings-open .home-header,
 body.settings-open .home,
-body.settings-open .programs,
-body.settings-open .kind-rail {
+body.settings-open .programs {
   display: none;
 }
 

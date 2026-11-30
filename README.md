@@ -130,13 +130,6 @@ entries; your own websites and programs go in the second grid. Websites are stil
 programs are picked by hand. Hover a user-added tile to edit its name, address or program path and
 its icon, or to remove it.
 
-Each tab's kinds — Stores, PC, Recomps, X-Rated and Web in Games; Native and Web in Applications;
-Video, Music, Social, Cloud and X-Rated in Entertainment — stand as a sorter down the left of the
-tiles, the mirror of the programs rail on the right, rather than as a row under the tabs; under
-X-Rated that column goes on to list the sorts of site. Every grid is five tiles across (three in a
-window too narrow for five), and the sorter lives in the band the header leaves, so on a short
-screen it scrolls instead of running up behind the search box.
-
 A game the stores scanned in — Steam's own manifests, Epic, GOG and Ubisoft — carries the same Edit
 button, for the two things that are the user's rather than a shop's: its name, and whether it asks
 for the pad guard (offered when the game starts from its own exe, since a game started through the
@@ -147,11 +140,10 @@ the rename.
 
 ## Gaming
 
-The **Gaming** tab is a fixed set of launcher tiles, kept alphabetical: Steam, Heroic, Epic Games,
-GOG Galaxy, Ubisoft Connect, EA app, Amazon Games, itch.io, Flashpoint, Battle.net, Rockstar and
-RecompLauncher, with the adult shops on it too while parental controls leave them in. A tile is live
-when that launcher is on the PC — found at a usual install place, or added to the Apps tab (a
-launcher installed anywhere else is there, and the tile keeps the name and logo that entry has). One that is not installed yet stays on the tab,
+The **Gaming** tab is a fixed set of tiles: RetroBat, Steam, Heroic and Playnite, kept
+alphabetical. Epic and GOG games are opened through Heroic, so neither launcher has a tile. A tile is live when that launcher is on the PC — found at a usual
+install place, or added to the Apps tab (a RetroBat under `D:\Games` is there because it is in Apps,
+and it keeps the name and logo that entry has). One that is not installed yet stays on the tab,
 dimmed and showing its initial, and works once the launcher is there. Only the launchers are listed,
 not the games inside them, and another launcher is one more line in `electron/gaming.js`.
 

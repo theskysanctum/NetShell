@@ -116,20 +116,6 @@ const CATALOG = [
     ],
     url: 'https://itch.io/app',
   },
-  // Flashpoint keeps a browser-game archive rather than a library this tab can read, so the tile is
-  // its launcher: one install holds tens of thousands of played-in-the-browser games and animations.
-  {
-    id: 'flashpoint',
-    name: 'Flashpoint',
-    names: ['flashpoint', 'flashpoint archive', 'flashpoint infinity'],
-    paths: [
-      LOCAL_APPDATA && path.join(LOCAL_APPDATA, 'Flashpoint', 'Flashpoint.exe'),
-      LOCAL_APPDATA && path.join(LOCAL_APPDATA, 'Programs', 'Flashpoint', 'Flashpoint.exe'),
-      path.join('C:\\', 'Flashpoint', 'Flashpoint.exe'),
-      path.join(PROGRAM_FILES, 'Flashpoint', 'Flashpoint.exe'),
-    ],
-    url: 'https://flashpointarchive.org/',
-  },
   {
     id: 'battlenet',
     name: 'Battle.net',
