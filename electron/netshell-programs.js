@@ -29,7 +29,18 @@ const INVADER = `data:image/svg+xml,${encodeURIComponent(
     'M3 7h2v1H3zM6 7h2v1H6z"/></svg>',
 )}`
 
+// The order here is the order of the rail, top to bottom. Store comes first because it is where
+// Play and the rest of the family are installed from, so the tile that fixes a missing program sits
+// above the programs it can fix; Play follows it.
 const PROGRAMS = [
+  {
+    id: 'netshell-store',
+    name: 'NetShell Store',
+    label: 'Store',
+    folder: 'netshell-store',
+    description: 'Installs emulators and tools from plain URLs, then wires them',
+    glyph: 'storefront',
+  },
   {
     id: 'netshell-play',
     name: 'NetShell Play',
@@ -44,14 +55,6 @@ const PROGRAMS = [
     glyph: 'play_circle',
     // The tile draws this instead of the glyph; the glyph stays for anything that wants a name.
     art: INVADER,
-  },
-  {
-    id: 'netshell-store',
-    name: 'NetShell Store',
-    label: 'Store',
-    folder: 'netshell-store',
-    description: 'Installs emulators and tools from plain URLs, then wires them',
-    glyph: 'storefront',
   },
   {
     id: 'netshell-downloads',
