@@ -1070,7 +1070,10 @@ if (!app.requestSingleInstanceLock()) {
           const owners = current.items.filter((item) => isPadOwner(item) || padGuard.matches(item))
           quiet = owners.length > 0
           gameOpen = owners.some((item) => !isPlayWindow(item))
-          bridgeOut = owners.some((item) => !readsVirtualPad(item))
+          // RetroArch is the one owner that plays from the bridge's pad, so its window must never
+          // take it away — not even when the frontend is still open beside it, which is exactly the
+          // moment a game starts from Play and would otherwise begin with no controller at all.
+          bridgeOut = owners.length > 0 && !owners.some((item) => readsVirtualPad(item))
           // Play's own window is the listener here, and an emulator left open behind the frontend is
           // not reading the pad either: only an owner that is the window in front takes the samples
           // away, which is the one case where the same stick would move two programs.
