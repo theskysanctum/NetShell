@@ -305,6 +305,15 @@ async function close(hwnd) {
   return handle ? ack(`close:${handle}`) : { ok: false }
 }
 
+/**
+ * Select+Start's way out of a game: Alt+F4 to the window in front, or a polite WM_CLOSE when it has
+ * already lost the foreground. The helper decides, because it is the one looking at the screen.
+ */
+async function exitGame(hwnd) {
+  const handle = String(hwnd || '')
+  return handle ? ack(`exit:${handle}`) : { ok: false }
+}
+
 // The icon the window itself shows, as a PNG data URL ('' when it has none). Better than the .exe's
 // icon for programs that carry their artwork only on the window.
 async function icon(hwnd) {
@@ -373,6 +382,7 @@ module.exports = {
   startWatch,
   stopWatch,
   close,
+  exitGame,
   navigate,
   state,
   icon,

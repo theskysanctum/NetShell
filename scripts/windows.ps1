@@ -329,6 +329,27 @@ public class NsWindows {
         return true;
     }
 
+    // Alt+F4 exactly as a keyboard sends it, and only to a window that is in front: Windows delivers
+    // keys to the foreground window's queue and nowhere else, so a window that already lost focus is
+    // reported instead of half-closed. Games that ignore WM_CLOSE in exclusive fullscreen still quit
+    // on this, because it is the combination they already answer.
+    public static bool AltF4(long handle)
+    {
+        IntPtr hWnd = new IntPtr(handle);
+        if (hWnd == IntPtr.Zero || GetForegroundWindow() != hWnd) return false;
+
+        const byte VK_MENU = 0x12;
+        const byte VK_F4 = 0x73;
+        keybd_event(VK_MENU, 0, 0, UIntPtr.Zero);
+        Thread.Sleep(12);
+        keybd_event(VK_F4, 0, 0, UIntPtr.Zero);
+        Thread.Sleep(12);
+        keybd_event(VK_F4, 0, 2, UIntPtr.Zero); // KEYEVENTF_KEYUP
+        Thread.Sleep(12);
+        keybd_event(VK_MENU, 0, 2, UIntPtr.Zero); // KEYEVENTF_KEYUP
+        return true;
+    }
+
     // Closing is asked for, not forced: the window gets WM_CLOSE and can still prompt to save.
     public static bool Close(long handle)
     {
@@ -488,6 +509,23 @@ while ($true) {
             shell   = [bool][NsWindows]::NoShellRunning()
         }
         $stdout.WriteLine(($payload | ConvertTo-Json -Compress -Depth 4))
+    }
+    elseif ($command -like 'exit:*') {
+        # Select+Start's way out of a game: Alt+F4 to the window in front, which is the request every
+        # emulator and game already answers. A window that is no longer in front is asked politely
+        # instead, since a keystroke aimed at the wrong window would close that one.
+        $handle = [int64]0
+        [void][int64]::TryParse($command.Substring(5), [ref]$handle)
+        $sent = $false
+        if ($handle -ne 0) {
+            if ([NsWindows]::ForegroundHandle() -eq $handle) {
+                $sent = [NsWindows]::AltF4($handle)
+            }
+            else {
+                $sent = [NsWindows]::Close($handle)
+            }
+        }
+        $stdout.WriteLine((@{ type = 'ack'; id = $requestId; ok = $sent } | ConvertTo-Json -Compress))
     }
     elseif ($command -like 'focus:*') {
         $handle = [int64]0

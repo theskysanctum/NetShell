@@ -96,6 +96,30 @@ const EMULATOR_EXES = new Set(
 
 // Play runs on Electron, so with a checkout beside the launcher its executable says nothing and
 // its window title does; the folder is the other way to know it, for a copy started from a path.
+/**
+ * Alt+F4 for the game in front, when that game is an emulator or a guarded title: Select+Start's way
+ * out of every emulator, not just the ones that bind that combination themselves. Play and NetShell
+ * are never the target — the frontend has its own Back, and the shell has to stay up.
+ */
+async function closeGameInFront() {
+  try {
+    const current = await windowList.windows()
+    const front = String(fullscreen.foregroundWindow())
+    const target = current.items.find(
+      (item) =>
+        String(item.hwnd) === front &&
+        !isPlayWindow(item) &&
+        (isPadOwner(item) || padGuard.matches(item)),
+    )
+    if (target === undefined || Number(target.pid) === process.pid) return false
+    console.log(`Controller: Select+Start closes "${target.title}"`)
+    await windowList.exitGame(target.hwnd)
+    return true
+  } catch {
+    return false
+  }
+}
+
 // Play is the one program that reads the feed rather than the pad, so its window is told apart: it
 // stands the virtual pad down like the others, but it must not switch its own navigation off.
 function isPlayWindow(item) {
@@ -989,7 +1013,10 @@ if (!app.requestSingleInstanceLock()) {
       // Select+Start switches the controller pointer — the same switch Settings → Input carries — and
       // says which way it went, since a pad that has stopped moving the pointer is otherwise a mystery.
       onInputToggle: async () => {
-        // Emulators use Select+Start themselves (RetroArch quits on it), so a game in front keeps it.
+        // In a game, the pair is the way out: Alt+F4 to the window in front, in the name of every
+        // emulator rather than of whichever ones happen to ship that hotkey.
+        if (await closeGameInFront()) return
+        // Nothing to leave, and a fullscreen window that is not ours keeps the pair for itself.
         if (!WINDOWED && fullscreen.isFullscreenOnPrimary()) return
         try {
           const current = await pointer.get()
