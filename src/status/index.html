@@ -87,19 +87,61 @@
           <div id="bluetooth-list" class="device-list"></div>
         </section>
 
-        <section id="notifications-pane" class="status-pane" hidden>
-          <div class="status-row">
-            <span class="status-label">Recent</span>
-            <span id="notifications-count" class="status-pill">Nothing yet</span>
+        <section id="notifications-pane" class="status-pane notice-pane" hidden>
+          <div class="notice-summary">
+            <span id="notifications-count" class="notice-count">Nothing yet</span>
+            <button id="notifications-clear" class="status-button" type="button" disabled>
+              Clear all
+            </button>
           </div>
           <div id="notifications-list" class="notice-list"></div>
-          <p id="notifications-empty" class="status-note">
-            Notifications stay here after their card has gone, so one that arrived while the screen
-            was busy can still be read. The list is kept for this session only.
-          </p>
-          <div class="action-row">
-            <button id="notifications-clear" class="status-button" type="button" disabled>Clear all</button>
+          <div id="notifications-empty" class="notice-empty">
+            <span class="icon notice-empty-icon" aria-hidden="true">notifications_off</span>
+            <p class="notice-empty-title">Nothing here yet</p>
+            <p class="notice-empty-text">
+              A card that appears in the corner is kept here afterwards, so one that arrived while
+              the screen was busy can still be read.
+            </p>
           </div>
+
+          <article id="notice-detail" class="notice-detail" hidden aria-labelledby="notice-detail-title">
+            <header class="notice-detail-head">
+              <button
+                id="notice-detail-back"
+                class="icon-button"
+                type="button"
+                title="Back to the list"
+                aria-label="Back to the list"
+              >
+                <span class="icon" aria-hidden="true">arrow_back</span>
+              </button>
+              <span id="notice-detail-icon" class="icon notice-detail-icon" aria-hidden="true">notifications</span>
+              <div class="notice-detail-heading">
+                <p id="notice-detail-title" class="notice-detail-title"></p>
+                <p id="notice-detail-meta" class="notice-detail-meta"></p>
+              </div>
+            </header>
+            <div class="notice-detail-body">
+              <p id="notice-detail-text" class="notice-detail-text"></p>
+              <form id="notice-reply" class="notice-reply" hidden>
+                <label class="notice-reply-label" for="notice-reply-input">Reply</label>
+                <div class="notice-reply-row">
+                  <input
+                    id="notice-reply-input"
+                    class="notice-reply-input"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="Write back to the phone"
+                  />
+                  <button id="notice-reply-send" class="status-button primary" type="submit">Send</button>
+                </div>
+              </form>
+              <p id="notice-detail-note" class="status-note"></p>
+            </div>
+            <div class="notice-detail-actions">
+              <button id="notice-detail-dismiss" class="status-button" type="button">Dismiss</button>
+            </div>
+          </article>
         </section>
       </main>
 

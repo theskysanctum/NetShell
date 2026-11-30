@@ -154,6 +154,30 @@ function connect() {
   })
 }
 
+// --- Replies from the computer --------------------------------------------------------------
+
+const replies = []
+
+function renderReplies() {
+  const box = el('replies')
+  const list = el('replies-list')
+  if (!box || !list) return
+  box.hidden = replies.length === 0
+  list.textContent = ''
+  for (const reply of replies) {
+    const item = document.createElement('li')
+    item.className = 'reply'
+    const head = document.createElement('p')
+    head.className = 'reply-head'
+    head.textContent = reply.title ? `Answer to “${reply.title}”` : 'Reply from the computer'
+    const body = document.createElement('p')
+    body.className = 'reply-text'
+    body.textContent = reply.text
+    item.append(head, body)
+    list.append(item)
+  }
+}
+
 function handle(message) {
   switch (message.t) {
     case 'paired':
@@ -197,6 +221,15 @@ function handle(message) {
       document.body.classList.add('pinged')
       if (navigator.vibrate) navigator.vibrate([40, 60, 40])
       say('The computer is pinging you.')
+      break
+    case 'reply':
+      // The computer answering a notification this phone sent: it stays on the Computer screen, so it
+      // can be read again after the buzz.
+      replies.unshift({ title: message.title || '', text: message.text || '' })
+      if (replies.length > 10) replies.length = 10
+      renderReplies()
+      if (navigator.vibrate) navigator.vibrate([30, 40, 30])
+      say('The computer replied.')
       break
     default:
       break

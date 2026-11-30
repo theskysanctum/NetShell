@@ -832,6 +832,11 @@ function registerIpc() {
   ipcMain.handle('notifications:dismiss', (_event, id) => toast.dismiss(Number(id)))
   ipcMain.handle('notifications:clear', () => toast.clearHistory())
   ipcMain.handle('notifications:activate', (_event, id) => toast.activate(Number(id)))
+  ipcMain.handle('notifications:reply', (_event, id, text) => {
+    const found = toast.find(Number(id))
+    if (!found || !found.replyTo) return { ok: false, reason: 'There is nothing to reply to.' }
+    return netconnect.reply(found.replyTo.id, found.title, text)
+  })
   ipcMain.handle('bar:status-menu', (event, kind, point) => showStatusMenu(String(kind || 'wifi'), point, event))
   ipcMain.handle('bar:press', async (_event, key) => {
     const result = await bar.press(String(key))
@@ -891,7 +896,13 @@ if (!app.requestSingleInstanceLock()) {
       toast.show({ title: 'Ping', text: `${ping.name} is looking for you.`, icon: 'notifications_active' })
     })
     netconnect.on('notify', (note) => {
-      toast.show({ title: note.title || 'NetConnect', text: note.text, icon: 'notifications_active' })
+      toast.show({
+        title: note.title || 'NetConnect',
+        text: note.text,
+        icon: 'notifications_active',
+        // A phone's notification can be answered: the card remembers which phone to answer.
+        replyTo: note.device,
+      })
       sfx.play('notify')
     })
     netconnect.on('warn', (message) => console.warn(`NetConnect: ${message}`))

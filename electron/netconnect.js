@@ -49,6 +49,8 @@ const PORT = 8787
 const WEB_ROOT = path.join(__dirname, '..', 'src', 'netconnect')
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 const MAX_TEXT = 64 * 1024
+// How long a reply to a notification may be.
+const REPLY_MAX = 1000
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -895,6 +897,8 @@ function handle(peer, message) {
     events.emit('notify', {
       title: String(message.title || peer.device.name).slice(0, 64),
       text: String(message.text || '').slice(0, 200),
+      // The panel offers a reply to whatever sent this, so the phone travels with the notification.
+      device: { id: peer.device.id, name: peer.device.name },
     })
     return
   }
@@ -975,7 +979,7 @@ function receiveNotification(request, response) {
     device.lastSeen = new Date().toISOString()
     device.lastNotify = device.lastSeen
     save()
-    events.emit('notify', { title, text })
+    events.emit('notify', { title, text, device: { id: device.id, name: device.name } })
     events.emit('devices', list())
     response.writeHead(204)
     response.end()
@@ -1118,6 +1122,23 @@ function removeDevice(id) {
   return state()
 }
 
+// An answer to a notification, sent back to the phone that raised it. It carries the notification's
+// title so the phone can say what is being answered.
+function reply(deviceId, title, text) {
+  const device = devices.find((item) => item.id === String(deviceId || ''))
+  if (!device) return { ok: false, reason: 'That phone is not paired any more.' }
+  const peer = live.get(device.id)
+  // The peer can still be listed for a moment after its socket has gone: say so rather than claim a
+  // reply was sent into a closed connection.
+  if (!peer || peer.socket.destroyed) return { ok: false, reason: `${device.name} is not connected right now.` }
+  // An answer is a line or two, not a clipboard: it is capped well below one so a stray paste cannot
+  // put a wall of text on a phone screen.
+  const body = String(text || '').trim().slice(0, REPLY_MAX)
+  if (!body) return { ok: false, reason: 'Type a reply first.' }
+  peer.send({ t: 'reply', title: String(title || '').slice(0, 64), text: body })
+  return { ok: true, name: device.name }
+}
+
 function sendClipboard(text) {
   // No text means this computer's clipboard: the Devices pane's button sends what is on it, and the
   // host is the only thing that knows where that clipboard lives.
@@ -1153,6 +1174,7 @@ module.exports = {
   rotateCode,
   removeDevice,
   sendClipboard,
+  reply,
   ping,
   checkApp,
   on: (event, listener) => events.on(event, listener),

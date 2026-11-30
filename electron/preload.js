@@ -85,6 +85,7 @@ contextBridge.exposeInMainWorld('netshell', {
   notificationsDismiss: (id) => ipcRenderer.invoke('notifications:dismiss', id),
   notificationsClear: () => ipcRenderer.invoke('notifications:clear'),
   notificationsActivate: (id) => ipcRenderer.invoke('notifications:activate', id),
+  notificationsReply: (id, text) => ipcRenderer.invoke('notifications:reply', id, text),
   closeStatus: () => ipcRenderer.invoke('status:close'),
   onStatusNav: (callback) => ipcRenderer.on('status:nav', (_event, action) => callback(action)),
   onStatusVisible: (callback) => ipcRenderer.on('status:visible', (_event, visible) => callback(visible)),
