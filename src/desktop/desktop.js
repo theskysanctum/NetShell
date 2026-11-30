@@ -769,6 +769,9 @@ function render() {
   const showXratedTypes = tab === 'web' && webFilter === 'xrated' && xratedVisible
   xratedTypesEl.hidden = !showXratedTypes
   document.body.classList.toggle('has-xrated-types', showXratedTypes)
+  // The sorts sit under the kinds in one scroller, and on a short screen the pressed one would open
+  // below the fold: it is brought into view instead.
+  if (showXratedTypes) revealInRail(xratedTypesEl.querySelector('.xrated-type[aria-selected="true"]'))
   programsEl.hidden = true
   document.body.classList.remove('has-programs')
 
@@ -1068,6 +1071,21 @@ function setSites(result) {
 // sites it holds. The counts are totals, not the search's results, so the strip never moves under
 // someone's fingers while they type.
 let xratedTypeButtons = []
+
+/**
+ * Keeps a pill in the sorter's view. The rail holds the kinds and, under X-rated, ten sorts of site
+ * in one column, which is taller than the band a short screen leaves; the pressed sort is scrolled
+ * to rather than left below the fold.
+ */
+function revealInRail(element) {
+  const rail = document.getElementById('kind-rail')
+  if (!rail || !element) return
+  const frame = rail.getBoundingClientRect()
+  if (frame.height <= 0) return
+  const box = element.getBoundingClientRect()
+  if (box.top < frame.top) rail.scrollTop += box.top - frame.top - 8
+  else if (box.bottom > frame.bottom) rail.scrollTop += box.bottom - frame.bottom + 8
+}
 
 function xratedCounts() {
   const counts = new Map()
@@ -3519,8 +3537,8 @@ if (api && typeof api.onTabStep === 'function') {
   api.onTabStep((direction) => stepTab(direction === 'left' ? -1 : 1))
 }
 
-// A controller's triggers step along the kind chips under the tabs: Stores, PC, Recomps, X-Rated and
-// Web in Games, and the row the current tab shows. The chip is clicked rather than set here, so the
+// A controller's triggers step along the kind sorter down the left of the tiles: Stores, PC, Recomps,
+// X-Rated and Web in Games, and the list the current tab shows. The chip is clicked rather than set here, so the
 // filter, its note and the + label all go through the one path a click takes. L2 arrives
 // as 'left', R2 as 'right', and a hidden chip is stepped over rather than selected.
 const KIND_ROWS = { apps: appsKindButtons, gaming: gameFilterButtons, web: webKindButtons }

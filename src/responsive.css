@@ -134,13 +134,26 @@ body {
 }
 
 .home {
+  /* Every tab's kind sorter stands down the left of the tiles, so the grid starts to the right of
+     it rather than running underneath. */
   padding: 0 clamp(20px, 3vw, 56px) calc(var(--gap) * 1.8);
+  padding-left: calc(clamp(20px, 3vw, 56px) + var(--xrated-width) + 24px);
 }
 
+/* Five tiles across, the way the X-rated grid has been laid out: big enough to read from the sofa
+   and few enough that a name is not a caption. */
 .grid {
-  grid-template-columns: repeat(auto-fill, minmax(clamp(170px, 13vw, 320px), 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--gap);
   grid-auto-rows: clamp(170px, 17vh, 280px);
+}
+
+/* A window too narrow for five readable tiles — a portrait display, a small window — keeps the same
+   arrangement with three. */
+@media (max-width: 1180px), (orientation: portrait) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .tile {
