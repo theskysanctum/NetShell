@@ -37,6 +37,7 @@ const LED_DELAYS_MS = [500, 2500] // see scheduleLights
 const REFRESH_AFTER_MS = 1000 // wait this long after a controller is lost before resetting SDL
 const REFRESH_EVERY_MS = 3000 // then reset it this often while none is attached
 const SNAPSHOT_MS = 5000 // how long to wait for the bridge's own pad to appear
+const SLOT_CHECK_MS = 600 // how long the new pad is given to turn up in an XInput slot
 
 // DualSense output reports, as used by the Linux hid-playstation driver and DS4Windows. USB is
 // report 0x02 with a 47-byte common block starting at byte 1. Bluetooth is report 0x31 with a
@@ -373,6 +374,34 @@ function closeGamepad() {
   }
 }
 
+// Each plug-in adds a device and each removal takes it away, but Windows keeps the PnP record of
+// every one of them forever: that is why a machine that has run NetShell a while lists dozens of
+// "Xbox 360 Controller for Windows" instances, all but the newest marked not present. They hold no
+// XInput slot — a slot reports connected only while a live pad fills it, measured going empty within
+// a sampling tick of the bridge being killed — so a dead pad can never stand in front of the live
+// one, and the machine's device list is history rather than a leak to chase.
+
+// The slots XInput reports a controller in, or null where the library cannot be asked. RetroArch
+// reads slots 0–3 only, so a pad outside them is invisible to it however healthy it is.
+function xinputSlots() {
+  try {
+    if (!runtime.xinputGetState) {
+      runtime.xinputGetState = koffi
+        .load('xinput1_4.dll')
+        .func('int XInputGetState(uint dwUserIndex, _Inout_ void *pState)')
+    }
+    const state = Buffer.alloc(16)
+    const slots = []
+    for (let slot = 0; slot < 4; slot += 1) {
+      state.fill(0)
+      if (runtime.xinputGetState(slot, state) === 0) slots.push(slot)
+    }
+    return slots
+  } catch {
+    return null
+  }
+}
+
 function attachTarget() {
   const api = runtime.api
   const target = api.vigem_target_x360_alloc()
@@ -388,6 +417,19 @@ function attachTarget() {
   runtime.target = target
   runtime.last = null
   runtime.failure = ''
+  // Where the pad landed is worth a line: a game that reads XInput sees only slots 0–3, and after a
+  // restart the opposite mistake — a pad that never arrives — otherwise looks exactly like a working
+  // bridge with a dead controller.
+  setTimeout(() => {
+    if (runtime.target !== target) return // removed again before the check
+    const slots = xinputSlots()
+    if (!slots) return
+    console.log(
+      slots.length
+        ? `Controller bridge: virtual pad in XInput slot ${slots.join(', ')}`
+        : 'Controller bridge: the virtual pad has not reached an XInput slot',
+    )
+  }, SLOT_CHECK_MS)
 }
 
 // An emulator reads the pad itself, so the bridge's virtual pad would appear there as a second

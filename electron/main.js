@@ -983,6 +983,11 @@ if (!app.requestSingleInstanceLock()) {
         })
         .catch(() => {})
     })
+    // A restart while a game is open must not plug the pad in behind it — for a game that reads the
+    // controller itself that is a second controller, if only for a moment. The bridge starts with
+    // its pad unplugged and the pad-owner watch below decides, from the windows that are already
+    // open, whether it belongs; a game that plays through it gets it within the first pass.
+    gamepad.setBridgeSuspended(true)
     const bridge = gamepad.start()
     if (bridge.failure) console.warn(`Controller bridge off: ${bridge.failure}`)
     else console.log('Controller bridge ready')
@@ -1108,6 +1113,8 @@ if (!app.requestSingleInstanceLock()) {
         if (opened && quiet && bridgeOut && gameOpen) {
           for (const delay of LIGHTS_AGAIN_MS) setTimeout(() => gamepad.relight(), delay)
         }
+        // Asserted every pass rather than only on a change: the answer is cheap, and a bridge that
+        // lost its pad to a driver hiccup gets it back on the next pass instead of never.
         gamepad.setBridgeSuspended(bridgeOut)
         pointer.setPadOwned(quiet)
       } finally {
@@ -1117,6 +1124,9 @@ if (!app.requestSingleInstanceLock()) {
     setInterval(() => {
       watchPadOwners().catch(() => {})
     }, PAD_OWNER_WATCH_MS)
+    // The first pass runs at once: a launcher started beside an open game must not leave its pad
+    // plugged in for a watch interval first.
+    watchPadOwners().catch(() => {})
     // The on-screen keyboard types into whatever window has focus and never takes it, so the
     // launcher stays up with it: that is how its search box and its forms get typed into.
     keyboard.start()
