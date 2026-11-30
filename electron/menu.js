@@ -65,8 +65,7 @@ let deps = {
   endProcess: async () => ({ ok: false }),
   pressKey: async () => ({ ok: false }),
   windows: async () => ({ items: [] }),
-  focusGame: () => false,
-  bringSelf: () => false,
+  bringFront: () => false,
   setPanelOpen: () => {},
   readPad: null,
 }
@@ -117,6 +116,29 @@ function nativeHandle(window) {
   } catch {
     return 0
   }
+}
+
+/** How long to wait before asking Windows again for a foreground change it refused. */
+const HANDOFF_RETRIES = [180, 250]
+
+/**
+ * Puts one window in front, asking again when Windows refuses.
+ *
+ * Both directions of the card need this: the card has to come up over a fullscreen game, and the game
+ * has to have the foreground back when the card goes away, or an emulator that pauses whenever it
+ * loses that foreground stays frozen. A request made while windows are still appearing or going away
+ * is refused rather than queued, so it is asked again a couple of times — but only while that is
+ * still the right thing to want, since the card can be closed or reopened in between.
+ */
+function handFocus(hwnd, stillWanted) {
+  if (!hwnd) return
+  const ask = (delays) => {
+    if (deps.bringFront(hwnd) || !delays.length) return
+    setTimeout(() => {
+      if (stillWanted()) ask(delays.slice(1))
+    }, delays[0])
+  }
+  ask(HANDOFF_RETRIES)
 }
 
 function place() {
@@ -287,10 +309,10 @@ async function open() {
   window.show()
   window.focus()
   // `focus()` is a request, and once the game owns the foreground Windows refuses it from a
-  // background process: the card was shown a second time with the game still in front, so it sat
-  // behind a fullscreen picture and looked like it never came up. The launcher can put its own
-  // window in front for real, which is the same call that hands the focus back on the way out.
-  deps.bringSelf(nativeHandle(window))
+  // background process: the card was shown with the game still in front, so it sat behind a
+  // fullscreen picture and looked like it never came up. The launcher puts its own window there for
+  // real, through the same handoff that gives the game the foreground back on the way out.
+  handFocus(nativeHandle(window), isOpen)
   // The panel has the pad from here: whatever is behind it must stop reading the same presses.
   deps.setPanelOpen(true)
   startPolling()
@@ -302,21 +324,11 @@ function close() {
   stopPolling()
   // The card is the window in front while it is up, and RetroArch pauses the moment it loses the
   // foreground. Going away is therefore not enough on its own — the game has to be put back in
-  // front, or Resume leaves a frozen picture that takes no input. The hide comes first so that this
-  // window is out of the way of the handoff, and the request is made again shortly after, because a
-  // foreground change asked for in the middle of a window going away is not always honoured.
+  // front, or Resume leaves a frozen picture that takes no input. The hide comes first, so this
+  // window is out of the way of the handoff rather than the thing it has to push past.
   if (win && !win.isDestroyed()) win.hide()
   deps.setPanelOpen(false)
-  if (gameWindow !== null) {
-    const hwnd = gameWindow.hwnd
-    // Asked, then asked again: the first request lands while the window is still going away, and a
-    // foreground change that arrives a moment early is simply refused.
-    if (!deps.focusGame(hwnd)) {
-      setTimeout(() => {
-        if (!deps.focusGame(hwnd)) setTimeout(() => deps.focusGame(hwnd), 250)
-      }, 180)
-    }
-  }
+  if (gameWindow !== null) handFocus(gameWindow.hwnd, () => !isOpen())
   return { open: false }
 }
 
