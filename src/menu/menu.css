@@ -1,0 +1,119 @@
+/* The popup menu is its own small window, so the card fills it and the window itself is see-through:
+   the rounded corners come from the card, not from a shaped window. */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font);
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  margin: 10px;
+  padding: 18px 18px 12px;
+  border: 1px solid var(--stroke, rgba(255, 255, 255, 0.14));
+  border-radius: 22px;
+  background: rgba(10, 10, 14, 0.92);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(18px);
+}
+
+.card-head h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.game {
+  margin: 4px 0 0;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rows {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-height: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius, 12px);
+  background: transparent;
+  font-size: 15px;
+  color: var(--text);
+  transition: background 90ms ease, border-color 90ms ease, transform 90ms ease;
+}
+
+.row .icon {
+  font-size: 20px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.row .label {
+  flex: 1;
+}
+
+.row .detail {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* The focused row is the one A acts on: the accent leads, the same as every other NetShell focus. */
+.row.focused {
+  background: var(--accent-soft, rgba(255, 255, 255, 0.14));
+  border-color: var(--accent-line, rgba(255, 255, 255, 0.7));
+  transform: translateX(2px);
+}
+
+.row.focused .icon {
+  color: var(--accent, #ffffff);
+}
+
+.row.disabled {
+  opacity: 0.38;
+}
+
+.hints {
+  display: flex;
+  gap: 16px;
+  padding: 10px 4px 2px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.hints b {
+  color: var(--accent, #ffffff);
+  font-weight: 600;
+}

@@ -52,6 +52,7 @@ const toast = require('./toast')
 const sfx = require('./sfx')
 const ui = require('./ui')
 const windowList = require('./windows')
+const menu = require('./menu')
 const netshellPrograms = require('./netshell-programs')
 const { wiring } = require('../vendor/netshell-core')
 const winkey = require('./winkey')
@@ -97,11 +98,10 @@ const EMULATOR_EXES = new Set(
 // Play runs on Electron, so with a checkout beside the launcher its executable says nothing and
 // its window title does; the folder is the other way to know it, for a copy started from a path.
 /**
- * Alt+F4 for the game in front, when that game is an emulator or a guarded title: Select+Start's way
- * out of every emulator, not just the ones that bind that combination themselves. Play and NetShell
- * are never the target — the frontend has its own Back, and the shell has to stay up.
+ * The window a game is in right now — an emulator or a guarded title that owns the pad and is in
+ * front — or null. The popup menu offers to leave it; Play and NetShell are never that window.
  */
-async function closeGameInFront() {
+async function gameInFront() {
   try {
     const current = await windowList.windows()
     const front = String(fullscreen.foregroundWindow())
@@ -111,12 +111,10 @@ async function closeGameInFront() {
         !isPlayWindow(item) &&
         (isPadOwner(item) || padGuard.matches(item)),
     )
-    if (target === undefined || Number(target.pid) === process.pid) return false
-    console.log(`Controller: Select+Start closes "${target.title}"`)
-    await windowList.exitGame(target.hwnd)
-    return true
+    if (target === undefined || Number(target.pid) === process.pid) return null
+    return target
   } catch {
-    return false
+    return null
   }
 }
 
@@ -1013,27 +1011,20 @@ if (!app.requestSingleInstanceLock()) {
       // Select+Start switches the controller pointer — the same switch Settings → Input carries — and
       // says which way it went, since a pad that has stopped moving the pointer is otherwise a mystery.
       onInputToggle: async () => {
-        // In a game, the pair is the way out: Alt+F4 to the window in front, in the name of every
-        // emulator rather than of whichever ones happen to ship that hotkey.
-        if (await closeGameInFront()) return
-        // Nothing to leave, and a fullscreen window that is not ours keeps the pair for itself.
-        if (!WINDOWED && fullscreen.isFullscreenOnPrimary()) return
-        try {
-          const current = await pointer.get()
-          const next = await pointer.set({ enabled: !current.enabled })
-          toast.show({
-            title: 'Controller pointer',
-            text: next.enabled
-              ? 'On — the stick moves the desktop pointer again.'
-              : 'Off — the pad no longer moves the desktop pointer.',
-            icon: 'sports_esports',
-          })
-        } catch {
-          // The switch still applies for this session even when the setting cannot be written.
-        }
+        // Select+Start opens the popup menu, whose first row leaves the game: one press more than a
+        // bare quit, and nothing closes by accident mid-game.
+        await menu.toggle()
       },
     })
     console.log('Controller Start button ready')
+    // The popup menu Select+Start opens. It leaves a game through the window helper, after hiding,
+    // so Alt+F4 lands on the game rather than on the panel.
+    menu.init({
+      preload,
+      page: page('menu', 'index.html'),
+      gameInFront,
+      exitGame: (hwnd) => windowList.exitGame(hwnd),
+    })
     // While a pad owner has a window open — NetShell Play, an emulator, or a PC game that asked for
     // the guard — the virtual pad stays unplugged and the pointer stands aside, wherever the focus
     // goes: alt-tabbing away from a game must not put a second pad back in its port list. The window list is a request to the helper that is already running, so a

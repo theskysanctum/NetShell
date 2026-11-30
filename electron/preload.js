@@ -14,6 +14,13 @@ contextBridge.exposeInMainWorld('netshell', {
   onShown: (callback) => ipcRenderer.on('shell:shown', () => callback()),
   // The launcher is about to slide away; the page plays the same exit NetShell uses.
   onClosing: (callback) => ipcRenderer.on('shell:closing', () => callback()),
+  // The popup menu is its own window: it reads the rows to draw, asks for the focused one to be run,
+  // and hears the pad's movement from the launcher.
+  menuState: () => ipcRenderer.invoke('menu:state'),
+  menuAction: (id) => ipcRenderer.invoke('menu:action', id),
+  menuClose: () => ipcRenderer.invoke('menu:close'),
+  onMenuState: (callback) => ipcRenderer.on('menu:state', (_event, state) => callback(state)),
+  onMenuNav: (callback) => ipcRenderer.on('menu:nav', (_event, event) => callback(event)),
   launch: (id) => ipcRenderer.invoke('shell:launch', id),
   addSite: (input) => ipcRenderer.invoke('shell:add-site', input),
   editSite: (id, input) => ipcRenderer.invoke('shell:edit-site', id, input),

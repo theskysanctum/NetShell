@@ -329,6 +329,16 @@ public class NsWindows {
         return true;
     }
 
+    // A media or volume key, sent the way the keyboard's own buttons send it: whatever is playing
+    // answers, so NetShell never has to know who that is.
+    public static bool MediaKey(byte key)
+    {
+        keybd_event(key, 0, 1, UIntPtr.Zero); // KEYEVENTF_EXTENDEDKEY
+        Thread.Sleep(12);
+        keybd_event(key, 0, 3, UIntPtr.Zero); // KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP
+        return true;
+    }
+
     // Alt+F4 exactly as a keyboard sends it, and only to a window that is in front: Windows delivers
     // keys to the foreground window's queue and nowhere else, so a window that already lost focus is
     // reported instead of half-closed. Games that ignore WM_CLOSE in exclusive fullscreen still quit
@@ -509,6 +519,24 @@ while ($true) {
             shell   = [bool][NsWindows]::NoShellRunning()
         }
         $stdout.WriteLine(($payload | ConvertTo-Json -Compress -Depth 4))
+    }
+    elseif ($command -like 'media:*') {
+        # The keyboard's own keys, so the panel's Play/Pause, Next, Previous and volume rows act on
+        # whatever is playing rather than on a media player NetShell would have to know about.
+        $keys = @{
+            playpause = 0xB3
+            next      = 0xB0
+            prev      = 0xB1
+            mute      = 0xAD
+            volup     = 0xAF
+            voldown   = 0xAE
+        }
+        $name = $command.Substring(6)
+        $ok = $false
+        if ($keys.ContainsKey($name)) {
+            $ok = [NsWindows]::MediaKey([byte]$keys[$name])
+        }
+        $stdout.WriteLine((@{ type = 'ack'; id = $requestId; ok = $ok } | ConvertTo-Json -Compress))
     }
     elseif ($command -like 'exit:*') {
         # Select+Start's way out of a game: Alt+F4 to the window in front, which is the request every

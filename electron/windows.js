@@ -306,6 +306,15 @@ async function close(hwnd) {
 }
 
 /**
+ * One of the keyboard's media or volume keys (playpause, next, prev, mute, volup, voldown). Whatever
+ * is playing answers it, so no player has to be named.
+ */
+async function mediaKey(name) {
+  const key = String(name || '')
+  return key ? ack(`media:${key}`) : { ok: false }
+}
+
+/**
  * Select+Start's way out of a game: Alt+F4 to the window in front, or a polite WM_CLOSE when it has
  * already lost the foreground. The helper decides, because it is the one looking at the screen.
  */
@@ -383,6 +392,7 @@ module.exports = {
   stopWatch,
   close,
   exitGame,
+  mediaKey,
   navigate,
   state,
   icon,
