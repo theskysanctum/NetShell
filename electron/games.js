@@ -11,14 +11,15 @@
 // The store is this app's own file, userData/games.json; nothing here is written to the Apps store
 // or the site store, so a game is never two entries on two tabs.
 
-const fsp = require('node:fs/promises')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
 const { app, dialog } = require('electron')
 
 const apps = require('./apps')
 const favicons = require('./favicons')
+const { readJson, writeJson } = require('./store-file')
 const apiKeys = require('./api-keys')
+const parental = require('./parental')
 const padGuard = require('./pad-guard')
 const { launchMaximized } = require('./launch-maximized')
 const core = require('../vendor/netshell-core')
@@ -144,7 +145,7 @@ function cleanEntry(entry) {
 async function getStore() {
   if (store) return store
   try {
-    const parsed = JSON.parse(await fsp.readFile(storePath(), 'utf8'))
+    const parsed = await readJson(storePath(), null)
     const entries = Array.isArray(parsed) ? parsed : Array.isArray(parsed && parsed.entries) ? parsed.entries : []
     store = { entries: entries.filter(isGame).map(cleanEntry) }
   } catch {
@@ -154,8 +155,7 @@ async function getStore() {
 }
 
 async function saveStore() {
-  await fsp.mkdir(path.dirname(storePath()), { recursive: true })
-  await fsp.writeFile(storePath(), `${JSON.stringify({ entries: store.entries }, null, 2)}\n`, 'utf8')
+  await writeJson(storePath(), { entries: store.entries })
 }
 
 let onArtLanded = null
@@ -200,10 +200,14 @@ async function iconFor(entry) {
 async function list() {
   await favicons.load()
   const current = await getStore()
+  // The X-rated shelf is a session: while it is locked, its games are left out of the list itself,
+  // not merely hidden behind a chip.
+  const parentalControls = await parental.state().catch(() => ({ unlocked: false }))
   // Listing is a disk read: every cover was looked up when its game was added or picked, so opening
   // the tab never waits on the network per game.
   const entries = []
   for (const entry of current.entries) {
+    if (entry.adult && !parentalControls.unlocked) continue
     entries.push({ ...entry, icon: entry.icon || (await iconFor(entry)) })
   }
   entries.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
@@ -363,6 +367,9 @@ async function launch(id) {
   const current = await getStore()
   const entry = current.entries.find((item) => item.id === String(id || ''))
   if (!entry) return { ok: false, error: 'That game is not here.' }
+  if (entry.adult && !(await parental.isUnlocked())) {
+    return { ok: false, error: 'Enter the PIN to open the X-rated section.' }
+  }
 
   // A PC game is guarded unless its entry says otherwise: the launcher's own virtual pad would
   // otherwise turn up as a second controller in a game that reads pads itself.

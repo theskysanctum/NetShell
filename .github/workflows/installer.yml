@@ -54,6 +54,13 @@ jobs:
       - name: Install the launcher's dependencies
         run: npm ci
 
+      - name: Check the version and the core tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/check-versions.js
+          npm test
+
       # Newer npm versions hold back a dependency's install scripts until they are approved, and
       # electron's script is the one that downloads electron.exe. Without it node_modules/electron is
       # a package with no runtime inside, so this checks for the binary, runs the package's own
@@ -70,6 +77,15 @@ jobs:
           if (-not (Test-Path $electron)) { throw "The Electron runtime is missing: $electron" }
           Write-Host "electron.exe: $([math]::Round((Get-Item $electron).Length / 1MB)) MB"
           node -e "require('koffi'); require('qrcode'); console.log('koffi and qrcode load')"
+
+      # The build number is the release tag as well as the number the About pane compares with the
+      # releases page, so both come from the same run rather than a hand-edited file.
+      - name: Stamp the build number
+        shell: pwsh
+        env:
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: node scripts/build-info.js
 
       - name: Build the installer
         shell: pwsh

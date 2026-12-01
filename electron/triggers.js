@@ -1,8 +1,8 @@
 'use strict'
 
-const fsp = require('node:fs/promises')
 const path = require('node:path')
 const { app } = require('electron')
+const { readJson, writeJson } = require('./store-file')
 
 // DualSense trigger-motor presets, one per trigger. These are the static effects DS4Windows
 // exposes: a fixed resistance, a pulse and a full-click stop. A real game normally owns these
@@ -40,7 +40,7 @@ function clean(input) {
 async function load() {
   if (cache) return cache
   try {
-    cache = clean(JSON.parse(await fsp.readFile(filePath(), 'utf8')))
+    cache = clean(await readJson(filePath(), null))
   } catch {
     cache = clean({})
   }
@@ -62,8 +62,7 @@ async function set(input) {
   const next = { left: merge('left'), right: merge('right') }
   cache = next
   try {
-    await fsp.mkdir(path.dirname(filePath()), { recursive: true })
-    await fsp.writeFile(filePath(), `${JSON.stringify(next, null, 2)}\n`, 'utf8')
+    await writeJson(filePath(), next)
   } catch {
     // The choice still applies for this session even if it cannot be written.
   }

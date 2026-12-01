@@ -14,6 +14,7 @@ const path = require('node:path')
 const { BrowserWindow, ipcMain, screen } = require('electron')
 
 const gamepad = require('./gamepad')
+const screenChoice = require('./screen-choice')
 const sendinput = require('./sendinput')
 const ui = require('./ui')
 
@@ -159,7 +160,7 @@ function moveWindow(axes) {
   if (!dx && !dy) return
 
   const bounds = runtime.win.getBounds()
-  const area = screen.getPrimaryDisplay().workArea
+  const area = screenChoice.workArea()
   runtime.win.setBounds({
     x: Math.max(area.x, Math.min(area.x + area.width - bounds.width, bounds.x + dx)),
     y: Math.max(area.y, Math.min(area.y + area.height - bounds.height, bounds.y + dy)),
@@ -248,4 +249,4 @@ function stop() {
   runtime.win = null
 }
 
-module.exports = { start, stop, toggle, isOpen }
+module.exports = { start, stop, toggle, isOpen, relayout: relayoutKeyboard }

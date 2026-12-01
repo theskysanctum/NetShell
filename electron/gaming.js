@@ -376,8 +376,10 @@ async function list() {
   // The adult stores belong to the X-rated section, which only exists once a PIN has been set and the
   // switch is off. While it does not, they are left out of the list itself: not drawn, and their
   // names never reach the page.
-  const parentalControls = await parental.state().catch(() => ({ pinSet: false, hidden: false }))
-  const xratedGone = !parentalControls.pinSet || parentalControls.hidden
+  const parentalControls = await parental.state().catch(() => ({ pinSet: false, hidden: false, unlocked: false }))
+  // The stores are allowed by the switch and opened by the session unlock; a locked launcher lists
+  // them nowhere at all.
+  const xratedGone = !parentalControls.pinSet || parentalControls.hidden || !parentalControls.unlocked
   const games = []
   for (const entry of CATALOG) {
     if (xratedGone && entry.adult) continue

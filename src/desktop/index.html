@@ -19,7 +19,7 @@
         <input
           id="search"
           type="text"
-          placeholder="Search games"
+          placeholder="Search everything"
           autocomplete="off"
           autocorrect="off"
           spellcheck="false"
@@ -314,6 +314,14 @@
     </header>
 
     <main class="home">
+      <section id="recent" class="recent" hidden>
+        <div class="recent-head">
+          <span class="recent-title">Recent</span>
+          <button id="recent-clear" class="recent-clear" type="button">Clear</button>
+        </div>
+        <div id="recent-grid" class="recent-grid" role="listbox" aria-label="Recently opened"></div>
+      </section>
+      <div id="search-grid" class="grid search-grid" role="listbox" aria-label="Search results" hidden></div>
       <div id="game-categories" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="Game categories" hidden></div>
       <div id="app-categories" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="Application categories" hidden></div>
       <div id="xrated-types" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="X-rated kinds" hidden></div>
@@ -421,6 +429,43 @@
               </div>
               <label class="setting-switch">
                 <input id="pointer-enabled" type="checkbox" />
+                <span aria-hidden="true"></span>
+              </label>
+            </div>
+            <div class="setting-field">
+              <label class="setting-label" for="pointer-size">Pointer size</label>
+              <select id="pointer-size" class="setting-select">
+                <option value="32">Small — 32 px</option>
+                <option value="48">Medium — 48 px</option>
+                <option value="64">Large — 64 px</option>
+              </select>
+              <p class="setting-note">
+                The dot and its ring are drawn at this size. Medium or large is easier to follow from
+                a sofa, and the size is part of the pointer file rather than a stretched small one.
+              </p>
+            </div>
+            <div class="setting-field">
+              <label class="setting-label" for="pointer-motion">Ring motion</label>
+              <select id="pointer-motion" class="setting-select">
+                <option value="spin">Turn</option>
+                <option value="slow">Turn slowly</option>
+                <option value="still">Still</option>
+              </select>
+              <p class="setting-note">
+                Still keeps the black-and-white ring in place while the dot breathes, for anyone who
+                would rather the pointer did not rotate.
+              </p>
+            </div>
+            <div class="setting-row">
+              <div>
+                <h2>Text and link cursors</h2>
+                <p>
+                  Replace the I-beam over text and the hand over links with the crossed dot as well as
+                  the arrow. Turning this off keeps those familiar shapes and changes only the arrow.
+                </p>
+              </div>
+              <label class="setting-switch">
+                <input id="pointer-shapes" type="checkbox" />
                 <span aria-hidden="true"></span>
               </label>
             </div>
@@ -764,6 +809,15 @@
 
           <section class="settings-pane" data-pane="display" hidden>
             <div class="setting-field">
+              <label class="setting-label" for="netshell-display">NetShell display</label>
+              <select id="netshell-display" class="setting-select"></select>
+              <p class="setting-note">
+                Where the launcher, bar, menu and keyboard open. This is separate from Windows' primary
+                display: a television can be the screen NetShell lives on without moving the Windows
+                taskbar off its own monitor.
+              </p>
+            </div>
+            <div class="setting-field">
               <span class="setting-label">
                 <span class="setting-title"><span class="icon" aria-hidden="true">monitor</span>Displays</span>
                 <span id="display-status" class="setting-status">Checking…</span>
@@ -1047,6 +1101,32 @@
             </div>
 
             <div class="setting-field">
+              <span class="setting-label">Start with Windows</span>
+              <p class="setting-note">
+                Starts NetShell when you sign in, without becoming the Windows shell. Windows' own
+                taskbar still comes up behind it, so a failed start leaves the desktop usable.
+              </p>
+              <div class="setting-actions">
+                <button id="autostart-toggle" class="setting-button" type="button">Turn on</button>
+              </div>
+              <p id="autostart-note" class="setting-note" hidden></p>
+            </div>
+
+            <div class="setting-field">
+              <span class="setting-label">Profile</span>
+              <p class="setting-note">
+                Export the launcher's settings, tiles, games and controller choices to one file, or
+                restore them on this PC. API keys are deliberately not included; they stay in the
+                profile.
+              </p>
+              <div class="setting-actions">
+                <button id="profile-export" class="setting-button" type="button">Export profile…</button>
+                <button id="profile-import" class="setting-button" type="button">Import profile…</button>
+              </div>
+              <p id="profile-note" class="setting-note" hidden></p>
+            </div>
+
+            <div class="setting-field">
               <span class="setting-label">Games folder</span>
               <p class="setting-note">
                 The ROM library under Games reads this folder, one sub-folder per platform. Drive pools
@@ -1097,6 +1177,28 @@
               </p>
             </div>
             <div class="setting-field">
+              <span class="setting-label">Build and updates</span>
+              <p id="about-build" class="about-line">Reading the build…</p>
+              <p id="update-note" class="setting-note">Check the release page for a newer installer.</p>
+              <div class="setting-actions">
+                <button id="update-check" class="setting-button" type="button">Check for updates</button>
+                <button id="update-open" class="setting-button primary" type="button" hidden>Open the download page</button>
+              </div>
+            </div>
+            <div class="setting-field">
+              <span class="setting-label">Diagnostics</span>
+              <p class="setting-note">
+                The log keeps the latest errors and start-up messages. Copying diagnostics adds the
+                version, display, controller and pointer state, so a problem can be reported without
+                guessing.
+              </p>
+              <div class="setting-actions">
+                <button id="logs-open" class="setting-button" type="button">Open logs</button>
+                <button id="diagnostics-copy" class="setting-button" type="button">Copy diagnostics</button>
+              </div>
+              <p id="diagnostics-note" class="setting-note" hidden></p>
+            </div>
+            <div class="setting-field">
               <span class="setting-label">Shortcuts</span>
               <dl class="shortcut-list">
                 <dt><kbd>Win</kbd></dt>
@@ -1117,6 +1219,27 @@
         </div>
       </div>
     </section>
+
+    <div id="pin-dialog" class="pin-dialog" role="dialog" aria-modal="true" aria-labelledby="pin-title" hidden>
+      <form id="pin-form" class="pin-card">
+        <h2 id="pin-title">Enter PIN</h2>
+        <p id="pin-note" class="setting-note"></p>
+        <input
+          id="pin-input"
+          class="setting-input"
+          type="password"
+          inputmode="numeric"
+          maxlength="8"
+          autocomplete="off"
+          aria-label="PIN"
+        />
+        <p id="pin-error" class="site-error" hidden></p>
+        <div class="setting-actions">
+          <button class="setting-button primary" type="submit">Unlock</button>
+          <button id="pin-cancel" class="setting-button" type="button">Cancel</button>
+        </div>
+      </form>
+    </div>
 
     <script src="../theme.js"></script>
     <script src="desktop.js"></script>

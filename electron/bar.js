@@ -11,6 +11,7 @@ const appbar = require('./taskbar')
 const sfx = require('./sfx')
 const toast = require('./toast')
 const ui = require('./ui')
+const screenChoice = require('./screen-choice')
 const windowList = require('./windows')
 
 // NetShell's own taskbar: a strip along the bottom edge that lists the windows that are open and
@@ -75,7 +76,7 @@ function height() {
 }
 
 function barBounds() {
-  const area = screen.getPrimaryDisplay().bounds
+  const area = screenChoice.bounds()
   const strip = height()
   return { x: area.x, y: area.y + area.height - strip, width: area.width, height: strip }
 }
@@ -265,7 +266,8 @@ function cursorTick() {
     return
   }
   const point = screen.getCursorScreenPoint()
-  const bottom = screen.getPrimaryDisplay().bounds.y + screen.getPrimaryDisplay().bounds.height
+  const chosen = screenChoice.bounds()
+  const bottom = chosen.y + chosen.height
   // The grid is open: the bar sits over it, so neither the pointer being off the bar nor a
   // fullscreen window behind the launcher may put it away.
   if (launcherOpenNow) {
@@ -817,6 +819,8 @@ function stop() {
 
 module.exports = {
   height,
+  // The chosen display can change while the bar is up; main asks it to place itself again.
+  layout,
   start,
   stop,
   press,

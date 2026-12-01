@@ -10,11 +10,13 @@
 
 const path = require('node:path')
 
-const { BrowserWindow, ipcMain, screen } = require('electron')
+const { app, BrowserWindow, ipcMain } = require('electron')
 
+const audio = require('./audio')
 const gamepad = require('./gamepad')
 const pointer = require('./pointer')
 const retroarch = require('./retroarch')
+const screenChoice = require('./screen-choice')
 const toast = require('./toast')
 const windows = require('./windows')
 
@@ -33,17 +35,18 @@ const BUTTON = { A: 0, B: 1, BACK: 4, START: 6, UP: 11, DOWN: 12 }
 const DIRECTION_DEADZONE = 0.55
 
 const ROWS = [
-  { id: 'resume', label: 'Resume', icon: 'play_arrow' },
-  { id: 'exit-game', label: 'Exit game', icon: 'power_settings_new', needsGame: true },
-  { id: 'save-state', label: 'Save state', icon: 'save', needsRetroarch: true },
-  { id: 'load-state', label: 'Load state', icon: 'restore', needsRetroarch: true },
-  { id: 'media-playpause', label: 'Play / Pause', icon: 'pause' },
-  { id: 'media-next', label: 'Next track', icon: 'skip_next' },
-  { id: 'media-prev', label: 'Previous track', icon: 'skip_previous' },
-  { id: 'pointer', label: 'Controller pointer', icon: 'sports_esports' },
-  { id: 'volume-up', label: 'Volume up', icon: 'volume_up' },
-  { id: 'volume-down', label: 'Volume down', icon: 'volume_down' },
-  { id: 'volume-mute', label: 'Mute', icon: 'volume_off' },
+  { id: 'resume', section: 'Game', label: 'Resume', icon: 'play_arrow' },
+  { id: 'exit-game', section: 'Game', label: 'Exit game', icon: 'power_settings_new', needsGame: true },
+  { id: 'save-state', section: 'Game', label: 'Save state', icon: 'save', needsRetroarch: true },
+  { id: 'load-state', section: 'Game', label: 'Load state', icon: 'restore', needsRetroarch: true },
+  { id: 'media-playpause', section: 'Media', label: 'Play / Pause', icon: 'pause' },
+  { id: 'media-next', section: 'Media', label: 'Next track', icon: 'skip_next' },
+  { id: 'media-prev', section: 'Media', label: 'Previous track', icon: 'skip_previous' },
+  { id: 'pointer', section: 'System', label: 'Controller pointer', icon: 'sports_esports' },
+  { id: 'volume-up', section: 'System', label: 'Volume up', icon: 'volume_up' },
+  { id: 'volume-down', section: 'System', label: 'Volume down', icon: 'volume_down' },
+  { id: 'volume-mute', section: 'System', label: 'Mute', icon: 'volume_off' },
+  { id: 'restart', section: 'System', label: 'Restart NetShell', icon: 'restart_alt' },
 ]
 
 // What each row asks the Windows helper for: the keyboard's own media and volume keys, so whatever is
@@ -149,7 +152,7 @@ function handFocus(hwnd, stillWanted) {
  * own list scrolls rather than pushing its last rows out of the window.
  */
 function place(height = HEIGHT) {
-  const { workArea } = screen.getPrimaryDisplay()
+  const workArea = screenChoice.workArea()
   const wanted = Math.round(Number(height)) || HEIGHT
   const bounded = Math.max(240, Math.min(wanted, workArea.height - 24))
   win.setBounds({
@@ -194,13 +197,21 @@ function stateEnabled(row) {
 /** What the card shows: every row, which of them can act, and the pointer's state. */
 async function state() {
   const pointerOn = await pointerEnabled()
+  const level = audio.level(0)
+  const volume = level && level.ok ? (level.mute ? 'Muted' : `${Math.round(level.level * 100)}%`) : ''
   return {
     game: gameWindow === null ? '' : String(gameWindow.title || ''),
     items: ROWS.map((row) => ({
       id: row.id,
+      section: row.section,
       label: row.label,
       icon: row.icon,
-      detail: row.id === 'pointer' ? (pointerOn ? 'On' : 'Off') : '',
+      detail:
+        row.id === 'pointer'
+          ? (pointerOn ? 'On' : 'Off')
+          : row.id.startsWith('volume-')
+            ? volume
+            : '',
       enabled: stateEnabled(row),
     })),
   }
@@ -350,6 +361,18 @@ async function toggle() {
 async function run(id) {
   if (id === 'resume') return close()
 
+  if (id === 'restart') {
+    // The card is hidden first, so a game behind it gets the foreground back while the shell goes
+    // away; the game itself is untouched by the relaunch.
+    close()
+    setTimeout(() => {
+      app.relaunch()
+      // Quit the ordinary way, so the taskbar is handed back before the new process takes it.
+      app.quit()
+    }, 350)
+    return { ok: true, open: false }
+  }
+
   if (id === 'exit-game') {
     const game = gameWindow
     // Hidden first: the game gets the focus back, so the keystroke lands on it and not on this card.
@@ -457,4 +480,9 @@ function init(options = {}) {
   ipcMain.handle('menu:close', async () => close())
 }
 
-module.exports = { init, toggle, open, close, isOpen, state, run }
+function relayout() {
+  if (!isOpen()) return
+  place(win.getBounds().height)
+}
+
+module.exports = { init, toggle, open, close, isOpen, state, run, relayout }

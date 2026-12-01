@@ -1,8 +1,8 @@
 'use strict'
 
-const fsp = require('node:fs/promises')
 const path = require('node:path')
 const { app } = require('electron')
+const { readJson, writeJson } = require('./store-file')
 
 // The pad's lights: a lightbar colour and a five-bit player dot pattern, where the bits are the
 // dots left to right in front of the touchpad. 0x04 is the centre dot, the way one controller
@@ -39,7 +39,7 @@ function cleanStore(input) {
 async function load() {
   if (cache) return cache
   try {
-    cache = cleanStore(JSON.parse(await fsp.readFile(filePath(), 'utf8')))
+    cache = cleanStore(await readJson(filePath(), null))
   } catch {
     cache = cleanStore({})
   }
@@ -120,8 +120,7 @@ async function set(input, key) {
   }
   cache = store
   try {
-    await fsp.mkdir(path.dirname(filePath()), { recursive: true })
-    await fsp.writeFile(filePath(), `${JSON.stringify(store, null, 2)}\n`, 'utf8')
+    await writeJson(filePath(), store)
   } catch {
     // The choice still applies for this session even if it cannot be written.
   }

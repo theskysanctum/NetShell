@@ -16,11 +16,11 @@
 // again as soon as the game's last window closes, and at once if its "Hold NetShell's pad back" is
 // switched off in the Edit dialog, so the file holds only games that are running and still asking.
 
-const fs = require('node:fs')
 const path = require('node:path')
 const { execFile } = require('node:child_process')
 const { promisify } = require('node:util')
 const { app } = require('electron')
+const { readJsonSync, writeJsonSync } = require('./store-file')
 
 const run = promisify(execFile)
 
@@ -44,11 +44,8 @@ function load() {
   if (loaded) return
   loaded = true
   let data = null
-  try {
-    data = JSON.parse(fs.readFileSync(filePath(), 'utf8'))
-  } catch {
-    return // no store yet, or one that cannot be read: nothing is held until a game asks again
-  }
+  data = readJsonSync(filePath(), null)
+  if (!data) return // no store yet, or one that cannot be read: nothing is held until a game asks again
   const games = data && typeof data.games === 'object' && data.games ? data.games : {}
   for (const [image, label] of Object.entries(games)) {
     const name = String(image || '').toLowerCase()
@@ -63,8 +60,7 @@ function save() {
   const games = {}
   for (const [image, entry] of asked) games[image] = entry.label
   try {
-    fs.mkdirSync(path.dirname(filePath()), { recursive: true })
-    fs.writeFileSync(filePath(), `${JSON.stringify({ games }, null, 2)}\n`, 'utf8')
+    writeJsonSync(filePath(), { games })
   } catch {
     // A guard that cannot be written down still holds for this run; it is remembered next time only
     // when the write works.

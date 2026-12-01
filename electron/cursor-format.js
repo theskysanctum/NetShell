@@ -4,20 +4,27 @@
 // dot inside a turning black-and-white ring. It is built here, away from the file system and the
 // shell helper, so the format can be checked on its own.
 
-// The image is 32x32 with the dot's middle on the hotspot, so the click point is the dot itself.
-// The dot shrank to leave room for the ring: it now runs 12–16px across, and the ring around it
-// reaches 28px, still inside the largest pointer Windows will draw.
-const SIZE = 32
-const RING = 1 // dark edge, in pixels, that keeps the dot legible on any background
-const HALO = 11 // inside edge of the turning ring
-const HALO_OUTER = 14 // outside edge; the ring is three pixels wide with a gap to the dot
-const SEGMENTS = 4 // quadrants, black and white in turn
+// Three sizes, because a 32px pointer is small on a television and Windows only stretches the frame
+// it is given. The drawing is described at 32px and scaled from there.
+const SIZES = [32, 48, 64]
 const FRAMES = 16 // one turn, 22.5° a frame
-const JIFFIES = 5 // 5/60 s a frame: a turn every 1.33 s, one breath in the same time
-const RADIUS_MIN = 6
-const RADIUS_MAX = 8
-const OPACITY = 0.7 // the dot is 30% transparent; the ring is drawn solid
 const TAU = Math.PI * 2
+const OPACITY = 0.7 // the dot is 30% transparent; the ring is drawn solid
+
+function geometry(size) {
+  const scale = size / 32
+  return {
+    size,
+    centre: size / 2,
+    ring: Math.max(1, Math.round(1 * scale)), // dark edge that keeps the dot legible
+    contour: Math.max(1, Math.round(1 * scale)), // light edge outside it, for dark backgrounds
+    halo: Math.max(3, Math.round(11 * scale)), // inside edge of the turning ring
+    haloOuter: Math.max(4, Math.round(14 * scale)), // outside edge; a gap stays between it and the dot
+    radiusMin: Math.max(2, Math.round(6 * scale)),
+    radiusMax: Math.max(3, Math.round(8 * scale)),
+    line: Math.max(1, Math.round(1 * scale)),
+  }
+}
 
 function accentColour(accent) {
   const match = /^#([0-9a-f]{6})$/i.exec(String(accent || ''))
@@ -30,25 +37,26 @@ function accentColour(accent) {
 // quadrants are black and two white, so a small turn is visible rather than mapping onto itself.
 function ringColour(dx, dy, turn) {
   const angle = (Math.atan2(dy, dx) + turn + TAU) % TAU
-  const quadrant = Math.floor((angle / TAU) * SEGMENTS)
+  const quadrant = Math.floor((angle / TAU) * 4)
   return quadrant % 2 === 0 ? [0, 0, 0] : [255, 255, 255]
 }
 
 // One frame of the breath and the turn: the dot swells and shrinks, dimming as it goes, while the
 // ring steps round. `phase` is the frame's place in the loop, 0 to 1. Neither moves the hotspot, so
-// the point being clicked stays under the dot.
-function framePixels(phase, colour, crossed) {
+// the point being clicked stays under the dot. A still ring keeps the dot's breath, which is what
+// makes the pointer easy to find without a rotating shape.
+function framePixels(phase, colour, crossed, size, motion) {
+  const shape = geometry(size)
   const breath = (1 - Math.cos(phase * TAU)) / 2
-  const radius = RADIUS_MIN + (RADIUS_MAX - RADIUS_MIN) * breath
+  const radius = shape.radiusMin + (shape.radiusMax - shape.radiusMin) * breath
   const alpha = OPACITY * (0.8 + 0.2 * breath)
-  const turn = phase * TAU
+  const turn = motion === 'still' ? 0 : phase * TAU
   const [red, green, blue] = colour
-  const centre = SIZE / 2
   const samples = 4 // per axis, so the round edge is smooth at cursor size
   const perPixel = samples * samples
-  const pixels = Buffer.alloc(SIZE * SIZE * 4)
-  for (let y = 0; y < SIZE; y += 1) {
-    for (let x = 0; x < SIZE; x += 1) {
+  const pixels = Buffer.alloc(size * size * 4)
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
       let covered = 0
       let alphaSum = 0
       let redSum = 0
@@ -56,11 +64,11 @@ function framePixels(phase, colour, crossed) {
       let blueSum = 0
       for (let sy = 0; sy < samples; sy += 1) {
         for (let sx = 0; sx < samples; sx += 1) {
-          const dx = x + (sx + 0.5) / samples - centre
-          const dy = y + (sy + 0.5) / samples - centre
+          const dx = x + (sx + 0.5) / samples - shape.centre
+          const dy = y + (sy + 0.5) / samples - shape.centre
           // The lined dot has a see-through line standing through it, running past its top and
           // bottom edges and through the ring.
-          if (crossed && Math.abs(dx) <= 1) continue
+          if (crossed && Math.abs(dx) <= shape.line) continue
           const distance = Math.sqrt(dx * dx + dy * dy)
           let sampleRed = 0
           let sampleGreen = 0
@@ -71,9 +79,16 @@ function framePixels(phase, colour, crossed) {
             sampleGreen = green
             sampleBlue = blue
             sampleAlpha = alpha
-          } else if (distance <= radius + RING) {
+          } else if (distance <= radius + shape.ring) {
             sampleAlpha = alpha
-          } else if (distance >= HALO && distance <= HALO_OUTER) {
+          } else if (distance <= radius + shape.ring + shape.contour) {
+            // A thin light contour: on dark content the dark edge alone leaves a dark accent hard to
+            // see, and on light content the dark edge still separates it from the background.
+            sampleRed = 255
+            sampleGreen = 255
+            sampleBlue = 255
+            sampleAlpha = 0.9
+          } else if (distance >= shape.halo && distance <= shape.haloOuter) {
             ;[sampleRed, sampleGreen, sampleBlue] = ringColour(dx, dy, turn)
             sampleAlpha = 1
           } else {
@@ -87,7 +102,7 @@ function framePixels(phase, colour, crossed) {
         }
       }
       if (!covered) continue
-      const index = ((SIZE - 1 - y) * SIZE + x) * 4 // DIB rows run bottom-up
+      const index = ((size - 1 - y) * size + x) * 4 // DIB rows run bottom-up
       pixels[index] = Math.round(blueSum / alphaSum)
       pixels[index + 1] = Math.round(greenSum / alphaSum)
       pixels[index + 2] = Math.round(redSum / alphaSum)
@@ -98,32 +113,32 @@ function framePixels(phase, colour, crossed) {
 }
 
 // 1bpp mask rows, each padded to four bytes.
-function maskBytes() {
-  return SIZE * Math.ceil(SIZE / 32) * 4
+function maskBytes(size) {
+  return size * Math.ceil(size / 32) * 4
 }
 
-function bitmap(pixels) {
+function bitmap(pixels, size) {
   const header = Buffer.alloc(40)
   header.writeUInt32LE(40, 0) // biSize
-  header.writeInt32LE(SIZE, 4) // biWidth
-  header.writeInt32LE(SIZE * 2, 8) // biHeight: the colour image plus its mask
+  header.writeInt32LE(size, 4) // biWidth
+  header.writeInt32LE(size * 2, 8) // biHeight: the colour image plus its mask
   header.writeUInt16LE(1, 12) // biPlanes
   header.writeUInt16LE(32, 14) // biBitCount
-  header.writeUInt32LE(pixels.length + maskBytes(), 20) // biSizeImage
-  return Buffer.concat([header, pixels, Buffer.alloc(maskBytes())])
+  header.writeUInt32LE(pixels.length + maskBytes(size), 20) // biSizeImage
+  return Buffer.concat([header, pixels, Buffer.alloc(maskBytes(size))])
 }
 
 // One cursor image: directory, entry with the hotspot, then the bitmap.
-function image(pixels) {
+function image(pixels, size) {
   const directory = Buffer.alloc(6)
   directory.writeUInt16LE(2, 2) // type 2: a cursor
   directory.writeUInt16LE(1, 4) // one image
   const entry = Buffer.alloc(16)
-  entry[0] = SIZE // 0 would mean 256
-  entry[1] = SIZE
-  entry.writeUInt16LE(SIZE / 2, 4) // x hotspot
-  entry.writeUInt16LE(SIZE / 2, 6) // y hotspot
-  const data = bitmap(pixels)
+  entry[0] = size // 0 would mean 256
+  entry[1] = size
+  entry.writeUInt16LE(size / 2, 4) // x hotspot
+  entry.writeUInt16LE(size / 2, 6) // y hotspot
+  const data = bitmap(pixels, size)
   entry.writeUInt32LE(data.length, 8)
   entry.writeUInt32LE(22, 12) // straight after directory and entry
   return Buffer.concat([directory, entry, data])
@@ -139,14 +154,14 @@ function chunk(id, data) {
 // An .ani holding the frames, laid out the way Windows' own animated cursors are: one header, then
 // a framelist holding an icon chunk per frame. AF_ICON (bit 0) marks each frame as a complete cursor
 // file. A rate chunk is left out on purpose — JifRate in the header already gives the speed.
-function animated(images) {
+function animated(images, jiffies) {
   const anih = Buffer.alloc(36)
   anih.writeUInt32LE(36, 0) // cbSize
   anih.writeUInt32LE(images.length, 4) // cFrames
   anih.writeUInt32LE(images.length, 8) // cSteps
   anih.writeUInt32LE(32, 20) // cBitCount
   anih.writeUInt32LE(1, 24) // cPlanes
-  anih.writeUInt32LE(JIFFIES, 28) // JifRate
+  anih.writeUInt32LE(jiffies, 28) // JifRate
   anih.writeUInt32LE(1, 32) // flags
   const frames = chunk(
     'LIST',
@@ -160,13 +175,17 @@ function animated(images) {
 }
 
 // Two shapes: the ringed dot for the arrow, and the same thing with a vertical line through it for
-// text and for links.
-function build(accent, shape) {
+// text and for links. `motion` can be spin, slow or still; still is the reduced-motion choice.
+function build(accent, shape, options = {}) {
+  const wanted = Number(options.size)
+  const size = SIZES.includes(wanted) ? wanted : SIZES[0]
+  const motion = ['spin', 'slow', 'still'].includes(options.motion) ? options.motion : 'spin'
   const colour = accentColour(accent)
   const crossed = shape === 'crossed'
+  const jiffies = motion === 'slow' ? 9 : 5
   const images = []
-  for (let i = 0; i < FRAMES; i += 1) images.push(image(framePixels(i / FRAMES, colour, crossed)))
-  return animated(images)
+  for (let i = 0; i < FRAMES; i += 1) images.push(image(framePixels(i / FRAMES, colour, crossed, size, motion), size))
+  return animated(images, jiffies)
 }
 
-module.exports = { build }
+module.exports = { build, SIZES, FRAMES }

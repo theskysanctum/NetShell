@@ -19,9 +19,9 @@
 // In every case a held mouse button is let go first, so a trigger held when a game comes up
 // cannot leave the desktop in a drag.
 
-const fsp = require('node:fs/promises')
 const path = require('node:path')
 const { app } = require('electron')
+const { readJson, writeJson } = require('./store-file')
 
 const brave = require('./brave')
 const fullscreen = require('./fullscreen')
@@ -60,6 +60,10 @@ const BUTTON_SOUTH = 0 // X on a DualSense, A on an Xbox pad: the left mouse but
 const BUTTON_EAST = 1 // Circle on a DualSense, B on an Xbox pad: the right mouse button
 const BUTTON_LEFT_SHOULDER = 9
 const BUTTON_RIGHT_SHOULDER = 10
+const BUTTON_DPAD_UP = 11
+const BUTTON_DPAD_DOWN = 12
+const BUTTON_DPAD_LEFT = 13
+const BUTTON_DPAD_RIGHT = 14
 const AXIS = { leftX: 0, leftY: 1, rightX: 2, rightY: 3, leftTrigger: 4, rightTrigger: 5 }
 
 let cache = null
@@ -72,6 +76,9 @@ const runtime = {
   launcherOpen: () => false, // the launcher is a fullscreen window of our own, not a game
   onLauncherNav: () => {}, // where a shoulder press goes while the launcher is open
   onLauncherKind: () => {}, // where a trigger press goes: the kind chips under the tabs
+  settingsOpen: () => false, // the settings sheet takes the d-pad and face buttons
+  onPadNav: () => {}, // where a settings navigation press goes
+  wasSettingsOpen: false,
   keyboardOpen: () => false, // the on-screen keyboard owns the pad while it is up
   padOwned: false, // a pad owner (Play, an emulator) has the pad, so the mapping stands aside
   leftDown: false,
@@ -119,11 +126,7 @@ function clean(input) {
 
 async function get() {
   if (cache) return cache
-  try {
-    cache = clean(JSON.parse(await fsp.readFile(filePath(), 'utf8')))
-  } catch {
-    cache = { ...DEFAULTS }
-  }
+  cache = clean(await readJson(filePath(), DEFAULTS))
   return cache
 }
 
@@ -133,8 +136,7 @@ async function set(input) {
   cache = next
   runtime.settings = next
   try {
-    await fsp.mkdir(path.dirname(filePath()), { recursive: true })
-    await fsp.writeFile(filePath(), `${JSON.stringify(next, null, 2)}\n`, 'utf8')
+    await writeJson(filePath(), next)
   } catch {
     // The choice still applies for this session even if it cannot be written.
   }
@@ -288,6 +290,28 @@ function takeWheel(axis) {
 
 function tick() {
   const sample = runtime.read ? runtime.read() : null
+
+  // Settings is a controller surface of its own: the d-pad walks the controls spatially, A confirms
+  // and B goes back, so a sofa does not need the stick and a mouse click to change a setting. The
+  // mapping stands aside for those buttons, and a mouse button held as the sheet opens is let go
+  // rather than left down underneath it.
+  if (sample && !runtime.keyboardOpen() && runtime.settingsOpen()) {
+    if (!runtime.wasSettingsOpen) release()
+    runtime.wasSettingsOpen = true
+    const held = sample.buttons || []
+    const fresh = (index) => Boolean(held[index]) && !runtime.lastButtons[index]
+    if (fresh(BUTTON_DPAD_UP)) runtime.onPadNav('up')
+    if (fresh(BUTTON_DPAD_DOWN)) runtime.onPadNav('down')
+    if (fresh(BUTTON_DPAD_LEFT)) runtime.onPadNav('left')
+    if (fresh(BUTTON_DPAD_RIGHT)) runtime.onPadNav('right')
+    if (fresh(BUTTON_SOUTH)) runtime.onPadNav('confirm')
+    if (fresh(BUTTON_EAST)) runtime.onPadNav('back')
+    if (fresh(BUTTON_LEFT_SHOULDER)) runtime.onPadNav('tab-left')
+    if (fresh(BUTTON_RIGHT_SHOULDER)) runtime.onPadNav('tab-right')
+    runtime.lastButtons = held
+    return
+  }
+  runtime.wasSettingsOpen = false
   // A pad owner has the pad, so the mapping lets go — except while NetShell's own launcher is in
   // front, which is opened from the pad and has to stay usable with it.
   const owned = runtime.padOwned && !runtime.launcherOpen()
@@ -377,6 +401,8 @@ function start(options) {
   runtime.launcherOpen = (options && options.launcherOpen) || (() => false)
   runtime.onLauncherNav = (options && options.onLauncherNav) || (() => {})
   runtime.onLauncherKind = (options && options.onLauncherKind) || (() => {})
+  runtime.settingsOpen = (options && options.settingsOpen) || (() => false)
+  runtime.onPadNav = (options && options.onPadNav) || (() => {})
   runtime.keyboardOpen = (options && options.keyboardOpen) || (() => false)
   try {
     sendinput.ready()

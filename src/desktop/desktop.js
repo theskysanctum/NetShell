@@ -232,6 +232,33 @@ const powerActions = document.getElementById('power-actions')
 const kioskToggle = document.getElementById('kiosk-toggle')
 const kioskNote = document.getElementById('kiosk-note')
 const soundsToggle = document.getElementById('sounds-toggle')
+const netshellDisplay = document.getElementById('netshell-display')
+const pointerSize = document.getElementById('pointer-size')
+const pointerMotion = document.getElementById('pointer-motion')
+const pointerShapes = document.getElementById('pointer-shapes')
+const recentEl = document.getElementById('recent')
+const recentGrid = document.getElementById('recent-grid')
+const recentClear = document.getElementById('recent-clear')
+const searchGrid = document.getElementById('search-grid')
+const pinDialog = document.getElementById('pin-dialog')
+const pinForm = document.getElementById('pin-form')
+const pinTitle = document.getElementById('pin-title')
+const pinNote = document.getElementById('pin-note')
+const pinInput = document.getElementById('pin-input')
+const pinError = document.getElementById('pin-error')
+const pinCancel = document.getElementById('pin-cancel')
+const autostartToggle = document.getElementById('autostart-toggle')
+const autostartNote = document.getElementById('autostart-note')
+const profileExport = document.getElementById('profile-export')
+const profileImport = document.getElementById('profile-import')
+const profileNote = document.getElementById('profile-note')
+const aboutBuild = document.getElementById('about-build')
+const updateCheck = document.getElementById('update-check')
+const updateOpen = document.getElementById('update-open')
+const updateNote = document.getElementById('update-note')
+const logsOpen = document.getElementById('logs-open')
+const diagnosticsCopy = document.getElementById('diagnostics-copy')
+const diagnosticsNote = document.getElementById('diagnostics-note')
 
 let wifiState = {}
 let bluetoothState = {}
@@ -288,7 +315,26 @@ function refreshPowerActions() {
 }
 
 kioskToggle.addEventListener('click', async () => {
-  await savePrefs({ kiosk: !prefs.kiosk })
+  const turningOn = !prefs.kiosk
+  // With a parental PIN in use, the kiosk switch is behind the same PIN as the shelf: otherwise the
+  // one control that hides Exit NetShell could be changed by the person it is meant to keep in.
+  if (api && typeof api.parental === 'function') {
+    let saved = null
+    try {
+      saved = await api.parental()
+    } catch {
+      saved = null
+    }
+    if (saved && saved.pinSet) {
+      const ok = await askPin({
+        title: turningOn ? 'Turn on kiosk mode' : 'Turn off kiosk mode',
+        note: 'Enter the parental PIN to change kiosk mode.',
+        mode: 'check',
+      })
+      if (!ok) return
+    }
+  }
+  await savePrefs({ kiosk: turningOn })
   refreshPowerActions()
 })
 
@@ -329,6 +375,16 @@ let webAppsCategory = 'work'
 // Whether the X-rated section belongs on the Games tab at all: it is there only while a PIN is set and
 // the switch in Settings is off.
 let xratedVisible = false
+// The chip being on the tab is not the same as the shelf being open: a session unlock, entered at
+// the chip, lasts ten minutes and is what actually shows the tiles.
+let xratedUnlocked = false
+let recentsList = []
+let displayChoices = []
+let aboutInfo = null
+let pinResolve = null
+let pinSuccess = null
+let pinBusy = false
+let padFocus = null
 let editing = null
 let tab = 'gaming' // Games is the launcher's front page
 
@@ -785,6 +841,210 @@ function tileFor(item) {
   return appTile(item)
 }
 
+// --- Search across every tab, and what was opened lately -------------------------------------------
+
+function searchText(item) {
+  return [item && item.name, item && item.label, item && item.url]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+}
+
+/**
+ * One list for the whole launcher. The chips still belong to the tab they are drawn on, but a search
+ * is not a tab: a title typed here should find a program, a site and a game without first choosing
+ * which shelf it is on.
+ */
+function allSearchRows(query) {
+  const q = String(query || '').trim().toLowerCase()
+  if (!q) return []
+  const rows = []
+  const seen = new Set()
+  const add = (kind, item, source, adult) => {
+    if (!item || !item.id || !item.name) return
+    if (adult && !xratedUnlocked) return
+    if (!searchText(item).includes(q)) return
+    const key = `${kind}:${item.id}`
+    if (seen.has(key)) return
+    seen.add(key)
+    rows.push({ kind, item, source })
+  }
+  for (const program of apps) add('program', program, 'Apps')
+  for (const site of webApps) add('site', site, 'Apps', site.kind === 'xrated')
+  for (const site of sites) {
+    if (site.section === 'apps') continue
+    if (site.kind === 'xrated' && !xratedVisible) continue
+    add('site', site, 'Web', site.kind === 'xrated')
+  }
+  for (const game of games) add('game', game, 'Games', game.adult)
+  for (const game of webGames) add('webgame', game, 'Games', game.adult)
+  for (const game of myGames) add('mygame', game, 'Games', game.adult)
+  return rows.slice(0, 80)
+}
+
+// The result is the same tile it would be on its own tab, with a small label saying which shelf it
+// came from. Building it through the ordinary tile functions means a search result opens, edits and
+// removes exactly like the tile it stands for.
+function searchTile(row) {
+  const build =
+    row.kind === 'site'
+      ? siteTile
+      : row.kind === 'program'
+        ? appTile
+        : row.kind === 'game'
+          ? gameTile
+          : row.kind === 'webgame'
+            ? webGameTile
+            : myGameTile
+  const tile = build(row.item)
+  const source = document.createElement('span')
+  source.className = 'tile-source'
+  source.textContent = row.source
+  tile.append(source)
+  return tile
+}
+
+function renderSearch(query) {
+  document.body.classList.add('searching')
+  document.body.classList.remove('has-xrated-types', 'has-game-categories', 'has-app-categories', 'has-programs')
+  defaultGridEl.hidden = true
+  webGamesGrid.hidden = true
+  gridEl.hidden = true
+  programsEl.hidden = true
+  webGridRuleEl.hidden = true
+  gridRuleEl.hidden = true
+  gameFiltersEl.hidden = true
+  appsFiltersEl.hidden = true
+  webFiltersEl.hidden = true
+  xratedTypesEl.hidden = true
+  gameCategoriesEl.hidden = true
+  appCategoriesEl.hidden = true
+  recentEl.hidden = true
+  searchGrid.textContent = ''
+  searchGrid.hidden = true
+  if (!api) {
+    emptyEl.hidden = false
+    emptyEl.textContent = 'This window only works inside NetShell. Start it with npm start.'
+    return
+  }
+  if (!loaded) {
+    emptyEl.hidden = false
+    emptyEl.textContent = 'Loading…'
+    return
+  }
+  const rows = allSearchRows(query)
+  if (!rows.length) {
+    emptyEl.hidden = false
+    emptyEl.textContent = `No matches for “${query}”`
+    return
+  }
+  emptyEl.hidden = true
+  const fragment = document.createDocumentFragment()
+  for (const row of rows) fragment.append(searchTile(row))
+  searchGrid.append(fragment)
+  searchGrid.hidden = false
+}
+
+function findRecentItem(entry) {
+  if (!entry) return null
+  if (entry.kind === 'site') {
+    return sites.find((site) => String(site.id) === String(entry.id)) ||
+      webApps.find((site) => String(site.id) === String(entry.id)) || null
+  }
+  if (entry.kind === 'program') return apps.find((program) => String(program.id) === String(entry.id)) || null
+  if (entry.kind === 'game' || entry.kind === 'webgame') {
+    return games.find((game) => String(game.id) === String(entry.id)) ||
+      webGames.find((game) => String(game.id) === String(entry.id)) || null
+  }
+  if (entry.kind === 'mygame') return myGames.find((game) => String(game.id) === String(entry.id)) || null
+  return null
+}
+
+function recentIcon(item) {
+  return String((item && item.icon) || (item && item.art && item.art.image) || '')
+}
+
+function renderRecent() {
+  if (!recentEl) return
+  const show = !settingsVisible && !input.value.trim()
+  const entries = recentsList.filter((entry) => !entry.adult || xratedUnlocked)
+  recentEl.hidden = !show || entries.length === 0
+  recentGrid.textContent = ''
+  if (recentEl.hidden) return
+  for (const entry of entries) {
+    const item = findRecentItem(entry)
+    const chip = document.createElement('button')
+    chip.type = 'button'
+    chip.className = 'recent-chip'
+    chip.title = `${entry.name} — recently opened`
+    const iconSource = recentIcon(item)
+    if (iconSource) {
+      const image = document.createElement('img')
+      image.alt = ''
+      image.src = iconSource
+      image.addEventListener('error', () => image.remove())
+      chip.append(image)
+    } else {
+      const initial = document.createElement('span')
+      initial.className = 'recent-initial'
+      initial.textContent = (String(entry.name).trim().charAt(0) || '?').toUpperCase()
+      chip.append(initial)
+    }
+    const name = document.createElement('span')
+    name.className = 'recent-name'
+    name.textContent = entry.name
+    chip.append(name)
+    chip.addEventListener('click', () => launchRecent(entry))
+    recentGrid.append(chip)
+  }
+}
+
+async function loadRecents() {
+  renderRecent()
+  if (!api || typeof api.recents !== 'function') return
+  try {
+    recentsList = (await api.recents()) || []
+  } catch {
+    recentsList = []
+  }
+  renderRecent()
+}
+
+async function recordRecent(kind, item, adult = false) {
+  if (!api || typeof api.addRecent !== 'function' || !item || !item.id) return
+  const name = String(item.name || item.label || '').trim()
+  if (!name) return
+  try {
+    recentsList = (await api.addRecent({ kind, id: String(item.id), name, adult: Boolean(adult) })) || recentsList
+    renderRecent()
+  } catch {
+    // The strip keeps what it has; a launch is not worth failing over a convenience row.
+  }
+}
+
+async function launchRecent(entry) {
+  if (!entry) return
+  if (entry.adult && !xratedUnlocked) {
+    // It was opened in an unlocked session; once locked, the recent row is hidden, but a stale row
+    // can still be clicked during the redraw.
+    return
+  }
+  const item = findRecentItem(entry)
+  if (item) {
+    if (entry.kind === 'site') return launchSite(item)
+    if (entry.kind === 'program') return launchProgram(item)
+    if (entry.kind === 'game' || entry.kind === 'webgame') return launchGame(item)
+    if (entry.kind === 'mygame') return launchMyGame(item)
+  }
+  // A recent entry can outlive the list it came from (a folder moved, a site removed). The main
+  // process still knows the id, so the click asks it directly rather than doing nothing.
+  if (!api) return
+  if (entry.kind === 'site') await api.launch(entry.id)
+  else if (entry.kind === 'program') await api.launchProgram(entry.id)
+  else if (entry.kind === 'game' || entry.kind === 'webgame') await api.launchGame(entry.id)
+  else if (entry.kind === 'mygame') await api.launchMyGame(entry.id)
+}
+
 function tileShell(item, label) {
   const tile = document.createElement('button')
   tile.type = 'button'
@@ -963,11 +1223,22 @@ function gameTile(game) {
 }
 
 function render() {
+  // A query searches every shelf, so the regular tab render is not what is on screen. Clearing the
+  // box comes straight back through here into the ordinary grid.
+  const query = input.value.trim()
+  if (query) {
+    renderSearch(query)
+    return
+  }
+  document.body.classList.remove('searching')
+  searchGrid.hidden = true
+  searchGrid.textContent = ''
   renderArtNote()
   defaultGridEl.textContent = ''
   webGamesGrid.textContent = ''
   gridEl.textContent = ''
   programsEl.textContent = ''
+  renderRecent()
   defaultGridEl.hidden = true
   webGamesGrid.hidden = true
   gridEl.hidden = true
@@ -1081,6 +1352,8 @@ async function launchProgram(program) {
   const result = await api.launchProgram(program.id)
   if (result && result.ok === false) {
     showGamesNote(result.error || `${program.label || program.name} could not start.`)
+  } else {
+    recordRecent('program', { id: program.id, name: program.label || program.name })
   }
   input.value = ''
   applyFilter()
@@ -1126,6 +1399,19 @@ function renderArtNote() {
 
 // A game added by hand: its own icon when the file or the site has one, its initial until art
 // lands, and the edit and remove buttons every entry the user made carries.
+async function launchMyGame(game) {
+  if (!api) return
+  showGamesNote('')
+  const result = await api.launchMyGame(game.id)
+  if (result && result.ok === false) {
+    showGamesNote(result.error || `${game.name} could not start.`)
+  } else {
+    recordRecent('mygame', game, Boolean(game.adult))
+    input.value = ''
+    applyFilter()
+  }
+}
+
 function myGameTile(game) {
   const detail = game.kind === 'rom' ? platformLabel(game.platform) : game.kind === 'web' ? game.url : game.target
   const tile = tileShell(game, `${game.name} — ${detail}`)
@@ -1155,11 +1441,7 @@ function myGameTile(game) {
       if (result && result.ok) setMyGames(result)
     }),
   )
-  tile.addEventListener('click', async () => {
-    showGamesNote('')
-    const result = await api.launchMyGame(game.id)
-    if (result && result.ok === false) showGamesNote(result.error || `${game.name} could not start.`)
-  })
+  tile.addEventListener('click', () => launchMyGame(game))
   return tile
 }
 
@@ -1202,9 +1484,12 @@ function fillPlatformOptions(select, selected) {
 
 async function launchGame(game) {
   if (!api) return
-  await api.launchGame(game.id)
-  input.value = ''
-  applyFilter()
+  const result = await api.launchGame(game.id)
+  if (!result || result.ok !== false) {
+    recordRecent('game', game, Boolean(game.adult))
+    input.value = ''
+    applyFilter()
+  }
 }
 
 async function launchSite(site) {
@@ -1212,7 +1497,11 @@ async function launchSite(site) {
   showGamesNote('')
   const result = await api.launch(site.id)
   // Without Brave there is no site window; the note says why rather than the click doing nothing.
-  if (result && result.ok === false) showGamesNote(result.error || `${site.name} could not open.`)
+  if (result && result.ok === false) {
+    showGamesNote(result.error || `${site.name} could not open.`)
+  } else {
+    recordRecent('site', site, site.kind === 'xrated')
+  }
   input.value = ''
   applyFilter()
   input.focus()
@@ -1626,6 +1915,13 @@ async function loadLeds() {
   await refreshLeds()
 }
 
+function renderPointerAppearance() {
+  if (!pointerSize) return
+  pointerSize.value = String(prefs.pointerSize || 32)
+  pointerMotion.value = prefs.pointerMotion || 'spin'
+  pointerShapes.checked = prefs.pointerShapes !== 'arrow'
+}
+
 function renderPointer() {
   pointerEnabled.checked = pointer.enabled
   pointerSpeed.value = String(pointer.speed)
@@ -1786,7 +2082,7 @@ const SECTIONS = {
   wifi: { title: 'Wi-Fi', subtitle: 'Wireless networks, radio and saved profiles.' },
   bluetooth: { title: 'Bluetooth', subtitle: 'Radio, paired devices and pairing.' },
   audio: { title: 'Audio', subtitle: 'Output, input, volume and mute.' },
-  display: { title: 'Display', subtitle: 'Monitors, resolution and the primary display.' },
+      display: { title: 'Display', subtitle: 'The screen NetShell uses, plus monitors and the primary display.' },
   power: { title: 'Power', subtitle: 'Battery, power plans and shut down actions.' },
   devices: { title: 'Devices', subtitle: 'The NetShell Connect phone app, and the phones paired with this computer.' },
   credentials: {
@@ -1817,6 +2113,10 @@ const DEFAULT_PREFS = {
   backdropImageName: '',
   backdropBlur: 0,
   ringSpeed: 2.6,
+  displayId: '',
+  pointerSize: 32,
+  pointerMotion: 'spin',
+  pointerShapes: 'all',
   startIcon: 'grid_view',
   startIconImage: '',
   startIconImageName: '',
@@ -1847,14 +2147,21 @@ function showSection(name) {
   }
   if (name === 'bluetooth') refreshBluetooth()
   if (name === 'audio') refreshAudio()
-  if (name === 'display') refreshDisplay()
+  if (name === 'display') {
+    refreshDisplay()
+    refreshDisplays()
+  }
   if (name === 'power') refreshPower()
   if (name === 'credentials') {
     // The PIN and the service keys share the pane, so both are read when it opens.
     refreshParental()
     refreshApiKeys()
   }
-  if (name === 'advanced') refreshGamingPaths()
+  if (name === 'advanced') {
+    refreshGamingPaths()
+    refreshAutostart()
+  }
+  if (name === 'about') renderAbout()
 }
 
 // The keys live in the profile (api-keys.js); the fields are the only way in or out.
@@ -1874,6 +2181,143 @@ async function refreshApiKeys() {
   }
 }
 
+// --- Controller navigation for Settings ----------------------------------------------------------
+
+function settingsFocusables() {
+  if (!settingsView) return []
+  return Array.from(
+    settingsView.querySelectorAll('button, input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+  ).filter(
+    (node) =>
+      !node.disabled &&
+      node.offsetParent !== null &&
+      node.getAttribute('aria-hidden') !== 'true' &&
+      getComputedStyle(node).visibility !== 'hidden',
+  )
+}
+
+function setPadFocus(element) {
+  if (!element || element === padFocus) return
+  if (padFocus) padFocus.classList.remove('pad-focus')
+  padFocus = element
+  padFocus.classList.add('pad-focus')
+  padFocus.focus({ preventScroll: false })
+}
+
+function currentPadFocus() {
+  if (padFocus && document.activeElement === padFocus && padFocus.offsetParent !== null) return padFocus
+  const active = document.activeElement
+  if (active && settingsView.contains(active) && active.offsetParent !== null) return active
+  return null
+}
+
+// Spatial, not tab order: a d-pad press goes to the nearest control in that direction, which is how
+// the sheet reads on a television. Distance along the pressed axis counts most; drift across it is
+// only a tie-breaker, so a wide slider does not steal a press meant for the button below it.
+// A d-pad press on a slider or a picker changes it rather than walking away from it. Without this
+// the spatial move would hop off the control, and a controller could see a setting but not alter it.
+function adjustPadControl(element, direction) {
+  if (!element || (direction !== 'left' && direction !== 'right')) return false
+  const step = direction === 'right' ? 1 : -1
+  if (element.tagName === 'SELECT') {
+    const count = element.options.length
+    if (!count) return false
+    element.selectedIndex = (element.selectedIndex + step + count) % count
+    element.dispatchEvent(new Event('change', { bubbles: true }))
+    return true
+  }
+  if (element.tagName === 'INPUT' && element.type === 'range') {
+    const min = Number(element.min || 0)
+    const max = Number(element.max || 100)
+    const amount = Number(element.step || 1)
+    const next = Math.max(min, Math.min(max, Number(element.value || 0) + step * amount))
+    if (next === Number(element.value)) return true
+    element.value = String(next)
+    element.dispatchEvent(new Event('input', { bubbles: true }))
+    element.dispatchEvent(new Event('change', { bubbles: true }))
+    return true
+  }
+  return false
+}
+
+function movePadFocus(direction) {
+  const nodes = settingsFocusables()
+  if (!nodes.length) return
+  const current = currentPadFocus() || nodes[0]
+  if (adjustPadControl(current, direction)) return
+  const box = current.getBoundingClientRect()
+  const cx = box.left + box.width / 2
+  const cy = box.top + box.height / 2
+  const horizontal = direction === 'left' || direction === 'right'
+  let best = null
+  let bestScore = Infinity
+  for (const node of nodes) {
+    if (node === current) continue
+    const rect = node.getBoundingClientRect()
+    const dx = rect.left + rect.width / 2 - cx
+    const dy = rect.top + rect.height / 2 - cy
+    if (horizontal) {
+      if (direction === 'left' ? dx >= -4 : dx <= 4) continue
+    } else if (direction === 'up' ? dy >= -4 : dy <= 4) {
+      continue
+    }
+    const primary = Math.abs(horizontal ? dx : dy)
+    const secondary = Math.abs(horizontal ? dy : dx)
+    const score = primary + secondary * 0.65
+    if (score < bestScore) {
+      bestScore = score
+      best = node
+    }
+  }
+  if (best) setPadFocus(best)
+}
+
+function confirmPadFocus() {
+  const element = currentPadFocus()
+  if (!element) return
+  // A select's own picker is the browser's; opening it from a synthetic click is unreliable, so the
+  // d-pad lands on it and the on-screen keyboard/pointer takes it from there.
+  if (element.tagName === 'SELECT') {
+    // The picker is the browser's, so A steps through the options; left and right do the same.
+    adjustPadControl(element, 'right')
+    return
+  }
+  element.click()
+}
+
+function stepSettingsTab(step) {
+  const tabs = settingsTabs.filter((tabButton) => tabButton.offsetParent !== null)
+  if (!tabs.length) return
+  const index = tabs.findIndex((tabButton) => tabButton.dataset.section === section)
+  const next = tabs[(index + step + tabs.length) % tabs.length]
+  showSection(next.dataset.section)
+  setPadFocus(next)
+}
+
+function handlePadNav(action) {
+  // The PIN card is on top of the sheet and owns the pad while it is up.
+  if (pinDialog && !pinDialog.hidden) {
+    if (action === 'back') closePin(false)
+    else if (action === 'confirm') pinForm.requestSubmit()
+    return
+  }
+  if (!settingsVisible) return
+  if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
+    movePadFocus(action)
+    return
+  }
+  if (action === 'confirm') {
+    confirmPadFocus()
+    return
+  }
+  if (action === 'back') {
+    closeSettings()
+    return
+  }
+  if (action === 'tab-left') stepSettingsTab(-1)
+  if (action === 'tab-right') stepSettingsTab(1)
+}
+
 function openSettings(name, origin = 'launcher') {
   powerMenu.hidden = true
   closeAddMenu()
@@ -1882,14 +2326,21 @@ function openSettings(name, origin = 'launcher') {
   document.body.classList.add('settings-open')
   settingsView.hidden = false
   showSection(name || section)
-  settingsBack.focus()
+  setPadFocus(settingsBack)
+  if (api && typeof api.setSettingsVisible === 'function') api.setSettingsVisible(true)
 }
 
 function closeSettings() {
   if (!settingsVisible) return
+  if (pinDialog && !pinDialog.hidden) closePin(false)
   settingsVisible = false
+  if (padFocus) padFocus.classList.remove('pad-focus')
+  padFocus = null
   settingsView.hidden = true
   document.body.classList.remove('settings-open')
+  if (api && typeof api.setSettingsVisible === 'function') api.setSettingsVisible(false)
+  // The sheet hides the recent row; closing it brings the row back without waiting for a redraw.
+  renderRecent()
   input.focus()
 }
 
@@ -1948,6 +2399,7 @@ function renderTheme() {
   renderShades()
   renderBackdrop()
   renderStartIcon()
+  renderPointerAppearance()
 }
 
 function renderBackdrop() {
@@ -2240,8 +2692,10 @@ async function loadInfo() {
   if (!api) return
   try {
     const info = await api.info()
+    aboutInfo = info || null
     if (info && info.version) aboutVersion.textContent = info.version
     if (info && info.electron) aboutElectron.textContent = info.electron
+    renderAbout()
     const nextWindowed = Boolean(info && info.windowed)
     if (nextWindowed !== windowedMode) {
       windowedMode = nextWindowed
@@ -2257,6 +2711,91 @@ async function loadInfo() {
   } catch {
     // these are labels only
   }
+}
+
+function renderAbout() {
+  if (!aboutBuild) return
+  const build = (aboutInfo && aboutInfo.build) || {}
+  if (!build.build || build.build === 'dev') {
+    aboutBuild.textContent = 'Development checkout — no release build number.'
+    return
+  }
+  const commit = build.commit ? ` · ${String(build.commit).slice(0, 7)}` : ''
+  aboutBuild.textContent = `Build ${build.build}${commit}`
+}
+
+async function refreshDisplays() {
+  if (!netshellDisplay || !api || typeof api.displays !== 'function') return
+  try {
+    displayChoices = (await api.displays()) || []
+  } catch {
+    displayChoices = []
+  }
+  netshellDisplay.textContent = ''
+  if (!displayChoices.length) {
+    const option = document.createElement('option')
+    option.value = ''
+    option.textContent = 'Windows is not reporting a display'
+    netshellDisplay.append(option)
+    netshellDisplay.disabled = true
+    return
+  }
+  netshellDisplay.disabled = false
+  for (const choice of displayChoices) {
+    const option = document.createElement('option')
+    option.value = String(choice.id)
+    option.textContent = `${choice.label} — ${choice.width}×${choice.height} @ ${choice.scale}×${choice.primary ? ' · Windows primary' : ''}`
+    if (choice.current) option.selected = true
+    netshellDisplay.append(option)
+  }
+  if (prefs.displayId && displayChoices.some((choice) => String(choice.id) === String(prefs.displayId))) {
+    netshellDisplay.value = String(prefs.displayId)
+  }
+}
+
+async function refreshAutostart() {
+  if (!autostartToggle || !api || typeof api.autostart !== 'function') return
+  let state
+  try {
+    state = await api.autostart()
+  } catch {
+    state = { supported: false, enabled: false, error: 'Windows would not report the startup entry.' }
+  }
+  const supported = Boolean(state && state.supported)
+  autostartToggle.disabled = !supported
+  autostartToggle.textContent = !supported ? 'Not available here' : state.enabled ? 'Turn off' : 'Turn on'
+  autostartNote.hidden = !(state && state.error)
+  autostartNote.textContent = (state && state.error) || ''
+  autostartToggle.dataset.enabled = state && state.enabled ? '1' : '0'
+}
+
+// The release page is the only thing this asks for: installing is still a deliberate click in the
+// browser, and the launcher never downloads or runs an installer by itself.
+async function checkForUpdates() {
+  if (!updateCheck || !api || typeof api.checkUpdate !== 'function') return
+  updateCheck.disabled = true
+  updateCheck.textContent = 'Checking…'
+  updateNote.textContent = 'Asking GitHub for the newest build…'
+  updateOpen.hidden = true
+  let result
+  try {
+    result = await api.checkUpdate()
+  } catch {
+    result = { ok: false, error: 'The update check could not reach GitHub.' }
+  }
+  updateCheck.disabled = false
+  updateCheck.textContent = 'Check for updates'
+  if (!result || result.ok === false) {
+    updateNote.textContent = (result && result.error) || 'The update check could not reach GitHub.'
+    return
+  }
+  if (result.newer && result.latest && result.latest.url) {
+    updateNote.textContent = `${result.latest.name} is newer than this build. The download page opens in the browser; NetShell does not install it for you.`
+    updateOpen.hidden = false
+    updateOpen.dataset.url = result.latest.url
+    return
+  }
+  updateNote.textContent = 'This is the newest build on the release page.'
 }
 
 // Wi-Fi and the other system panes are read only when their pane is open, so a launcher that
@@ -3404,9 +3943,13 @@ async function refreshParental() {
   if (!api || typeof api.parental !== 'function') return
   try {
     const state = await api.parental()
-    parentalSaved = { pinSet: Boolean(state && state.pinSet), hidden: Boolean(state && state.hidden) }
+    parentalSaved = {
+      pinSet: Boolean(state && state.pinSet),
+      hidden: Boolean(state && state.hidden),
+      unlocked: Boolean(state && state.unlocked),
+    }
   } catch {
-    parentalSaved = { pinSet: false, hidden: false }
+    parentalSaved = { pinSet: false, hidden: false, unlocked: false }
   }
   renderParental()
 }
@@ -3422,24 +3965,37 @@ async function refreshParentalGate() {
     state = null
   }
   xratedVisible = Boolean(state && state.pinSet && !state.hidden)
-  xratedChip.hidden = !xratedVisible
-  if (!xratedVisible && gameFilter === 'xrated') {
-    gameFilter = 'store'
-    for (const chip of gameFilterButtons) chip.setAttribute('aria-pressed', String(chip.dataset.filter === gameFilter))
-    syncAddLabel()
-    if (tab === 'gaming') applyFilter()
+  // Ten minutes of access, entered at the chip. A PIN that is set is not the same as a shelf that is
+  // open: the chip can be on the strip while the tiles behind it stay away.
+  xratedUnlocked = Boolean(xratedVisible && state && state.unlocked)
+  if (xratedChip) {
+    xratedChip.hidden = !xratedVisible
+    xratedChip.title = xratedUnlocked ? 'X-Rated' : 'X-Rated — PIN required'
+  }
+  if (!xratedVisible || !xratedUnlocked) {
+    if (gameFilter === 'xrated') {
+      gameFilter = 'store'
+      for (const chip of gameFilterButtons) chip.setAttribute('aria-pressed', String(chip.dataset.filter === gameFilter))
+      syncAddLabel()
+      if (tab === 'gaming') applyFilter()
+    }
   }
   // The Entertainment tab has the same X-rated chip, and the add form's section list follows it.
-  webXratedChip.hidden = !xratedVisible
+  if (webXratedChip) {
+    webXratedChip.hidden = !xratedVisible
+    webXratedChip.title = xratedUnlocked ? 'X-Rated' : 'X-Rated — PIN required'
+  }
   siteXratedOption.hidden = !xratedVisible
   siteXratedOption.disabled = !xratedVisible
   editXratedOption.hidden = !xratedVisible
   editXratedOption.disabled = !xratedVisible
-  if (!xratedVisible && webFilter === 'xrated') {
+  if ((!xratedVisible || !xratedUnlocked) && webFilter === 'xrated') {
     webFilter = 'video'
     for (const chip of webKindButtons) chip.setAttribute('aria-pressed', String(chip.dataset.kind === webFilter))
     if (tab === 'web') applyFilter()
   }
+  renderRecent()
+  if (settingsVisible && section === 'credentials') renderParental()
 }
 
 function renderParental() {
@@ -3453,8 +4009,14 @@ function renderParental() {
   parentalNewPin.hidden = !parentalSaved.pinSet
   parentalRemove.hidden = !parentalSaved.pinSet
   parentalPin.placeholder = parentalSaved.pinSet ? 'Current PIN' : '4 to 8 digits'
-  parentalStatus.textContent = !parentalSaved.pinSet ? 'No PIN' : parentalSaved.hidden ? 'Hidden' : 'Shown'
-  parentalStatus.classList.toggle('online', parentalSaved.pinSet && !parentalSaved.hidden)
+  parentalStatus.textContent = !parentalSaved.pinSet
+    ? 'No PIN'
+    : parentalSaved.hidden
+      ? 'Hidden'
+      : parentalSaved.unlocked
+        ? 'Shown — unlocked'
+        : 'Shown — locked'
+  parentalStatus.classList.toggle('online', parentalSaved.pinSet && !parentalSaved.hidden && parentalSaved.unlocked)
   parentalNote.hidden = false
   parentalNote.textContent = !parentalSaved.pinSet
     ? 'Choose a PIN to bring the X-rated section to the Games tab. Without one it never appears.'
@@ -3500,6 +4062,96 @@ async function applyParental(input) {
   loadSites()
   refreshParentalGate()
 }
+
+// The one PIN prompt, used by the X-rated chips and by kiosk mode. `mode: 'check'` checks the digits
+// without opening the shelf; the default unlocks it for ten minutes and reloads the games, because
+// the adult entries were left out of the list while it was locked.
+function askPin({ title = 'Enter PIN', note = '', mode = 'unlock' }) {
+  if (!pinDialog) return Promise.resolve(false)
+  if (pinResolve) {
+    pinInput.focus()
+    return Promise.resolve(false)
+  }
+  pinTitle.textContent = title
+  pinNote.textContent = note
+  pinNote.hidden = !note
+  pinError.hidden = true
+  pinError.textContent = ''
+  pinInput.value = ''
+  pinInput.dataset.mode = mode
+  pinDialog.hidden = false
+  pinInput.focus()
+  return new Promise((resolve) => {
+    pinResolve = resolve
+  })
+}
+
+function closePin(result) {
+  if (!pinDialog) return
+  pinDialog.hidden = true
+  pinInput.value = ''
+  pinError.hidden = true
+  pinBusy = false
+  const resolve = pinResolve
+  pinResolve = null
+  if (resolve) resolve(Boolean(result))
+}
+
+async function submitPin() {
+  if (pinBusy || !api) return
+  const pin = pinInput.value.trim()
+  if (!pin) {
+    pinError.textContent = 'Enter the PIN.'
+    pinError.hidden = false
+    return
+  }
+  const mode = pinInput.dataset.mode === 'check' ? 'check' : 'unlock'
+  pinBusy = true
+  pinError.hidden = true
+  let result
+  try {
+    result = mode === 'check' ? await api.checkParental(pin) : await api.unlockParental(pin)
+  } catch {
+    result = { ok: false, error: 'That PIN could not be checked.' }
+  }
+  pinBusy = false
+  if (!result || result.ok === false) {
+    pinError.textContent = (result && result.error) || 'That PIN is not right.'
+    pinError.hidden = false
+    pinInput.select()
+    return
+  }
+  closePin(true)
+  await refreshParentalGate()
+  if (mode === 'unlock') {
+    // The adult games were filtered out when the list was read; read it again so the shelf is full.
+    loadGames()
+    loadMyGames()
+    if (settingsVisible && section === 'credentials') refreshParental()
+    if (tab === 'gaming' || tab === 'web') applyFilter()
+  }
+}
+
+pinForm.addEventListener('submit', (event) => {
+  event.preventDefault()
+  submitPin()
+})
+pinCancel.addEventListener('click', () => closePin(false))
+pinDialog.addEventListener('click', (event) => {
+  if (event.target === pinDialog) closePin(false)
+})
+pinDialog.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    closePin(false)
+  }
+})
+pinInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    submitPin()
+  }
+})
 
 parentalSave.addEventListener('click', () =>
   applyParental({
@@ -3866,12 +4518,24 @@ document.addEventListener('click', (event) => {
 // Typing should reach the search box as soon as the launcher has focus, unless the settings
 // sheet is the thing being used.
 window.addEventListener('focus', () => {
-  if (!settingsVisible) input.focus()
+  // The PIN card is a real modal: the search box behind it must not take focus back.
+  if (!settingsVisible && (!pinDialog || pinDialog.hidden)) input.focus()
 })
 
 for (const button of gameFilterButtons) {
-  button.addEventListener('click', () => {
-    gameFilter = button.dataset.filter || 'store'
+  button.addEventListener('click', async () => {
+    const wanted = button.dataset.filter || 'store'
+    if (wanted === 'xrated') {
+      if (!xratedVisible) return
+      if (!xratedUnlocked) {
+        const ok = await askPin({
+          title: 'Unlock X-rated',
+          note: 'Enter the parental PIN. The shelf opens for ten minutes, then locks itself again.',
+        })
+        if (!ok) return
+      }
+    }
+    gameFilter = wanted
     for (const chip of gameFilterButtons) chip.setAttribute('aria-pressed', String(chip === button))
     // A note outlives its chip otherwise: the + on the new chip reports in the same place.
     showGamesNote('')
@@ -3894,8 +4558,19 @@ for (const button of appsKindButtons) {
 
 // The Entertainment chips work the same way: one is always pressed, and it is what the grid holds.
 for (const button of webKindButtons) {
-  button.addEventListener('click', () => {
-    webFilter = button.dataset.kind || 'video'
+  button.addEventListener('click', async () => {
+    const wanted = button.dataset.kind || 'video'
+    if (wanted === 'xrated') {
+      if (!xratedVisible) return
+      if (!xratedUnlocked) {
+        const ok = await askPin({
+          title: 'Unlock X-rated',
+          note: 'Enter the parental PIN. The shelf opens for ten minutes, then locks itself again.',
+        })
+        if (!ok) return
+      }
+    }
+    webFilter = wanted
     // Pressing X-Rated starts at the first sort rather than remembering the last one: a filter nobody
     // can see themselves setting is a filter that hides tiles for no visible reason. The strip's own
     // highlight is set to it too, or it would keep pointing at the sort from before.
@@ -3973,6 +4648,10 @@ if (api && typeof api.onShown === 'function') {
       switchTab('gaming')
       loadInfo()
       loadGames()
+      loadRecents()
+      // The ten-minute X-rated session may have run out while the launcher was away; the chip and
+      // the tiles follow the state the main process has now.
+      refreshParentalGate()
     })
   })
 }
@@ -4204,4 +4883,105 @@ if (api && typeof api.linkDevices === 'function') {
   refreshLinkDevices()
 }
 
+// --- Display, startup, profile, updates and the PIN-gated shelves -------------------------------
+
+netshellDisplay.addEventListener('change', async () => {
+  await savePrefs({ displayId: netshellDisplay.value })
+  refreshDisplays()
+})
+
+pointerSize.addEventListener('change', () => savePrefs({ pointerSize: Number(pointerSize.value) }))
+pointerMotion.addEventListener('change', () => savePrefs({ pointerMotion: pointerMotion.value }))
+pointerShapes.addEventListener('change', () =>
+  savePrefs({ pointerShapes: pointerShapes.checked ? 'all' : 'arrow' }),
+)
+
+autostartToggle.addEventListener('click', async () => {
+  if (!api || typeof api.setAutostart !== 'function') return
+  autostartToggle.disabled = true
+  const result = await api.setAutostart(autostartToggle.dataset.enabled !== '1')
+  if (result && result.ok === false) {
+    autostartNote.hidden = false
+    autostartNote.textContent = result.error || 'Windows would not change the startup entry.'
+  }
+  await refreshAutostart()
+})
+
+profileExport.addEventListener('click', async () => {
+  if (!api || typeof api.exportProfile !== 'function') return
+  profileExport.disabled = true
+  const result = await api.exportProfile()
+  profileExport.disabled = false
+  if (!result || result.cancelled) return
+  profileNote.hidden = false
+  profileNote.textContent = result.ok ? `Saved to ${result.path}` : result.error || 'The profile could not be saved.'
+})
+
+profileImport.addEventListener('click', async () => {
+  if (!api || typeof api.importProfile !== 'function') return
+  profileImport.disabled = true
+  const result = await api.importProfile()
+  profileImport.disabled = false
+  if (!result || result.cancelled) return
+  profileNote.hidden = false
+  profileNote.textContent = result.ok
+    ? 'Profile restored. NetShell is restarting to read it.'
+    : result.error || 'The profile could not be restored.'
+})
+
+updateCheck.addEventListener('click', () => checkForUpdates())
+updateOpen.addEventListener('click', () => {
+  if (api && typeof api.openExternal === 'function' && updateOpen.dataset.url) {
+    api.openExternal(updateOpen.dataset.url)
+  }
+})
+
+logsOpen.addEventListener('click', async () => {
+  if (!api || typeof api.openLogs !== 'function') return
+  const result = await api.openLogs()
+  diagnosticsNote.hidden = false
+  diagnosticsNote.textContent = result && result.error ? result.error : 'The log folder is open.'
+})
+
+diagnosticsCopy.addEventListener('click', async () => {
+  if (!api || typeof api.copyDiagnostics !== 'function') return
+  const result = await api.copyDiagnostics()
+  diagnosticsNote.hidden = false
+  diagnosticsNote.textContent = result && result.ok
+    ? 'Diagnostics copied to the clipboard.'
+    : (result && result.error) || 'Diagnostics could not be copied.'
+})
+
+recentClear.addEventListener('click', async () => {
+  if (!api || typeof api.clearRecents !== 'function') return
+  try {
+    recentsList = (await api.clearRecents()) || []
+  } catch {
+    recentsList = []
+  }
+  renderRecent()
+  input.focus()
+})
+
+settingsView.addEventListener('focusin', (event) => {
+  if (settingsVisible && event.target && event.target !== padFocus && event.target.classList) {
+    setPadFocus(event.target)
+  }
+})
+
+if (api && typeof api.onPadNav === 'function') api.onPadNav((action) => handlePadNav(action))
+if (api && typeof api.onDisplayChanged === 'function') {
+  api.onDisplayChanged(() => {
+    refreshDisplays()
+    loadInfo()
+  })
+}
+if (api && typeof api.onParental === 'function') {
+  api.onParental(() => {
+    refreshParentalGate()
+    if (settingsVisible && section === 'credentials') refreshParental()
+  })
+}
+
+loadRecents()
 input.focus()

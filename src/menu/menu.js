@@ -30,9 +30,12 @@ function fitToContent() {
   if (!api || typeof api.menuResize !== 'function') return
   const card = document.getElementById('card')
   const gap = parseFloat(getComputedStyle(rowsEl).rowGap) || 0
+  // Section labels are rows in the list too, so every direct child is measured rather than the
+  // item rows alone; otherwise adding a heading would push Mute off the bottom again.
+  const children = Array.from(rowsEl.children)
   let rowsHeight = 0
-  for (const row of canvas) rowsHeight += row.getBoundingClientRect().height
-  rowsHeight += gap * Math.max(0, canvas.length - 1)
+  for (const child of children) rowsHeight += child.getBoundingClientRect().height
+  rowsHeight += gap * Math.max(0, children.length - 1)
   // The head, the hints and the padding are the same whether or not the rows are scrolling.
   const chrome = card.offsetHeight - rowsEl.offsetHeight
   api.menuResize(Math.ceil(chrome + rowsHeight + 20))
@@ -45,7 +48,18 @@ function reveal() {
 
 function render() {
   rowsEl.textContent = ''
+  let section = ''
   canvas = items.map((item, index) => {
+    // The card groups its rows the way it is read: what happens to the game, what happens to the
+    // music, and the shell itself. The heading is a list item so the scroll band moves as one.
+    if (item.section && item.section !== section) {
+      section = item.section
+      const heading = document.createElement('li')
+      heading.className = 'menu-section'
+      heading.setAttribute('role', 'presentation')
+      heading.textContent = section
+      rowsEl.append(heading)
+    }
     const row = document.createElement('li')
     row.className = 'row'
     row.setAttribute('role', 'menuitem')

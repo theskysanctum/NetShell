@@ -1,7 +1,6 @@
 'use strict'
 
 const fs = require('node:fs')
-const fsp = require('node:fs/promises')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
 const { spawn } = require('node:child_process')
@@ -10,6 +9,7 @@ const { app } = require('electron')
 const favicons = require('./favicons')
 const { launchAndMaximize } = require('./launch-maximized')
 const parental = require('./parental')
+const { readJson, writeJson } = require('./store-file')
 const XRATED_SITES = require('./xrated-sites')
 const { bravePath } = require('./required-apps')
 
@@ -176,7 +176,9 @@ const CORE_WEBSITES = [
 async function xratedOpen() {
   try {
     const state = await parental.state()
-    return Boolean(state.pinSet && !state.hidden)
+    // The switch allows the section; the session unlock is what actually opens it. Keeping the
+    // sites out of the list while locked means a stale page cannot show them from memory either.
+    return Boolean(state.pinSet && !state.hidden && state.unlocked)
   } catch {
     return false
   }
@@ -429,7 +431,7 @@ function siteEntry(entry) {
 async function getStore() {
   if (store) return store
   try {
-    const parsed = JSON.parse(await fsp.readFile(storePath(), 'utf8'))
+    const parsed = await readJson(storePath(), null)
     const entries = Array.isArray(parsed)
       ? parsed
       : Array.isArray(parsed && parsed.entries)
@@ -461,9 +463,7 @@ async function getStore() {
 }
 
 async function saveStore() {
-  await fsp.mkdir(path.dirname(storePath()), { recursive: true })
-  const data = { entries: store.entries }
-  await fsp.writeFile(storePath(), `${JSON.stringify(data, null, 2)}\n`, 'utf8')
+  await writeJson(storePath(), { entries: store.entries })
   cache = null
 }
 

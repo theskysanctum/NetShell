@@ -1,6 +1,6 @@
 'use strict'
 
-const { screen } = require('electron')
+const screenChoice = require('./screen-choice')
 
 // NetShell is used as a living-room shell as often as a desktop one. The short side of the work
 // area drives the window sizes so a 720p display gets the same readable proportions as a 4K one,
@@ -10,7 +10,9 @@ const MIN_SCALE = 1
 const MAX_SCALE = 2.4
 
 function metrics(display) {
-  const target = display || screen.getPrimaryDisplay()
+  // The display picked in Settings → Display, so every window that sizes itself from the launcher
+  // follows the television rather than Windows' primary monitor.
+  const target = display || screenChoice.display()
   const area = target.workArea
   const shortSide = Math.max(1, Math.min(area.width, area.height))
   const scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, shortSide / SHORT_SIDE))

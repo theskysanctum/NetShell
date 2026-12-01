@@ -1,8 +1,8 @@
 'use strict'
 
-const fsp = require('node:fs/promises')
 const path = require('node:path')
 const { app } = require('electron')
+const { readJson, writeJson } = require('./store-file')
 
 // The launcher's own look: its UI font, the accent colour used for selection and buttons, how
 // much the overlay dims the desktop behind it, and the launcher button's NetShell-style glyph or
@@ -30,6 +30,13 @@ const DEFAULTS = {
   backdropBlur: 0,
   // Seconds for one lap of the highlight traced around a selected tile or a hovered button.
   ringSpeed: 2.6,
+  // Which display NetShell draws on; empty means Windows' primary display.
+  displayId: '',
+  // The system pointer: its size in pixels, whether its ring turns, and whether the text and link
+  // cursors are replaced as well as the arrow.
+  pointerSize: 32,
+  pointerMotion: 'spin',
+  pointerShapes: 'all',
   startIcon: 'grid_view',
   startIconImage: '',
   startIconImageName: '',
@@ -62,6 +69,13 @@ function clean(input) {
   const dim = Number(input && input.dim)
   const blur = Number(input && input.backdropBlur)
   const ring = Number(input && input.ringSpeed)
+  const size = Number(input && input.pointerSize)
+  const motion = String((input && input.pointerMotion) || '')
+  const shapes = String((input && input.pointerShapes) || '')
+  const pointerSize = [32, 48, 64].includes(size) ? size : DEFAULTS.pointerSize
+  const pointerMotion = ['spin', 'slow', 'still'].includes(motion) ? motion : DEFAULTS.pointerMotion
+  const pointerShapes = ['all', 'arrow'].includes(shapes) ? shapes : DEFAULTS.pointerShapes
+  const displayId = String((input && input.displayId) || '').slice(0, 80)
   const startIcon = String((input && input.startIcon) || '')
   const image = String((input && input.startIconImage) || '')
   const startIconImage =
@@ -86,6 +100,10 @@ function clean(input) {
     ringSpeed: Number.isFinite(ring)
       ? Math.max(0.5, Math.min(6, Math.round(ring * 10) / 10))
       : DEFAULTS.ringSpeed,
+    displayId,
+    pointerSize,
+    pointerMotion,
+    pointerShapes,
     startIcon: START_ICONS.has(startIcon) ? startIcon : DEFAULTS.startIcon,
     startIconImage,
     startIconImageName: startIconImage ? String((input && input.startIconImageName) || '').slice(0, 120) : '',
@@ -94,11 +112,7 @@ function clean(input) {
 
 async function get() {
   if (cache) return cache
-  try {
-    cache = clean(JSON.parse(await fsp.readFile(filePath(), 'utf8')))
-  } catch {
-    cache = { ...DEFAULTS }
-  }
+  cache = clean(await readJson(filePath(), DEFAULTS))
   return cache
 }
 
@@ -107,8 +121,7 @@ function set(input) {
     const next = clean({ ...(await get()), ...input })
     cache = next
     try {
-      await fsp.mkdir(path.dirname(filePath()), { recursive: true })
-      await fsp.writeFile(filePath(), `${JSON.stringify(next, null, 2)}\n`, 'utf8')
+      await writeJson(filePath(), next)
     } catch {
       // The choice still applies for this session even if it cannot be written.
     }

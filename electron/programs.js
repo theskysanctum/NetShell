@@ -8,6 +8,7 @@ const { app, dialog } = require('electron')
 
 const { launchMaximized } = require('./launch-maximized')
 const netshellPrograms = require('./netshell-programs')
+const { readJson, writeJson } = require('./store-file')
 const { permanentApps } = require('./required-apps')
 
 // Programs are added by hand: pick an executable (or a Start Menu shortcut) once, and it is kept
@@ -116,7 +117,7 @@ function startFolder() {
 async function getStore() {
   if (store) return store
   try {
-    const parsed = JSON.parse(await fsp.readFile(storePath(), 'utf8'))
+    const parsed = await readJson(storePath(), null)
     const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed && parsed.programs) ? parsed.programs : []
     store = {
       programs: list
@@ -143,8 +144,7 @@ async function getStore() {
 }
 
 async function saveStore() {
-  await fsp.mkdir(path.dirname(storePath()), { recursive: true })
-  await fsp.writeFile(storePath(), `${JSON.stringify({ programs: store.programs }, null, 2)}\n`, 'utf8')
+  await writeJson(storePath(), { programs: store.programs })
 }
 
 // The icon is taken from the file once and kept as a PNG beside the store, so starting NetShell

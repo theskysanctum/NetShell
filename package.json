@@ -6,7 +6,8 @@
   "main": "electron/main.js",
   "scripts": {
     "start": "electron .",
-    "dev": "electron . --windowed"
+    "dev": "electron . --windowed",
+    "test": "node --test test"
   },
   "devDependencies": {
     "electron": "^45.5.0"

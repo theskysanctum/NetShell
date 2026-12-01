@@ -1,8 +1,8 @@
 'use strict'
 
-const fs = require('node:fs/promises')
 const path = require('node:path')
 const { app, net } = require('electron')
+const { readJson, writeJson } = require('./store-file')
 
 // A website's own icon, kept as a data URL so it can be drawn inside NetShell (whose pages may not
 // load remote images) and shown on the bar without a round trip each time.
@@ -49,7 +49,7 @@ function load() {
   if (loading) return loading
   loading = (async () => {
     try {
-      const data = JSON.parse(await fs.readFile(cachePath(), 'utf8'))
+      const data = await readJson(cachePath(), null)
       for (const [key, value] of Object.entries(data || {})) {
         const origin = key.includes('://') ? key : `https://${key}`
         if (typeof value === 'string' && value.startsWith('data:image/')) {
@@ -69,12 +69,11 @@ function load() {
 
 async function save() {
   try {
-    await fs.mkdir(path.dirname(cachePath()), { recursive: true })
     const data = {}
     for (const [origin, entry] of cache) {
       if (entry && Number.isFinite(entry.at)) data[origin] = { icon: entry.icon || '', at: entry.at }
     }
-    await fs.writeFile(cachePath(), `${JSON.stringify(data)}\n`, 'utf8')
+    await writeJson(cachePath(), data)
   } catch {
     // a cache that cannot be written is only a slower start next time
   }

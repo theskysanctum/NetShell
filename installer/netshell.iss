@@ -53,6 +53,7 @@ Name: "recomps"; Description: "Install RecompLauncher (it gets a launcher tile o
 [Files]
 ; The launcher itself.
 Source: "..\package.json"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\build-info.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\electron\*"; DestDir: "{app}\electron"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\src\*"; DestDir: "{app}\src"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\assets\*"; DestDir: "{app}\assets"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -91,6 +92,20 @@ Filename: "{app}\{#ElectronExe}"; Parameters: "."; WorkingDir: "{app}"; Descript
 [Code]
 var
   ExtrasPage: TDownloadWizardPage;
+
+{ A running launcher holds the Electron files this setup is about to replace. Starting the installed
+  copy with --quit reaches the running instance through Electron's single-instance channel and asks
+  it to stop cleanly, which also puts Windows' taskbar back. The second process exits on its own if
+  no launcher was running. }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Result := '';
+  if FileExists(ExpandConstant('{app}\{#ElectronExe}')) then
+    Exec(ExpandConstant('{app}\{#ElectronExe}'), '. --quit', ExpandConstant('{app}'), SW_HIDE,
+      ewWaitUntilTerminated, ResultCode);
+end;
 
 procedure InitializeWizard;
 begin

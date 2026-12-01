@@ -1,10 +1,12 @@
 'use strict'
 
 const path = require('node:path')
+const fsp = require('node:fs/promises')
 const { execFile, execFileSync, spawn } = require('node:child_process')
 const {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   globalShortcut,
   ipcMain,
@@ -12,10 +14,19 @@ const {
   nativeImage,
   powerMonitor,
   screen,
+  shell,
   Tray,
 } = require('electron')
 
 const apiKeys = require('./api-keys')
+const autostart = require('./autostart')
+const buildInfo = require('./build-info')
+const log = require('./log')
+const recents = require('./recents')
+const screenChoice = require('./screen-choice')
+const { readJson, writeJson } = require('./store-file')
+
+log.install()
 const appList = require('./apps')
 const bar = require('./bar')
 const status = require('./status')
@@ -61,6 +72,8 @@ const winkey = require('./winkey')
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 
 const WINDOWED = process.argv.includes('--windowed')
+// The installer asks a running launcher to stand down before it replaces its files.
+const QUIT_REQUESTED = process.argv.includes('--quit')
 const TOGGLE_SHORTCUT = 'CommandOrControl+Alt+Space'
 const KEYBOARD_SHORTCUT = 'CommandOrControl+Alt+K'
 const STATUS_SHORTCUTS = {
@@ -170,6 +183,8 @@ function readsVirtualPad(item) {
 let desktopWatch = null
 let desktopProbeBusy = false
 let shellActive = false
+// Whether the launcher's Settings sheet is up, which hands the controller's d-pad to the page.
+let settingsShown = false
 // A hide waits for the launcher's 260ms slide-out before the window actually goes away.
 let hideTimer = null
 
@@ -195,7 +210,7 @@ function logRenderer(win, tag) {
 // display, so the launcher covers the display: no strip of desktop shows below it while the bar is
 // away. The page keeps its own elements clear of the bar, which floats over the bottom edge.
 function overlayBounds() {
-  const display = screen.getPrimaryDisplay()
+  const display = screenChoice.display()
   if (!WINDOWED) {
     const area = display.bounds
     return { x: area.x, y: area.y, width: area.width, height: area.height }
@@ -394,6 +409,10 @@ async function showStatusMenu(kind, point, event) {
 }
 
 function hideOverlay() {
+  // The X-rated shelf is a session: putting the launcher away, or opening something from it, locks
+  // the section again. Leaving it open across launches would make the PIN a one-time switch.
+  parental.lock()
+  settingsShown = false
   if (!overlayWin || overlayWin.isDestroyed() || !overlayWin.isVisible()) return
   // One slide-out at a time; a second Hide while it is already leaving is a no-op.
   if (hideTimer) return
@@ -687,6 +706,14 @@ function systemAction(action) {
       if (kioskMode) return { ok: false, error: 'Kiosk mode keeps NetShell running.' }
       setTimeout(() => app.quit(), 0)
       return { ok: true }
+    case 'restart-shell':
+      // A recovery hatch that does not end the session: the launcher comes back and the taskbar is
+      // released and taken again by the normal quit/start path.
+      setTimeout(() => {
+        app.relaunch()
+        app.quit()
+      }, 0)
+      return { ok: true }
     default:
       return { ok: false, error: `Unknown action: ${action}` }
   }
@@ -698,6 +725,163 @@ function broadcastPrefs(prefs) {
   for (const win of BrowserWindow.getAllWindows()) {
     if (!win.isDestroyed()) win.webContents.send('shell:prefs-changed', prefs)
   }
+}
+
+function cursorOptions(prefs) {
+  return {
+    size: prefs && prefs.pointerSize,
+    motion: prefs && prefs.pointerMotion,
+    shapes: prefs && prefs.pointerShapes,
+  }
+}
+
+// Only the launcher's own stores travel in a profile. api.json is deliberately left out: a backup
+// file is easy to copy to a USB stick, and a secret is not something to carry that way by accident.
+const PROFILE_NAMES = [
+  'settings.json',
+  'apps.json',
+  'programs.json',
+  'games.json',
+  'parental.json',
+  'pointer.json',
+  'leds.json',
+  'triggers.json',
+  'pad-guard.json',
+  'recents.json',
+]
+
+async function collectProfile() {
+  const stores = {}
+  for (const name of PROFILE_NAMES) {
+    const value = await readJson(path.join(app.getPath('userData'), name), null)
+    if (value !== null) stores[name] = value
+  }
+  return {
+    format: 'netshell-profile',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    build: buildInfo.info(),
+    stores,
+  }
+}
+
+async function exportProfile() {
+  const parent = dialogParent()
+  const stamp = new Date().toISOString().slice(0, 10)
+  const result = await dialog.showSaveDialog(parent, {
+    title: 'Export NetShell profile',
+    defaultPath: path.join(app.getPath('documents'), `netshell-profile-${stamp}.json`),
+    filters: [{ name: 'NetShell profile', extensions: ['json'] }],
+  })
+  if (result.canceled || !result.filePath) return { ok: false, cancelled: true }
+  try {
+    await writeJson(result.filePath, await collectProfile())
+    return { ok: true, path: result.filePath }
+  } catch (error) {
+    return { ok: false, error: String((error && error.message) || error) }
+  }
+}
+
+async function importProfile() {
+  const parent = dialogParent()
+  const result = await dialog.showOpenDialog(parent, {
+    title: 'Import a NetShell profile',
+    properties: ['openFile'],
+    filters: [{ name: 'NetShell profile', extensions: ['json'] }],
+  })
+  if (result.canceled || !result.filePaths.length) return { ok: false, cancelled: true }
+  let profile
+  try {
+    profile = JSON.parse(await fsp.readFile(result.filePaths[0], 'utf8'))
+  } catch {
+    return { ok: false, error: 'That file is not a NetShell profile.' }
+  }
+  if (!profile || profile.format !== 'netshell-profile' || !profile.stores || typeof profile.stores !== 'object') {
+    return { ok: false, error: 'That file is not a NetShell profile.' }
+  }
+  const known = Object.keys(profile.stores).filter((name) => PROFILE_NAMES.includes(name))
+  if (!known.length) return { ok: false, error: 'That profile has nothing NetShell recognises in it.' }
+  const choice = await dialog.showMessageBox(parent, {
+    type: 'warning',
+    buttons: ['Cancel', 'Replace and restart'],
+    defaultId: 0,
+    cancelId: 0,
+    title: 'NetShell',
+    message: 'Replace this profile with the one in the file?',
+    detail: 'Settings, tiles, games and parental controls are replaced. NetShell restarts to read them. API keys are not in a profile and are left as they are.',
+  })
+  if (choice.response !== 1) return { ok: false, cancelled: true }
+  try {
+    for (const name of known) {
+      await writeJson(path.join(app.getPath('userData'), name), profile.stores[name])
+    }
+  } catch (error) {
+    return { ok: false, error: `The profile could not be written: ${error.message}` }
+  }
+  setTimeout(() => {
+    app.relaunch()
+    // A normal quit releases the taskbar and the custom cursor before the new process starts.
+    app.quit()
+  }, 300)
+  return { ok: true, restarting: true }
+}
+
+// The release workflow publishes one build-N release per commit. The update check only needs the
+// newest of those, and a development checkout has no number to compare, so it simply offers the page.
+async function checkUpdate() {
+  const current = buildInfo.info()
+  try {
+    const response = await fetch('https://api.github.com/repos/theskysanctum/NetShell/releases?per_page=10', {
+      headers: { 'User-Agent': 'NetShell-launcher', Accept: 'application/vnd.github+json' },
+      signal: AbortSignal.timeout(10000),
+    })
+    if (!response.ok) return { ok: false, error: `GitHub answered ${response.status}.` }
+    const releases = await response.json()
+    const latest = (Array.isArray(releases) ? releases : []).find((release) => /^build-\d+/.test(String(release.tag_name))) || null
+    if (!latest) return { ok: false, error: 'No NetShell build release was found.' }
+    const number = Number((String(latest.tag_name).match(/\d+/) || [0])[0]) || 0
+    return {
+      ok: true,
+      current,
+      latest: {
+        tag: String(latest.tag_name),
+        name: String(latest.name || latest.tag_name),
+        url: String(latest.html_url || ''),
+        number,
+        publishedAt: String(latest.published_at || ''),
+      },
+      newer: number > current.number,
+    }
+  } catch (error) {
+    return { ok: false, error: String((error && error.message) || error) }
+  }
+}
+
+async function diagnostics() {
+  const prefs = await preferences.get().catch(() => ({}))
+  const cursorState = cursor.status()
+  const controller = gamepad.status()
+  const pointerState = pointer.status()
+  const displayChoice = screenChoice.choices().find((entry) => entry.current) || null
+  const lines = [
+    `NetShell ${app.getVersion()} (${buildInfo.describe()})`,
+    `Electron ${process.versions.electron} · ${process.platform} ${process.arch}`,
+    `Windows ${process.getSystemVersion ? process.getSystemVersion() : 'unknown'}`,
+    `Windowed: ${WINDOWED} · shell active: ${shellActive}`,
+    `Display: ${displayChoice ? displayChoice.label : 'Windows did not report one'} (${screenChoice.display().bounds.width}x${screenChoice.display().bounds.height} @ ${screenChoice.display().scaleFactor}x)`,
+    ...screenChoice.choices().map(
+      (entry) => `  ${entry.current ? '*' : ' '} ${entry.label} ${entry.width}x${entry.height} @ ${entry.scale}x${entry.primary ? ' primary' : ''}`,
+    ),
+    `Cursor: ${cursorState.applied ? `${cursorState.size}px, ${cursorState.motion}, ${cursorState.shapes}` : 'not applied'}`,
+    `Pointer mapping: ${pointerState.running ? 'running' : 'off'}${pointerState.failure ? ` (${pointerState.failure})` : ''}`,
+    `Controller: ${controller.controller || 'none'} · bridge ${controller.suspended ? 'suspended' : controller.pad ? 'ready' : 'off'}`,
+    `Bar: ${bar.running() ? 'running' : 'off'} · keyboard: ${keyboard.isOpen() ? 'open' : 'closed'}`,
+    `Kiosk: ${prefs.kiosk ? 'on' : 'off'} · sounds: ${prefs.sounds === false ? 'off' : 'on'}`,
+    '',
+    'Recent log:',
+    log.tail(80) || '(empty)',
+  ]
+  return lines.join('\n')
 }
 
 function registerIpc() {
@@ -746,13 +930,60 @@ function registerIpc() {
   ipcMain.handle('shell:link-ping', () => netshellConnect.ping())
   ipcMain.handle('shell:prefs', () => preferences.get())
   ipcMain.handle('shell:set-prefs', async (_event, input) => {
+    const before = await preferences.get()
     const saved = await preferences.set(input || {})
     kioskMode = Boolean(saved.kiosk)
     applyTrayMenu()
     broadcastPrefs(saved)
-    // The pointer is drawn from the accent, so a new colour is a new cursor file.
-    cursor.apply(saved.accent).catch(() => {})
+    // Which display the shell lives on can change without a restart; every other window places
+    // itself from the same choice on its next show.
+    if (String(before.displayId || '') !== String(saved.displayId || '')) {
+      screenChoice.set(saved.displayId)
+      layout()
+      // The bar and any panel that is already up follow the launcher to the chosen display instead
+      // of waiting for the next time they are opened.
+      bar.layout()
+      keyboard.relayout()
+      menu.relayout()
+      if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:display-changed')
+    }
+    // The pointer is drawn from the accent, so a new colour is a new cursor file; its size, motion
+    // and shape set are part of the same file.
+    cursor.apply(saved.accent, cursorOptions(saved)).catch(() => {})
     return saved
+  })
+  ipcMain.handle('shell:recents', () => recents.list())
+  ipcMain.handle('shell:recent-add', (_event, entry) => recents.add(entry || {}))
+  ipcMain.handle('shell:recents-clear', () => recents.clear())
+  ipcMain.handle('shell:autostart', () => autostart.state())
+  ipcMain.handle('shell:set-autostart', (_event, enabled) => autostart.set(Boolean(enabled)))
+  ipcMain.handle('shell:displays', () => screenChoice.choices())
+  // The PIN prompt at the point of use. The settings pane has its own check in set-parental; both
+  // go through the same rate-limited attempt().
+  ipcMain.handle('shell:parental-unlock', (_event, pin) => parental.unlock(String(pin || '')))
+  ipcMain.handle('shell:parental-check', (_event, pin) => parental.check(String(pin || '')))
+  ipcMain.handle('shell:parental-lock', () => parental.lock())
+  ipcMain.handle('shell:check-update', () => checkUpdate())
+  ipcMain.handle('shell:open-external', (_event, url) => {
+    const target = String(url || '')
+    if (!/^https?:\/\//i.test(target)) return { ok: false, error: 'That is not a web address.' }
+    return shell.openExternal(target).then(() => ({ ok: true })).catch((error) => ({ ok: false, error: error.message }))
+  })
+  ipcMain.handle('shell:export-profile', () => exportProfile())
+  ipcMain.handle('shell:import-profile', () => importProfile())
+  ipcMain.handle('shell:diagnostics', () => diagnostics())
+  ipcMain.handle('shell:copy-diagnostics', async () => {
+    try {
+      clipboard.writeText(await diagnostics())
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, error: String((error && error.message) || error) }
+    }
+  })
+  ipcMain.handle('shell:open-logs', () => log.openFolder())
+  ipcMain.handle('shell:pointer-reapply', () => cursor.reapply())
+  ipcMain.on('shell:settings-visible', (_event, visible) => {
+    settingsShown = Boolean(visible)
   })
   // Parental controls keep their own file (see parental.js): the pane can learn whether a PIN is set,
   // and only that PIN turns the controls off.
@@ -805,6 +1036,11 @@ function registerIpc() {
     version: app.getVersion(),
     electron: process.versions.electron,
     windowed: WINDOWED,
+    build: buildInfo.info(),
+    display: {
+      id: String(screenChoice.display().id),
+      label: screenChoice.display().label || '',
+    },
     // The launcher keeps its content clear of the bar by this much; the bar claims no work area.
     barHeight: WINDOWED ? 0 : bar.height(),
   }))
@@ -947,12 +1183,32 @@ function registerIpc() {
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  // Starting NetShell again just brings the launcher up.
-  app.on('second-instance', showOverlay)
+  // Starting NetShell again just brings the launcher up. `--quit` is the installer's handshake: it
+  // asks the running copy to stand down before its files are replaced.
+  app.on('second-instance', (_event, argv) => {
+    if (Array.isArray(argv) && argv.includes('--quit')) {
+      app.quit()
+      return
+    }
+    showOverlay()
+  })
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
+    log.init()
+    if (QUIT_REQUESTED) {
+      app.quit()
+      return
+    }
     app.setAppUserModelId('com.netshell.launcher')
+    // The saved display is read before any window exists, so the launcher is born on the television
+    // rather than appearing on the primary screen for a frame and then moving.
+    const startupPrefs = await preferences.get().catch(() => ({ ...preferences.DEFAULTS }))
+    kioskMode = Boolean(startupPrefs.kiosk)
+    screenChoice.set(startupPrefs.displayId)
     registerIpc()
+    parental.onChange(() => {
+      if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:parental-changed')
+    })
     createOverlay()
     // Escapes is the desktop wallpaper: it comes up with the launcher and stays windowless, so the
     // desktop is dressed before anyone opens its panel. Missing or packaged out, this is a no-op.
@@ -995,20 +1251,18 @@ if (!app.requestSingleInstanceLock()) {
     netshellConnect.on('warn', (message) => console.warn(`NetShell Connect: ${message}`))
     netshellConnect.start()
     // In windowed mode Windows' own taskbar is left alone, so NetShell keeps a tray icon to reach the
-    // launcher from its corner.
-    // Kiosk mode decides whether that tray has a Quit item, so the saved value is read first.
-    preferences
-      .get()
-      .then((saved) => {
-        kioskMode = Boolean(saved.kiosk)
-        applyTrayMenu()
-      })
-      .catch(() => {})
+    // launcher from its corner. createTray() also applies the kiosk state the startup read settled.
     if (WINDOWED) createTray()
     else startShell()
-    screen.on('display-metrics-changed', layout)
-    screen.on('display-added', layout)
-    screen.on('display-removed', layout)
+    const displayMoved = () => {
+      layout()
+      // Windows can forget a custom cursor when the DPI or the monitor layout changes; the files are
+      // on disk, so putting them back is one helper call.
+      cursor.reapply().catch(() => {})
+    }
+    screen.on('display-metrics-changed', displayMoved)
+    screen.on('display-added', displayMoved)
+    screen.on('display-removed', displayMoved)
     // Controllers are forwarded to a virtual Xbox pad for games; without one the bridge simply
     // has nothing to do.
     // Each pad brings its own saved light profile. The global values remain the fallback for a
@@ -1044,6 +1298,11 @@ if (!app.requestSingleInstanceLock()) {
       launcherOpen: () => Boolean(overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible()),
       // The keyboard owns the sticks and buttons while it is up, so the mouse mapping stands down.
       keyboardOpen: () => keyboard.isOpen(),
+      // Settings is driven from the pad: d-pad, A/B and the shoulders go to the page as focus moves.
+      settingsOpen: () => settingsShown,
+      onPadNav: (action) => {
+        if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:pad-nav', action)
+      },
       // L1/R1 move along the launcher's own tab strip while it is open; the page does the switching.
       onLauncherNav: (direction) => {
         if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:tab-step', direction)
@@ -1212,10 +1471,10 @@ if (!app.requestSingleInstanceLock()) {
         console.warn(`Could not register ${accelerator} for ${kind} controls.`)
       }
     }
-    // The pointer is an accent dot across the whole desktop, drawn from the saved accent.
-    preferences
-      .get()
-      .then((prefs) => cursor.start(prefs.accent))
+    // The pointer is an accent dot across the whole desktop, drawn from the startup accent and the
+    // chosen size and motion. The same read already settled which display the shell lives on.
+    cursor
+      .start(startupPrefs.accent, cursorOptions(startupPrefs))
       .then((result) => {
         if (result && !result.ok) {
           console.warn(`Pointer dot off: ${result.error || 'the window helper would not take it'}`)

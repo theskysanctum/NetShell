@@ -1723,6 +1723,174 @@ body.settings-open .programs {
   margin: 0;
 }
 
+/* The launcher's own recent strip: a horizontal row of compact buttons above the grid, so the
+   first thing opened today is one press away without pinning it anywhere. */
+.recent {
+  margin: 0 0 18px;
+}
+
+.recent[hidden] {
+  display: none;
+}
+
+.recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.recent-title {
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.recent-clear {
+  padding: 3px 7px;
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.recent-clear:hover {
+  color: #ededed;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.recent-grid {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  scrollbar-width: none;
+}
+
+.recent-grid::-webkit-scrollbar {
+  display: none;
+}
+
+.recent-chip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  max-width: 230px;
+  padding: 7px 12px 7px 8px;
+  border: 1px solid var(--stroke);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.36);
+  color: #dedede;
+  font-size: 12px;
+  transition: background var(--speed) var(--ease), border-color var(--speed) var(--ease);
+}
+
+.recent-chip:hover {
+  border-color: var(--accent-line);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.recent-chip img,
+.recent-chip .recent-initial {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  object-fit: contain;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.recent-chip .recent-initial {
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.recent-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A search result says where it came from, since one grid now mixes all three tabs. */
+.tile-source {
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.48);
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+/* While a search is up, the strips and the recent row belong to the tab view, not the results. */
+body.searching .xrated-types,
+body.searching .game-filters,
+body.searching .programs,
+body.searching .recent {
+  display: none !important;
+}
+
+body.searching .home {
+  padding-left: 40px;
+  padding-right: 40px;
+}
+
+/* The PIN prompt is a real modal: it covers the launcher so a stray click cannot reach a tile
+   underneath, and the on-screen keyboard types into its field like any other. */
+.pin-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(7px);
+}
+
+.pin-dialog[hidden] {
+  display: none;
+}
+
+.pin-card {
+  display: flex;
+  width: min(380px, 100%);
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px;
+  border: 1px solid var(--stroke-strong, rgba(255, 255, 255, 0.16));
+  border-radius: var(--radius-lg, 18px);
+  background:
+    radial-gradient(320px 190px at 0% 0%, var(--accent-soft), transparent 72%),
+    linear-gradient(180deg, #141418, #09090c);
+  box-shadow: var(--elev-3);
+}
+
+.pin-card h2 {
+  margin: 0;
+  font-size: 21px;
+}
+
+/* A controller has to be able to see where it is on a busy sheet; `:focus-visible` alone does not
+   follow a programmatic focus, so the pad navigation adds this class explicitly. */
+.settings .pad-focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 kbd {
   padding: 1px 5px;
   border: 1px solid var(--stroke);

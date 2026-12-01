@@ -64,16 +64,33 @@ body {
 
 .rows {
   list-style: none;
-  margin: 16px 0 0;
+  margin: 14px 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   flex: 1;
   min-height: 0;
   /* A card taller than the screen scrolls its rows instead of hiding the last ones. */
   overflow-y: auto;
   scrollbar-width: none;
+}
+
+/* A section heading is a row in the list, not a separate panel: it scrolls with the rows it labels
+   and keeps its place when the card is short enough to show everything. */
+.menu-section {
+  flex: 0 0 auto;
+  padding: 6px 16px 0;
+  color: rgba(255, 255, 255, 0.42);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.menu-section:first-child {
+  padding-top: 0;
 }
 
 .row {
@@ -82,7 +99,7 @@ body {
   /* Rows keep their own height so the list scrolls rather than squashing them. */
   flex: 0 0 auto;
   gap: 16px;
-  padding: 11px 16px;
+  padding: 9px 16px;
   border: 1px solid transparent;
   border-radius: var(--radius, 14px);
   background: transparent;

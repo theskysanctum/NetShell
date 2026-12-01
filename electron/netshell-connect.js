@@ -14,6 +14,7 @@ const { EventEmitter } = require('node:events')
 const QRCode = require('qrcode')
 
 const sendinput = require('./sendinput')
+const { readJsonSync, writeJsonSync } = require('./store-file')
 
 // What NetShell Connect needs from whatever runs it: a folder for its files and a clipboard. NetShell hands
 // it Electron's; the standalone entry (netshell-connect.js at the top of the repository) hands it its own,
@@ -125,7 +126,8 @@ function legacyStorePath() {
 function load() {
   for (const file of [storePath(), legacyStorePath()]) {
     try {
-      const raw = JSON.parse(fs.readFileSync(file, 'utf8'))
+      const raw = readJsonSync(file, null)
+      if (!raw) continue // not there yet: the older name may still hold the paired phones
       if (Array.isArray(raw.devices)) {
         devices = raw.devices.filter((device) => device && device.id && device.token)
       }
@@ -139,8 +141,7 @@ function load() {
 
 function save() {
   try {
-    fs.mkdirSync(path.dirname(storePath()), { recursive: true })
-    fs.writeFileSync(storePath(), JSON.stringify({ devices }, null, 2))
+    writeJsonSync(storePath(), { devices })
   } catch (error) {
     events.emit('warn', `could not save the paired phones: ${error.message}`)
   }
@@ -295,7 +296,7 @@ function appMetaPath() {
 
 function readAppMeta() {
   try {
-    const meta = JSON.parse(fs.readFileSync(appMetaPath(), 'utf8'))
+    const meta = readJsonSync(appMetaPath(), null)
     return meta && typeof meta === 'object' ? meta : {}
   } catch {
     return {}
@@ -304,7 +305,7 @@ function readAppMeta() {
 
 function writeAppMeta(meta) {
   try {
-    fs.writeFileSync(appMetaPath(), JSON.stringify(meta))
+    writeJsonSync(appMetaPath(), meta)
   } catch (error) {
     console.log(`NetShell Connect: could not record the app's release: ${error.message}`)
   }

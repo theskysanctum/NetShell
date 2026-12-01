@@ -76,9 +76,11 @@ starts hidden; the tray icon or the shortcut brings it up.
 | Switch tab | **Apps** / **Web** / **Gaming**, beside the search box |
 | Open an app or site | Click its tile, or `Enter` on the selected one |
 | Switch windows | Click a button on NetShell's bar at the bottom |
-| Filter the list | Type once the launcher is up — names and addresses both match |
+| Search everything | Type once the launcher is up — programs, sites and games all match, whichever tab is showing |
+| Recent things | The **Recent** row above the grid, newest first; **Clear** empties it |
+| Unlock the X-rated shelf | Press its chip and enter the PIN; it stays open for ten minutes, then locks itself |
 | Move between tiles | `←` `→` `↑` `↓` (follows the grid columns) |
-| Clear the filter | `Esc` (a second `Esc` hides the launcher) |
+| Clear the search | `Esc` (a second `Esc` hides the launcher) |
 | Put the launcher away | `Esc`, `Alt` + `F4`, or the tray icon |
 | Add something | The `+` button, top right: a file picker in Apps, a form in Web |
 | Remove a tile | Hover it, click `×` |
@@ -89,24 +91,16 @@ starts hidden; the tray icon or the shortcut brings it up.
 | Audio quick controls | Click the speaker, or `Ctrl` + `Alt` + `Shift` + `V` |
 | Wi-Fi quick controls | Click the Wi-Fi icon, or `Ctrl` + `Alt` + `Shift` + `W` |
 | Bluetooth quick controls | Click the Bluetooth icon, or `Ctrl` + `Alt` + `Shift` + `B` |
-| Quit NetShell | Windowed mode: tray menu → *Quit NetShell*, or power button → *Exit NetShell*; as the shell, power button → *Sign out* |
-| Shell at sign-in | Settings → **Advanced** → *Start NetShell at sign-in*: Windows starts NetShell as the shell instead of Explorer |
+| Quit NetShell | Windowed mode: tray menu → *Quit NetShell*, or power button → *Exit NetShell*; kiosk mode hides *Exit* until it is turned off |
+| Start with Windows | Settings → **Advanced** → *Start with Windows*: an ordinary per-user Run entry, not a shell replacement |
+| Choose the screen | Settings → **Display** → *NetShell display*: the launcher, bar and panels follow it |
 | Games and emulators | Settings → **Advanced**: the *games folder*, the *emulators folder* and any number of *drive pools* |
 
-Settings → **Advanced** holds **Shell at sign-in**. Starting NetShell writes this account's own
-`HKCU\Software\Microsoft\Windows NT\CurrentVersion\Winlogon\Shell` — no administrator rights, and it
-applies to this user only — so Windows runs NetShell instead of Explorer at sign-in. What it holds is
-a small wrapper in `%APPDATA%\netshell\shell-start.ps1`: it starts NetShell, waits for the bar to say
-it is on screen, and starts Explorer itself if that never happens, so a bad start costs the NetShell
-shell rather than the desktop. The button then reads *Start Explorer at sign-in* and removes the
-value and the wrapper. Whether or not NetShell is the registered shell, it takes the taskbar and the
-desktop host while it runs.
-
-If the desktop is ever empty at sign-in anyway: `Ctrl` + `Alt` + `Del` → **Task Manager** →
-**File** → **Run new task** → `explorer.exe` brings the taskbar back, and
-`reg delete "HKCU\Software\Microsoft\Windows NT\CurrentVersion\Winlogon" /v Shell /f` (or regedit)
-puts Windows' own shell back for good. The setting is per-user, so another account on the same PC
-still signs in to Explorer.
+**Start with Windows** uses Electron's per-user login item — the same `Run` entry a normal startup
+shortcut uses. Explorer stays the Windows shell: it starts first, the taskbar is there, and NetShell
+takes the taskbar only once it is up. A failed launch therefore costs an app, not the desktop; there
+is no Winlogon value to repair and no administrator rights involved. Turning the switch off removes
+the entry again.
 
 Settings → **Advanced** also says where gaming and emulation live: the **games folder** the family
 reads, the **emulators folder** NetShell Store installs into, and any number of **drive pools** —
@@ -138,6 +132,17 @@ install place, or added to the Apps tab (a RetroBat under `D:\Games` is there be
 and it keeps the name and logo that entry has). One that is not installed yet stays on the tab,
 dimmed and showing its initial, and works once the launcher is there. Only the launchers are listed,
 not the games inside them, and another launcher is one more line in `electron/gaming.js`.
+
+## Parental controls
+
+Settings → **Credentials** sets a 4–8 digit PIN. With one set, the X-rated chips stay on the Games
+and Entertainment strips but their tiles are away until the PIN is entered at the chip. The unlock
+is a ten-minute session, not a setting: hiding the launcher, opening something from it, changing the
+PIN or turning the X-rated switch off locks it again. While it is locked, X-rated sites and games are
+also left out of search and the Recent row, so a search cannot be a way round the shelf. Five wrong
+tries are free; after that the wait doubles from 30 seconds up to five minutes and is remembered
+across restarts. The kiosk switch is behind the same PIN when one is set, since it is the control
+that hides *Exit NetShell*.
 
 ## One window per address
 
@@ -336,19 +341,25 @@ paused, so the sticks move only the keyboard and the selection.
 The gear button, top right, opens a two-pane settings sheet over the launcher: sections on the
 left, their controls on the right — **Input**, **Theme**, **Wi-Fi**, **Bluetooth**, **Audio**,
 **Display**, **Power**, **Devices**, **Credentials**, **Advanced** and **About**. **Input** shows
-what pad is connected, holds the controller pointer switch and speed and the keyboard shortcut,
-remembers the lightbar colour and player dots for each controller, and configures each DualSense
-trigger's effect; **Theme** sets the UI font, accent colour and how much the launcher dims the
-desktop behind it; **Wi-Fi**, **Bluetooth** and **Audio** are the bar's quick controls with the room
-to spread out; **Display** lists the monitors and the brightness slider; **Power** shows the
-battery, the power plans and the power actions; **Devices** is NetShell Connect — the phone app's
-download, this computer's pairing code and paired phones, and the clipboard sent to one;
-**Credentials** is every API key the family uses (below); **Advanced** is the games folder, the emulators folder, the drive pools and the shell
-at sign-in; **About** shows the version and the shortcuts. The sheet closes with its back button,
-`Esc`, or by hiding the launcher, and the tray's *Settings…* item opens it directly. Audio, Wi-Fi and
-Bluetooth opened from the bar close the launcher when you press Back or `Esc`; opened from Settings
-or the tray they return to the grid. The theme is saved to `settings.json` beside the other NetShell
-stores.
+what pad is connected, holds the controller pointer switch and speed and the keyboard shortcut, the
+pointer's size (32, 48 or 64px), its ring motion (turn, turn slowly, still) and whether the text and
+link cursors are replaced too, remembers the lightbar colour and player dots for each controller, and
+configures each DualSense trigger's effect; **Theme** sets the UI font, accent colour and how much
+the launcher dims the desktop behind it; **Wi-Fi**, **Bluetooth** and **Audio** are the bar's quick
+controls with the room to spread out; **Display** chooses the screen NetShell lives on and holds the
+brightness slider; **Power** shows the battery, the power plans and the power actions; **Devices**
+is NetShell Connect — the phone app's download, this computer's pairing code and paired phones, and
+the clipboard sent to one; **Credentials** is every API key the family uses (below) and the parental
+PIN; **Advanced** is the games folder, the emulators folder, the drive pools, *Start with Windows*,
+and profile export/import; **About** shows the version, the build number, an update check, the log
+folder and a diagnostics copy. The sheet closes with its back button, `Esc`, or by hiding the
+launcher, and the tray's *Settings…* item opens it directly. Audio, Wi-Fi and Bluetooth opened from
+the bar close the launcher when you press Back or `Esc`; opened from Settings or the tray they return
+to the grid. The theme is saved to `settings.json` beside the other NetShell stores.
+
+A controller can use the sheet on its own: the d-pad moves focus in the direction pressed, A presses
+the focused control and left/right change a picker or slider, B goes back, and L1/R1 move between
+sections. The PIN prompt opens with its field focused, ready for the on-screen keyboard (L3).
 
 ### API keys
 
@@ -433,14 +444,18 @@ in only when nothing has been fetched yet.
 
 ## Limits
 
-- Primary monitor only.
+- The display choice covers the launcher, bar and panels. Windows' own taskbar is hidden on its
+  primary display only; a second monitor's taskbar is left to Windows.
 - The store still reads `entries` from `apps.json`; program entries written by older versions are
   ignored rather than shown.
-- Not packaged as an installer: run it with `npm start`, or point a shortcut at it and put that
-  shortcut in your Startup folder to have it running after sign-in.
-- NetShell's bar registers itself with the shell as an appbar, so the work area shrinks by its
-  height and maximised windows stop above it; the strip is given back when NetShell quits. Windows'
-  taskbar auto-hide is disabled while NetShell owns that edge, then restored on quit.
+- API keys are still plaintext in `%APPDATA%\netshell\api.json`. Encrypting that file here would
+  break the sibling NetShell programs that read it through the vendored core, so it needs a
+  coordinated core change rather than a launcher-only one.
+- Releases are unsigned; Windows SmartScreen may ask before the installer runs. There is no
+  certificate in the build, so no signature is invented for it.
+- The bar claims no work area: maximised windows run underneath it, and nothing resizes when it
+  hides or comes back. Windows' taskbar auto-hide is disabled while NetShell runs, then restored on
+  quit, including after a crash that left its state marker behind.
 - Programs are added through a file picker (`.exe`, `.lnk`, `.bat`, `.cmd`); the name field is
   optional and falls back to the file's own name. A Store/UWP app has to be reached through a
   shortcut; adding one by AppUserModelID is not wired up yet.
