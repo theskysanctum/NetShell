@@ -325,10 +325,18 @@
       <div id="game-categories" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="Game categories" hidden></div>
       <div id="app-categories" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="Application categories" hidden></div>
       <!-- The Entertainment grid's left column: the cost tabs on every chip, with the X-rated sorts
-           above them on that chip, so both narrow the one grid. -->
+           in a drop-down under them on that chip, so both narrow the one grid. -->
       <div id="web-sorts" class="web-sorts" hidden>
-        <div id="xrated-types" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="X-rated kinds" hidden></div>
         <div id="web-tiers" class="xrated-types web-tiers" role="tablist" aria-orientation="vertical" aria-label="Site cost" hidden></div>
+        <div id="web-category" class="web-category" hidden>
+          <button id="web-category-button" class="web-category-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="web-category-menu" aria-label="X-rated sorts">
+            <span id="web-category-label" class="web-category-label">Tubes</span>
+            <span class="web-category-caret" aria-hidden="true">▾</span>
+          </button>
+          <div id="web-category-menu" class="web-category-menu" hidden>
+            <div id="xrated-types" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="X-rated kinds" hidden></div>
+          </div>
+        </div>
       </div>
       <div id="default-grid" class="grid" role="listbox" hidden></div>
       <div id="web-grid-rule" class="grid-rule" role="separator" aria-orientation="horizontal" hidden></div>

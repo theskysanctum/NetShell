@@ -18,6 +18,10 @@ const appsFiltersEl = document.getElementById('apps-filters')
 const appsKindButtons = Array.from(document.querySelectorAll('#apps-filters .game-filter'))
 const webXratedChip = document.querySelector('#web-filters .game-filter[data-kind="xrated"]')
 const gameFilterButtons = Array.from(document.querySelectorAll('#game-filters .game-filter'))
+const webCategoryEl = document.getElementById('web-category')
+const webCategoryButton = document.getElementById('web-category-button')
+const webCategoryMenu = document.getElementById('web-category-menu')
+const webCategoryLabel = document.getElementById('web-category-label')
 const defaultGridEl = document.getElementById('default-grid')
 const programsEl = document.getElementById('programs')
 const emptyEl = document.getElementById('empty')
@@ -536,6 +540,32 @@ const WEB_TIER_LABEL = new Map(WEB_TIERS.map((entry) => [entry.tier, entry.label
 // Anything a store, or a site added by hand, did not record is free rather than being given a price.
 function tierOf(site) {
   return WEB_TIER_IDS.has(site && site.tier) ? site.tier : 'free'
+}
+
+// The X-rated sorts in a drop-down under the cost tabs: the entrance names the sort in view, and the
+// checklist under it is the same strip of sorts, each with a tick on the one showing. It closes on a
+// choice, on Escape, on a click anywhere else, and whenever X-Rated stops being the shelf.
+let xratedSortsOpen = false
+function setXratedSorts(open) {
+  // The entrance only exists on the X-rated shelf, so the caller says whether that shelf is still
+  // there: the render passes that with the open flag, and a choice, Escape or a click outside does
+  // not. Without it the shelf could be shut while the checklist stayed out.
+  const next = Boolean(open)
+  const wasOpen = xratedSortsOpen
+  xratedSortsOpen = next
+  if (webCategoryMenu) webCategoryMenu.hidden = !next
+  if (webCategoryButton) webCategoryButton.setAttribute('aria-expanded', String(next))
+  if (xratedTypesEl) xratedTypesEl.hidden = !next
+  if (webCategoryLabel) {
+    const entry = XRATED_TYPES.find((item) => item.type === xratedType)
+    webCategoryLabel.textContent = entry ? entry.label : 'Tubes'
+  }
+  // The sorts fill most of the column, so opening brings the entrance and its list into the band
+  // instead of leaving the opening below the fold where it cannot be seen.
+  if (next && !wasOpen) {
+    revealSort(webSortsEl, webCategoryButton)
+    syncSortCue(webSortsEl)
+  }
 }
 
 // The cost a shelf opens on: Free whenever Free holds tiles, so the shelves that always had them look
@@ -1363,13 +1393,23 @@ function render() {
   const showWebTiers = tab === 'web' && (webFilter !== 'xrated' || xratedVisible)
   if (showWebTiers) renderWebTiers()
   webSortsEl.hidden = !showWebTiers
-  xratedTypesEl.hidden = !showXratedTypes
   webTiersEl.hidden = !showWebTiers
+  // The sorts are a drop-down under the costs: it is there on X-Rated while the shelf is open, its
+  // entrance names the sort showing, and both go when the shelf does.
+  if (webCategoryEl) webCategoryEl.hidden = !showXratedTypes
+  setXratedSorts(xratedSortsOpen && showXratedTypes)
   document.body.classList.toggle('has-web-sorts', showWebTiers)
   // The column scrolls once there are more pills than the band holds, and the pressed one is the one
   // worth seeing: it opens on its tab rather than wherever the column was last scrolled to.
   if (showWebTiers) {
-    revealSort(webSortsEl, webSortsEl.querySelector('.xrated-type[aria-selected="true"]'))
+    // The column opens on the costs and, on X-Rated, the sorts' entrance — or on the pressed sort
+    // while the checklist is out. A shelf with no sorts has nothing for it to reveal.
+    const target = xratedSortsOpen
+      ? webSortsEl.querySelector('.xrated-type[aria-selected="true"]')
+      : showXratedTypes
+        ? webCategoryButton
+        : null
+    if (target) revealSort(webSortsEl, target)
     syncSortCue(webSortsEl)
   }
   // The Games strip is the same column on Standalone and Web: it files the hand-added games and the
@@ -1745,6 +1785,8 @@ function renderXratedTypes() {
       for (const button of xratedTypeButtons) {
         button.setAttribute('aria-selected', String(button.dataset.type === xratedType))
       }
+      // A choice closes the drop-down, so the grid it changed is not left behind an open menu.
+      setXratedSorts(false)
       // render() brings the pressed sort into the strip's band on its way through applyFilter.
       applyFilter()
     })
@@ -4817,6 +4859,8 @@ input.addEventListener('keydown', (event) => {
   // First Escape drops the filter (or an open panel), a second one puts the launcher away.
   if (!addMenu.hidden) {
     closeAddMenu()
+  } else if (xratedSortsOpen) {
+    setXratedSorts(false)
   } else if (input.value) {
     input.value = ''
     applyFilter()
@@ -4836,6 +4880,9 @@ document.addEventListener('click', (event) => {
   }
   if (!addMenu.hidden && !addMenu.contains(event.target) && !addButton.contains(event.target)) {
     closeAddMenu()
+  }
+  if (xratedSortsOpen && webCategoryEl && !webCategoryEl.contains(event.target)) {
+    setXratedSorts(false)
   }
 })
 
@@ -4907,6 +4954,10 @@ for (const button of webKindButtons) {
     for (const chip of webKindButtons) chip.setAttribute('aria-pressed', String(chip === button))
     applyFilter()
   })
+}
+
+if (webCategoryButton) {
+  webCategoryButton.addEventListener('click', () => setXratedSorts(!xratedSortsOpen))
 }
 
 tabApps.addEventListener('click', () => switchTab('apps'))

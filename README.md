@@ -128,11 +128,12 @@ The Entertainment tab sorts its sites twice. The chips across the top pick the k
 Social, Cloud, X-Rated — and a strip down the left picks what it costs: **Free**, **Freemium** or
 **Premium**. A tile that is not free says so in its corner, `$` for a site that is paid and `?` for
 one with a free tier and a paid one above it, and each cost tab carries how many tiles the pressed
-chip holds, so a paid service is known before it is opened. On X-Rated the sorts come first and the
-costs sit under them, narrowing the same grid. A chip or a sort opens on Free whenever Free holds
-tiles, and otherwise on the cost that holds the most, so the studios and AI sorts, which are sold far
-more than given away, never open on an empty or a one-tile grid; pressing a cost yourself is still a
-filter, and it may be empty. A website added by hand is free: there is nothing at add time to say otherwise.
+chip holds, so a paid service is known before it is opened. On X-Rated the costs stay at the top of
+the column and the sorts are a drop-down under them, with a tick on the sort showing; both narrow the
+same grid. A chip or a sort opens on Free whenever Free holds tiles, and otherwise on the cost that
+holds the most, so the studios and AI sorts, which are sold far more than given away, never open on
+an empty or a one-tile grid; pressing a cost yourself is still a filter, and it may be empty. A
+website added by hand is free: there is nothing at add time to say otherwise.
 
 ## Gaming
 

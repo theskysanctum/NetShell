@@ -472,6 +472,66 @@ body.has-programs .home {
   gap: calc(var(--gap) * 0.55);
 }
 
+/* The X-rated sorts in a drop-down under the cost tabs: the entrance names the sort showing, and the
+   checklist opens inside the column, which scrolls it into view like any other strip. */
+.web-category {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap) * 0.55);
+}
+
+.web-category[hidden] {
+  display: none;
+}
+
+.web-category-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--gap) * 0.4);
+  width: 100%;
+  min-height: var(--xrated-height);
+  padding: 0 calc(var(--gap) * 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: calc(var(--gap) * 0.75);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--xrated-label);
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+
+.web-category-button:hover {
+  color: #ededed;
+}
+
+.web-category-button[aria-expanded='true'] {
+  border-color: var(--accent);
+  color: #ededed;
+}
+
+.web-category-caret {
+  font-size: 10px;
+  transition: transform 140ms ease;
+}
+
+.web-category-button[aria-expanded='true'] .web-category-caret {
+  transform: rotate(180deg);
+}
+
+/* The checklist: the pills the sorts already use, with a tick on the one showing. */
+.web-category-menu .xrated-type::after {
+  content: '✓';
+  opacity: 0;
+}
+
+.web-category-menu .xrated-type[aria-selected='true']::after {
+  opacity: 0.9;
+}
+
 /* The column carries the fades the strips used to: a sort or a cost past either edge is seen to be
    there instead of being cut square. */
 .web-sorts.has-more {
