@@ -538,6 +538,44 @@ function tierOf(site) {
   return WEB_TIER_IDS.has(site && site.tier) ? site.tier : 'free'
 }
 
+// The cost a shelf opens on: Free whenever Free holds tiles, so the shelves that always had them look
+// the way they did; otherwise the cost with the most tiles, so the studios sort opens on its 32 paid
+// sites rather than on the single freemium one, and the cams, AI and chats open on the shelves they
+// are sold from. A shelf that is empty everywhere stays on Free, with the words to say so.
+function firstWebTier(counts) {
+  if (counts.get('free')) return 'free'
+  let best = WEB_TIERS[0].tier
+  let most = 0
+  for (const entry of WEB_TIERS) {
+    const tiles = counts.get(entry.tier) || 0
+    if (tiles > most) {
+      most = tiles
+      best = entry.tier
+    }
+  }
+  return best
+}
+
+// Pressing a chip or a sort takes the cost strip to that shelf's opening cost, so every sort is drawn
+// with its own tiles instead of the cost the sort before it was showing. A cost the user presses
+// afterwards is the filter it is and is left alone, empty grid and all; a shelf that fills in after
+// the PIN unlock, or when a site is added, only moves off a cost that has become empty.
+let webShelfSort = ''
+let webShelfCounts = ''
+function syncWebTier() {
+  const counts = tierCounts()
+  const sort = `${webFilter}|${xratedType}`
+  const strip = WEB_TIERS.map((entry) => counts.get(entry.tier) || 0).join(',')
+  if (sort === webShelfSort) {
+    if (strip !== webShelfCounts && !counts.get(webTier)) webTier = firstWebTier(counts)
+    webShelfCounts = strip
+    return
+  }
+  webShelfSort = sort
+  webShelfCounts = strip
+  webTier = firstWebTier(counts)
+}
+
 // The Games strip's categories, in the order it draws them. Standalone and Web use the same list
 // and the same words as the add and edit forms; a category with no tiles in the chip in view gets
 // no tab. The shipped web games are filed in electron/gaming.js, and a hand-added game carries the
@@ -799,6 +837,8 @@ function applyFilter() {
   // chip in view is never left pressed while another one is drawn.
   if (tab === 'apps') syncAppCategory()
   else if (tab === 'gaming' && gameCategoryMode()) syncGameCategory()
+  // The Entertainment cost strip follows its chip and sort the same way, before the grid is grouped.
+  if (tab === 'web') syncWebTier()
   const query = input.value.trim().toLowerCase()
   const groups = groupsForTab()
   const pick = (list) => (query ? list.filter((item) => matches(item, query)) : list)
