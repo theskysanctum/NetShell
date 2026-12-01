@@ -214,6 +214,13 @@ the emulator): no OSD, no menu combo, no save-state or fast-forward hotkeys on t
 thumb cannot overwrite a save. Saving and loading are the launcher panel's rows instead, and they
 work by sending RetroArch one function key.
 
+Standing aside is only ever the virtual pad. NetShell's own handle on the controller stays open
+through it, and the saved lights are still written: any program that opens the pad — RetroArch, or
+a game under HidHide — paints its own player-1 colour over the lightbar as it opens, so the chosen
+colour, dots and triggers are set again a second and a half after that window appears. The same
+handle is what the pad feed serves to NetShell Play, so closing it while a game is in front takes
+the controller away from both. Only the virtual pad goes; the reading and the light writes stay.
+
 A NetShell that is restarted — or killed and started again — beside a running game does not disturb
 it. The bridge comes up with its pad unplugged, the first window poll runs at once and decides from
 the windows already open whether the pad belongs (in for RetroArch, out for a game that reads the
