@@ -13,7 +13,7 @@
 //
 // 1292 sites: Video 452, Music 395, Books 445.
 
-module.exports = [
+const sites = [
   // Video — 452, from video.md
   // Stream Aggregators — 71
   { id: 'fmhy-atlantic-bz', name: 'Atlantic', url: 'https://atlantic.bz/', kind: 'video', type: 'stream-aggregators', tier: 'free' },
@@ -1358,3 +1358,64 @@ module.exports = [
   { id: 'fmhy-theosociety-org', name: 'The Theosophical Society', url: 'https://www.theosociety.org/', kind: 'books', type: 'declassified-leaked-documents', tier: 'free' },
   { id: 'fmhy-libraryoferis-org', name: 'Great Library of Eris', url: 'https://libraryoferis.org/', kind: 'books', type: 'declassified-leaked-documents', tier: 'free' },
 ]
+
+// The FMHY sections those rows came from, in the order the wiki lists them: the sorts each kind is
+// split by, label and all. A section with no rows left is not listed, so no empty sort is drawn.
+const sorts = {
+    video: [
+      { type: 'stream-aggregators', label: 'Stream Aggregators' },
+      { type: 'p-stream-forks', label: 'P-Stream Forks' },
+      { type: 'dedicated-server', label: 'Dedicated-Server' },
+      { type: 'multi-server', label: 'Multi-Server' },
+      { type: 'stream-lounges', label: 'Stream Lounges' },
+      { type: 'free-w-ads', label: 'Free w/ Ads' },
+      { type: 'video-streaming', label: 'Video Streaming' },
+      { type: 'anime-streaming', label: 'Anime Streaming' },
+      { type: 'cartoon-streaming', label: 'Cartoon Streaming' },
+      { type: 'tv-streaming', label: 'TV Streaming' },
+      { type: 'drama-streaming', label: 'Drama Streaming' },
+      { type: 'classics-public-domain', label: 'Classics / Public Domain' },
+      { type: 'film-archives', label: 'Film Archives' },
+      { type: 'live-tv', label: 'Live TV' },
+      { type: 'live-sports', label: 'Live Sports' },
+      { type: 'sports-replays', label: 'Sports Replays' },
+    ],
+    music: [
+      { type: 'streaming-sites', label: 'Streaming Sites' },
+      { type: 'genre-specific-streaming', label: 'Genre Specific Streaming' },
+      { type: 'concerts-live-performances', label: 'Concerts / Live Performances' },
+      { type: 'dj-mixes-livesets', label: 'DJ Mixes / Livesets' },
+      { type: 'podcast-streaming', label: 'Podcast Streaming' },
+      { type: 'ambient-relaxation', label: 'Ambient / Relaxation' },
+      { type: 'internet-radio', label: 'Internet Radio' },
+      { type: 'radio-directories', label: 'Radio Directories' },
+      { type: 'genre-specific-radio', label: 'Genre Specific Radio' },
+      { type: 'lofi-radio', label: 'Lofi Radio' },
+      { type: 'download-sites', label: 'Download Sites' },
+      { type: 'genre-specific-ripping', label: 'Genre Specific Ripping' },
+      { type: 'game-soundtracks', label: 'Game Soundtracks' },
+    ],
+    books: [
+      { type: 'public-domain', label: 'Public Domain' },
+      { type: 'pdf-search', label: 'PDF Search' },
+      { type: 'calibre-libraries', label: 'Calibre Libraries' },
+      { type: 'light-novels', label: 'Light Novels' },
+      { type: 'fanfiction-stories', label: 'Fanfiction / Stories' },
+      { type: 'newspapers', label: 'Newspapers' },
+      { type: 'downloading', label: 'Downloading' },
+      { type: 'streaming', label: 'Streaming' },
+      { type: 'comics', label: 'Comics' },
+      { type: 'manga', label: 'Manga' },
+      { type: 'magazines', label: 'Magazines' },
+      { type: 'textbooks', label: 'Textbooks' },
+      { type: 'stem-resources', label: 'STEM Resources' },
+      { type: 'history-books', label: 'History Books' },
+      { type: 'quotes-poetry', label: 'Quotes / Poetry' },
+      { type: 'programming-books', label: 'Programming Books' },
+      { type: 'academic-papers', label: 'Academic Papers' },
+      { type: 'manuals', label: 'Manuals' },
+      { type: 'declassified-leaked-documents', label: 'Declassified / Leaked Documents' },
+    ],
+}
+
+module.exports = { sites, sorts }

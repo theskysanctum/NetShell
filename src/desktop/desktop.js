@@ -519,101 +519,51 @@ const WEB_KIND_WORDS = {
 // strip is a choice of one sort of site, and the grid under it holds only that. The order is the
 // order the shipped list is grouped in.
 const XRATED_TYPES = [
-  { type: 'tube', label: 'Tubes', one: 'tube' },
-  { type: 'studio', label: 'Studios', one: 'studio' },
-  { type: 'cam', label: 'Cams', one: 'cam' },
-  { type: 'ai', label: 'AI', one: 'AI' },
-  { type: 'leak', label: 'Leaks', one: 'leak' },
-  { type: 'chat', label: 'Chat', one: 'chat' },
-  { type: 'vr', label: 'VR', one: 'VR' },
-  { type: 'hookup', label: 'Hookups', one: 'hookup' },
-  { type: 'booru', label: 'Boorus', one: 'booru' },
-  { type: 'board', label: 'Boards', one: 'image board' },
-  { type: 'hentai', label: 'Hentai', one: 'hentai' },
-  { type: 'korean', label: 'Korean', one: 'Korean' },
-  { type: 'fetish', label: 'Fetish', one: 'fetish' },
-  { type: 'furry', label: 'Furry', one: 'furry' },
-  { type: 'doujin', label: 'Doujin', one: 'doujin' },
-  { type: 'interactive', label: 'Interactive', one: 'interactive site' },
-  { type: 'audio', label: 'Audio', one: 'audio site' },
-  { type: 'books', label: 'Books', one: 'book site' },
+  { type: 'tube', label: 'Tubes' },
+  { type: 'studio', label: 'Studios' },
+  { type: 'cam', label: 'Cams' },
+  { type: 'ai', label: 'AI' },
+  { type: 'leak', label: 'Leaks' },
+  { type: 'chat', label: 'Chat' },
+  { type: 'vr', label: 'VR' },
+  { type: 'hookup', label: 'Hookups' },
+  { type: 'booru', label: 'Boorus' },
+  { type: 'board', label: 'Boards' },
+  { type: 'hentai', label: 'Hentai' },
+  { type: 'korean', label: 'Korean' },
+  { type: 'fetish', label: 'Fetish' },
+  { type: 'furry', label: 'Furry' },
+  { type: 'doujin', label: 'Doujin' },
+  { type: 'interactive', label: 'Interactive' },
+  { type: 'audio', label: 'Audio' },
+  { type: 'books', label: 'Books' },
   // Where a hand-added site lands when it is not filed under one of the others. It only gets a tab
   // while something is in it, so a site can never end up with nowhere to be seen.
-  { type: 'other', label: 'Other', one: 'X-rated' },
+  { type: 'other', label: 'Other' },
 ]
-// The sorts of the other Entertainment kinds whose shelves grew past a screenful. They are the FMHY
-// sections the harvest keeps in electron/fmhy-sites.js, one sort per section, in the order the wiki
-// lists them, behind a Services sort that holds the sites NetShell ships and anyone adds by hand. The
-// slug of a section is the type its rows carry, so the two line up without a table on both sides; a
-// section FMHY renames lands in Other rather than vanishing from the shelf.
-const WEB_SORTS = {
-  video: [
-    { type: 'services', label: 'Services', one: 'service' },
-    { type: 'stream-aggregators', label: 'Stream Aggregators', one: 'streaming' },
-    { type: 'p-stream-forks', label: 'P-Stream Forks', one: 'streaming' },
-    { type: 'dedicated-server', label: 'Dedicated-Server', one: 'streaming' },
-    { type: 'multi-server', label: 'Multi-Server', one: 'streaming' },
-    { type: 'stream-lounges', label: 'Stream Lounges', one: 'streaming' },
-    { type: 'free-w-ads', label: 'Free w/ Ads', one: 'streaming' },
-    { type: 'video-streaming', label: 'Video Streaming', one: 'streaming' },
-    { type: 'anime-streaming', label: 'Anime Streaming', one: 'anime' },
-    { type: 'cartoon-streaming', label: 'Cartoon Streaming', one: 'cartoon' },
-    { type: 'tv-streaming', label: 'TV Streaming', one: 'TV' },
-    { type: 'drama-streaming', label: 'Drama Streaming', one: 'drama' },
-    { type: 'classics-public-domain', label: 'Classics / Public Domain', one: 'classic' },
-    { type: 'film-archives', label: 'Film Archives', one: 'archive' },
-    { type: 'live-tv', label: 'Live TV', one: 'live TV' },
-    { type: 'live-sports', label: 'Live Sports', one: 'live sport' },
-    { type: 'sports-replays', label: 'Sports Replays', one: 'replay' },
-    { type: 'other', label: 'Other', one: 'video' },
-  ],
-  music: [
-    { type: 'services', label: 'Services', one: 'service' },
-    { type: 'streaming-sites', label: 'Streaming Sites', one: 'streaming' },
-    { type: 'genre-specific-streaming', label: 'Genre Specific Streaming', one: 'streaming' },
-    { type: 'concerts-live-performances', label: 'Concerts / Live Performances', one: 'concert' },
-    { type: 'dj-mixes-livesets', label: 'DJ Mixes / Livesets', one: 'DJ mix' },
-    { type: 'podcast-streaming', label: 'Podcast Streaming', one: 'podcast' },
-    { type: 'ambient-relaxation', label: 'Ambient / Relaxation', one: 'ambient' },
-    { type: 'internet-radio', label: 'Internet Radio', one: 'radio' },
-    { type: 'radio-directories', label: 'Radio Directories', one: 'radio' },
-    { type: 'genre-specific-radio', label: 'Genre Specific Radio', one: 'radio' },
-    { type: 'lofi-radio', label: 'Lofi Radio', one: 'lofi' },
-    { type: 'royalty-free-music', label: 'Royalty Free Music', one: 'track' },
-    { type: 'media-soundtracks', label: 'Media Soundtracks', one: 'soundtrack' },
-    { type: 'game-soundtracks', label: 'Game Soundtracks', one: 'soundtrack' },
-    { type: 'download-sites', label: 'Download Sites', one: 'download' },
-    { type: 'genre-specific-ripping', label: 'Genre Specific Ripping', one: 'ripping' },
-    { type: 'other', label: 'Other', one: 'music' },
-  ],
-  books: [
-    { type: 'services', label: 'Services', one: 'service' },
-    { type: 'public-domain', label: 'Public Domain', one: 'book' },
-    { type: 'pdf-search', label: 'PDF Search', one: 'PDF' },
-    { type: 'calibre-libraries', label: 'Calibre Libraries', one: 'Calibre library' },
-    { type: 'light-novels', label: 'Light Novels', one: 'light novel' },
-    { type: 'fanfiction-stories', label: 'Fanfiction / Stories', one: 'story' },
-    { type: 'newspapers', label: 'Newspapers', one: 'newspaper' },
-    { type: 'downloading', label: 'Downloading', one: 'download' },
-    { type: 'streaming', label: 'Streaming', one: 'audiobook' },
-    { type: 'comics', label: 'Comics', one: 'comic' },
-    { type: 'manga', label: 'Manga', one: 'manga' },
-    { type: 'magazines', label: 'Magazines', one: 'magazine' },
-    { type: 'textbooks', label: 'Textbooks', one: 'textbook' },
-    { type: 'stem-resources', label: 'STEM Resources', one: 'STEM resource' },
-    { type: 'history-books', label: 'History Books', one: 'history book' },
-    { type: 'quotes-poetry', label: 'Quotes / Poetry', one: 'quote' },
-    { type: 'programming-books', label: 'Programming Books', one: 'programming book' },
-    { type: 'academic-papers', label: 'Academic Papers', one: 'paper' },
-    { type: 'manuals', label: 'Manuals', one: 'manual' },
-    { type: 'declassified-leaked-documents', label: 'Declassified / Leaked Documents', one: 'document' },
-    { type: 'other', label: 'Other', one: 'book' },
-  ],
-}
+// The sorts of the kinds whose shelves grew past a screenful. Their labels and order come with the
+// harvest: electron/fmhy-sites.js lists every FMHY section it found rows in, the main process sends
+// that table with the sites, and the sorts below are built from it. No section name is repeated here,
+// so a section FMHY renames is renamed on the shelf too, and a section whose rows all left stops being
+// a sort instead of leaving an empty one behind. Only the two sorts NetShell adds itself are written
+// down: Services, which holds the sites it ships and anything added by hand, and Other, which catches
+// a type the harvest never mentioned.
+let fmhySorts = {}
+const sortTables = new Map()
 
 function sortTable(kind) {
   if (kind === 'xrated') return XRATED_TYPES
-  return WEB_SORTS[kind] || []
+  if (sortTables.has(kind)) return sortTables.get(kind)
+  const sections = fmhySorts[kind] || []
+  const table = sections.length
+    ? [
+        { type: 'services', label: 'Services' },
+        ...sections.map((entry) => ({ type: entry.type, label: entry.label })),
+        { type: 'other', label: 'Other' },
+      ]
+    : []
+  sortTables.set(kind, table)
+  return table
 }
 
 // Which sort a site belongs to: the section the harvest filed it under when the table knows it,
@@ -633,11 +583,6 @@ function sortIn(kind) {
   const table = sortTable(kind)
   if (!table.length) return ''
   return table.some((entry) => entry.type === webSort) ? webSort : table[0].type
-}
-
-function sortWord(kind, type) {
-  const entry = sortTable(kind).find((item) => item.type === type)
-  return entry ? entry.one : ''
 }
 
 // The cost tabs down the Entertainment grids' left column: free to use, free with a paid tier on
@@ -948,9 +893,10 @@ function syncAppCategory() {
 
 function emptyWebText() {
   const cost = (WEB_TIER_LABEL.get(webTier) || 'free').toLowerCase()
-  // A split shelf says which sort is empty rather than which kind, since the kind has tiles elsewhere.
-  const word = sortTable(webFilter).length ? sortWord(webFilter, sortIn(webFilter)) : ''
-  return `No ${cost} ${word || WEB_KIND_WORDS[webFilter] || 'entertainment'} sites yet — add one with +`
+  // A split shelf names the sort that is empty, since the kind has tiles elsewhere.
+  const entry = sortTable(webFilter).find((item) => item.type === sortIn(webFilter))
+  if (entry) return `No ${cost} sites in ${entry.label} yet — add one with +`
+  return `No ${cost} ${WEB_KIND_WORDS[webFilter] || 'entertainment'} sites yet — add one with +`
 }
 
 // What the Applications tab says with nothing to show, in the words of the chip pressed and, once
@@ -1809,6 +1755,10 @@ function setSites(result) {
   // apart so they do not turn up in both grids.
   sites = [...defaults, ...added]
   webApps = webAppsList
+  // The sections the harvest found, each with its label: the sorts are built from these, not from a
+  // list kept here.
+  fmhySorts = (result && result.sorts) || {}
+  sortTables.clear()
   loaded = true
   renderWebSorts()
   applyFilter()
@@ -1892,7 +1842,9 @@ function renderWebSorts() {
   if (!shown.some((entry) => entry.type === webSort)) {
     webSort = shown.length ? shown[0].type : table.length ? table[0].type : ''
   }
-  const signature = `${webFilter}|${shown.map((entry) => entry.type + ':' + (counts.get(entry.type) || 0)).join(',')}`
+  // The label is part of the signature: a section FMHY renames has the same type and the same rows, and
+  // the button has to be redrawn for the new name.
+  const signature = `${webFilter}|${shown.map((entry) => entry.type + ':' + (counts.get(entry.type) || 0) + ':' + entry.label).join(',')}`
   const rebuild = signature !== webSortSignature
   webSortSignature = signature
   if (rebuild) {

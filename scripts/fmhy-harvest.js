@@ -239,6 +239,7 @@ function moduleText(rows) {
   const label = { video: 'Video', music: 'Music', books: 'Books' }
   const order = ['video', 'music', 'books']
   const blocks = []
+  const sorts = {}
   for (const kind of order) {
     const group = rows.filter((row) => row.kind === kind)
     if (!group.length) continue
@@ -269,8 +270,19 @@ function moduleText(rows) {
       }
     }
     blocks.push(lines.join('\n'))
+    // The sections this kind has rows in, in the order they came: the sorts it is split by.
+    sorts[kind] = [...bySection].map(([section, list]) => ({ type: list[0].type, label: section }))
   }
   const perKind = order.map((kind) => label[kind] + ' ' + rows.filter((row) => row.kind === kind).length).join(', ')
+  const sortLines = []
+  for (const kind of order) {
+    if (!sorts[kind]) continue
+    sortLines.push("    " + kind + ": [")
+    for (const entry of sorts[kind]) {
+      sortLines.push('      { type: ' + stringLiteral(entry.type) + ', label: ' + stringLiteral(entry.label) + ' },')
+    }
+    sortLines.push("    ],")
+  }
   return [
     "'use strict'",
     '',
@@ -287,9 +299,17 @@ function moduleText(rows) {
     '//',
     '// ' + rows.length + ' sites: ' + perKind + '.',
     '',
-    'module.exports = [',
+    'const sites = [',
     ...blocks,
     ']',
+    '',
+    '// The FMHY sections those rows came from, in the order the wiki lists them: the sorts each kind is',
+    '// split by, label and all. A section with no rows left is not listed, so no empty sort is drawn.',
+    'const sorts = {',
+    ...sortLines,
+    '}',
+    '',
+    'module.exports = { sites, sorts }',
     '',
   ].join('\n')
 }
@@ -297,8 +317,10 @@ function moduleText(rows) {
 function previousRows() {
   if (!fs.existsSync(target)) return []
   try {
+    const previous = require(target)
     delete require.cache[require.resolve(target)]
-    return require(target)
+    // Older harvests exported the rows on their own.
+    return Array.isArray(previous) ? previous : previous.sites || []
   } catch {
     return []
   }

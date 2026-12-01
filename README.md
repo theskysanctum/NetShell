@@ -129,9 +129,9 @@ Social, Cloud, Books, X-Rated — and a strip down the left picks what it costs:
 **Premium**. A tile that is not free says so in its corner, `$` for a site that is paid and `?` for
 one with a free tier and a paid one above it, and each cost tab carries how many tiles the pressed
 chip holds, so a paid service is known before it is opened. On Video, Music, Books and X-Rated the
-costs stay at the top of the column and the sorts are a drop-down under them — the FMHY sections on
-the three, NetShell's own **Services** shelf first — with a tick on the sort showing; both narrow the
-same grid, so a few hundred tiles become the shelf you wanted. A chip or a sort opens on Free whenever
+costs stay at the top of the column and the sorts are a drop-down under them — the FMHY sections the
+harvest keeps, labels and all, with NetShell's own **Services** shelf first — with a tick on the sort
+showing; both narrow the same grid, so a few hundred tiles become the shelf you wanted. A chip or a sort opens on Free whenever
 Free holds tiles, and otherwise on the cost that holds the most, so the studios and AI sorts, which are
 sold far more than given away, never open on an empty or a one-tile grid; pressing a cost yourself is
 still a filter, and it may be empty. A website added by hand is free: there is nothing at add time to

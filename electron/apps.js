@@ -11,7 +11,7 @@ const { launchAndMaximize } = require('./launch-maximized')
 const parental = require('./parental')
 const { readJson, writeJson } = require('./store-file')
 const XRATED_SITES = require('./xrated-sites')
-const FMHY_SITES = require('./fmhy-sites')
+const FMHY = require('./fmhy-sites')
 const { bravePath } = require('./required-apps')
 
 let cache = null
@@ -196,7 +196,7 @@ const CORE_WEBSITES = [
   { id: 'apple-books', name: 'Apple Books', url: 'https://books.apple.com/', kind: 'books', tier: 'premium' },
   { id: 'audible', name: 'Audible', url: 'https://www.audible.com/', kind: 'books', tier: 'premium' },
   // The rest of the three shelves, harvested from FMHY: see electron/fmhy-sites.js.
-  ...FMHY_SITES,
+  ...FMHY.sites,
 ]
 
 /**
@@ -573,7 +573,9 @@ async function build() {
   // Behind the list, a few at a time: there are over a hundred shipped sites now, and asking for
   // every icon at once floods the network and rewrites the icon cache that many times in a row.
   refreshIcons([...BUILTINS, ...current.entries].map((entry) => entry.url))
-  return { sites: [...defaults, ...added, ...webApps], defaults, added, webApps, gate: open, built: Date.now() }
+  // The sections the harvest found travel with the sites, labels and all: the page builds its sorts from
+  // them rather than keeping a second copy of the section names.
+  return { sites: [...defaults, ...added, ...webApps], defaults, added, webApps, gate: open, sorts: FMHY.sorts, built: Date.now() }
 }
 
 // Icons arrive after the list has been handed over; whoever is showing the sites is told when one
