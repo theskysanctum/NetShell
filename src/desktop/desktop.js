@@ -4391,12 +4391,17 @@ async function submitPin() {
     pinInput.select()
     return
   }
+  if (mode === 'unlock') {
+    // The adult entries were left out of both lists while the gate was shut — the games, and on the
+    // Entertainment tab the sites as well. Both are read again before the prompt closes, so the chip
+    // that asked finds a grid with tiles in it rather than one that fills in a moment later.
+    await loadSites()
+    await loadGames()
+    loadMyGames()
+  }
   closePin(true)
   await refreshParentalGate()
   if (mode === 'unlock') {
-    // The adult games were filtered out when the list was read; read it again so the shelf is full.
-    loadGames()
-    loadMyGames()
     if (settingsVisible && section === 'credentials') refreshParental()
     if (tab === 'gaming' || tab === 'web') applyFilter()
   }
