@@ -343,8 +343,9 @@ left, their controls on the right — **Input**, **Theme**, **Wi-Fi**, **Bluetoo
 **Display**, **Power**, **Devices**, **Credentials**, **Advanced** and **About**. **Input** shows
 what pad is connected, holds the controller pointer switch and speed and the keyboard shortcut, the
 pointer's size (32, 48 or 64px), its ring motion (turn, turn slowly, still) and whether the text and
-link cursors are replaced too, remembers the lightbar colour and player dots for each controller, and
-configures each DualSense trigger's effect; **Theme** sets the UI font, accent colour and how much
+link cursors are replaced too, remembers the lightbar colour and player dots for each controller (the
+colour is a preset grid or red, green and blue sliders), and configures each DualSense trigger's
+effect; **Theme** sets the UI font, accent colour and how much
 the launcher dims the desktop behind it; **Wi-Fi**, **Bluetooth** and **Audio** are the bar's quick
 controls with the room to spread out; **Display** chooses the screen NetShell lives on and holds the
 brightness slider; **Power** shows the battery, the power plans and the power actions; **Devices**
@@ -352,14 +353,18 @@ is NetShell Connect — the phone app's download, this computer's pairing code a
 the clipboard sent to one; **Credentials** is every API key the family uses (below) and the parental
 PIN; **Advanced** is the games folder, the emulators folder, the drive pools, *Start with Windows*,
 and profile export/import; **About** shows the version, the build number, an update check, the log
-folder and a diagnostics copy. The sheet closes with its back button, `Esc`, or by hiding the
-launcher, and the tray's *Settings…* item opens it directly. Audio, Wi-Fi and Bluetooth opened from
-the bar close the launcher when you press Back or `Esc`; opened from Settings or the tray they return
-to the grid. The theme is saved to `settings.json` beside the other NetShell stores.
+folder and a diagnostics copy. The sheet opens on its section list; choosing a section with A or a
+click moves focus to that section's controls on the right, and Back returns to the list. Back from
+the list closes the sheet, as does hiding the launcher, and the tray's *Settings…* item opens it
+directly. Audio, Wi-Fi and Bluetooth opened from the bar close the launcher when Back is pressed
+from the list; opened from Settings or the tray they return to the grid. The theme is saved to
+`settings.json` beside the other NetShell stores.
 
-A controller can use the sheet on its own: the d-pad moves focus in the direction pressed, A presses
-the focused control and left/right change a picker or slider, B goes back, and L1/R1 move between
-sections. The PIN prompt opens with its field focused, ready for the on-screen keyboard (L3).
+A controller can use the sheet on its own: the d-pad moves focus within the current level — the
+section list, then the selected section's controls — A selects a section or presses the focused
+control, and on a text field it opens the on-screen keyboard. Left/right change a picker or slider,
+holding one repeats, B goes back one level (to the list, then out), and L1/R1 move between sections.
+The PIN prompt opens with its field focused, ready for the on-screen keyboard (L3).
 
 ### API keys
 

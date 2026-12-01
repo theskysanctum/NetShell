@@ -464,9 +464,8 @@ body {
   min-height: var(--touch);
 }
 
-.setting-colour {
-  width: calc(var(--touch) * 1.6);
-  height: var(--touch);
+.led-swatch {
+  min-height: var(--touch);
 }
 
 .setting-status {

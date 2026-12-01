@@ -849,14 +849,73 @@ body.has-app-categories .home {
   fill: currentColor;
 }
 
-.led-colour {
-  width: 100%;
-  height: 30px;
-  padding: 2px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+.led-colour-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.led-colour-preview {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 7px;
+  background: var(--led-colour, #0000ff);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24), 0 0 16px -6px var(--led-colour, #0000ff);
+}
+
+/* The lightbar picker: presets a d-pad can walk in two rows, then sliders for any value. */
+.led-colour-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+  margin: 2px 0 15px;
+}
+
+.led-swatch {
+  position: relative;
+  aspect-ratio: 2 / 1;
+  min-height: 30px;
   border-radius: 8px;
-  cursor: pointer;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  transition: transform 160ms var(--ease), box-shadow 200ms var(--ease);
+}
+
+.led-swatch:hover {
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.36), 0 10px 20px -12px var(--swatch);
+}
+
+.led-swatch[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 3px #ffffff, 0 0 0 2px var(--swatch), 0 10px 20px -12px var(--swatch);
+}
+
+.led-fine {
+  display: grid;
+  gap: 8px;
+}
+
+.led-fine-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 38px;
+  align-items: center;
+  gap: 10px;
+}
+
+.led-fine-row label {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.led-fine-row .setting-value {
+  text-align: right;
+}
+
+@media (max-width: 900px) {
+  .led-colour-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .led-dots {
@@ -1535,7 +1594,8 @@ body.settings-open .programs {
   transform: translateX(16px);
 }
 
-.setting-switch input:focus-visible + span {
+.setting-switch input:focus-visible + span,
+.settings .setting-switch input.pad-focus + span {
   box-shadow: 0 0 0 3px var(--accent-line);
 }
 
@@ -1547,11 +1607,6 @@ body.settings-open .programs {
 
 .setting-range:disabled {
   opacity: 0.45;
-}
-
-.setting-colour {
-  width: 132px;
-  height: 34px;
 }
 
 /* One hundred and twenty-eight theme swatches: sixteen colour families, each in eight tones, blended

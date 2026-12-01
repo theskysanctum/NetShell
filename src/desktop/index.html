@@ -402,8 +402,36 @@
               <span id="controller-status" class="setting-status">No controller connected</span>
             </div>
             <div class="setting-field">
-              <label class="setting-label" for="led-colour">Lightbar colour</label>
-              <input id="led-colour" class="led-colour setting-colour" type="color" value="#0000ff" />
+              <span class="setting-label">
+                <span class="setting-title">Lightbar colour</span>
+                <span class="led-colour-current">
+                  <span id="led-colour-preview" class="led-colour-preview" aria-hidden="true"></span>
+                  <span id="led-colour-value" class="setting-value">#0000ff</span>
+                </span>
+              </span>
+              <div
+                id="led-colour-grid"
+                class="led-colour-grid"
+                role="group"
+                aria-label="Lightbar colour presets"
+              ></div>
+              <div class="led-fine">
+                <div class="led-fine-row">
+                  <label for="led-red">Red</label>
+                  <input id="led-red" class="setting-range" type="range" min="0" max="255" step="1" value="0" />
+                  <span id="led-red-value" class="setting-value">0</span>
+                </div>
+                <div class="led-fine-row">
+                  <label for="led-green">Green</label>
+                  <input id="led-green" class="setting-range" type="range" min="0" max="255" step="1" value="0" />
+                  <span id="led-green-value" class="setting-value">0</span>
+                </div>
+                <div class="led-fine-row">
+                  <label for="led-blue">Blue</label>
+                  <input id="led-blue" class="setting-range" type="range" min="0" max="255" step="1" value="255" />
+                  <span id="led-blue-value" class="setting-value">255</span>
+                </div>
+              </div>
             </div>
             <div class="setting-field">
               <span class="setting-label">Player dots</span>
@@ -553,8 +581,8 @@
             <div class="setting-field">
               <span class="setting-label">On-screen keyboard</span>
               <p class="setting-note">
-                <kbd>L3</kbd>, or <kbd>Ctrl</kbd> + <kbd>Alt</kbd> +
-                <kbd>K</kbd>. It types into whatever window has focus.
+                <kbd>L3</kbd>, <kbd>Ctrl</kbd> + <kbd>Alt</kbd> +
+                <kbd>K</kbd>, or A on a text field. It types into whatever window has focus.
               </p>
             </div>
             <div class="setting-field">

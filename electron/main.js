@@ -985,6 +985,11 @@ function registerIpc() {
   ipcMain.on('shell:settings-visible', (_event, visible) => {
     settingsShown = Boolean(visible)
   })
+  // A on a text field in Settings asks for the on-screen keyboard. The keyboard never takes focus,
+  // so the field that was focused keeps it and receives what the keyboard types.
+  ipcMain.on('shell:show-keyboard', () => {
+    if (!keyboard.isOpen()) keyboard.toggle()
+  })
   // Parental controls keep their own file (see parental.js): the pane can learn whether a PIN is set,
   // and only that PIN turns the controls off.
   ipcMain.handle('shell:parental', () => parental.state())

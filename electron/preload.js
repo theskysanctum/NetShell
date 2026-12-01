@@ -71,6 +71,7 @@ contextBridge.exposeInMainWorld('netshell', {
   openLogs: () => ipcRenderer.invoke('shell:open-logs'),
   reapplyPointer: () => ipcRenderer.invoke('shell:pointer-reapply'),
   setSettingsVisible: (visible) => ipcRenderer.send('shell:settings-visible', Boolean(visible)),
+  showKeyboard: () => ipcRenderer.send('shell:show-keyboard'),
   onPadNav: (callback) => ipcRenderer.on('shell:pad-nav', (_event, action) => callback(action)),
   pickStartIcon: () => ipcRenderer.invoke('shell:pick-start-icon'),
   pickBackdrop: () => ipcRenderer.invoke('shell:pick-backdrop'),

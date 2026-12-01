@@ -102,6 +102,7 @@ const settingsButton = document.getElementById('settings-button')
 const kodiButton = document.getElementById('kodi-button')
 const settingsView = document.getElementById('settings')
 const settingsBack = document.getElementById('settings-back')
+const settingsNav = settingsView.querySelector('.settings-nav')
 const settingsTabs = Array.from(document.querySelectorAll('.settings-tab'))
 const settingsPanes = Array.from(document.querySelectorAll('.settings-pane'))
 const settingsHeading = document.getElementById('settings-heading')
@@ -138,7 +139,15 @@ const netAppCopy = document.getElementById('net-app-copy')
 const netCode = document.getElementById('net-code')
 const netNewCode = document.getElementById('net-new-code')
 const netLocalNote = document.getElementById('net-local-note')
-const ledColour = document.getElementById('led-colour')
+const ledColourGrid = document.getElementById('led-colour-grid')
+const ledColourValue = document.getElementById('led-colour-value')
+const ledColourPreview = document.getElementById('led-colour-preview')
+const ledRed = document.getElementById('led-red')
+const ledGreen = document.getElementById('led-green')
+const ledBlue = document.getElementById('led-blue')
+const ledRedValue = document.getElementById('led-red-value')
+const ledGreenValue = document.getElementById('led-green-value')
+const ledBlueValue = document.getElementById('led-blue-value')
 const ledDots = document.getElementById('led-dots')
 const ledNote = document.getElementById('led-note')
 const ledProfileNote = document.getElementById('led-profile-note')
@@ -390,6 +399,26 @@ let tab = 'gaming' // Games is the launcher's front page
 
 // The pad's lights: a lightbar colour and a five-bit dot pattern, matching electron/leds.js.
 const DEFAULT_LEDS = { colour: '#0000ff', pattern: 0x04 }
+// The lightbar picker is swatches and three sliders rather than an OS colour dialog, so a pad can
+// work it. The presets cover the usual controller colours; the sliders give any value.
+const LED_PRESETS = [
+  '#ffffff',
+  '#ff3b30',
+  '#ff9500',
+  '#ffd60a',
+  '#a3e635',
+  '#34c759',
+  '#00e5d0',
+  '#32ade6',
+  '#0000ff',
+  '#5856d6',
+  '#af52de',
+  '#ff2d55',
+  '#ff5c8a',
+  '#ffb3c7',
+  '#8e8e93',
+  '#000000',
+]
 let leds = { ...DEFAULT_LEDS }
 let ledTimer = null
 let ledsMirrored = false
@@ -1874,11 +1903,61 @@ function buildLeds() {
   }
 }
 
+function rgbParts(colour) {
+  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(colour || ''))
+  return match ? [parseInt(match[1], 16), parseInt(match[2], 16), parseInt(match[3], 16)] : null
+}
+
+function rgbHex(parts) {
+  return `#${parts
+    .map((value) => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, '0'))
+    .join('')}`
+}
+
+function buildLedColours() {
+  if (!ledColourGrid || ledColourGrid.children.length) return
+  for (const colour of LED_PRESETS) {
+    const swatch = document.createElement('button')
+    swatch.type = 'button'
+    swatch.className = 'led-swatch'
+    swatch.dataset.colour = colour
+    swatch.style.setProperty('--swatch', colour)
+    swatch.title = colour
+    swatch.setAttribute('aria-label', `Lightbar colour ${colour}`)
+    swatch.setAttribute('aria-pressed', 'false')
+    swatch.addEventListener('click', () => setLedColour(colour))
+    ledColourGrid.append(swatch)
+  }
+}
+
 function renderLeds() {
-  ledColour.value = leds.colour
+  const colour = String(leds.colour || DEFAULT_LEDS.colour).toLowerCase()
+  const parts = rgbParts(colour) || rgbParts(DEFAULT_LEDS.colour)
+  if (ledColourValue) ledColourValue.textContent = colour
+  if (ledColourPreview) ledColourPreview.style.setProperty('--led-colour', colour)
+  if (ledColourGrid) {
+    for (const swatch of ledColourGrid.querySelectorAll('.led-swatch')) {
+      swatch.setAttribute('aria-pressed', String(swatch.dataset.colour === colour))
+    }
+  }
+  for (const [input, label, index] of [
+    [ledRed, ledRedValue, 0],
+    [ledGreen, ledGreenValue, 1],
+    [ledBlue, ledBlueValue, 2],
+  ]) {
+    if (!input) continue
+    input.value = String(parts[index])
+    if (label) label.textContent = String(parts[index])
+  }
   ledDots.querySelectorAll('.led-dot').forEach((dot) => {
     dot.setAttribute('aria-pressed', String(Boolean(leds.pattern & (1 << Number(dot.dataset.bit)))))
   })
+}
+
+function setLedColour(colour) {
+  leds.colour = colour
+  renderLeds()
+  applyLedsSoon()
 }
 
 async function applyLeds() {
@@ -1889,7 +1968,7 @@ async function applyLeds() {
   renderLeds()
 }
 
-// The colour input fires on every step of a drag; the pad only needs the settled value.
+// The colour sliders fire on every step of a drag; the pad only needs the settled value.
 function applyLedsSoon() {
   clearTimeout(ledTimer)
   ledTimer = setTimeout(applyLeds, 150)
@@ -1911,6 +1990,7 @@ async function refreshLeds() {
 
 async function loadLeds() {
   buildLeds()
+  buildLedColours()
   renderLeds()
   await refreshLeds()
 }
@@ -2098,6 +2178,7 @@ const SECTIONS = {
 let settingsVisible = false
 let section = 'input'
 let settingsOrigin = 'launcher'
+let settingsStage = 'nav'
 
 // The saved look: NetShell's UI font choice, an accent colour, backdrop dimming, and the
 // NetShell-style start button glyph or custom image.
@@ -2183,21 +2264,12 @@ async function refreshApiKeys() {
 
 // --- Controller navigation for Settings ----------------------------------------------------------
 
-function settingsFocusables() {
-  if (!settingsView) return []
-  return Array.from(
-    settingsView.querySelectorAll('button, input, select, textarea, [tabindex]:not([tabindex="-1"])'),
-  ).filter(
-    (node) =>
-      !node.disabled &&
-      node.offsetParent !== null &&
-      node.getAttribute('aria-hidden') !== 'true' &&
-      getComputedStyle(node).visibility !== 'hidden',
-  )
-}
-
 function setPadFocus(element) {
-  if (!element || element === padFocus) return
+  if (!element) return
+  if (settingsNav && settingsNav.contains(element)) settingsStage = 'nav'
+  else if (settingsPanes.some((pane) => pane.contains(element))) settingsStage = 'pane'
+  syncSettingsBackLabel()
+  if (element === padFocus) return
   if (padFocus) padFocus.classList.remove('pad-focus')
   padFocus = element
   padFocus.classList.add('pad-focus')
@@ -2241,7 +2313,10 @@ function adjustPadControl(element, direction) {
 }
 
 function movePadFocus(direction) {
-  const nodes = settingsFocusables()
+  const nodes =
+    settingsStage === 'nav'
+      ? settingsTabs.filter((tabButton) => tabButton.offsetParent !== null)
+      : settingsPaneFocusables()
   if (!nodes.length) return
   const current = currentPadFocus() || nodes[0]
   if (adjustPadControl(current, direction)) return
@@ -2282,7 +2357,78 @@ function confirmPadFocus() {
     adjustPadControl(element, 'right')
     return
   }
+  // A on a text field is a request to type into it: open the on-screen keyboard, which types into
+  // the field that already has the focus.
+  if (
+    !element.readOnly &&
+    (element.tagName === 'TEXTAREA' ||
+      (element.tagName === 'INPUT' &&
+        /^(text|password|search|number|email|url|tel)$/.test(element.type)))
+  ) {
+    element.focus()
+    if (api && typeof api.showKeyboard === 'function') api.showKeyboard()
+    return
+  }
   element.click()
+}
+
+// The sheet is two levels: the section list on the left, then the section's controls on the
+// right. Back is the only way between them, and only the left level closes the sheet.
+function syncSettingsBackLabel() {
+  if (!settingsBack) return
+  let label = settingsStage === 'pane' ? 'Back to the sections' : 'Back to the launcher'
+  if (settingsStage !== 'pane' && settingsOrigin === 'bar' && SYSTEM_PANES.has(section)) {
+    label = 'Close the launcher'
+  }
+  settingsBack.title = label
+  settingsBack.setAttribute('aria-label', label)
+}
+
+function focusSettingsNav() {
+  settingsStage = 'nav'
+  const tab = settingsTabs.find(
+    (node) => node.dataset.section === section && node.offsetParent !== null,
+  )
+  setPadFocus(tab || settingsTabs[0] || null)
+}
+
+function settingsPaneFocusables() {
+  const pane = settingsPanes.find((node) => node.dataset.pane === section && !node.hidden)
+  if (!pane) return []
+  return Array.from(
+    pane.querySelectorAll('button, input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+  ).filter(
+    (node) =>
+      !node.disabled &&
+      node.offsetParent !== null &&
+      node.getAttribute('aria-hidden') !== 'true' &&
+      getComputedStyle(node).visibility !== 'hidden',
+  )
+}
+
+function focusSettingsPane() {
+  settingsStage = 'pane'
+  const focusables = settingsPaneFocusables()
+  setPadFocus(focusables[0] || settingsBack)
+}
+
+function selectSettingsSection(name) {
+  showSection(name)
+  focusSettingsPane()
+}
+
+function settingsBackStep() {
+  if (!settingsVisible) return
+  // A Wi-Fi password prompt is a layer of its own, so Back cancels it before leaving the section.
+  if (section === 'wifi' && !wifiPassword.hidden) {
+    closeWifiPassword()
+    return
+  }
+  if (settingsStage === 'pane') {
+    focusSettingsNav()
+    return
+  }
+  leaveSettings()
 }
 
 function stepSettingsTab(step) {
@@ -2291,7 +2437,8 @@ function stepSettingsTab(step) {
   const index = tabs.findIndex((tabButton) => tabButton.dataset.section === section)
   const next = tabs[(index + step + tabs.length) % tabs.length]
   showSection(next.dataset.section)
-  setPadFocus(next)
+  if (settingsStage === 'pane') focusSettingsPane()
+  else setPadFocus(next)
 }
 
 function handlePadNav(action) {
@@ -2311,7 +2458,7 @@ function handlePadNav(action) {
     return
   }
   if (action === 'back') {
-    closeSettings()
+    settingsBackStep()
     return
   }
   if (action === 'tab-left') stepSettingsTab(-1)
@@ -2326,7 +2473,7 @@ function openSettings(name, origin = 'launcher') {
   document.body.classList.add('settings-open')
   settingsView.hidden = false
   showSection(name || section)
-  setPadFocus(settingsBack)
+  focusSettingsNav()
   if (api && typeof api.setSettingsVisible === 'function') api.setSettingsVisible(true)
 }
 
@@ -2334,6 +2481,7 @@ function closeSettings() {
   if (!settingsVisible) return
   if (pinDialog && !pinDialog.hidden) closePin(false)
   settingsVisible = false
+  settingsStage = 'nav'
   if (padFocus) padFocus.classList.remove('pad-focus')
   padFocus = null
   settingsView.hidden = true
@@ -3432,14 +3580,18 @@ function buildPowerActions() {
   }
 }
 
-// Esc steps out of the sheet first; the launcher itself closes on the next one.
+// Esc steps back one level: a section's controls return to the section list, then the list closes the sheet.
 document.addEventListener(
   'keydown',
   (event) => {
     if (!settingsVisible || event.key !== 'Escape') return
     event.preventDefault()
     event.stopPropagation()
-    leaveSettings()
+    if (pinDialog && !pinDialog.hidden) {
+      closePin(false)
+      return
+    }
+    settingsBackStep()
   },
   true,
 )
@@ -3915,7 +4067,7 @@ kodiButton.addEventListener('click', async () => {
   const result = await api.launchKodi()
   showGamesNote(result && result.ok ? '' : (result && result.error) || 'Kodi could not start.')
 })
-settingsBack.addEventListener('click', () => leaveSettings())
+settingsBack.addEventListener('click', () => settingsBackStep())
 
 apiForm.addEventListener('submit', async (event) => {
   event.preventDefault()
@@ -4165,7 +4317,9 @@ parentalRemove.addEventListener('click', () =>
   applyParental({ remove: true, pin: parentalPin.value.trim() }),
 )
 
-for (const tab of settingsTabs) tab.addEventListener('click', () => showSection(tab.dataset.section))
+for (const tab of settingsTabs) {
+  tab.addEventListener('click', () => selectSettingsSection(tab.dataset.section))
+}
 
 gamingRomsChange.addEventListener('click', () => changeGamingPath('roms'))
 gamingEmulatorsChange.addEventListener('click', () => changeGamingPath('emulators'))
@@ -4224,11 +4378,18 @@ audioInputVolume.addEventListener('input', () => setAudioVolumeSoon(1, audioInpu
 audioOutputMute.addEventListener('click', () => toggleAudioMute(0))
 audioInputMute.addEventListener('click', () => toggleAudioMute(1))
 
-ledColour.addEventListener('input', () => {
-  leds.colour = ledColour.value
-  renderLeds()
-  applyLedsSoon()
-})
+for (const [input, index] of [
+  [ledRed, 0],
+  [ledGreen, 1],
+  [ledBlue, 2],
+]) {
+  if (!input) continue
+  input.addEventListener('input', () => {
+    const parts = rgbParts(leds.colour) || rgbParts(DEFAULT_LEDS.colour)
+    parts[index] = Number(input.value)
+    setLedColour(rgbHex(parts))
+  })
+}
 
 ledReset.addEventListener('click', async () => {
   leds = { ...DEFAULT_LEDS }
@@ -4961,6 +5122,23 @@ recentClear.addEventListener('click', async () => {
   }
   renderRecent()
   input.focus()
+})
+
+// Tab follows the same two-level rule as the d-pad: the sections on the left, a section's controls
+// on the right. Back leaves the right pane for the left one, and only leaves the left for good.
+settingsView.addEventListener('keydown', (event) => {
+  if (!settingsVisible || event.key !== 'Tab') return
+  const nodes =
+    settingsStage === 'nav'
+      ? settingsTabs.filter((tabButton) => tabButton.offsetParent !== null)
+      : settingsPaneFocusables()
+  if (!nodes.length) return
+  event.preventDefault()
+  const current = nodes.indexOf(document.activeElement)
+  const advance = current === -1
+    ? (event.shiftKey ? nodes.length - 1 : 0)
+    : (current + (event.shiftKey ? -1 : 1) + nodes.length) % nodes.length
+  setPadFocus(nodes[advance])
 })
 
 settingsView.addEventListener('focusin', (event) => {

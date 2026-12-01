@@ -111,6 +111,10 @@ function open() {
   runtime.open = true
   runtime.nav = null
   runtime.nintendo = null
+  // Opening from a press (A in Settings) must not type that press: whatever is down now is the
+  // baseline the first poll compares against.
+  const opening = gamepad.read()
+  runtime.lastButtons = (opening && opening.buttons) || []
   // Nothing is put away here: the keyboard never takes focus itself, so the window that was in
   // front — the launcher and the field in it as much as any app — keeps the keyboard and is what the
   // keys are typed into.

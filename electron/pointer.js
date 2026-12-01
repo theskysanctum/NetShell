@@ -29,6 +29,8 @@ const gamepad = require('./gamepad')
 const sendinput = require('./sendinput')
 
 const TICK_MS = 16 // one tick, the pace the stick is sampled at
+const NAV_FIRST_MS = 400 // a held direction in Settings waits this long before repeating
+const NAV_REPEAT_MS = 120
 const DEADZONE = 0.15 // of full radial stick travel, unless the saved setting says otherwise
 const CURVE = 1.3 // cursor response exponent; above 1 gives finer control near the centre
 const SCROLL_UNITS = 6 // wheel units per tick at full deflection; 120 is one notch
@@ -65,6 +67,12 @@ const BUTTON_DPAD_DOWN = 12
 const BUTTON_DPAD_LEFT = 13
 const BUTTON_DPAD_RIGHT = 14
 const AXIS = { leftX: 0, leftY: 1, rightX: 2, rightY: 3, leftTrigger: 4, rightTrigger: 5 }
+const SETTINGS_DIRECTIONS = [
+  [BUTTON_DPAD_UP, 'up'],
+  [BUTTON_DPAD_DOWN, 'down'],
+  [BUTTON_DPAD_LEFT, 'left'],
+  [BUTTON_DPAD_RIGHT, 'right'],
+]
 
 let cache = null
 
@@ -79,6 +87,8 @@ const runtime = {
   settingsOpen: () => false, // the settings sheet takes the d-pad and face buttons
   onPadNav: () => {}, // where a settings navigation press goes
   wasSettingsOpen: false,
+  navDirection: '', // the Settings direction being repeated, and when it next fires
+  navAt: 0,
   keyboardOpen: () => false, // the on-screen keyboard owns the pad while it is up
   padOwned: false, // a pad owner (Play, an emulator) has the pad, so the mapping stands aside
   leftDown: false,
@@ -159,6 +169,8 @@ function release() {
   // look like a fresh click on the first sample after re-enabling.
   runtime.triggerReady = false
   runtime.lastButtons = []
+  runtime.navDirection = ''
+  runtime.navAt = 0
   runtime.touchpadPosition = null
   // A paused wheel does not come back with momentum it built up before the pause.
   runtime.scroll = { x: 0, y: 0 }
@@ -296,14 +308,32 @@ function tick() {
   // mapping stands aside for those buttons, and a mouse button held as the sheet opens is let go
   // rather than left down underneath it.
   if (sample && !runtime.keyboardOpen() && runtime.settingsOpen()) {
-    if (!runtime.wasSettingsOpen) release()
-    runtime.wasSettingsOpen = true
     const held = sample.buttons || []
+    if (!runtime.wasSettingsOpen) {
+      release()
+      // The button that opened the sheet, or closed the keyboard onto it, is not a press here.
+      runtime.lastButtons = held
+    }
+    runtime.wasSettingsOpen = true
     const fresh = (index) => Boolean(held[index]) && !runtime.lastButtons[index]
-    if (fresh(BUTTON_DPAD_UP)) runtime.onPadNav('up')
-    if (fresh(BUTTON_DPAD_DOWN)) runtime.onPadNav('down')
-    if (fresh(BUTTON_DPAD_LEFT)) runtime.onPadNav('left')
-    if (fresh(BUTTON_DPAD_RIGHT)) runtime.onPadNav('right')
+    // A held direction walks a list and turns a slider without a tap for every step. It waits
+    // briefly first, then repeats at the pace the on-screen keyboard uses.
+    const now = Date.now()
+    const direction = SETTINGS_DIRECTIONS.find(([button]) => Boolean(held[button]))
+    if (direction) {
+      const [, action] = direction
+      if (runtime.navDirection !== action) {
+        runtime.navDirection = action
+        runtime.navAt = now + NAV_FIRST_MS
+        runtime.onPadNav(action)
+      } else if (now >= runtime.navAt) {
+        runtime.navAt = now + NAV_REPEAT_MS
+        runtime.onPadNav(action)
+      }
+    } else {
+      runtime.navDirection = ''
+      runtime.navAt = 0
+    }
     if (fresh(BUTTON_SOUTH)) runtime.onPadNav('confirm')
     if (fresh(BUTTON_EAST)) runtime.onPadNav('back')
     if (fresh(BUTTON_LEFT_SHOULDER)) runtime.onPadNav('tab-left')
@@ -312,6 +342,8 @@ function tick() {
     return
   }
   runtime.wasSettingsOpen = false
+  runtime.navDirection = ''
+  runtime.navAt = 0
   // A pad owner has the pad, so the mapping lets go — except while NetShell's own launcher is in
   // front, which is opened from the pad and has to stay usable with it.
   const owned = runtime.padOwned && !runtime.launcherOpen()
