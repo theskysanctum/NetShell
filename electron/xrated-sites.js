@@ -6,7 +6,8 @@
 //
 // Grouped by what each site is, and every row says which in its type: that word is what the X-rated
 // grid's left-hand tabs filter on. The types are tube, studio, cam, ai, leak, chat, vr, hookup,
-// booru and board. Each row also says what it costs (free, freemium or premium): the Entertainment
+// booru, board, hentai, korean, fetish, furry, doujin, interactive, audio and books. Each row also says
+// what it costs (free, freemium or premium): the Entertainment
 // grid's left-hand strip filters on that, and a tile that is not free wears $ or ? in its corner. A
 // tube that sells a membership is freemium, a studio or pay-per-minute cam is premium.
 
@@ -218,4 +219,54 @@ module.exports = [
   { id: 'xr-boards-4chan-org-s', name: "4chan /s/", url: 'https://boards.4chan.org/s/', kind: 'xrated', type: 'board', tier: 'free' },
   { id: 'xr-boards-4chan-org-aco', name: "4chan /aco/", url: 'https://boards.4chan.org/aco/', kind: 'xrated', type: 'board', tier: 'free' },
   { id: 'xr-endchan-net', name: "EndChan", url: 'https://endchan.net/', kind: 'xrated', type: 'board', tier: 'free' },
+
+  // Hentai — 5
+  { id: 'xr-e-hentai-org', name: "E-Hentai", url: 'https://e-hentai.org/', kind: 'xrated', type: 'hentai', tier: 'free' },
+  { id: 'xr-hentaihaven-xxx', name: "HentaiHaven", url: 'https://hentaihaven.xxx/', kind: 'xrated', type: 'hentai', tier: 'free' },
+  { id: 'xr-nhentai-net', name: "nhentai", url: 'https://nhentai.net/', kind: 'xrated', type: 'hentai', tier: 'free' },
+  { id: 'xr-hanime-tv', name: "Hanime.tv", url: 'https://hanime.tv/', kind: 'xrated', type: 'hentai', tier: 'freemium' },
+  { id: 'xr-hstream-moe', name: "HStream", url: 'https://hstream.moe/', kind: 'xrated', type: 'hentai', tier: 'freemium' },
+
+  // Korean — 3
+  { id: 'xr-hiperdex-com', name: "Hiperdex", url: 'https://hiperdex.com/', kind: 'xrated', type: 'korean', tier: 'freemium' },
+  { id: 'xr-lezhin-com', name: "Lezhin", url: 'https://www.lezhin.com/', kind: 'xrated', type: 'korean', tier: 'premium' },
+  { id: 'xr-toonily-com', name: "Toonily", url: 'https://toonily.com/', kind: 'xrated', type: 'korean', tier: 'freemium' },
+
+  // Fetish — 5
+  { id: 'xr-bdsmstreak-com', name: "BDSMstreak", url: 'https://bdsmstreak.com/', kind: 'xrated', type: 'fetish', tier: 'free' },
+  { id: 'xr-boundhub-com', name: "BoundHub", url: 'https://boundhub.com/', kind: 'xrated', type: 'fetish', tier: 'free' },
+  { id: 'xr-fetlife-com', name: "FetLife", url: 'https://fetlife.com/', kind: 'xrated', type: 'fetish', tier: 'freemium' },
+  { id: 'xr-hogtied-com', name: "Hogtied", url: 'https://hogtied.com/', kind: 'xrated', type: 'fetish', tier: 'premium' },
+  { id: 'xr-kink-com', name: "Kink", url: 'https://kink.com/', kind: 'xrated', type: 'fetish', tier: 'premium' },
+
+  // Furry — 3
+  { id: 'xr-furaffinity-net', name: "FurAffinity", url: 'https://furaffinity.net/', kind: 'xrated', type: 'furry', tier: 'freemium' },
+  { id: 'xr-sofurry-com', name: "SoFurry", url: 'https://sofurry.com/', kind: 'xrated', type: 'furry', tier: 'freemium' },
+  { id: 'xr-yiffer-xyz', name: "Yiffer", url: 'https://yiffer.xyz/', kind: 'xrated', type: 'furry', tier: 'freemium' },
+
+  // Doujin — 4
+  { id: 'xr-dlsite-com', name: "DLsite", url: 'https://www.dlsite.com/', kind: 'xrated', type: 'doujin', tier: 'freemium' },
+  { id: 'xr-fakku-net', name: "FAKKU", url: 'https://fakku.net/', kind: 'xrated', type: 'doujin', tier: 'freemium' },
+  { id: 'xr-irodoricomics-com', name: "Irodori Comics", url: 'https://irodoricomics.com/', kind: 'xrated', type: 'doujin', tier: 'premium' },
+  { id: 'xr-melonbooks-co-jp', name: "Melonbooks", url: 'https://www.melonbooks.co.jp/', kind: 'xrated', type: 'doujin', tier: 'premium' },
+
+  // Interactive — 4
+  { id: 'xr-f95zone-to', name: "F95zone", url: 'https://f95zone.to/', kind: 'xrated', type: 'interactive', tier: 'freemium' },
+  { id: 'xr-gamcore-com', name: "Gamcore", url: 'https://gamcore.com/', kind: 'xrated', type: 'interactive', tier: 'freemium' },
+  { id: 'xr-mangagamer-com', name: "MangaGamer", url: 'https://www.mangagamer.com/', kind: 'xrated', type: 'interactive', tier: 'premium' },
+  { id: 'xr-nutaku-net', name: "Nutaku", url: 'https://nutaku.net/', kind: 'xrated', type: 'interactive', tier: 'freemium' },
+
+  // Audio and stories — 5
+  { id: 'xr-asstr-org', name: "ASSTR", url: 'https://asstr.org/', kind: 'xrated', type: 'audio', tier: 'free' },
+  { id: 'xr-gonewildaudio', name: "GoneWildAudio", url: 'https://www.reddit.com/r/gonewildaudio/', kind: 'xrated', type: 'audio', tier: 'free' },
+  { id: 'xr-literotica-com', name: "Literotica", url: 'https://www.literotica.com/', kind: 'xrated', type: 'audio', tier: 'free' },
+  { id: 'xr-dipseastories-com', name: "Dipsea", url: 'https://www.dipseastories.com/', kind: 'xrated', type: 'audio', tier: 'premium' },
+  { id: 'xr-tryquinn-com', name: "Quinn", url: 'https://tryquinn.com/', kind: 'xrated', type: 'audio', tier: 'premium' },
+
+  // Books — 5
+  { id: 'xr-lushstories-com', name: "Lush Stories", url: 'https://www.lushstories.com/', kind: 'xrated', type: 'books', tier: 'free' },
+  { id: 'xr-nifty-org', name: "Nifty", url: 'https://www.nifty.org/', kind: 'xrated', type: 'books', tier: 'free' },
+  { id: 'xr-smashwords-com', name: "Smashwords", url: 'https://www.smashwords.com/', kind: 'xrated', type: 'books', tier: 'freemium' },
+  { id: 'xr-excessica-com', name: "Excessica", url: 'https://www.excessica.com/', kind: 'xrated', type: 'books', tier: 'premium' },
+  { id: 'xr-kobo-com', name: "Kobo", url: 'https://www.kobo.com/', kind: 'xrated', type: 'books', tier: 'premium' },
 ]

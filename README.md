@@ -125,7 +125,7 @@ programs are picked by hand. Hover a user-added tile to edit its name, address o
 its icon, or to remove it.
 
 The Entertainment tab sorts its sites twice. The chips across the top pick the kind — Video, Music,
-Social, Cloud, X-Rated — and a strip down the left picks what it costs: **Free**, **Freemium** or
+Social, Cloud, Books, X-Rated — and a strip down the left picks what it costs: **Free**, **Freemium** or
 **Premium**. A tile that is not free says so in its corner, `$` for a site that is paid and `?` for
 one with a free tier and a paid one above it, and each cost tab carries how many tiles the pressed
 chip holds, so a paid service is known before it is opened. On X-Rated the costs stay at the top of
@@ -134,6 +134,14 @@ same grid. A chip or a sort opens on Free whenever Free holds tiles, and otherwi
 holds the most, so the studios and AI sorts, which are sold far more than given away, never open on
 an empty or a one-tile grid; pressing a cost yourself is still a filter, and it may be empty. A
 website added by hand is free: there is nothing at add time to say otherwise.
+
+Video, Music and Books do not stop at the sites NetShell ships. They also carry the free streaming,
+live TV, radio, podcast and reading sites catalogued by [FMHY](https://fmhy.net/): 1,292 of them, one
+row per host, in `electron/fmhy-sites.js`. Its tools, clients, torrent indexers
+and its NSFW page are not part of the harvest, and nothing is fetched at build time — the list is a
+file in the repo. `npm run fmhy` fetches FMHY's pages again, keeps the same sections, drops anything
+NetShell already ships and rewrites that file, saying what it added and what went (`--dry-run` to look
+first).
 
 ## Gaming
 
@@ -346,6 +354,7 @@ away from the app being typed into.
 | Y | Space |
 | R3 | Shift — tap for one key, double-tap to lock |
 | Right stick | Drag the keyboard around the screen |
+| Enter | Type it and close the keyboard |
 | B, or *Done* | Close it |
 
 A PIN prompt asks for a **digits-only pad** instead of the full grid: 1–9, 0, backspace and Enter in

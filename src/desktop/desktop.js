@@ -443,7 +443,9 @@ let triggerEffects = { left: { mode: 'off', strength: 60 }, right: { mode: 'off'
 let triggerTimer = null
 
 function matches(item, query) {
-  if (tab === 'web') return item.name.toLowerCase().includes(query) || item.url.toLowerCase().includes(query)
+  // NetShell's own programs ride on this tab too and have no address to search, so only their name
+  // is looked at.
+  if (tab === 'web') return item.name.toLowerCase().includes(query) || String(item.url || '').toLowerCase().includes(query)
   // A web game and a manually added game both carry an address worth searching.
   if (item.url) return item.name.toLowerCase().includes(query) || String(item.url).toLowerCase().includes(query)
   // A program's tile shows its shorter label, so searching for what is on the tile finds it.
@@ -504,7 +506,14 @@ function emptyGamesText() {
 }
 
 // What the Entertainment tab says with nothing to show, in the words of the chip pressed.
-const WEB_KIND_WORDS = { video: 'video', music: 'music', social: 'social', cloud: 'cloud', xrated: 'X-rated' }
+const WEB_KIND_WORDS = {
+  video: 'video',
+  music: 'music',
+  social: 'social',
+  cloud: 'cloud',
+  books: 'book',
+  xrated: 'X-rated',
+}
 
 // The X-rated grid is split by what each site is, down a strip on the left. There is no "All": the
 // strip is a choice of one sort of site, and the grid under it holds only that. The order is the
@@ -520,6 +529,14 @@ const XRATED_TYPES = [
   { type: 'hookup', label: 'Hookups', one: 'hookup' },
   { type: 'booru', label: 'Boorus', one: 'booru' },
   { type: 'board', label: 'Boards', one: 'image board' },
+  { type: 'hentai', label: 'Hentai', one: 'hentai' },
+  { type: 'korean', label: 'Korean', one: 'Korean' },
+  { type: 'fetish', label: 'Fetish', one: 'fetish' },
+  { type: 'furry', label: 'Furry', one: 'furry' },
+  { type: 'doujin', label: 'Doujin', one: 'doujin' },
+  { type: 'interactive', label: 'Interactive', one: 'interactive site' },
+  { type: 'audio', label: 'Audio', one: 'audio site' },
+  { type: 'books', label: 'Books', one: 'book site' },
   // Where a hand-added site lands when it is not filed under one of the others. It only gets a tab
   // while something is in it, so a site can never end up with nowhere to be seen.
   { type: 'other', label: 'Other', one: 'X-rated' },

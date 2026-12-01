@@ -11,6 +11,7 @@ const { launchAndMaximize } = require('./launch-maximized')
 const parental = require('./parental')
 const { readJson, writeJson } = require('./store-file')
 const XRATED_SITES = require('./xrated-sites')
+const FMHY_SITES = require('./fmhy-sites')
 const { bravePath } = require('./required-apps')
 
 let cache = null
@@ -41,7 +42,7 @@ function shippedIcon(id) {
 }
 
 // The chips the Entertainment tab is sorted by, in the order they are drawn.
-const KINDS = new Set(['video', 'music', 'social', 'cloud', 'xrated'])
+const KINDS = new Set(['video', 'music', 'social', 'cloud', 'books', 'xrated'])
 
 /**
  * A site's chip. Anything unset, and anything older stores wrote without one, is a video site. The
@@ -179,6 +180,23 @@ const CORE_WEBSITES = [
   { id: 'jottacloud', name: 'Jottacloud', url: 'https://www.jottacloud.com/', kind: 'cloud', tier: 'freemium' },
   { id: 'opendrive', name: 'OpenDrive', url: 'https://www.opendrive.com/', kind: 'cloud', tier: 'freemium' },
   { id: 'nextcloud', name: 'Nextcloud', url: 'https://try.nextcloud.com/', kind: 'cloud', tier: 'free' },
+  // Books: the catalogues and free libraries, then the shops that sell them.
+  { id: 'goodreads', name: 'Goodreads', url: 'https://www.goodreads.com/', kind: 'books', tier: 'free' },
+  { id: 'open-library', name: 'Open Library', url: 'https://openlibrary.org/', kind: 'books', tier: 'free' },
+  { id: 'gutenberg', name: 'Project Gutenberg', url: 'https://www.gutenberg.org/', kind: 'books', tier: 'free' },
+  { id: 'standard-ebooks', name: 'Standard Ebooks', url: 'https://standardebooks.org/', kind: 'books', tier: 'free' },
+  { id: 'archive-org', name: 'Internet Archive', url: 'https://archive.org/', kind: 'books', tier: 'free' },
+  { id: 'libby', name: 'Libby', url: 'https://libbyapp.com/', kind: 'books', tier: 'free' },
+  { id: 'royal-road', name: 'Royal Road', url: 'https://www.royalroad.com/', kind: 'books', tier: 'free' },
+  { id: 'storygraph', name: 'StoryGraph', url: 'https://app.thestorygraph.com/', kind: 'books', tier: 'free' },
+  { id: 'google-play-books', name: 'Google Play Books', url: 'https://play.google.com/store/books', kind: 'books', tier: 'freemium' },
+  { id: 'kobo', name: 'Kobo', url: 'https://www.kobo.com/', kind: 'books', tier: 'freemium' },
+  { id: 'wattpad', name: 'Wattpad', url: 'https://www.wattpad.com/', kind: 'books', tier: 'freemium' },
+  { id: 'kindle', name: 'Kindle', url: 'https://read.amazon.com/', kind: 'books', tier: 'premium' },
+  { id: 'apple-books', name: 'Apple Books', url: 'https://books.apple.com/', kind: 'books', tier: 'premium' },
+  { id: 'audible', name: 'Audible', url: 'https://www.audible.com/', kind: 'books', tier: 'premium' },
+  // The rest of the three shelves, harvested from FMHY: see electron/fmhy-sites.js.
+  ...FMHY_SITES,
 ]
 
 /**
@@ -415,7 +433,8 @@ const WEB_APP_CATEGORY = {
 // A site with nothing recorded reads as "other", which is a tab of its own, so a hand-added site is
 // never left somewhere no tab can reach.
 const SITE_TYPES = new Set([
-  'tube', 'studio', 'cam', 'ai', 'leak', 'chat', 'vr', 'hookup', 'booru', 'board', 'other',
+  'tube', 'studio', 'cam', 'ai', 'leak', 'chat', 'vr', 'hookup', 'booru', 'board',
+  'hentai', 'korean', 'fetish', 'furry', 'doujin', 'interactive', 'audio', 'books', 'other',
 ])
 
 function cleanType(value) {

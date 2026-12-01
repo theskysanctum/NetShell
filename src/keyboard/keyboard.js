@@ -232,6 +232,9 @@ function press(key) {
       else if (key.vk === VK.RIGHT) cursor = Math.min(text.length, cursor + 1)
       if (modifiers.size) command(key.vk)
       else api.key(key.vk)
+      // Enter is the end of what was being typed, so it goes through and then the keyboard goes with
+      // it: on the PIN pad that is the submit, and on the full grid it is Done without reaching for B.
+      if (key.vk === VK.ENTER) api.close()
       break
     }
     case 'space':
