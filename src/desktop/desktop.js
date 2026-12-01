@@ -9,7 +9,9 @@ const webGridRuleEl = document.getElementById('web-grid-rule')
 const gameFiltersEl = document.getElementById('game-filters')
 const webFiltersEl = document.getElementById('web-filters')
 const webKindButtons = Array.from(document.querySelectorAll('#web-filters .game-filter'))
+const webSortsEl = document.getElementById('web-sorts')
 const xratedTypesEl = document.getElementById('xrated-types')
+const webTiersEl = document.getElementById('web-tiers')
 const gameCategoriesEl = document.getElementById('game-categories')
 const appCategoriesEl = document.getElementById('app-categories')
 const appsFiltersEl = document.getElementById('apps-filters')
@@ -337,7 +339,7 @@ kioskToggle.addEventListener('click', async () => {
     if (saved && saved.pinSet) {
       const ok = await askPin({
         title: turningOn ? 'Turn on kiosk mode' : 'Turn off kiosk mode',
-        note: 'Enter the parental PIN to change kiosk mode.',
+        note: 'Enter the parental PIN to change kiosk mode. A opens the keypad.',
         mode: 'check',
       })
       if (!ok) return
@@ -375,6 +377,9 @@ let webFilter = 'video'
 // Which sort of X-rated site the grid is showing. There is no "All" tab: the strip is a choice of
 // one, and this is it.
 let xratedType = 'tube'
+// The cost tab pressed on the Entertainment grid: free first, and one choice for every chip, so
+// moving from premium video to premium music is a single click.
+let webTier = 'free'
 // The chip pressed on the Applications tab: the programs on this PC, not the web applications.
 let appsFilter = 'native'
 // The category each Applications chip is showing down its strip. They are kept apart so switching
@@ -385,7 +390,7 @@ let webAppsCategory = 'work'
 // the switch in Settings is off.
 let xratedVisible = false
 // The chip being on the tab is not the same as the shelf being open: a session unlock, entered at
-// the chip, lasts ten minutes and is what actually shows the tiles.
+// the chip, lasts thirty minutes and is what actually shows the tiles.
 let xratedUnlocked = false
 let recentsList = []
 let displayChoices = []
@@ -455,10 +460,12 @@ function groupsForTab() {
     // kind is a video site.
     const kindOf = (site) => site.kind || 'video'
     // Inside X-Rated the type strip narrows it one more step, so a tube never sits beside a booru or
-    // a studio. Web applications live on the Applications tab and never on this one.
+    // a studio, and the cost strip narrows it again on every chip. Web applications live on the
+    // Applications tab and never on this one.
     const here = (site) =>
       site.section !== 'apps' &&
       kindOf(site) === webFilter &&
+      tierOf(site) === webTier &&
       (webFilter !== 'xrated' || (site.type || 'other') === xratedType)
     return {
       defaults: sites.filter((site) => site.builtin && here(site)),
@@ -514,6 +521,22 @@ const XRATED_TYPES = [
   { type: 'other', label: 'Other', one: 'X-rated' },
 ]
 const XRATED_TYPE_WORD = new Map(XRATED_TYPES.map((entry) => [entry.type, entry.one]))
+
+// The cost tabs down the Entertainment grids' left column: free to use, free with a paid tier on
+// top, or paid. All three are always drawn, with how many tiles the chip (and, on X-Rated, the sort)
+// holds, so a cost with nothing under it is seen rather than becoming a tab that is not there.
+const WEB_TIERS = [
+  { tier: 'free', label: 'Free' },
+  { tier: 'freemium', label: 'Freemium' },
+  { tier: 'premium', label: 'Premium' },
+]
+const WEB_TIER_IDS = new Set(WEB_TIERS.map((entry) => entry.tier))
+const WEB_TIER_LABEL = new Map(WEB_TIERS.map((entry) => [entry.tier, entry.label]))
+
+// Anything a store, or a site added by hand, did not record is free rather than being given a price.
+function tierOf(site) {
+  return WEB_TIER_IDS.has(site && site.tier) ? site.tier : 'free'
+}
 
 // The Games strip's categories, in the order it draws them. Standalone and Web use the same list
 // and the same words as the add and edit forms; a category with no tiles in the chip in view gets
@@ -742,10 +765,11 @@ function syncAppCategory() {
 }
 
 function emptyWebText() {
+  const cost = (WEB_TIER_LABEL.get(webTier) || 'free').toLowerCase()
   if (webFilter === 'xrated') {
-    return `No ${XRATED_TYPE_WORD.get(xratedType) || 'X-rated'} sites yet — add one with +`
+    return `No ${cost} ${XRATED_TYPE_WORD.get(xratedType) || 'X-rated'} sites yet — add one with +`
   }
-  return `No ${WEB_KIND_WORDS[webFilter] || 'entertainment'} sites yet — add one with +`
+  return `No ${cost} ${WEB_KIND_WORDS[webFilter] || 'entertainment'} sites yet — add one with +`
 }
 
 // What the Applications tab says with nothing to show, in the words of the chip pressed and, once
@@ -935,7 +959,9 @@ function searchTile(row) {
 
 function renderSearch(query) {
   document.body.classList.add('searching')
-  document.body.classList.remove('has-xrated-types', 'has-game-categories', 'has-app-categories', 'has-programs')
+  document.body.classList.remove('has-web-sorts', 'has-game-categories', 'has-app-categories', 'has-programs')
+  webSortsEl.hidden = true
+  webTiersEl.hidden = true
   defaultGridEl.hidden = true
   webGamesGrid.hidden = true
   gridEl.hidden = true
@@ -1123,6 +1149,20 @@ function siteTile(site) {
   name.textContent = site.name
 
   tile.append(iconWrap, name)
+  // The cost, in the corner: $ for a site that is paid, ? for one with a paid tier above a free one.
+  // Web applications keep their own tab and are not priced here.
+  const tier = site.section === 'apps' ? 'free' : tierOf(site)
+  if (tier !== 'free') {
+    const label = WEB_TIER_LABEL.get(tier) || ''
+    const badge = document.createElement('span')
+    badge.className = 'tile-tier'
+    badge.dataset.tier = tier
+    badge.setAttribute('aria-hidden', 'true')
+    badge.title = label
+    badge.textContent = tier === 'premium' ? '$' : '?'
+    tile.title = `${tile.title} — ${label.toLowerCase()}`
+    tile.append(badge)
+  }
   if (!site.builtin) {
     tile.append(
       tileEdit(site, () => openEdit('site', site)),
@@ -1279,13 +1319,18 @@ function render() {
   // The type strip is the left column of the X-rated grid: there while that chip is pressed and the
   // parental section is open, gone the moment another chip is or the section is shut.
   const showXratedTypes = tab === 'web' && webFilter === 'xrated' && xratedVisible
+  // The cost tabs are on every Entertainment chip: under the sorts on X-Rated, alone on the rest.
+  const showWebTiers = tab === 'web' && (webFilter !== 'xrated' || xratedVisible)
+  if (showWebTiers) renderWebTiers()
+  webSortsEl.hidden = !showWebTiers
   xratedTypesEl.hidden = !showXratedTypes
-  document.body.classList.toggle('has-xrated-types', showXratedTypes)
-  // The strip scrolls once there are more sorts than the band holds, and the pressed one is the one
-  // worth seeing: it opens on its sort rather than wherever the strip was last scrolled to.
-  if (showXratedTypes) {
-    revealSort(xratedTypesEl, xratedTypesEl.querySelector('.xrated-type[aria-selected="true"]'))
-    syncSortCue(xratedTypesEl)
+  webTiersEl.hidden = !showWebTiers
+  document.body.classList.toggle('has-web-sorts', showWebTiers)
+  // The column scrolls once there are more pills than the band holds, and the pressed one is the one
+  // worth seeing: it opens on its tab rather than wherever the column was last scrolled to.
+  if (showWebTiers) {
+    revealSort(webSortsEl, webSortsEl.querySelector('.xrated-type[aria-selected="true"]'))
+    syncSortCue(webSortsEl)
   }
   // The Games strip is the same column on Standalone and Web: it files the hand-added games and the
   // shipped web games by category, and the grid beside it holds the one pressed.
@@ -1323,9 +1368,11 @@ function render() {
   }
 
   // On the Games tab the pressed chip can be empty while the rail of NetShell's own programs is
-  // still drawn, so the note waits on the tiles alone. Every other tab still waits for the rail.
+  // still drawn, so the note waits on the tiles alone. The Entertainment tab is the same since the
+  // cost tabs were added: a chip and a cost can hold nothing between them, and the note is what says
+  // so. Every other tab still waits for the rail.
   const noTiles = !defaultVisible.length && !webVisible.length && !addedVisible.length
-  if (noTiles && (tab === 'gaming' || !programsVisible.length)) {
+  if (noTiles && (tab === 'gaming' || tab === 'web' || !programsVisible.length)) {
     emptyEl.hidden = false
     if (input.value.trim()) {
       const what = tab === 'web' ? 'entertainment' : tab === 'gaming' ? 'games' : 'applications'
@@ -1605,9 +1652,11 @@ function syncSortCue(strip) {
 // The strips scroll with the pad's wheel, and the band grows or shrinks with the window, so each
 // cue is worked out again whenever either changes.
 xratedTypesEl.addEventListener('scroll', () => syncSortCue(xratedTypesEl))
+webSortsEl.addEventListener('scroll', () => syncSortCue(webSortsEl))
 gameCategoriesEl.addEventListener('scroll', () => syncSortCue(gameCategoriesEl))
 appCategoriesEl.addEventListener('scroll', () => syncSortCue(appCategoriesEl))
 window.addEventListener('resize', () => {
+  syncSortCue(webSortsEl)
   syncSortCue(xratedTypesEl)
   syncSortCue(gameCategoriesEl)
   syncSortCue(appCategoriesEl)
@@ -1661,6 +1710,62 @@ function renderXratedTypes() {
     })
     xratedTypesEl.append(tabButton)
     xratedTypeButtons.push(tabButton)
+  }
+}
+
+// The cost tabs: under the X-rated sorts on that chip, and alone down the left of Video, Music,
+// Social and Cloud. The counts follow the chip and, on X-Rated, the sort, so a tab always says how
+// many tiles pressing it would show. Rebuilt only when those counts change, so pressing a cost does
+// not pull the button out from under the pointer that pressed it.
+let webTierButtons = []
+let webTierSignature = ''
+
+function tierCounts() {
+  const counts = new Map()
+  for (const site of sites) {
+    if (site.section === 'apps' || (site.kind || 'video') !== webFilter) continue
+    if (webFilter === 'xrated' && (site.type || 'other') !== xratedType) continue
+    const tier = tierOf(site)
+    counts.set(tier, (counts.get(tier) || 0) + 1)
+  }
+  return counts
+}
+
+function renderWebTiers() {
+  const counts = tierCounts()
+  const signature = `${webFilter}|${xratedType}|${WEB_TIERS.map((entry) => counts.get(entry.tier) || 0).join(',')}`
+  if (signature === webTierSignature) {
+    for (const button of webTierButtons) {
+      button.setAttribute('aria-selected', String(button.dataset.tier === webTier))
+    }
+    return
+  }
+  webTierSignature = signature
+  webTiersEl.textContent = ''
+  webTierButtons = []
+  for (const entry of WEB_TIERS) {
+    const tabButton = document.createElement('button')
+    tabButton.type = 'button'
+    tabButton.className = 'xrated-type'
+    tabButton.setAttribute('role', 'tab')
+    tabButton.setAttribute('aria-selected', String(entry.tier === webTier))
+    tabButton.dataset.tier = entry.tier
+    const label = document.createElement('span')
+    label.textContent = entry.label
+    const count = document.createElement('span')
+    count.className = 'xrated-type-count'
+    count.textContent = String(counts.get(entry.tier) || 0)
+    tabButton.append(label, count)
+    tabButton.addEventListener('click', () => {
+      webTier = entry.tier
+      for (const button of webTierButtons) {
+        button.setAttribute('aria-selected', String(button.dataset.tier === webTier))
+      }
+      // render() brings the pressed cost into the column's band on its way through applyFilter.
+      applyFilter()
+    })
+    webTiersEl.append(tabButton)
+    webTierButtons.push(tabButton)
   }
 }
 
@@ -2445,7 +2550,16 @@ function handlePadNav(action) {
   // The PIN card is on top of the sheet and owns the pad while it is up.
   if (pinDialog && !pinDialog.hidden) {
     if (action === 'back') closePin(false)
-    else if (action === 'confirm') pinForm.requestSubmit()
+    else if (action === 'confirm') {
+      // A controller cannot type a digit, so A on a PIN that is not long enough asks for the keypad,
+      // which types into the field that already has the focus. A PIN already in the field is
+      // submitted instead, so the last press unlocks rather than opening the keys again.
+      if (pinInput.value.trim().length >= 4 || !api || typeof api.showKeyboard !== 'function') {
+        pinForm.requestSubmit()
+      } else {
+        api.showKeyboard('pin')
+      }
+    }
     return
   }
   if (!settingsVisible) return
@@ -4117,7 +4231,7 @@ async function refreshParentalGate() {
     state = null
   }
   xratedVisible = Boolean(state && state.pinSet && !state.hidden)
-  // Ten minutes of access, entered at the chip. A PIN that is set is not the same as a shelf that is
+  // Thirty minutes of access, entered at the chip. A PIN that is set is not the same as a shelf that is
   // open: the chip can be on the strip while the tiles behind it stay away.
   xratedUnlocked = Boolean(xratedVisible && state && state.unlocked)
   if (xratedChip) {
@@ -4216,7 +4330,7 @@ async function applyParental(input) {
 }
 
 // The one PIN prompt, used by the X-rated chips and by kiosk mode. `mode: 'check'` checks the digits
-// without opening the shelf; the default unlocks it for ten minutes and reloads the games, because
+// without opening the shelf; the default unlocks it for thirty minutes and reloads the games, because
 // the adult entries were left out of the list while it was locked.
 function askPin({ title = 'Enter PIN', note = '', mode = 'unlock' }) {
   if (!pinDialog) return Promise.resolve(false)
@@ -4233,6 +4347,9 @@ function askPin({ title = 'Enter PIN', note = '', mode = 'unlock' }) {
   pinInput.dataset.mode = mode
   pinDialog.hidden = false
   pinInput.focus()
+  // The card takes the d-pad from the grid behind it, so A and B reach the prompt rather than a
+  // tile: without this the controller had no way into a PIN asked for at the chip.
+  if (api && typeof api.setPinVisible === 'function') api.setPinVisible(true)
   return new Promise((resolve) => {
     pinResolve = resolve
   })
@@ -4241,6 +4358,7 @@ function askPin({ title = 'Enter PIN', note = '', mode = 'unlock' }) {
 function closePin(result) {
   if (!pinDialog) return
   pinDialog.hidden = true
+  if (api && typeof api.setPinVisible === 'function') api.setPinVisible(false)
   pinInput.value = ''
   pinError.hidden = true
   pinBusy = false
@@ -4691,7 +4809,7 @@ for (const button of gameFilterButtons) {
       if (!xratedUnlocked) {
         const ok = await askPin({
           title: 'Unlock X-rated',
-          note: 'Enter the parental PIN. The shelf opens for ten minutes, then locks itself again.',
+          note: 'Enter the parental PIN — A opens the keypad. The shelf opens for thirty minutes, then locks itself again.',
         })
         if (!ok) return
       }
@@ -4726,7 +4844,7 @@ for (const button of webKindButtons) {
       if (!xratedUnlocked) {
         const ok = await askPin({
           title: 'Unlock X-rated',
-          note: 'Enter the parental PIN. The shelf opens for ten minutes, then locks itself again.',
+          note: 'Enter the parental PIN — A opens the keypad. The shelf opens for thirty minutes, then locks itself again.',
         })
         if (!ok) return
       }
@@ -4810,7 +4928,7 @@ if (api && typeof api.onShown === 'function') {
       loadInfo()
       loadGames()
       loadRecents()
-      // The ten-minute X-rated session may have run out while the launcher was away; the chip and
+      // The thirty-minute X-rated session may have run out while the launcher was away; the chip and
       // the tiles follow the state the main process has now.
       refreshParentalGate()
     })

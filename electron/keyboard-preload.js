@@ -13,4 +13,5 @@ contextBridge.exposeInMainWorld('keyboard', {
   onPrefs: (callback) => ipcRenderer.on('shell:prefs-changed', (_event, prefs) => callback(prefs)),
   onAction: (callback) => ipcRenderer.on('keyboard:action', (_event, action) => callback(action)),
   onHint: (callback) => ipcRenderer.on('keyboard:hint', (_event, nintendo) => callback(Boolean(nintendo))),
+  onMode: (callback) => ipcRenderer.on('keyboard:mode', (_event, mode) => callback(String(mode))),
 })

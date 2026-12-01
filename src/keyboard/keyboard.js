@@ -3,6 +3,10 @@
 // The on-screen keyboard page: it draws NetShell's key grid, keeps the selection, shift, caps and
 // modifier state, and hands every key to the main process to be typed into the focused window. All
 // navigation arrives as actions from electron/keyboard.js, since the window itself never has focus.
+//
+// Two layouts share the one window: the full keyboard, and a digits-only pad for a PIN field. The
+// main process says which before each open, so the pad is never the full grid with the letters
+// simply unreachable.
 
 const api = window.keyboard
 const beforeEl = document.getElementById('before')
@@ -27,6 +31,8 @@ const VK = {
 const SHIFT_TAP_MS = 350 // a second tap inside this window locks (caps lock)
 const NORMAL_HINT = 'D-pad move · R-stick move window · A type · X backspace · Y space · R3 shift · B close'
 const NINTENDO_HINT = 'D-pad move · R-stick move window · B type · Y backspace · X space · R3 shift · A close'
+const PIN_HINT = 'D-pad move · A type · X backspace · B close'
+const PIN_NINTENDO_HINT = 'D-pad move · B type · Y backspace · A close'
 
 function charKey(char, shifted) {
   return { label: char, shift: shifted || '', action: 'char', char }
@@ -34,7 +40,7 @@ function charKey(char, shifted) {
 
 // NetShell's layout, row for row: symbol row on its own, then numbers, qwerty, home, letters, and
 // the modifiers + space + Left/Right. The indents keep the stagger of a real keyboard.
-const LAYOUT = [
+const TEXT_LAYOUT = [
   { indent: 0, keys: '~!@#$%^&*()_+'.split('').map((char) => charKey(char)) },
   {
     indent: 0,
@@ -87,6 +93,24 @@ const LAYOUT = [
   },
 ]
 
+// The PIN pad: digits only, three a row, with backspace on the left of the bottom row and Enter on
+// the right. Nothing on it can put a letter into a field that only takes numbers.
+const PIN_LAYOUT = [
+  { indent: 0, keys: ['1', '2', '3'].map((char) => charKey(char)) },
+  { indent: 0, keys: ['4', '5', '6'].map((char) => charKey(char)) },
+  { indent: 0, keys: ['7', '8', '9'].map((char) => charKey(char)) },
+  {
+    indent: 0,
+    keys: [
+      { label: 'Bksp', action: 'backspace', compact: '⌫' },
+      charKey('0'),
+      { label: 'Enter', action: 'key', vk: VK.ENTER, compact: '⏎' },
+    ],
+  },
+]
+
+let mode = 'text'
+let layout = TEXT_LAYOUT
 let selectedRow = 0
 let selectedCol = 0
 let text = ''
@@ -94,39 +118,50 @@ let cursor = 0
 let shift = false
 let caps = false
 let lastShiftAt = 0
+let nintendo = false
 const modifiers = new Set()
-
 const keyEls = []
-for (const row of LAYOUT) {
-  const rowEl = document.createElement('div')
-  rowEl.className = 'row'
-  rowEl.style.setProperty('--indent', `${row.indent}px`)
-  const elements = []
-  for (const key of row.keys) {
-    const el = document.createElement('span')
-    el.className = key.wide ? 'key action wide' : key.action !== 'char' ? 'key action' : 'key'
-    const label = document.createElement('span')
-    label.className = 'label'
-    label.textContent = key.label
-    el.append(label)
-    if (key.shift) {
-      const badge = document.createElement('span')
-      badge.className = 'badge'
-      badge.textContent = key.shift
-      el.append(badge)
+
+function applyHint() {
+  if (mode === 'pin') hintEl.textContent = nintendo ? PIN_NINTENDO_HINT : PIN_HINT
+  else hintEl.textContent = nintendo ? NINTENDO_HINT : NORMAL_HINT
+}
+
+function buildRows() {
+  rowsEl.textContent = ''
+  keyEls.length = 0
+  for (const row of layout) {
+    const rowEl = document.createElement('div')
+    rowEl.className = 'row'
+    rowEl.style.setProperty('--indent', `${row.indent}px`)
+    const elements = []
+    for (const key of row.keys) {
+      const el = document.createElement('span')
+      el.className = key.wide ? 'key action wide' : key.action !== 'char' ? 'key action' : 'key'
+      const label = document.createElement('span')
+      label.className = 'label'
+      label.textContent = key.label
+      el.append(label)
+      if (key.shift) {
+        const badge = document.createElement('span')
+        badge.className = 'badge'
+        badge.textContent = key.shift
+        el.append(badge)
+      }
+      if (key.compact) {
+        el.classList.add('compact-label')
+        const compact = document.createElement('span')
+        compact.className = 'compact'
+        compact.textContent = key.compact
+        el.append(compact)
+      }
+      rowEl.append(el)
+      elements.push({ el, label })
     }
-    if (key.compact) {
-      el.classList.add('compact-label')
-      const compact = document.createElement('span')
-      compact.className = 'compact'
-      compact.textContent = key.compact
-      el.append(compact)
-    }
-    rowEl.append(el)
-    elements.push({ el, label })
+    rowsEl.append(rowEl)
+    keyEls.push(elements)
   }
-  rowsEl.append(rowEl)
-  keyEls.push(elements)
+  rowsEl.classList.toggle('pin', mode === 'pin')
 }
 
 function shiftedChar(key) {
@@ -137,7 +172,7 @@ function shiftedChar(key) {
 function render() {
   keyEls.forEach((row, rowIndex) => {
     row.forEach((entry, colIndex) => {
-      const key = LAYOUT[rowIndex].keys[colIndex]
+      const key = layout[rowIndex].keys[colIndex]
       entry.el.classList.toggle('selected', rowIndex === selectedRow && colIndex === selectedCol)
       entry.el.classList.toggle(
         'on',
@@ -230,9 +265,9 @@ function press(key) {
 }
 
 function move(rowDelta, colDelta) {
-  const nextRow = Math.min(LAYOUT.length - 1, Math.max(0, selectedRow + rowDelta))
+  const nextRow = Math.min(layout.length - 1, Math.max(0, selectedRow + rowDelta))
   selectedRow = nextRow
-  selectedCol = Math.min(LAYOUT[nextRow].keys.length - 1, Math.max(0, selectedCol + colDelta))
+  selectedCol = Math.min(layout[nextRow].keys.length - 1, Math.max(0, selectedCol + colDelta))
   render()
 }
 
@@ -255,7 +290,7 @@ const ACTIONS = {
   down: () => move(1, 0),
   left: () => move(0, -1),
   right: () => move(0, 1),
-  accept: () => press(LAYOUT[selectedRow].keys[selectedCol]),
+  accept: () => press(layout[selectedRow].keys[selectedCol]),
   backspace: () => press({ action: 'backspace' }),
   space: () => press({ action: 'space' }),
   shift: () => {
@@ -274,8 +309,20 @@ if (api) {
   if (api.prefs) api.prefs().then(applyPrefs).catch(() => applyPrefs({}))
   if (api.onPrefs) api.onPrefs(applyPrefs)
   if (api.onHint) {
-    api.onHint((nintendo) => {
-      hintEl.textContent = nintendo ? NINTENDO_HINT : NORMAL_HINT
+    api.onHint((value) => {
+      nintendo = Boolean(value)
+      applyHint()
+    })
+  }
+  if (api.onMode) {
+    api.onMode((value) => {
+      const next = value === 'pin' ? 'pin' : 'text'
+      if (next === mode) return
+      mode = next
+      layout = mode === 'pin' ? PIN_LAYOUT : TEXT_LAYOUT
+      buildRows()
+      reset()
+      applyHint()
     })
   }
   api.onAction((action) => {
@@ -284,4 +331,6 @@ if (api) {
   })
 }
 
+buildRows()
+applyHint()
 render()

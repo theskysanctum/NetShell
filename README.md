@@ -78,7 +78,7 @@ starts hidden; the tray icon or the shortcut brings it up.
 | Switch windows | Click a button on NetShell's bar at the bottom |
 | Search everything | Type once the launcher is up — programs, sites and games all match, whichever tab is showing |
 | Recent things | The **Recent** row above the grid, newest first; **Clear** empties it |
-| Unlock the X-rated shelf | Press its chip and enter the PIN; it stays open for ten minutes, then locks itself |
+| Unlock the X-rated shelf | Press its chip and enter the PIN (A opens the keypad, digits only); it stays open for thirty minutes, then locks itself |
 | Move between tiles | `←` `→` `↑` `↓` (follows the grid columns) |
 | Clear the search | `Esc` (a second `Esc` hides the launcher) |
 | Put the launcher away | `Esc`, `Alt` + `F4`, or the tray icon |
@@ -124,6 +124,14 @@ entries; your own websites and programs go in the second grid. Websites are stil
 programs are picked by hand. Hover a user-added tile to edit its name, address or program path and
 its icon, or to remove it.
 
+The Entertainment tab sorts its sites twice. The chips across the top pick the kind — Video, Music,
+Social, Cloud, X-Rated — and a strip down the left picks what it costs: **Free**, **Freemium** or
+**Premium**. A tile that is not free says so in its corner, `$` for a site that is paid and `?` for
+one with a free tier and a paid one above it, and each cost tab carries how many tiles the pressed
+chip holds, so a paid service is known before it is opened. On X-Rated the sorts come first and the
+costs sit under them, narrowing the same grid. A website added by hand is free: there is nothing at
+add time to say otherwise.
+
 ## Gaming
 
 The **Gaming** tab is a fixed set of tiles: RetroBat, Steam, Heroic and Playnite, kept
@@ -136,8 +144,9 @@ not the games inside them, and another launcher is one more line in `electron/ga
 ## Parental controls
 
 Settings → **Credentials** sets a 4–8 digit PIN. With one set, the X-rated chips stay on the Games
-and Entertainment strips but their tiles are away until the PIN is entered at the chip. The unlock
-is a ten-minute session, not a setting: hiding the launcher, opening something from it, changing the
+and Entertainment strips but their tiles are away until the PIN is entered at the chip — on a
+controller, A on the prompt opens a digits-only keypad, and A on a key types it. The unlock
+is a thirty-minute session, not a setting: hiding the launcher, opening something from it, changing the
 PIN or turning the X-rated switch off locks it again. While it is locked, X-rated sites and games are
 also left out of search and the Recent row, so a search cannot be a way round the shelf. Five wrong
 tries are free; after that the wait doubles from 30 seconds up to five minutes and is remembered
@@ -336,7 +345,12 @@ away from the app being typed into.
 | Right stick | Drag the keyboard around the screen |
 | B, or *Done* | Close it |
 
-L3, the left stick's click, opens the keyboard from anywhere, and so does Ctrl+Alt+K.
+A PIN prompt asks for a **digits-only pad** instead of the full grid: 1–9, 0, backspace and Enter in
+four rows, so a controller cannot put a letter into a field that only takes numbers. It is the same
+window and the same keys — only the layout and the hint line change.
+
+L3, the left stick's click, opens the keyboard from anywhere and closes it again — the same toggle
+Ctrl+Alt+K is.
 
 Ctrl, Alt and Win are keys on the bottom row: switch one on, then a letter or digit, and the
 combination is sent as a shortcut (Ctrl+C, Alt+Tab, Win+E) rather than typed. Shift's symbol is

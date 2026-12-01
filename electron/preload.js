@@ -71,7 +71,10 @@ contextBridge.exposeInMainWorld('netshell', {
   openLogs: () => ipcRenderer.invoke('shell:open-logs'),
   reapplyPointer: () => ipcRenderer.invoke('shell:pointer-reapply'),
   setSettingsVisible: (visible) => ipcRenderer.send('shell:settings-visible', Boolean(visible)),
-  showKeyboard: () => ipcRenderer.send('shell:show-keyboard'),
+  // The PIN card owns the d-pad wherever it is opened from, the chip on the grid as much as the
+  // settings pane, so it says so in its own right rather than borrowing the sheet's flag.
+  setPinVisible: (visible) => ipcRenderer.send('shell:pin-visible', Boolean(visible)),
+  showKeyboard: (mode) => ipcRenderer.send('shell:show-keyboard', mode),
   onPadNav: (callback) => ipcRenderer.on('shell:pad-nav', (_event, action) => callback(action)),
   pickStartIcon: () => ipcRenderer.invoke('shell:pick-start-icon'),
   pickBackdrop: () => ipcRenderer.invoke('shell:pick-backdrop'),

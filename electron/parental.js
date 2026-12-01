@@ -5,7 +5,7 @@
 // while the PIN stays in use. Only a salted scrypt hash is written, so the file cannot be read to
 // learn the PIN, and changing the PIN, moving the switch or removing the PIN all need it.
 //
-// The section is a session, not a setting: entering the PIN unlocks it for ten minutes, and hiding
+// The section is a session, not a setting: entering the PIN unlocks it for thirty minutes, and hiding
 // the launcher or changing any of these settings locks it again. That is the difference between a
 // switch a child can leave on and a PIN that actually guards the shelf.
 
@@ -14,7 +14,7 @@ const { app } = require('electron')
 const { readJson, writeJson } = require('./store-file')
 const pinHash = require('./pin-hash')
 
-const UNLOCK_MS = 10 * 60 * 1000
+const UNLOCK_MS = 30 * 60 * 1000
 const FREE_TRIES = 5
 const BLOCK_MS = 30 * 1000
 const BLOCK_MAX_MS = 5 * 60 * 1000
@@ -156,7 +156,7 @@ async function state() {
   return { pinSet: saved.pinSet, hidden: saved.hidden, unlocked: isUnlocked() }
 }
 
-/** Unlocks the X-rated section for ten minutes after a correct PIN. */
+/** Unlocks the X-rated section for thirty minutes after a correct PIN. */
 async function unlock(pin) {
   const checked = await attempt(pin)
   if (!checked.ok) return checked
@@ -203,7 +203,7 @@ async function save(input = {}) {
   return { ok: true, state: await state() }
 }
 
-/** A listener for the lock state, so an open launcher can redraw when the ten minutes run out. */
+/** A listener for the lock state, so an open launcher can redraw when the thirty minutes run out. */
 function onChange(listener) {
   if (typeof listener !== 'function') return () => {}
   listeners.add(listener)

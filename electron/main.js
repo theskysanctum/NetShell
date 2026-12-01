@@ -185,6 +185,8 @@ let desktopProbeBusy = false
 let shellActive = false
 // Whether the launcher's Settings sheet is up, which hands the controller's d-pad to the page.
 let settingsShown = false
+// The PIN card takes the pad too, and it is opened from the X-rated chip as well as the sheet.
+let pinShown = false
 // A hide waits for the launcher's 260ms slide-out before the window actually goes away.
 let hideTimer = null
 
@@ -413,6 +415,7 @@ function hideOverlay() {
   // the section again. Leaving it open across launches would make the PIN a one-time switch.
   parental.lock()
   settingsShown = false
+  pinShown = false
   if (!overlayWin || overlayWin.isDestroyed() || !overlayWin.isVisible()) return
   // One slide-out at a time; a second Hide while it is already leaving is a no-op.
   if (hideTimer) return
@@ -985,10 +988,14 @@ function registerIpc() {
   ipcMain.on('shell:settings-visible', (_event, visible) => {
     settingsShown = Boolean(visible)
   })
+  ipcMain.on('shell:pin-visible', (_event, visible) => {
+    pinShown = Boolean(visible)
+  })
   // A on a text field in Settings asks for the on-screen keyboard. The keyboard never takes focus,
-  // so the field that was focused keeps it and receives what the keyboard types.
-  ipcMain.on('shell:show-keyboard', () => {
-    if (!keyboard.isOpen()) keyboard.toggle()
+  // so the field that was focused keeps it and receives what the keyboard types. A PIN field asks
+  // for 'pin', which is the digits-only pad; everything else gets the full grid.
+  ipcMain.on('shell:show-keyboard', (_event, mode) => {
+    keyboard.open(mode === 'pin' ? 'pin' : 'text')
   })
   // Parental controls keep their own file (see parental.js): the pane can learn whether a PIN is set,
   // and only that PIN turns the controls off.
@@ -1304,7 +1311,7 @@ if (!app.requestSingleInstanceLock()) {
       // The keyboard owns the sticks and buttons while it is up, so the mouse mapping stands down.
       keyboardOpen: () => keyboard.isOpen(),
       // Settings is driven from the pad: d-pad, A/B and the shoulders go to the page as focus moves.
-      settingsOpen: () => settingsShown,
+      settingsOpen: () => settingsShown || pinShown,
       onPadNav: (action) => {
         if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:pad-nav', action)
       },

@@ -431,8 +431,67 @@ body.has-programs .home {
   font-variant-numeric: tabular-nums;
 }
 
+/* The Entertainment tab's left column: the X-rated sorts (that chip only) with the cost tabs under
+   them. One fixed column holds both, so the two never overlap and only the column scrolls. The
+   strips inside it are ordinary lists: they give up their own fixed placement and scrolling to it,
+   and the scroll cue is the column's. */
+.web-sorts {
+  position: fixed;
+  top: calc(var(--header-height, 88px) + 16px);
+  bottom: calc(var(--bar-height, 0px) + 16px);
+  left: clamp(20px, 3vw, 56px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap) * 0.9);
+  width: var(--xrated-width);
+  justify-content: safe center;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.web-sorts::-webkit-scrollbar {
+  display: none;
+}
+
+.web-sorts[hidden] {
+  display: none;
+}
+
+.web-sorts .xrated-types {
+  position: static;
+  top: auto;
+  bottom: auto;
+  left: auto;
+  width: auto;
+  /* The strips take their pills' height rather than being squeezed into the band: the column is
+     what scrolls, and a strip that shrank instead would push its lower pills out of reach. */
+  flex: none;
+  overflow: visible;
+  justify-content: flex-start;
+  gap: calc(var(--gap) * 0.55);
+}
+
+/* The column carries the fades the strips used to: a sort or a cost past either edge is seen to be
+   there instead of being cut square. */
+.web-sorts.has-more {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+}
+.web-sorts.has-more-above {
+  mask-image: linear-gradient(to bottom, transparent, #000 22px);
+}
+.web-sorts.has-more.has-more-above {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 22px,
+    #000 calc(100% - 22px),
+    transparent
+  );
+}
+
 /* While either strip is on screen the grid stops short of it instead of running underneath. */
-body.has-xrated-types .home,
+body.has-web-sorts .home,
 body.has-game-categories .home,
 body.has-app-categories .home {
   padding-left: calc(clamp(20px, 3vw, 56px) + var(--xrated-width) + 24px);
@@ -460,6 +519,34 @@ body.has-app-categories .home {
     rgba(var(--backdrop-rgb), 0.34);
   transform: translateY(-2px);
   box-shadow: 0 12px 26px -18px rgba(0, 0, 0, 0.9), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+/* A tile's cost mark: $ for a site that is paid, ? for one with a free tier and a paid one on top.
+   It sits in the corner away from the edit and remove pads, and it is a label rather than a
+   control, so a click on it opens the site like any other part of the tile. */
+.tile-tier {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  min-width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  padding: 0 4px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--muted);
+  font-size: calc(var(--text-xs) * 0.8);
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.tile-tier[data-tier='premium'] {
+  border-color: rgba(255, 214, 10, 0.45);
+  color: #ffd60a;
 }
 
 .tile:active {
@@ -1891,6 +1978,7 @@ body.settings-open .programs {
 }
 
 /* While a search is up, the strips and the recent row belong to the tab view, not the results. */
+body.searching .web-sorts,
 body.searching .xrated-types,
 body.searching .game-filters,
 body.searching .programs,

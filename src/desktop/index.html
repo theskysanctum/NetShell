@@ -324,7 +324,12 @@
       <div id="search-grid" class="grid search-grid" role="listbox" aria-label="Search results" hidden></div>
       <div id="game-categories" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="Game categories" hidden></div>
       <div id="app-categories" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="Application categories" hidden></div>
-      <div id="xrated-types" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="X-rated kinds" hidden></div>
+      <!-- The Entertainment grid's left column: the cost tabs on every chip, with the X-rated sorts
+           above them on that chip, so both narrow the one grid. -->
+      <div id="web-sorts" class="web-sorts" hidden>
+        <div id="xrated-types" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="X-rated kinds" hidden></div>
+        <div id="web-tiers" class="xrated-types web-tiers" role="tablist" aria-orientation="vertical" aria-label="Site cost" hidden></div>
+      </div>
       <div id="default-grid" class="grid" role="listbox" hidden></div>
       <div id="web-grid-rule" class="grid-rule" role="separator" aria-orientation="horizontal" hidden></div>
       <div id="web-games-grid" class="grid" role="listbox" aria-label="Web games" hidden></div>
