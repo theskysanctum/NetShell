@@ -38,8 +38,8 @@
         <div id="game-filters" class="game-filters" role="group" aria-label="Game kinds" hidden>
           <button class="game-filter" type="button" data-filter="store" aria-pressed="true">Stores</button>
           <button class="game-filter" type="button" data-filter="standalone" aria-pressed="false">Standalone</button>
-          <button class="game-filter" type="button" data-filter="xrated" aria-pressed="false" hidden>X-Rated</button>
           <button class="game-filter" type="button" data-filter="web" aria-pressed="false">Web</button>
+          <button class="game-filter" type="button" data-filter="xrated" aria-pressed="false" hidden>X-Rated</button>
         </div>
         <div id="apps-filters" class="game-filters" role="group" aria-label="Application kinds" hidden>
           <button class="game-filter" type="button" data-apps="native" aria-pressed="true">Native</button>
@@ -327,17 +327,18 @@
       <div id="search-grid" class="grid search-grid" role="listbox" aria-label="Search results" hidden></div>
       <div id="game-categories" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="Game categories" hidden></div>
       <div id="app-categories" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="Application categories" hidden></div>
-      <!-- The Entertainment grid's left column: the cost tabs on every chip, with the X-rated sorts
-           in a drop-down under them on that chip, so both narrow the one grid. -->
+      <!-- The Entertainment grid's left column: the cost tabs on every chip, with that chip's sorts
+           in a drop-down under them — the FMHY sections on Video, Music and Books, the X-rated ones on
+           that chip — so both narrow the one grid. -->
       <div id="web-sorts" class="web-sorts" hidden>
         <div id="web-tiers" class="xrated-types web-tiers" role="tablist" aria-orientation="vertical" aria-label="Site cost" hidden></div>
         <div id="web-category" class="web-category" hidden>
-          <button id="web-category-button" class="web-category-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="web-category-menu" aria-label="X-rated sorts">
-            <span id="web-category-label" class="web-category-label">Tubes</span>
+          <button id="web-category-button" class="web-category-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="web-category-menu" aria-label="Sorts">
+            <span id="web-category-label" class="web-category-label">Services</span>
             <span class="web-category-caret" aria-hidden="true">▾</span>
           </button>
           <div id="web-category-menu" class="web-category-menu" hidden>
-            <div id="xrated-types" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="X-rated kinds" hidden></div>
+            <div id="web-sort-list" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="Sorts" hidden></div>
           </div>
         </div>
       </div>

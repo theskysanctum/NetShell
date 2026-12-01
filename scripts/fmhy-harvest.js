@@ -165,8 +165,13 @@ function stringLiteral(value) {
   return "'" + value.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"
 }
 
-function slug(host) {
-  return host.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+// A host or a section name as an id: lower case, runs of anything else as one dash. A section's slug
+// is the type its rows carry, so the launcher's sort table can match it.
+function slug(text) {
+  return String(text)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
 }
 
 async function readPage(page) {
@@ -199,7 +204,8 @@ function harvest(page, text, config) {
     const starred = /[⭐🌟]/.test(line.slice(0, line.indexOf('[')))
     const notes = line.slice(line.indexOf('](') + 2)
     const tier = /\b(paid|premium|subscription|paywall)\b/i.test(notes) ? 'freemium' : 'free'
-    rows.push({ page, kind: config.kind, section, name, url, host, starred, tier })
+    // The section is the site's place inside its kind, and the sort the launcher draws it under.
+    rows.push({ page, kind: config.kind, section, type: slug(section), name, url, host, starred, tier })
   }
   return rows
 }
@@ -254,6 +260,8 @@ function moduleText(rows) {
             stringLiteral(row.url) +
             ', kind: ' +
             stringLiteral(row.kind) +
+            ', type: ' +
+            stringLiteral(row.type) +
             ', tier: ' +
             stringLiteral(row.tier) +
             ' },',

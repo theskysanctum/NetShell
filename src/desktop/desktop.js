@@ -10,7 +10,7 @@ const gameFiltersEl = document.getElementById('game-filters')
 const webFiltersEl = document.getElementById('web-filters')
 const webKindButtons = Array.from(document.querySelectorAll('#web-filters .game-filter'))
 const webSortsEl = document.getElementById('web-sorts')
-const xratedTypesEl = document.getElementById('xrated-types')
+const webSortListEl = document.getElementById('web-sort-list')
 const webTiersEl = document.getElementById('web-tiers')
 const gameCategoriesEl = document.getElementById('game-categories')
 const appCategoriesEl = document.getElementById('app-categories')
@@ -378,9 +378,9 @@ let standaloneCategory = 'action'
 let webGameCategory = 'arcade'
 // The chip pressed on the Entertainment tab: video first, since that is most of what ships.
 let webFilter = 'video'
-// Which sort of X-rated site the grid is showing. There is no "All" tab: the strip is a choice of
-// one, and this is it.
-let xratedType = 'tube'
+// Which sort of the pressed Entertainment kind the grid is showing, or '' for a kind that has no
+// sorts (Social, Cloud). There is no "All": the drop-down is a choice of one, and this is it.
+let webSort = ''
 // The cost tab pressed on the Entertainment grid: free first, and one choice for every chip, so
 // moving from premium video to premium music is a single click.
 let webTier = 'free'
@@ -472,7 +472,7 @@ function groupsForTab() {
       site.section !== 'apps' &&
       kindOf(site) === webFilter &&
       tierOf(site) === webTier &&
-      (webFilter !== 'xrated' || (site.type || 'other') === xratedType)
+      (!sortTable(webFilter).length || sortOf(site) === sortIn(webFilter))
     return {
       defaults: sites.filter((site) => site.builtin && here(site)),
       added: sites.filter((site) => !site.builtin && here(site)),
@@ -541,7 +541,104 @@ const XRATED_TYPES = [
   // while something is in it, so a site can never end up with nowhere to be seen.
   { type: 'other', label: 'Other', one: 'X-rated' },
 ]
-const XRATED_TYPE_WORD = new Map(XRATED_TYPES.map((entry) => [entry.type, entry.one]))
+// The sorts of the other Entertainment kinds whose shelves grew past a screenful. They are the FMHY
+// sections the harvest keeps in electron/fmhy-sites.js, one sort per section, in the order the wiki
+// lists them, behind a Services sort that holds the sites NetShell ships and anyone adds by hand. The
+// slug of a section is the type its rows carry, so the two line up without a table on both sides; a
+// section FMHY renames lands in Other rather than vanishing from the shelf.
+const WEB_SORTS = {
+  video: [
+    { type: 'services', label: 'Services', one: 'service' },
+    { type: 'stream-aggregators', label: 'Stream Aggregators', one: 'streaming' },
+    { type: 'p-stream-forks', label: 'P-Stream Forks', one: 'streaming' },
+    { type: 'dedicated-server', label: 'Dedicated-Server', one: 'streaming' },
+    { type: 'multi-server', label: 'Multi-Server', one: 'streaming' },
+    { type: 'stream-lounges', label: 'Stream Lounges', one: 'streaming' },
+    { type: 'free-w-ads', label: 'Free w/ Ads', one: 'streaming' },
+    { type: 'video-streaming', label: 'Video Streaming', one: 'streaming' },
+    { type: 'anime-streaming', label: 'Anime Streaming', one: 'anime' },
+    { type: 'cartoon-streaming', label: 'Cartoon Streaming', one: 'cartoon' },
+    { type: 'tv-streaming', label: 'TV Streaming', one: 'TV' },
+    { type: 'drama-streaming', label: 'Drama Streaming', one: 'drama' },
+    { type: 'classics-public-domain', label: 'Classics / Public Domain', one: 'classic' },
+    { type: 'film-archives', label: 'Film Archives', one: 'archive' },
+    { type: 'live-tv', label: 'Live TV', one: 'live TV' },
+    { type: 'live-sports', label: 'Live Sports', one: 'live sport' },
+    { type: 'sports-replays', label: 'Sports Replays', one: 'replay' },
+    { type: 'other', label: 'Other', one: 'video' },
+  ],
+  music: [
+    { type: 'services', label: 'Services', one: 'service' },
+    { type: 'streaming-sites', label: 'Streaming Sites', one: 'streaming' },
+    { type: 'genre-specific-streaming', label: 'Genre Specific Streaming', one: 'streaming' },
+    { type: 'concerts-live-performances', label: 'Concerts / Live Performances', one: 'concert' },
+    { type: 'dj-mixes-livesets', label: 'DJ Mixes / Livesets', one: 'DJ mix' },
+    { type: 'podcast-streaming', label: 'Podcast Streaming', one: 'podcast' },
+    { type: 'ambient-relaxation', label: 'Ambient / Relaxation', one: 'ambient' },
+    { type: 'internet-radio', label: 'Internet Radio', one: 'radio' },
+    { type: 'radio-directories', label: 'Radio Directories', one: 'radio' },
+    { type: 'genre-specific-radio', label: 'Genre Specific Radio', one: 'radio' },
+    { type: 'lofi-radio', label: 'Lofi Radio', one: 'lofi' },
+    { type: 'royalty-free-music', label: 'Royalty Free Music', one: 'track' },
+    { type: 'media-soundtracks', label: 'Media Soundtracks', one: 'soundtrack' },
+    { type: 'game-soundtracks', label: 'Game Soundtracks', one: 'soundtrack' },
+    { type: 'download-sites', label: 'Download Sites', one: 'download' },
+    { type: 'genre-specific-ripping', label: 'Genre Specific Ripping', one: 'ripping' },
+    { type: 'other', label: 'Other', one: 'music' },
+  ],
+  books: [
+    { type: 'services', label: 'Services', one: 'service' },
+    { type: 'public-domain', label: 'Public Domain', one: 'book' },
+    { type: 'pdf-search', label: 'PDF Search', one: 'PDF' },
+    { type: 'calibre-libraries', label: 'Calibre Libraries', one: 'Calibre library' },
+    { type: 'light-novels', label: 'Light Novels', one: 'light novel' },
+    { type: 'fanfiction-stories', label: 'Fanfiction / Stories', one: 'story' },
+    { type: 'newspapers', label: 'Newspapers', one: 'newspaper' },
+    { type: 'downloading', label: 'Downloading', one: 'download' },
+    { type: 'streaming', label: 'Streaming', one: 'audiobook' },
+    { type: 'comics', label: 'Comics', one: 'comic' },
+    { type: 'manga', label: 'Manga', one: 'manga' },
+    { type: 'magazines', label: 'Magazines', one: 'magazine' },
+    { type: 'textbooks', label: 'Textbooks', one: 'textbook' },
+    { type: 'stem-resources', label: 'STEM Resources', one: 'STEM resource' },
+    { type: 'history-books', label: 'History Books', one: 'history book' },
+    { type: 'quotes-poetry', label: 'Quotes / Poetry', one: 'quote' },
+    { type: 'programming-books', label: 'Programming Books', one: 'programming book' },
+    { type: 'academic-papers', label: 'Academic Papers', one: 'paper' },
+    { type: 'manuals', label: 'Manuals', one: 'manual' },
+    { type: 'declassified-leaked-documents', label: 'Declassified / Leaked Documents', one: 'document' },
+    { type: 'other', label: 'Other', one: 'book' },
+  ],
+}
+
+function sortTable(kind) {
+  if (kind === 'xrated') return XRATED_TYPES
+  return WEB_SORTS[kind] || []
+}
+
+// Which sort a site belongs to: the section the harvest filed it under when the table knows it,
+// Services for the shipped and hand-added sites that carry no type, and Other for a type the table
+// has never heard of.
+function sortOf(site) {
+  const kind = site.kind || 'video'
+  const table = sortTable(kind)
+  if (!table.length) return ''
+  const type = site.type || ''
+  if (!type) return kind === 'xrated' ? 'other' : 'services'
+  return table.some((entry) => entry.type === type) ? type : 'other'
+}
+
+// The sort the grid is narrowed to, or '' for a kind that is not split.
+function sortIn(kind) {
+  const table = sortTable(kind)
+  if (!table.length) return ''
+  return table.some((entry) => entry.type === webSort) ? webSort : table[0].type
+}
+
+function sortWord(kind, type) {
+  const entry = sortTable(kind).find((item) => item.type === type)
+  return entry ? entry.one : ''
+}
 
 // The cost tabs down the Entertainment grids' left column: free to use, free with a paid tier on
 // top, or paid. All three are always drawn, with how many tiles the chip (and, on X-Rated, the sort)
@@ -559,23 +656,23 @@ function tierOf(site) {
   return WEB_TIER_IDS.has(site && site.tier) ? site.tier : 'free'
 }
 
-// The X-rated sorts in a drop-down under the cost tabs: the entrance names the sort in view, and the
-// checklist under it is the same strip of sorts, each with a tick on the one showing. It closes on a
-// choice, on Escape, on a click anywhere else, and whenever X-Rated stops being the shelf.
-let xratedSortsOpen = false
-function setXratedSorts(open) {
-  // The entrance only exists on the X-rated shelf, so the caller says whether that shelf is still
+// The sorts of a split shelf in a drop-down under the cost tabs: the entrance names the sort in view,
+// and the checklist under it is the strip of sorts, each with a tick on the one showing. It closes on a
+// choice, on Escape, on a click anywhere else, and whenever the shelf that had it stops being pressed.
+let webSortsOpen = false
+function setWebSorts(open) {
+  // The entrance only exists on a shelf that has sorts, so the caller says whether that shelf is still
   // there: the render passes that with the open flag, and a choice, Escape or a click outside does
   // not. Without it the shelf could be shut while the checklist stayed out.
   const next = Boolean(open)
-  const wasOpen = xratedSortsOpen
-  xratedSortsOpen = next
+  const wasOpen = webSortsOpen
+  webSortsOpen = next
   if (webCategoryMenu) webCategoryMenu.hidden = !next
   if (webCategoryButton) webCategoryButton.setAttribute('aria-expanded', String(next))
-  if (xratedTypesEl) xratedTypesEl.hidden = !next
+  if (webSortListEl) webSortListEl.hidden = !next
   if (webCategoryLabel) {
-    const entry = XRATED_TYPES.find((item) => item.type === xratedType)
-    webCategoryLabel.textContent = entry ? entry.label : 'Tubes'
+    const entry = sortTable(webFilter).find((item) => item.type === sortIn(webFilter))
+    webCategoryLabel.textContent = entry ? entry.label : 'Sorts'
   }
   // The sorts fill most of the column, so opening brings the entrance and its list into the band
   // instead of leaving the opening below the fold where it cannot be seen.
@@ -611,7 +708,7 @@ let webShelfSort = ''
 let webShelfCounts = ''
 function syncWebTier() {
   const counts = tierCounts()
-  const sort = `${webFilter}|${xratedType}`
+  const sort = `${webFilter}|${sortIn(webFilter)}`
   const strip = WEB_TIERS.map((entry) => counts.get(entry.tier) || 0).join(',')
   if (sort === webShelfSort) {
     if (strip !== webShelfCounts && !counts.get(webTier)) webTier = firstWebTier(counts)
@@ -851,10 +948,9 @@ function syncAppCategory() {
 
 function emptyWebText() {
   const cost = (WEB_TIER_LABEL.get(webTier) || 'free').toLowerCase()
-  if (webFilter === 'xrated') {
-    return `No ${cost} ${XRATED_TYPE_WORD.get(xratedType) || 'X-rated'} sites yet — add one with +`
-  }
-  return `No ${cost} ${WEB_KIND_WORDS[webFilter] || 'entertainment'} sites yet — add one with +`
+  // A split shelf says which sort is empty rather than which kind, since the kind has tiles elsewhere.
+  const word = sortTable(webFilter).length ? sortWord(webFilter, sortIn(webFilter)) : ''
+  return `No ${cost} ${word || WEB_KIND_WORDS[webFilter] || 'entertainment'} sites yet — add one with +`
 }
 
 // What the Applications tab says with nothing to show, in the words of the chip pressed and, once
@@ -1058,7 +1154,7 @@ function renderSearch(query) {
   gameFiltersEl.hidden = true
   appsFiltersEl.hidden = true
   webFiltersEl.hidden = true
-  xratedTypesEl.hidden = true
+  webSortListEl.hidden = true
   gameCategoriesEl.hidden = true
   appCategoriesEl.hidden = true
   recentEl.hidden = true
@@ -1403,27 +1499,32 @@ function render() {
   gameFiltersEl.hidden = tab !== 'gaming'
   appsFiltersEl.hidden = tab !== 'apps'
   webFiltersEl.hidden = tab !== 'web'
-  // The type strip is the left column of the X-rated grid: there while that chip is pressed and the
-  // parental section is open, gone the moment another chip is or the section is shut.
-  const showXratedTypes = tab === 'web' && webFilter === 'xrated' && xratedVisible
+  // The sorts are the left column's own control on every chip that has them: Video, Music and Books,
+  // where the FMHY sections split the shelf, and X-Rated while the parental section is open. Gone the
+  // moment a chip without sorts is pressed, or the section is shut.
+  const showWebSorts = tab === 'web' && sortTable(webFilter).length > 0 && (webFilter !== 'xrated' || xratedVisible)
   // The cost tabs are on every Entertainment chip: under the sorts on X-Rated, alone on the rest.
   const showWebTiers = tab === 'web' && (webFilter !== 'xrated' || xratedVisible)
-  if (showWebTiers) renderWebTiers()
+  if (showWebTiers) {
+    renderWebTiers()
+    // The sorts differ from kind to kind, so the list is the render's to rebuild, not setSites'.
+    renderWebSorts()
+  }
   webSortsEl.hidden = !showWebTiers
   webTiersEl.hidden = !showWebTiers
   // The sorts are a drop-down under the costs: it is there on X-Rated while the shelf is open, its
   // entrance names the sort showing, and both go when the shelf does.
-  if (webCategoryEl) webCategoryEl.hidden = !showXratedTypes
-  setXratedSorts(xratedSortsOpen && showXratedTypes)
+  if (webCategoryEl) webCategoryEl.hidden = !showWebSorts
+  setWebSorts(webSortsOpen && showWebSorts)
   document.body.classList.toggle('has-web-sorts', showWebTiers)
   // The column scrolls once there are more pills than the band holds, and the pressed one is the one
   // worth seeing: it opens on its tab rather than wherever the column was last scrolled to.
   if (showWebTiers) {
     // The column opens on the costs and, on X-Rated, the sorts' entrance — or on the pressed sort
     // while the checklist is out. A shelf with no sorts has nothing for it to reveal.
-    const target = xratedSortsOpen
+    const target = webSortsOpen
       ? webSortsEl.querySelector('.xrated-type[aria-selected="true"]')
-      : showXratedTypes
+      : showWebSorts
         ? webCategoryButton
         : null
     if (target) revealSort(webSortsEl, target)
@@ -1709,14 +1810,16 @@ function setSites(result) {
   sites = [...defaults, ...added]
   webApps = webAppsList
   loaded = true
-  renderXratedTypes()
+  renderWebSorts()
   applyFilter()
 }
 
-// The strip down the left of the X-rated grid: one tab per sort of site that has any, with how many
-// sites it holds. The counts are totals, not the search's results, so the strip never moves under
-// someone's fingers while they type.
-let xratedTypeButtons = []
+// The sorts in the drop-down: one tab per sort of site that has any, with how many sites it holds. The
+// counts are totals, not the search's results, so the list never moves under someone's fingers while
+// they type. The list is rebuilt only when the kind or the counts change, so pressing a sort does not
+// pull the button out from under the pointer that pressed it.
+let webSortButtons = []
+let webSortSignature = ''
 
 /**
  * Keeps a sort in the strip's view. Eleven sorts are taller than the band between the header and the
@@ -1748,48 +1851,60 @@ function syncSortCue(strip) {
 
 // The strips scroll with the pad's wheel, and the band grows or shrinks with the window, so each
 // cue is worked out again whenever either changes.
-xratedTypesEl.addEventListener('scroll', () => syncSortCue(xratedTypesEl))
+webSortListEl.addEventListener('scroll', () => syncSortCue(webSortListEl))
 webSortsEl.addEventListener('scroll', () => syncSortCue(webSortsEl))
 gameCategoriesEl.addEventListener('scroll', () => syncSortCue(gameCategoriesEl))
 appCategoriesEl.addEventListener('scroll', () => syncSortCue(appCategoriesEl))
 window.addEventListener('resize', () => {
   syncSortCue(webSortsEl)
-  syncSortCue(xratedTypesEl)
+  syncSortCue(webSortListEl)
   syncSortCue(gameCategoriesEl)
   syncSortCue(appCategoriesEl)
 })
 
-function xratedCounts() {
+// How many sites each sort of the pressed kind holds, whatever they cost: the count is what pressing
+// the sort would show before a cost narrows it again.
+function sortCounts() {
   const counts = new Map()
   for (const site of sites) {
-    if (site.section === 'apps' || (site.kind || 'video') !== 'xrated') continue
-    const type = site.type || 'other'
-    counts.set(type, (counts.get(type) || 0) + 1)
+    if (site.section === 'apps' || (site.kind || 'video') !== webFilter) continue
+    const sort = sortOf(site)
+    counts.set(sort, (counts.get(sort) || 0) + 1)
   }
   return counts
 }
 
-function firstXratedType() {
-  const counts = xratedCounts()
-  const first = XRATED_TYPES.find((entry) => counts.get(entry.type))
-  return first ? first.type : XRATED_TYPES[0].type
+// The sort a shelf opens on: the first one that holds anything, so a chip never lands on an empty
+// shelf when a sort of it has tiles.
+function firstWebSort() {
+  const table = sortTable(webFilter)
+  if (!table.length) return ''
+  const counts = sortCounts()
+  const first = table.find((entry) => counts.get(entry.type))
+  return first ? first.type : table[0].type
 }
 
-function renderXratedTypes() {
-  const counts = xratedCounts()
-  // A sort with nothing in it gets no tab, so the strip is never a column of dead ends.
-  const shown = XRATED_TYPES.filter((entry) => counts.get(entry.type))
-  if (!shown.some((entry) => entry.type === xratedType)) {
-    xratedType = shown.length ? shown[0].type : XRATED_TYPES[0].type
+function renderWebSorts() {
+  const counts = sortCounts()
+  const table = sortTable(webFilter)
+  // A sort with nothing in it gets no tab, so the list is never a column of dead ends.
+  const shown = table.filter((entry) => counts.get(entry.type))
+  if (!shown.some((entry) => entry.type === webSort)) {
+    webSort = shown.length ? shown[0].type : table.length ? table[0].type : ''
   }
-  xratedTypesEl.textContent = ''
-  xratedTypeButtons = []
-  for (const entry of shown) {
+  const signature = `${webFilter}|${shown.map((entry) => entry.type + ':' + (counts.get(entry.type) || 0)).join(',')}`
+  const rebuild = signature !== webSortSignature
+  webSortSignature = signature
+  if (rebuild) {
+    webSortListEl.textContent = ''
+    webSortButtons = []
+  }
+  if (rebuild) for (const entry of shown) {
     const tabButton = document.createElement('button')
     tabButton.type = 'button'
     tabButton.className = 'xrated-type'
     tabButton.setAttribute('role', 'tab')
-    tabButton.setAttribute('aria-selected', String(entry.type === xratedType))
+    tabButton.setAttribute('aria-selected', String(entry.type === webSort))
     tabButton.dataset.type = entry.type
     const label = document.createElement('span')
     label.textContent = entry.label
@@ -1798,17 +1913,20 @@ function renderXratedTypes() {
     count.textContent = String(counts.get(entry.type) || 0)
     tabButton.append(label, count)
     tabButton.addEventListener('click', () => {
-      xratedType = entry.type
-      for (const button of xratedTypeButtons) {
-        button.setAttribute('aria-selected', String(button.dataset.type === xratedType))
+      webSort = entry.type
+      for (const button of webSortButtons) {
+        button.setAttribute('aria-selected', String(button.dataset.type === webSort))
       }
       // A choice closes the drop-down, so the grid it changed is not left behind an open menu.
-      setXratedSorts(false)
+      setWebSorts(false)
       // render() brings the pressed sort into the strip's band on its way through applyFilter.
       applyFilter()
     })
-    xratedTypesEl.append(tabButton)
-    xratedTypeButtons.push(tabButton)
+    webSortListEl.append(tabButton)
+    webSortButtons.push(tabButton)
+  }
+  for (const button of webSortButtons) {
+    button.setAttribute('aria-selected', String(button.dataset.type === webSort))
   }
 }
 
@@ -1823,7 +1941,7 @@ function tierCounts() {
   const counts = new Map()
   for (const site of sites) {
     if (site.section === 'apps' || (site.kind || 'video') !== webFilter) continue
-    if (webFilter === 'xrated' && (site.type || 'other') !== xratedType) continue
+    if (sortTable(webFilter).length && sortOf(site) !== sortIn(webFilter)) continue
     const tier = tierOf(site)
     counts.set(tier, (counts.get(tier) || 0) + 1)
   }
@@ -1832,7 +1950,7 @@ function tierCounts() {
 
 function renderWebTiers() {
   const counts = tierCounts()
-  const signature = `${webFilter}|${xratedType}|${WEB_TIERS.map((entry) => counts.get(entry.tier) || 0).join(',')}`
+  const signature = `${webFilter}|${sortIn(webFilter)}|${WEB_TIERS.map((entry) => counts.get(entry.tier) || 0).join(',')}`
   if (signature === webTierSignature) {
     for (const button of webTierButtons) {
       button.setAttribute('aria-selected', String(button.dataset.tier === webTier))
@@ -4651,7 +4769,8 @@ siteForm.addEventListener('submit', async (event) => {
     else {
       // Land on the tab the new site belongs to, so a site added to X-rated is in front of the person
       // who added it instead of behind another tab.
-      if (siteKind.value === 'xrated' && webFilter === 'xrated') xratedType = siteType.value || 'other'
+      if (siteKind.value === 'xrated' && webFilter === 'xrated') webSort = siteType.value || 'other'
+      else if (siteKind.value === webFilter && sortTable(webFilter).length) webSort = sortOf({ kind: webFilter, type: '' })
       setSites(result)
     }
     input.focus()
@@ -4876,8 +4995,8 @@ input.addEventListener('keydown', (event) => {
   // First Escape drops the filter (or an open panel), a second one puts the launcher away.
   if (!addMenu.hidden) {
     closeAddMenu()
-  } else if (xratedSortsOpen) {
-    setXratedSorts(false)
+  } else if (webSortsOpen) {
+    setWebSorts(false)
   } else if (input.value) {
     input.value = ''
     applyFilter()
@@ -4898,8 +5017,8 @@ document.addEventListener('click', (event) => {
   if (!addMenu.hidden && !addMenu.contains(event.target) && !addButton.contains(event.target)) {
     closeAddMenu()
   }
-  if (xratedSortsOpen && webCategoryEl && !webCategoryEl.contains(event.target)) {
-    setXratedSorts(false)
+  if (webSortsOpen && webCategoryEl && !webCategoryEl.contains(event.target)) {
+    setWebSorts(false)
   }
 })
 
@@ -4959,13 +5078,13 @@ for (const button of webKindButtons) {
       }
     }
     webFilter = wanted
-    // Pressing X-Rated starts at the first sort rather than remembering the last one: a filter nobody
-    // can see themselves setting is a filter that hides tiles for no visible reason. The strip's own
+    // Pressing a chip starts at its first sort rather than remembering the last one: a filter nobody
+    // can see themselves setting is a filter that hides tiles for no visible reason. The list's own
     // highlight is set to it too, or it would keep pointing at the sort from before.
-    if (webFilter === 'xrated') {
-      xratedType = firstXratedType()
-      for (const sort of xratedTypeButtons) {
-        sort.setAttribute('aria-selected', String(sort.dataset.type === xratedType))
+    if (sortTable(webFilter).length) {
+      webSort = firstWebSort()
+      for (const sort of webSortButtons) {
+        sort.setAttribute('aria-selected', String(sort.dataset.type === webSort))
       }
     }
     for (const chip of webKindButtons) chip.setAttribute('aria-pressed', String(chip === button))
@@ -4974,7 +5093,7 @@ for (const button of webKindButtons) {
 }
 
 if (webCategoryButton) {
-  webCategoryButton.addEventListener('click', () => setXratedSorts(!xratedSortsOpen))
+  webCategoryButton.addEventListener('click', () => setWebSorts(!webSortsOpen))
 }
 
 tabApps.addEventListener('click', () => switchTab('apps'))
