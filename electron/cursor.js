@@ -1,6 +1,7 @@
 'use strict'
 
-// NetShell's pointer, system-wide: an accent dot that breathes. Windows draws the pointer itself,
+// NetShell's pointer, system-wide: an accent dot that breathes inside a turning black-and-white
+// ring. Windows draws the pointer itself,
 // so the dot is a real system cursor — an animated .ani built from the chosen accent (see
 // cursor-format.js) and handed to SetSystemCursor by the window helper. Only the standard arrow is
 // replaced: the I-beam over text and the hand over links keep their shapes, because a dot there
