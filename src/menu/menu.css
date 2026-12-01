@@ -46,14 +46,14 @@ body {
 
 .card-head h1 {
   margin: 0;
-  font-size: 20px;
+  font-size: 26px;
   font-weight: 600;
   letter-spacing: 0.01em;
 }
 
 .game {
-  margin: 4px 0 0;
-  font-size: 12px;
+  margin: 6px 0 0;
+  font-size: 14px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.55);
@@ -64,11 +64,11 @@ body {
 
 .rows {
   list-style: none;
-  margin: 14px 0 0;
+  margin: 16px 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   flex: 1;
   min-height: 0;
   /* A card taller than the screen scrolls its rows instead of hiding the last ones. */
@@ -81,18 +81,18 @@ body {
   align-items: center;
   /* Rows keep their own height so the list scrolls rather than squashing them. */
   flex: 0 0 auto;
-  gap: 12px;
-  padding: 9px 12px;
+  gap: 16px;
+  padding: 11px 16px;
   border: 1px solid transparent;
-  border-radius: var(--radius, 12px);
+  border-radius: var(--radius, 14px);
   background: transparent;
-  font-size: 15px;
+  font-size: 22px;
   color: var(--text);
   transition: background 90ms ease, border-color 90ms ease, transform 90ms ease;
 }
 
 .row .icon {
-  font-size: 20px;
+  font-size: 28px;
   color: rgba(255, 255, 255, 0.7);
 }
 
@@ -101,7 +101,7 @@ body {
 }
 
 .row .detail {
-  font-size: 12px;
+  font-size: 15px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.6);
@@ -124,9 +124,9 @@ body {
 
 .hints {
   display: flex;
-  gap: 16px;
-  padding: 10px 4px 2px;
-  font-size: 11px;
+  gap: 20px;
+  padding: 12px 6px 4px;
+  font-size: 13px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.5);

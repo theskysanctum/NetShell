@@ -18,7 +18,8 @@ const retroarch = require('./retroarch')
 const toast = require('./toast')
 const windows = require('./windows')
 
-const WIDTH = 460
+// Wide enough that the larger TV type still leaves each label on one line.
+const WIDTH = 560
 // The height the card opens at. It is a starting point: the page measures its rows and asks for the
 // height they need, so a row added later is never below the bottom of a window that stayed fixed.
 const HEIGHT = 600
