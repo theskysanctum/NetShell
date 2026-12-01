@@ -12,6 +12,11 @@ const parental = require('./parental')
 const { readJson, writeJson } = require('./store-file')
 const XRATED_SITES = require('./xrated-sites')
 const FMHY = require('./fmhy-sites')
+// An older harvest exported the rows on their own, without the sections' labels. The launcher has to
+// start from either file, so the plain array is read as the sites: spreading undefined at require time
+// would stop NetShell before its window opened. An old file has no sorts, so the page draws none.
+const FMHY_SITES = Array.isArray(FMHY) ? FMHY : FMHY.sites || []
+const FMHY_SORTS = Array.isArray(FMHY) ? {} : FMHY.sorts || {}
 const { bravePath } = require('./required-apps')
 
 let cache = null
@@ -196,7 +201,7 @@ const CORE_WEBSITES = [
   { id: 'apple-books', name: 'Apple Books', url: 'https://books.apple.com/', kind: 'books', tier: 'premium' },
   { id: 'audible', name: 'Audible', url: 'https://www.audible.com/', kind: 'books', tier: 'premium' },
   // The rest of the three shelves, harvested from FMHY: see electron/fmhy-sites.js.
-  ...FMHY.sites,
+  ...FMHY_SITES,
 ]
 
 /**
@@ -575,7 +580,7 @@ async function build() {
   refreshIcons([...BUILTINS, ...current.entries].map((entry) => entry.url))
   // The sections the harvest found travel with the sites, labels and all: the page builds its sorts from
   // them rather than keeping a second copy of the section names.
-  return { sites: [...defaults, ...added, ...webApps], defaults, added, webApps, gate: open, sorts: FMHY.sorts, built: Date.now() }
+  return { sites: [...defaults, ...added, ...webApps], defaults, added, webApps, gate: open, sorts: FMHY_SORTS, built: Date.now() }
 }
 
 // Icons arrive after the list has been handed over; whoever is showing the sites is told when one
