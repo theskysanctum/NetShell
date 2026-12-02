@@ -464,7 +464,6 @@ function unread(item) {
 
 function updateNotice(entry, item) {
   const name = item.title || 'Notification'
-  entry.open.title = name
   entry.open.setAttribute('aria-label', item.text ? `${name}: ${item.text}` : name)
   entry.title.textContent = name
   entry.text.textContent = item.text || ''
@@ -510,7 +509,6 @@ function noticeRow(item) {
   const dismiss = document.createElement('button')
   dismiss.type = 'button'
   dismiss.className = 'notice-dismiss'
-  dismiss.title = 'Dismiss'
   dismiss.append(icon('close'))
   dismiss.addEventListener('click', async () => {
     if (api && typeof api.notificationsDismiss === 'function') await api.notificationsDismiss(item.id)
@@ -812,7 +810,9 @@ if (panel === 'bluetooth') refreshBluetooth()
 if (panel === 'notifications') refreshNotifications()
 setInterval(refresh, panel === 'audio' ? 2000 : panel === 'notifications' ? 2500 : 5000)
 setTimeout(() => {
+  // The panel opens on its own first control, never on one of the two header keys: a press at once
+  // should reach the thing being read, not close the panel or leave it for Settings.
   const controls = focusable()
-  const first = controls.find((element) => element !== statusClose) || controls[0]
+  const first = controls.find((element) => element !== statusClose && element !== openSettings) || controls[0]
   if (first) first.focus()
 }, 60)

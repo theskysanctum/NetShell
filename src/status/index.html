@@ -19,9 +19,14 @@
           <span id="status-icon" class="icon" aria-hidden="true">tune</span>
           <h1 id="status-title">Quick controls</h1>
         </div>
-        <button id="status-close" class="icon-button" type="button" title="Close" aria-label="Close quick controls">
-          <span class="icon" aria-hidden="true">close</span>
-        </button>
+        <div class="status-head-actions">
+          <button id="open-settings" class="icon-button" type="button" aria-label="Full settings">
+            <span class="icon" aria-hidden="true">settings</span>
+          </button>
+          <button id="status-close" class="icon-button" type="button" aria-label="Close quick controls">
+            <span class="icon" aria-hidden="true">close</span>
+          </button>
+        </div>
       </header>
 
       <main class="status-body">
@@ -110,7 +115,6 @@
                 id="notice-detail-back"
                 class="icon-button"
                 type="button"
-                title="Back to the list"
                 aria-label="Back to the list"
               >
                 <span class="icon" aria-hidden="true">arrow_back</span>
@@ -147,7 +151,6 @@
 
       <footer class="status-foot">
         <span class="status-hint"><kbd>Esc</kbd> close · <kbd>Tab</kbd>/D-pad navigate · A select</span>
-        <button id="open-settings" class="status-button" type="button">Full settings</button>
       </footer>
     </section>
     <script src="../theme.js"></script>

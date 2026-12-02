@@ -188,8 +188,6 @@ const backdropImageBrowse = document.getElementById('backdrop-image-browse')
 const backdropImageClear = document.getElementById('backdrop-image-clear')
 const backdropBlur = document.getElementById('backdrop-blur')
 const backdropBlurValue = document.getElementById('backdrop-blur-value')
-const ringSpeed = document.getElementById('ring-speed')
-const ringSpeedValue = document.getElementById('ring-speed-value')
 const controllerStatus = document.getElementById('controller-status')
 const aboutVersion = document.getElementById('about-version')
 const aboutElectron = document.getElementById('about-electron')
@@ -308,9 +306,6 @@ function powerActionList() {
 function renderKiosk() {
   if (!kioskToggle) return
   kioskToggle.textContent = prefs.kiosk ? 'Turn off kiosk mode' : 'Turn on kiosk mode'
-  kioskToggle.title = prefs.kiosk
-    ? 'Offer Exit NetShell in the power menu again'
-    : 'Take Exit NetShell out of the power menu'
   kioskNote.textContent = prefs.kiosk
     ? 'Kiosk mode is on: the power menu has no Exit NetShell, so the bar stays up until this switch is turned off.'
     : 'Kiosk mode hides Exit NetShell from the power menu, so the bar cannot be closed from NetShell itself. Everything else stays usable, and this switch turns it back off.'
@@ -1171,7 +1166,6 @@ function renderRecent() {
     const chip = document.createElement('button')
     chip.type = 'button'
     chip.className = 'recent-chip'
-    chip.title = `${entry.name} — recently opened`
     const iconSource = recentIcon(item)
     if (iconSource) {
       const image = document.createElement('img')
@@ -1245,7 +1239,6 @@ function tileShell(item, label) {
   tile.type = 'button'
   tile.className = 'tile'
   tile.setAttribute('role', 'option')
-  tile.title = label
   return tile
 }
 
@@ -1254,7 +1247,6 @@ function tileRemove(item, onRemove) {
   remove.className = 'tile-remove'
   remove.setAttribute('role', 'button')
   remove.setAttribute('aria-label', `Remove ${item.name}`)
-  remove.title = `Remove ${item.name}`
   remove.append(icon('close'))
   remove.addEventListener('click', async (event) => {
     event.stopPropagation()
@@ -1268,7 +1260,6 @@ function tileEdit(item, onEdit) {
   edit.className = 'tile-edit'
   edit.setAttribute('role', 'button')
   edit.setAttribute('aria-label', `Edit ${item.name}`)
-  edit.title = `Edit ${item.name}`
   edit.append(icon('edit'))
   edit.addEventListener('click', (event) => {
     event.stopPropagation()
@@ -1298,9 +1289,7 @@ function siteTile(site) {
     badge.className = 'tile-tier'
     badge.dataset.tier = tier
     badge.setAttribute('aria-hidden', 'true')
-    badge.title = label
     badge.textContent = tier === 'premium' ? '$' : '?'
-    tile.title = `${tile.title} — ${label.toLowerCase()}`
     tile.append(badge)
   }
   if (!site.builtin) {
@@ -2241,7 +2230,6 @@ function buildLedColours() {
     swatch.className = 'led-swatch'
     swatch.dataset.colour = colour
     swatch.style.setProperty('--swatch', colour)
-    swatch.title = colour
     swatch.setAttribute('aria-label', `Lightbar colour ${colour}`)
     swatch.setAttribute('aria-pressed', 'false')
     swatch.addEventListener('click', () => setLedColour(colour))
@@ -2512,7 +2500,6 @@ const DEFAULT_PREFS = {
   backdropImage: '',
   backdropImageName: '',
   backdropBlur: 0,
-  ringSpeed: 2.6,
   displayId: '',
   pointerSize: 32,
   pointerMotion: 'spin',
@@ -2533,7 +2520,6 @@ function showSection(name) {
   settingsSubtitle.textContent = SECTIONS[name].subtitle
   const closeLauncher = settingsOrigin === 'bar' && SYSTEM_PANES.has(name)
   const backLabel = closeLauncher ? 'Close the launcher' : 'Back to the launcher'
-  settingsBack.title = backLabel
   settingsBack.setAttribute('aria-label', backLabel)
   if (name === 'input') {
     // A different pad may be attached since the settings were last opened, with its own lights.
@@ -2699,7 +2685,6 @@ function syncSettingsBackLabel() {
   if (settingsStage !== 'pane' && settingsOrigin === 'bar' && SYSTEM_PANES.has(section)) {
     label = 'Close the launcher'
   }
-  settingsBack.title = label
   settingsBack.setAttribute('aria-label', label)
 }
 
@@ -2879,9 +2864,6 @@ function renderTheme() {
 }
 
 function renderBackdrop() {
-  const ring = Number(prefs.ringSpeed)
-  ringSpeed.value = String(Number.isFinite(ring) ? ring : 2.6)
-  ringSpeedValue.textContent = `${(Number.isFinite(ring) ? ring : 2.6).toFixed(1)} s per lap`
   const dim = Number(prefs.dim)
   backdropDim.value = String(Math.round((Number.isFinite(dim) ? dim : 0.9) * 100))
   backdropDimValue.textContent = `${Math.round((Number.isFinite(dim) ? dim : 0.9) * 100)}%`
@@ -2947,7 +2929,6 @@ function savePrefsSoon(patch) {
         backdropImage: prefs.backdropImage,
         backdropImageName: prefs.backdropImageName,
         backdropBlur: prefs.backdropBlur,
-        ringSpeed: prefs.ringSpeed,
         startIcon: prefs.startIcon,
         startIconImage: prefs.startIconImage,
         startIconImageName: prefs.startIconImageName,
@@ -2993,7 +2974,6 @@ function buildPalettes() {
     swatch.type = 'button'
     swatch.className = 'palette-swatch'
     swatch.dataset.colour = colour
-    swatch.title = colour
     swatch.setAttribute('aria-label', `Theme colour ${colour}`)
     // The swatch's glow and ring are the colour itself; the three tones inside it are made in CSS.
     swatch.style.setProperty('--swatch', colour)
@@ -3035,7 +3015,6 @@ function buildStartIcons() {
     button.type = 'button'
     button.className = 'start-icon'
     button.dataset.icon = choice.id
-    button.title = choice.label
     button.setAttribute('aria-label', `Start button: ${choice.label}`)
     const glyph = document.createElement('span')
     glyph.className = 'icon'
@@ -3098,7 +3077,6 @@ function renderGamingPaths(state) {
     remove.type = 'button'
     remove.className = 'setting-button'
     remove.textContent = 'Remove'
-    remove.title = `Stop reading ${pool.folder}`
     remove.addEventListener('click', () => changeGamingPath('remove-pool', pool.folder))
 
     row.append(folder, remove)
@@ -4360,7 +4338,6 @@ function syncAddLabel() {
       : tab === 'gaming'
         ? gamesAddLabel()
         : 'Add a website'
-  addButton.title = label
   addButton.setAttribute('aria-label', label)
   addPcGame.textContent = xrated ? 'Add an M+ game for PC…' : 'Add a PC game…'
   addWebKind.hidden = xrated
@@ -4450,7 +4427,6 @@ async function refreshParentalGate() {
   xratedUnlocked = Boolean(xratedVisible && state && state.unlocked)
   if (xratedChip) {
     xratedChip.hidden = !xratedVisible
-    xratedChip.title = xratedUnlocked ? 'Adult' : 'Adult — PIN required'
   }
   if (!xratedVisible || !xratedUnlocked) {
     if (gameFilter === 'xrated') {
@@ -4463,7 +4439,6 @@ async function refreshParentalGate() {
   // The Entertainment tab has the same Adult chip, and the add form's section list follows it.
   if (webXratedChip) {
     webXratedChip.hidden = !xratedVisible
-    webXratedChip.title = xratedUnlocked ? 'Adult' : 'Adult — PIN required'
   }
   siteXratedOption.hidden = !xratedVisible
   siteXratedOption.disabled = !xratedVisible
@@ -4663,7 +4638,6 @@ gamingEmulatorsChange.addEventListener('click', () => changeGamingPath('emulator
 gamingPoolAdd.addEventListener('click', () => changeGamingPath('pool'))
 backdropDim.addEventListener('input', () => savePrefsSoon({ dim: Number(backdropDim.value) / 100 }))
 backdropBlur.addEventListener('input', () => savePrefsSoon({ backdropBlur: Number(backdropBlur.value) }))
-ringSpeed.addEventListener('input', () => savePrefsSoon({ ringSpeed: Number(ringSpeed.value) }))
 
 backdropImageBrowse.addEventListener('click', async () => {
   if (!api || typeof api.pickBackdrop !== 'function') return
@@ -4868,7 +4842,6 @@ function renderScrapeCandidates(candidates) {
     const button = document.createElement('button')
     button.type = 'button'
     button.className = 'scrape-candidate'
-    button.title = candidate.title
 
     const thumb = document.createElement('span')
     thumb.className = 'scrape-thumb'

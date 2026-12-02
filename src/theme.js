@@ -312,9 +312,6 @@
       .join(', ')
     root.style.setProperty('--blend-fill', `linear-gradient(150deg, ${fillStops})`)
     root.style.setProperty('--blend-fill-reverse', `linear-gradient(330deg, ${fillStops})`)
-    // The ring's colours stay put: it is the lit stretch in front of them that turns, so the tile
-    // highlight reads as a line being traced rather than a wheel of colour spinning.
-    root.style.setProperty('--blend-ring', `conic-gradient(${stops})`)
     root.style.setProperty('--blend-rule', `linear-gradient(90deg, transparent, ${stops}, transparent)`)
 
     root.style.setProperty('--font', FONT_STACKS[font])
@@ -323,10 +320,6 @@
     if (Number.isFinite(dim)) root.style.setProperty('--scrim', String(Math.max(0, Math.min(1, dim))))
     const blur = Number(input.backdropBlur)
     root.style.setProperty('--backdrop-blur', `${Number.isFinite(blur) ? Math.max(0, Math.min(40, blur)) : 0}px`)
-    // One lap of the highlight, in seconds. The same range Settings → Theme offers: half a second
-    // is a blur, six is a slow sweep.
-    const ring = Number(input.ringSpeed)
-    root.style.setProperty('--ring-speed', `${Number.isFinite(ring) ? Math.max(0.5, Math.min(6, ring)) : 2.6}s`)
     const picture = String(input.backdropImage || '')
     root.style.setProperty('--backdrop-image', /^data:image\//.test(picture) ? `url("${picture}")` : 'none')
     return { accent, secondary, font }

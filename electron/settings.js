@@ -28,8 +28,6 @@ const DEFAULTS = {
   backdropImage: '',
   backdropImageName: '',
   backdropBlur: 0,
-  // Seconds for one lap of the highlight traced around a selected tile or a hovered button.
-  ringSpeed: 2.6,
   // Which display NetShell draws on; empty means Windows' primary display.
   displayId: '',
   // The system pointer: its size in pixels, whether its ring turns, and whether the text and link
@@ -68,7 +66,6 @@ function clean(input) {
   const secondary = String((input && input.secondary) || '').toLowerCase()
   const dim = Number(input && input.dim)
   const blur = Number(input && input.backdropBlur)
-  const ring = Number(input && input.ringSpeed)
   const size = Number(input && input.pointerSize)
   const motion = String((input && input.pointerMotion) || '')
   const shapes = String((input && input.pointerShapes) || '')
@@ -97,9 +94,6 @@ function clean(input) {
     backdropImage,
     backdropImageName: backdropImage ? String((input && input.backdropImageName) || '').slice(0, 120) : '',
     backdropBlur: Number.isFinite(blur) ? Math.max(0, Math.min(40, Math.round(blur))) : DEFAULTS.backdropBlur,
-    ringSpeed: Number.isFinite(ring)
-      ? Math.max(0.5, Math.min(6, Math.round(ring * 10) / 10))
-      : DEFAULTS.ringSpeed,
     displayId,
     pointerSize,
     pointerMotion,

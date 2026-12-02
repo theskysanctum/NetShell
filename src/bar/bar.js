@@ -64,7 +64,6 @@ function applyNetwork(payload) {
     : wifi && wifi.available
       ? 'Wi-Fi: not connected — click for quick controls, right-click for options'
       : 'Wi-Fi: no adapter'
-  if (wifiButton.title !== wifiTitle) wifiButton.title = wifiTitle
   wifiButton.setAttribute('aria-label', wifiTitle)
   wifiButton.setAttribute('aria-pressed', String(wifiOn))
 
@@ -78,7 +77,6 @@ function applyNetwork(payload) {
       : bluetoothOn
         ? `Bluetooth: on${bluetoothCount ? ` · ${bluetoothCount} device${bluetoothCount === 1 ? '' : 's'}` : ''} — click for quick controls, right-click for options`
         : 'Bluetooth: off — click for quick controls, right-click for options'
-  if (bluetoothButton.title !== bluetoothTitle) bluetoothButton.title = bluetoothTitle
   bluetoothButton.setAttribute('aria-label', bluetoothTitle)
   bluetoothButton.setAttribute('aria-pressed', String(bluetoothOn))
 }
@@ -104,7 +102,6 @@ function renderVolume(error = '') {
     : muted
       ? 'Volume: muted — click for quick controls, scroll to adjust, right-click to unmute'
       : `Volume: ${Math.round(level * 100)}% — click for quick controls, scroll to adjust, right-click to mute`
-  if (volumeButton.title !== title) volumeButton.title = title
   if (volumeButton.getAttribute('aria-label') !== title) volumeButton.setAttribute('aria-label', title)
   volumeButton.setAttribute('aria-pressed', String(muted))
 }
@@ -168,7 +165,6 @@ function renderBattery(state = batteryState) {
     percent === null
       ? `Battery: ${state.ac ? 'on AC power' : 'charge unknown'} — click for power settings`
       : `Battery: ${percent}%${state.charging ? ', charging' : low ? ', low' : ''}${countdown || (state.ac ? ' — on AC power' : '')} — click for power settings`
-  if (batteryButton.title !== title) batteryButton.title = title
   batteryButton.setAttribute('aria-label', title)
   batteryButton.setAttribute('aria-pressed', String(Boolean(state.charging)))
 }
@@ -301,10 +297,7 @@ function applyNotifications(state) {
   notificationsBadge.hidden = unread === 0
   notificationsBadge.textContent = unread > 9 ? '9+' : String(unread)
   const label = unread ? `${unread} new notification${unread === 1 ? '' : 's'}` : 'Notifications'
-  if (notificationsButton.title !== label) {
-    notificationsButton.title = label
-    notificationsButton.setAttribute('aria-label', label)
-  }
+  notificationsButton.setAttribute('aria-label', label)
 }
 
 tickClock()
@@ -385,8 +378,6 @@ function updateEntry(entry, item) {
   const className = item.active ? 'bar-item active' : 'bar-item'
   if (entry.button.className !== className) entry.button.className = className
 
-  const hint = item.count > 1 ? `${item.title} · ${item.count} windows` : item.title
-  if (entry.button.title !== hint) entry.button.title = hint
   if (entry.label.textContent !== item.title) entry.label.textContent = item.title
 
   if (item.count > 1) {

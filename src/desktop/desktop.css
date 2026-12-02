@@ -73,9 +73,29 @@ body.closing::before {
 .home-header {
   position: relative;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 20px;
   padding: 22px 40px 16px;
+}
+
+/* The header reads left to right like a console's home bar: the sections and their filters own the
+   left corner, the search well and the system keys (settings, Kodi, add, power) gather at the right
+   end, clear of the tabs' own row. */
+.tab-stack {
+  order: 0;
+}
+
+.search {
+  order: 1;
+  margin-left: auto;
+  margin-top: 6px;
+}
+
+.settings-wrap,
+.add-wrap,
+.power-wrap {
+  order: 2;
+  margin-top: 6px;
 }
 
 /* The search box is a lit well in the chrome: a hairline, a shallow inner gradient, and the
@@ -240,8 +260,7 @@ body.closing::before {
 :root {
   --rail-icon: calc(var(--icon) * 1.75); /* the plate the glyph sits on */
   --rail-glyph: calc(var(--icon) * 1.3);
-  --rail-label: calc(var(--text-xs) * 0.5);
-  --rail-width: calc(var(--icon) * 5.4);
+  --rail-label: calc(var(--text-xs) * 0.58);
   /* The Adult strip is the one rail read from the couch rather than from the desk, so it is drawn
      at its own larger scale: a wider column, taller pills, and words half again the rail's size. */
   --xrated-width: calc(var(--icon) * 7);
@@ -249,28 +268,39 @@ body.closing::before {
   --xrated-label: calc(var(--text-xs) * 0.78);
 }
 
-/* NetShell's own programs: one column down the centre right of the launcher. Held outside the
-   scrolling grid so they stay where they are while the apps move past them. */
+/* NetShell's own programs: a dock of shortcut cards along the bottom of the launcher, where a
+   console keeps the things that are always reachable. Held outside the scrolling grid so they stay
+   put while the apps move past them. */
 .programs {
   position: fixed;
-  /* The strip starts under the header, not on a share of the screen: the header's height depends on
-     the search box beside it, and a fixed guess was putting the rail's first button over the corner
-     buttons. --header-height is measured by the launcher and published like --bar-height. */
-  top: calc(var(--header-height, 88px) + 16px);
-  right: clamp(20px, 3vw, 56px);
+  left: 0;
+  right: 0;
+  bottom: calc(var(--bar-height, 0px) + clamp(14px, 1.6vw, 24px));
   z-index: 3;
-  /* The rail is an exact band, and its tiles divide that band between them rather than each asking
-     for a fixed ninety pixels. Seven programs wanted 663px of a 624px band, so the strip scrolled -
-     which on a pad-reachable strip with its scrollbar hidden means the last tile was simply cut in
-     half. Shrinking instead keeps every tile whole, and a short rail stays centred by its own
-     justify-content rather than hugging the top. */
+  /* The cards sit on one row, centred, each asking for a fixed width instead of dividing a band:
+     the dock never has to shrink them, so a new program simply extends the row. */
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: stretch;
   justify-content: center;
-  gap: calc(var(--gap) * 0.7);
-  width: var(--rail-width);
-  height: calc(100% - var(--header-height, 88px) - var(--bar-height, 0px) - 32px);
-  overflow: hidden;
+  gap: calc(var(--gap) * 0.5);
+  /* The cards sit on one panel that hugs them, centred: a dock rather than a strip pinned to an
+     edge. It scrolls sideways only if the row outgrows the launcher. */
+  width: fit-content;
+  max-width: calc(100vw - 2 * clamp(20px, 3vw, 56px));
+  margin: 0 auto;
+  height: auto;
+  padding: calc(var(--gap) * 0.55);
+  border-radius: calc(var(--radius) * 1.15);
+  background: rgba(0, 0, 0, 0.42);
+  box-shadow: inset 0 0 0 1px var(--stroke), 0 20px 44px -30px rgba(0, 0, 0, 0.9);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.programs::-webkit-scrollbar {
+  display: none;
 }
 
 .programs[hidden] {
@@ -283,17 +313,18 @@ body.closing::before {
    name is one line that ends in an ellipsis, so adding a program costs a little height from all of
    them instead of cutting the last one off. */
 .programs .tile {
-  flex: 1 1 0;
+  flex: 0 0 auto;
+  width: clamp(112px, 9vw, 168px);
   min-height: 0;
-  max-height: 90px;
-  padding: calc(var(--gap) * 0.5) calc(var(--gap) * 0.45);
-  gap: calc(var(--gap) * 0.35);
+  max-height: none;
+  padding: calc(var(--gap) * 0.55) calc(var(--gap) * 0.45);
+  gap: calc(var(--gap) * 0.4);
   overflow: hidden;
 }
 
 .programs .tile-icon {
-  width: auto;
-  height: min(var(--rail-icon), 52%);
+  width: var(--rail-icon);
+  height: var(--rail-icon);
   aspect-ratio: 1;
 }
 
@@ -338,9 +369,15 @@ body.closing::before {
   -webkit-box-orient: initial;
 }
 
-/* While the rail is on screen the grid stops short of it instead of running underneath. */
+/* While the dock is on screen the grid stops above it instead of running underneath. */
 body.has-programs .home {
-  padding-right: calc(clamp(20px, 3vw, 56px) + var(--rail-width) + 24px);
+  padding-right: clamp(20px, 3vw, 56px);
+  padding-bottom: calc(var(--rail-icon) * 2.7 + var(--gap) * 2);
+}
+
+/* The sorts strip on the left stops above the dock for the same reason. */
+body.has-programs .xrated-types {
+  bottom: calc(var(--bar-height, 0px) + var(--rail-icon) * 1.9 + 24px);
 }
 
 /* The Adult grid's type strip: one column down the left of the tiles, the mirror of the programs
@@ -362,7 +399,9 @@ body.has-programs .home {
   /* Ten sorts of site have to fit the band between the header and the bar; past that the strip
      scrolls rather than pushing its first pills up over the header, and a short list stays centred.
      Its scrollbar stays hidden: it is reached with a pad, not a mouse. */
-  justify-content: safe center;
+  /* Top-aligned rather than centred: the strips are the launcher's left nav, and every tab's list
+     has to start at the same edge or the tabs under the header look like they moved. */
+  justify-content: flex-start;
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -445,7 +484,9 @@ body.has-programs .home {
   flex-direction: column;
   gap: calc(var(--gap) * 0.9);
   width: var(--xrated-width);
-  justify-content: safe center;
+  /* Top-aligned like the other strips: a column of sorts that floated to the middle of the
+     screen changed place whenever the tab changed. */
+  justify-content: flex-start;
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -562,6 +603,7 @@ body.has-app-categories .home {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 10px;
   height: 100%;
   min-height: 0;
@@ -613,27 +655,15 @@ body.has-app-categories .home {
   transform: translateY(0);
 }
 
-/* NetShell's selection cue: the theme's colour line around the tile's edge with a lit stretch that
-   travels along it, so the highlight is a light being traced round the tile rather than a border
-   that brightens in place. */
+/* NetShell's selection cue: a solid accent line round the tile's edge, faded in when the tile is
+   hovered. */
 .tile::after {
   content: '';
   position: absolute;
   inset: 0;
   padding: 3px;
   border-radius: inherit;
-  /* The ring keeps the theme's colours; a dim arc turns over it, leaving one stretch lit, so the
-     light runs the outline and the line behind it stays drawn. */
-  background:
-    conic-gradient(
-      from var(--tile-angle),
-      rgba(0, 0, 0, 0) 0deg,
-      rgba(0, 0, 0, 0.1) 30deg,
-      rgba(0, 0, 0, 0.45) 110deg,
-      rgba(0, 0, 0, 0.8) 200deg,
-      rgba(0, 0, 0, 0.8) 360deg
-    ),
-    var(--blend-ring);
+  background: var(--accent);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -645,15 +675,6 @@ body.has-app-categories .home {
 
 .tile:hover::after {
   opacity: 1;
-  animation: tile-ring-spin var(--ring-speed, 2.6s) linear infinite reverse;
-}
-
-/* Reduced motion: the line is still drawn on the tile, evenly, without a light travelling it. */
-@media (prefers-reduced-motion: reduce) {
-  .tile:hover::after {
-    animation: none;
-    background: var(--blend-ring);
-  }
 }
 
 /* A gaming tile whose launcher is not on this PC yet: still on the tab, just dimmed. */
@@ -1807,7 +1828,7 @@ body.settings-open .programs {
   padding: 2px;
   border-radius: 13px;
   background: conic-gradient(
-    from var(--tile-angle),
+    from 0deg,
     transparent 0deg,
     var(--swatch) 70deg,
     transparent 150deg,
@@ -1818,7 +1839,6 @@ body.settings-open .programs {
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
-  animation: tile-ring-spin 4s linear infinite;
   pointer-events: none;
 }
 
@@ -1929,7 +1949,8 @@ body.settings-open .programs {
 .recent-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: calc(var(--gap) * 0.5);
   margin-bottom: 8px;
 }
 

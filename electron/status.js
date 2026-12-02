@@ -8,11 +8,11 @@ const ui = require('./ui')
 
 // The bar is a thin, non-focusable taskbar. A quick control is a separate small window above it:
 // it can take focus for sliders and password fields, while the bar itself keeps its no-focus rule.
-const WIDTH = 420
+const WIDTH = 470
 // The notifications list sets a title, a line of text and a time on one row, and is read like a feed
 // rather than set like a switch, so that one panel opens wider and taller than the rest.
 const WIDTHS = { notifications: 640 }
-const HEIGHTS = { audio: 470, wifi: 660, bluetooth: 600, notifications: 780 }
+const HEIGHTS = { audio: 560, wifi: 660, bluetooth: 600, notifications: 780 }
 const PAD_MS = 50
 
 let win = null

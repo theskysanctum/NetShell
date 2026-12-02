@@ -27,6 +27,7 @@ body {
 /* ------------------------------------------------------------------ launcher */
 
 .home-header {
+  align-items: flex-start;
   gap: var(--gap);
   padding: var(--gap) clamp(20px, 3vw, 56px) calc(var(--gap) * 0.8);
 }
@@ -34,7 +35,7 @@ body {
 .search {
   width: auto;
   min-height: var(--touch);
-  flex: 0 1 600px;
+  flex: 0 0 clamp(320px, 32vw, 560px);
   gap: calc(var(--gap) * 0.7);
   padding: calc(var(--gap) * 0.45) calc(var(--gap) * 0.8);
   border-radius: var(--radius);
@@ -63,6 +64,22 @@ body {
   padding: 0 clamp(12px, 1.4vw, 24px);
   border-radius: calc(var(--radius) - 3px);
   font-size: var(--text-sm);
+}
+
+/* Recently opened reads as a short row of cards above the grid rather than a line of tags: the
+   icon carries the app and the name is set at body size. */
+.recent-chip {
+  gap: calc(var(--gap) * 0.6);
+  max-width: 360px;
+  padding: calc(var(--gap) * 0.4) calc(var(--gap) * 0.9) calc(var(--gap) * 0.4)
+    calc(var(--gap) * 0.5);
+  font-size: var(--text-sm);
+}
+
+.recent-chip img,
+.recent-chip .recent-initial {
+  width: calc(var(--icon) * 1.6);
+  height: calc(var(--icon) * 1.6);
 }
 
 .power-button,
@@ -144,7 +161,7 @@ body {
 }
 
 .tile {
-  gap: calc(var(--gap) * 0.6);
+  gap: calc(var(--gap) * 1.2);
   padding: var(--gap) calc(var(--gap) * 0.7);
   border-radius: var(--radius);
 }
@@ -163,10 +180,39 @@ body {
 }
 
 .tile-name {
+  /* Small rail tiles keep a plate that hugs their one-line label. */
+  box-sizing: border-box;
+  max-width: 100%;
   max-height: 3.2em;
+  padding: 2px calc(var(--gap) * 0.7) 4px;
+  border-radius: calc(var(--radius) * 0.55);
+  background: #000;
   font-size: var(--text-sm);
   line-height: 1.25;
   -webkit-line-clamp: 2;
+}
+
+/* A grid tile is a poster: the icon sits in the space above, and the name is a caption band across
+   the tile's full width, shaded black at low alpha so the backdrop still shows through it. The tile
+   gives up its padding and becomes two rows so the band reaches the tile's side and bottom edges. */
+.grid .tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.grid .tile-name {
+  justify-self: stretch;
+  width: 100%;
+  max-width: 100%;
+  padding: calc(var(--gap) * 1.4) calc(var(--gap) * 0.7) calc(var(--gap) * 0.9);
+  border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.35) 45%, rgba(0, 0, 0, 0.78) 100%);
+  text-align: center;
 }
 
 .empty {
@@ -609,11 +655,11 @@ body:has(.status-panel) {
 }
 
 .status-body {
-  padding: calc(var(--gap) * 0.8) calc(var(--gap) * 1.1);
+  padding: calc(var(--gap) * 0.6) calc(var(--gap) * 1.1) calc(var(--gap) * 0.3);
 }
 
 .status-pane {
-  gap: calc(var(--gap) * 0.7);
+  gap: calc(var(--gap) * 0.4);
 }
 
 .status-row,
@@ -623,14 +669,34 @@ body:has(.status-panel) {
   gap: calc(var(--gap) * 0.7);
 }
 
+/* At shell sizes a label and its value no longer fit side by side: the label names the row above,
+   the value answers it below, and a long device name gets the whole width to wrap in. */
+.status-row {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--gap) * 0.2);
+}
+
+/* The slider takes its own line under the label, with the level at its end. */
+.range-row {
+  flex-wrap: wrap;
+}
+
+.range-row .status-label {
+  flex: 1 1 100%;
+}
+
 .status-label,
 .status-pill {
   font-size: var(--text-sm);
 }
 
-.status-pill {
-  max-width: 72%;
-  white-space: normal;
+/* The value answers the label above it, so it is plain text at the shell's own size: the accent
+   stays for the pressed state of the row's control, not for the reading. */
+.status-pill,
+.status-pill.online {
+  max-width: 100%;
+  color: #ededed;
 }
 
 .status-note {
@@ -674,9 +740,13 @@ body:has(.status-panel) {
 }
 
 .device-row {
+  align-items: flex-start;
   min-height: var(--touch);
   gap: calc(var(--gap) * 0.5);
-  padding: calc(var(--gap) * 0.35);
+  padding: calc(var(--gap) * 0.35) calc(var(--gap) * 0.6);
+  border-top: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: rgba(255, 255, 255, 0.03);
 }
 
 .device-row .icon {
@@ -718,16 +788,14 @@ body:has(.status-panel) {
 }
 
 .status-foot {
-  flex-wrap: wrap;
-  gap: calc(var(--gap) * 0.5);
-  padding: calc(var(--gap) * 0.6) calc(var(--gap) * 0.8) calc(var(--gap) * 0.8) calc(var(--gap) * 1.1);
+  padding: calc(var(--gap) * 0.4) calc(var(--gap) * 1.1);
 }
 
 .status-hint {
   color: #c9c9c9;
   font-size: var(--text-xs);
   white-space: normal;
-  line-height: 1.35;
+  line-height: 1.25;
 }
 
 .status-foot kbd {
@@ -920,10 +988,6 @@ body:has(.dialog) {
 
 @media (max-height: 480px) {
   /* At cabinet height the quick panel's list needs the room more than its shortcut helper. */
-  .status-foot {
-    padding: calc(var(--gap) * 0.6) calc(var(--gap) * 0.8) calc(var(--gap) * 0.8) calc(var(--gap) * 1.1);
-  }
-
   .status-foot .status-hint {
     display: none;
   }
@@ -953,15 +1017,6 @@ body:has(.dialog) {
 @media (max-width: 620px) {
   .status-heading h1 {
     font-size: var(--text-md);
-  }
-
-  .status-foot {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .status-foot .status-button {
-    width: 100%;
   }
 
   .actions {

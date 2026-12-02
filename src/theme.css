@@ -81,7 +81,6 @@
   --accent-fill: #7c3aed;
   --blend-fill: linear-gradient(150deg, #8b5cf6, #4c1d95);
   --blend-fill-reverse: linear-gradient(330deg, #fdfdfd, #6d6d6d);
-  --blend-ring: conic-gradient(from 0deg, #fdfdfd, #6d6d6d);
   --blend-rule: linear-gradient(90deg, transparent, #fdfdfd, #6d6d6d, transparent);
   --backdrop-panel: rgba(0, 0, 0, 0.94);
 
@@ -104,10 +103,6 @@
   --elev-3: 0 28px 60px -28px rgba(0, 0, 0, 0.95);
   --speed: 140ms;
   --ease: cubic-bezier(0.33, 1, 0.68, 1);
-  /* How long the highlight takes to run once around a ring: Settings → Theme sets it, and this is
-     what a window shows before it has read the preferences. */
-  --ring-speed: 2.6s;
-
   --font: "NetShell Exo 2", "NetShell Roboto", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 
@@ -208,21 +203,8 @@ input {
 }
 
 /* NetShell's highlight, shared by everything that answers the pointer. It is the ring the grid's
-   tiles wear: a thin accent border with a bright head and a tail fading behind it, turning once
-   every --ring-speed, so the outline is traced by a light rather than brightened in place. Nothing
-   is lit up with a pale wash behind it. */
-@property --tile-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-
-@keyframes tile-ring-spin {
-  to {
-    --tile-angle: 360deg;
-  }
-}
-
+   tiles wear: a thin solid accent border, faded in on hover or focus. Nothing is lit up with a pale
+   wash behind it. */
 /* The ring is a pseudo-element laid over the control, so each one has to be its own containing
    block. The grid's edit and remove buttons are already positioned and keep their own. */
 :is(
@@ -246,14 +228,7 @@ input {
   inset: 0;
   padding: 2px;
   border-radius: inherit;
-  background: conic-gradient(
-    from var(--tile-angle),
-    var(--accent) 0deg,
-    var(--shade-500) 80deg,
-    var(--shade-600) 170deg,
-    var(--shade-600) 310deg,
-    var(--accent) 360deg
-  );
+  background: var(--accent);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -278,30 +253,8 @@ input {
   .tile-edit, .tile-remove
 ):focus-visible::after {
   opacity: 1;
-  animation: tile-ring-spin var(--ring-speed, 2.6s) linear infinite reverse;
 }
 
-/* Reduced motion: the ring holds still. A parked head would leave the line bright in one corner
-   and dim everywhere else, so it is drawn evenly instead, in the accent's outline shade. */
-@media (prefers-reduced-motion: reduce) {
-  :is(
-    .power-button, .power-item, .rom-platform, .add-button, .add-item, .site-secondary, .site-cancel,
-    .site-danger, .settings-button, .settings-tab, .settings-back, .start-icon, .setting-button,
-    .scrape-candidate, .network-connect, .icon-button, .status-button, .button, .nav-switch,
-    .launcher-button, .bar-item, .bar-status-button, .tab, .game-back, .game-filter,
-    .tile-edit, .tile-remove
-  ):hover:not(:disabled)::after,
-  :is(
-    .power-button, .power-item, .rom-platform, .add-button, .add-item, .site-secondary, .site-cancel,
-    .site-danger, .settings-button, .settings-tab, .settings-back, .start-icon, .setting-button,
-    .scrape-candidate, .network-connect, .icon-button, .status-button, .button, .nav-switch,
-    .launcher-button, .bar-item, .bar-status-button, .tab, .game-back, .game-filter,
-    .tile-edit, .tile-remove
-  ):focus-visible::after {
-    animation: none;
-    background: var(--accent-line);
-  }
-}
 
 /* The pointer is Windows' own. electron/cursor.js hands the accent dot to the system, so every
    window — NetShell's included — lets it draw instead of hiding it and painting a second one. */
