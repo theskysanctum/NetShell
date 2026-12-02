@@ -9,6 +9,9 @@ const favicons = require('./favicons')
 const { launchMaximized } = require('./launch-maximized')
 const programs = require('./programs')
 const parental = require('./parental')
+// The browser games FMHY's gaming page files by genre: each row carries the category it is drawn
+// under, so the Web chip's strip sorts them without a second table in here.
+const WEB_GAMES_FMHY = require('./webgames-sites')
 
 const PROGRAM_FILES = process.env.ProgramFiles || 'C:\\Program Files'
 const PROGRAM_FILES_X86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)'
@@ -159,6 +162,19 @@ const CATALOG = [
   { id: 'mangagamer', name: 'MangaGamer', names: ['mangagamer'], paths: [], url: 'https://www.mangagamer.com/', adult: true },
 ]
 
+// The adult browser games and portals, drawn on the Games tab's X-Rated chip beside the adult shops.
+// The shops NetShell already ships (Nutaku, DLsite, Kagura, JAST, MangaGamer) and the adult sites on the
+// Entertainment tab (Gamcore, F95zone, Nutaku) are not repeated here: one site is one tile, and the
+// chip that is open is the place to find it.
+const ADULT_WEB_GAMES = [
+  { id: 'funny-games-adult', name: 'Funny Games · Adult', url: 'https://www.funny-games.biz/adult.html', adult: true },
+  { id: 'mopoga', name: 'Mopoga', url: 'https://mopoga.com/', adult: true },
+  { id: 'lewdzone', name: 'Lewdzone', url: 'https://lewdzone.com/', adult: true },
+  { id: 'hentai-heroes', name: 'Hentai Heroes', url: 'https://www.hentaiheroes.com/', adult: true },
+  { id: 'playclassic-adult', name: 'Play Classic · Adult', url: 'https://playclassic.games/theme/adult', adult: true },
+  { id: 'itch-adult', name: 'itch.io · Adult', url: 'https://itch.io/games/tag-adult', adult: true },
+]
+
 // The web games. They used to sit on the Web tab as websites, but they are games: they live on the
 // Games tab now and open in Brave's app mode, exactly as the sites on the Entertainment tab do.
 const WEB_GAMES = [
@@ -216,6 +232,13 @@ const WEB_GAMES = [
   { id: 'solitaired', name: 'Solitaired', url: 'https://solitaired.com/' },
   { id: 'cardgames-io', name: 'CardGames.io', url: 'https://cardgames.io/' },
   { id: 'tetris', name: 'Tetris', url: 'https://tetris.com/play-tetris' },
+  // The rest of the browser games, harvested from FMHY's gaming page: see electron/webgames-sites.js.
+  // They carry their own category, the same ids the Games strip uses.
+  ...WEB_GAMES_FMHY,
+  // The adult browser games. They are web games like the rest — they open in Brave's app mode — but
+  // they are only in the list while the parental section is open, so a locked launcher has neither
+  // their names nor their addresses to draw.
+  ...ADULT_WEB_GAMES,
 ]
 
 // Where each shipped web game sits on the Games tab's Web category strip. The hand-added ones carry
@@ -403,19 +426,22 @@ async function list() {
   }
   // A web game's tile wears the site's icon, fetched the way the Web tab's did.
   await favicons.load()
-  const webGames = WEB_GAMES.map((entry) => ({
+  const webGames = WEB_GAMES.filter((entry) => !(xratedGone && entry.adult)).map((entry) => ({
     id: `web:${entry.id}`,
     kind: 'web',
     // Shipped, so it is drawn like a launcher tile: permanent, with no edit or remove buttons.
     builtin: true,
     name: entry.name,
     url: entry.url,
-    category: WEB_GAME_CATEGORY[entry.id] || 'other',
+    category: entry.category || WEB_GAME_CATEGORY[entry.id] || 'other',
+    // The adult ones sit on the X-rated chip, and parental controls take them away with the shops.
+    adult: Boolean(entry.adult),
     icon: favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
   }))
-  // Behind the list, a few at a time: the Web chip ships fifty games, and asking for every icon at
-  // once floods the network and rewrites the icon cache that many times in a row.
-  refreshWebGameIcons()
+  // Behind the list, a few at a time: the Web chip ships four hundred-odd games, and asking for every
+  // icon at once floods the network and rewrites the icon cache that many times in a row. Icons already
+  // in the cache are skipped, so only a first run, or a week's worth of them, does the round of fetches.
+  refreshWebGameIcons(xratedGone)
 
   snapshot = { games, webGames }
   return snapshot
@@ -423,10 +449,15 @@ async function list() {
 
 const ICON_BATCH = 6
 
-/** Fetches the missing web game icons a batch at a time, without holding the list up behind them. */
-async function refreshWebGameIcons() {
-  for (let index = 0; index < WEB_GAMES.length; index += ICON_BATCH) {
-    const batch = WEB_GAMES.slice(index, index + ICON_BATCH)
+/**
+ * Fetches the missing web game icons a batch at a time, without holding the list up behind them. An
+ * adult game is not asked for while the parental section is shut: a locked launcher does not reach out
+ * to those sites, and the tile is not in the list to wear the icon anyway.
+ */
+async function refreshWebGameIcons(xratedGone) {
+  const wanted = WEB_GAMES.filter((entry) => !(xratedGone && entry.adult))
+  for (let index = 0; index < wanted.length; index += ICON_BATCH) {
+    const batch = wanted.slice(index, index + ICON_BATCH)
     await Promise.all(batch.map((entry) => favicons.refresh(entry.url).catch(() => {})))
   }
 }

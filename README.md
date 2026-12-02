@@ -168,6 +168,24 @@ and it keeps the name and logo that entry has). One that is not installed yet st
 dimmed and showing its initial, and works once the launcher is there. Only the launchers are listed,
 not the games inside them, and another launcher is one more line in `electron/gaming.js`.
 
+The Games tab's **Web** chip carries 517 browser games, and its strip files them by genre: arcade,
+adventure, shooter, platformer, sports and racing, simulation, strategy, RPG, MMO, sandbox, party and
+tabletop, puzzle, physics, trivia, rhythm, idle, hack and slash, fighting, battle royale, life sim,
+creative, retro and educational. Four hundred and sixty-seven of those are FMHY's, taken from its
+gaming page, where it already files its browser games by genre — `electron/webgames-sites.js`, one
+entry per site, each with the category it is drawn under. The one-off games that page lists above its
+first genre heading carry no genre of their own, so the harvest files those by hand from the line FMHY
+gives each: a crafting game is a puzzle, a Mario fangame a platformer, a virtual pet a life sim. Its
+clients, wikis and chats are left out. `npm run webgames` reads the page again and rewrites that file,
+saying what it added and what went (`--dry-run` to look first).
+
+Its **X-Rated** chip holds the adult shops NetShell knows — Nutaku, DLsite, Kagura, JAST and
+MangaGamer — and six adult browser-game sites: Funny Games' adult shelf, Mopoga, Lewdzone, Hentai
+Heroes, Play Classic's adult shelf and itch.io's adult tag. Those six are listed in
+`electron/gaming.js` with the other web games, and they exist only while the parental section is
+open: locked, they are not drawn, their names and addresses never reach the page, and their icons are
+not fetched.
+
 ## Parental controls
 
 Settings → **Credentials** sets a 4–8 digit PIN. With one set, the X-rated chips stay on the Games

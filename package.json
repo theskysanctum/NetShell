@@ -10,7 +10,8 @@
     "test": "node --test test",
     "fmhy": "node scripts/fmhy-harvest.js",
     "index": "node scripts/index-harvest.js",
-    "megathread": "node scripts/megathread-harvest.js"
+    "megathread": "node scripts/megathread-harvest.js",
+    "webgames": "node scripts/webgames-harvest.js"
   },
   "devDependencies": {
     "electron": "^45.5.0"

@@ -790,9 +790,12 @@ function gameCategoryMode() {
 }
 
 // The tiles the Games strip is counting: the shipped web games and the hand-added web games under
-// Web, and the hand-added Standalone games under Standalone.
+// Web, and the hand-added Standalone games under Standalone. An adult game is not one of them: it
+// belongs to the X-rated chip, which has no strip, so counting it here would file it under Other.
 function gameCategoryItems() {
-  if (gameFilter === 'web') return [...webGames, ...myGames.filter((game) => gameKind(game) === 'web')]
+  if (gameFilter === 'web') {
+    return [...webGames, ...myGames.filter((game) => gameKind(game) === 'web')].filter((game) => !game.adult)
+  }
   return myGames.filter((game) => gameKind(game) === 'standalone')
 }
 
