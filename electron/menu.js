@@ -1,6 +1,6 @@
 'use strict'
 
-// The panel Select+Start opens: a small card in the middle of the screen over whatever is playing,
+// The panel the guide button opens: a small card in the middle of the screen over whatever is playing,
 // so a game can be left, the music stopped and the pointer put back without reaching for a keyboard.
 //
 // It takes the focus — a focused window is what a d-pad can drive — which means the game behind it
@@ -31,7 +31,7 @@ const REPEAT_MS = 140
 const REFOCUS_MS = 250 // long enough for the game to be the window in front again
 
 // SDL3's gamepad button order, the same one the launcher's samples use.
-const BUTTON = { A: 0, B: 1, BACK: 4, START: 6, UP: 11, DOWN: 12 }
+const BUTTON = { A: 0, B: 1, UP: 11, DOWN: 12 }
 const DIRECTION_DEADZONE = 0.55
 
 const ROWS = [
@@ -80,7 +80,7 @@ let gameWindow = null
 // emulator the panel can save and load for, since its network commands are the only ones wired here.
 let retroarchGame = null
 let held = { direction: '', since: 0, last: 0 }
-let pressed = { confirm: false, back: false, combo: false }
+let pressed = { confirm: false, back: false }
 
 function create() {
   if (win && !win.isDestroyed()) return win
@@ -237,7 +237,7 @@ function stopPolling() {
     timer = null
   }
   held = { direction: '', since: 0, last: 0 }
-  pressed = { confirm: false, back: false, combo: false }
+  pressed = { confirm: false, back: false }
 }
 
 function readSample() {
@@ -249,9 +249,9 @@ function readSample() {
 }
 
 /**
- * The pad that opened the panel is usually still holding Select+Start when the card appears, and this
- * poll would read that as a fresh press and shut it again at once. So the buttons the pad is holding
- * count as already seen: the panel closes on the next press of the pair, not on the one that opened it.
+ * The pad that opened the panel is usually still holding the button it did it with when the card
+ * appears, and this poll would read that as a fresh press and shut it again at once. So the buttons
+ * the pad is holding count as already seen, and the panel closes on the next press, not this one.
  */
 function prime() {
   const sample = readSample()
@@ -261,14 +261,13 @@ function prime() {
   pressed = {
     confirm: down(BUTTON.A),
     back: down(BUTTON.B),
-    combo: down(BUTTON.START) && down(BUTTON.BACK),
   }
 }
 
 function poll() {
   const sample = readSample()
   if (!sample) {
-    pressed = { confirm: false, back: false, combo: false }
+    pressed = { confirm: false, back: false, guide: false }
     return
   }
 
@@ -277,17 +276,8 @@ function poll() {
   const down = (index) => Boolean(buttons[index])
   const now = Date.now()
 
-  // Select+Start closes the panel it opened, from the pad that opened it.
-  const combo = down(BUTTON.START) && down(BUTTON.BACK)
-  if (combo && !pressed.combo) {
-    pressed.combo = true
-    close()
-    return
-  }
-  pressed.combo = combo
-
-  // B is the way out of the card. Select on its own is not: after the pair that opened the panel, one
-  // of the two buttons is always let go first, and that must not count as leaving.
+  // B is the way out of the card. The guide button toggles the whole card from the controller's own
+  // poll, so it opens and closes it there rather than being read a second time here.
   const back = down(BUTTON.B)
   if (back && !pressed.back) {
     pressed.back = true

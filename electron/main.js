@@ -153,10 +153,10 @@ async function playWindowUp() {
 }
 
 /**
- * Whether Play is the window in front right now. The Select+Start popup is the shell's menu, and
- * Play's shelf keeps everything of the shell's off it, so the pair is turned away while Play has the
- * front. An emulator Play started is the window in front instead, so the way out of a running game
- * is untouched.
+ * Whether Play is the window in front right now. The guide popup is the shell's menu, and Play's
+ * shelf keeps everything of the shell's off it, so the key is turned away while Play has the front.
+ * An emulator Play started is the window in front instead, so the way out of a running game is
+ * untouched.
  */
 async function playFrontmost() {
   try {
@@ -1341,18 +1341,18 @@ if (!app.requestSingleInstanceLock()) {
         if (!open && !WINDOWED && fullscreen.isFullscreenOnPrimary()) return
         toggleOverlay()
       },
-      // Select+Start switches the controller pointer — the same switch Settings → Input carries — and
-      // says which way it went, since a pad that has stopped moving the pointer is otherwise a mystery.
-      onInputToggle: async () => {
-        // Select+Start opens the popup menu, whose first row leaves the game: one press more than a
-        // bare quit, and nothing closes by accident mid-game. Not over Play, though — the menu is
-        // the shell's and its shelf has nothing of the shell's on it, so there the pair does nothing.
+      // The guide button is the pad's own key, and it opens the popup menu over whatever is
+      // playing — a game, an emulator Play started, the desktop.
+      onGuide: async () => {
+        // The popup menu's first row leaves the game: one press more than a bare quit, and nothing
+        // closes by accident mid-game. Not over Play, though — the menu is the shell's and its shelf
+        // has nothing of the shell's on it, so there the key does nothing.
         if (await playFrontmost()) return
         await menu.toggle()
       },
     })
     console.log('Controller Start button ready')
-    // The popup menu Select+Start opens. It leaves a game through the window helper, after hiding,
+    // The popup menu the guide opens. It leaves a game through the window helper, after hiding,
     // so Alt+F4 lands on the game rather than on the panel.
     menu.init({
       preload,
@@ -1415,7 +1415,7 @@ if (!app.requestSingleInstanceLock()) {
           // Play's own window is the listener here, and an emulator left open behind the frontend is
           // not reading the pad either: only an owner that is the window in front takes the samples
           // away, which is the one case where the same stick would move two programs.
-          // NetShell's own windows — the Select+Start panel, the keyboard, a toast — take that focus
+          // NetShell's own windows — the guide panel, the keyboard, a toast — take that focus
           // for a moment, and an owner behind one of them has not lost the front: without this the
           // frontend behind the panel reads the panel's presses and launches a second game.
           const front = fullscreen.foregroundWindow()

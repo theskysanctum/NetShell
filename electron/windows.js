@@ -337,7 +337,7 @@ async function mediaKey(name) {
 }
 
 /**
- * Select+Start's way out of a game: Alt+F4 to the window in front, or a polite WM_CLOSE when it has
+ * The menu's way out of a game: Alt+F4 to the window in front, or a polite WM_CLOSE when it has
  * already lost the foreground. The helper decides, because it is the one looking at the screen.
  */
 async function exitGame(hwnd) {
