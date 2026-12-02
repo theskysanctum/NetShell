@@ -15,7 +15,7 @@
 //
 // Regenerate with npm run index (scripts/index-harvest.js). Edits made here by hand are lost to it.
 //
-// 209 sites: Video 118, Books 55, X-Rated 36.
+// 209 sites: Video 118, Books 55, Adult 36.
 
 module.exports = [
   // Video — 118
@@ -196,7 +196,7 @@ module.exports = [
   { id: 'index-apps-apple-com', name: 'NovelLoop', url: 'https://apps.apple.com/in/app/novelloop/id1170755867', kind: 'books', type: 'light-novels', tier: 'free' },
   { id: 'index-cylonu87-github-io', name: 'Ranobe', url: 'https://cylonu87.github.io/androidapps/ranobe', kind: 'books', type: 'light-novels', tier: 'free' },
   { id: 'index-shosetsu-app', name: 'Shosetsu', url: 'https://shosetsu.app/', kind: 'books', type: 'light-novels', tier: 'free' },
-  // X-Rated — 36
+  // Adult — 36
   // hentai — 24
   { id: 'index-animeidhentai-com', name: 'Anime ID Hentai', url: 'https://animeidhentai.com/', kind: 'xrated', type: 'hentai', tier: 'free' },
   { id: 'index-haho-moe', name: 'Hentai AHO Streaming', url: 'https://haho.moe/', kind: 'xrated', type: 'hentai', tier: 'free' },

@@ -390,7 +390,7 @@ let appsFilter = 'native'
 // chip comes back to the category that chip was left on.
 let nativeCategory = 'work'
 let webAppsCategory = 'work'
-// Whether the X-rated section belongs on the Games tab at all: it is there only while a PIN is set and
+// Whether the Adult section belongs on the Games tab at all: it is there only while a PIN is set and
 // the switch in Settings is off.
 let xratedVisible = false
 // The chip being on the tab is not the same as the shelf being open: a session unlock, entered at
@@ -465,7 +465,7 @@ function groupsForTab() {
     // kind, and the chip that is pressed is the only one drawn. A site older stores wrote without a
     // kind is a video site.
     const kindOf = (site) => site.kind || 'video'
-    // Inside X-Rated the type strip narrows it one more step, so a tube never sits beside a booru or
+    // Inside Adult the type strip narrows it one more step, so a tube never sits beside a booru or
     // a studio, and the cost strip narrows it again on every chip. Web applications live on the
     // Applications tab and never on this one.
     const here = (site) =>
@@ -512,10 +512,10 @@ const WEB_KIND_WORDS = {
   social: 'social',
   cloud: 'cloud',
   books: 'book',
-  xrated: 'X-rated',
+  xrated: 'Adult',
 }
 
-// The X-rated grid is split by what each site is, down a strip on the left. There is no "All": the
+// The Adult grid is split by what each site is, down a strip on the left. There is no "All": the
 // strip is a choice of one sort of site, and the grid under it holds only that. The order is the
 // order the shipped list is grouped in.
 const XRATED_TYPES = [
@@ -586,7 +586,7 @@ function sortIn(kind) {
 }
 
 // The cost tabs down the Entertainment grids' left column: free to use, free with a paid tier on
-// top, or paid. All three are always drawn, with how many tiles the chip (and, on X-Rated, the sort)
+// top, or paid. All three are always drawn, with how many tiles the chip (and, on Adult, the sort)
 // holds, so a cost with nothing under it is seen rather than becoming a tab that is not there.
 const WEB_TIERS = [
   { tier: 'free', label: 'Free' },
@@ -784,14 +784,14 @@ function gameCategoryOf(item) {
   return GAME_CATEGORY_IDS.has(category) ? category : 'other'
 }
 
-// The two Games chips the strip files. Stores and X-Rated keep their single run of tiles.
+// The two Games chips the strip files. Stores and Adult keep their single run of tiles.
 function gameCategoryMode() {
   return tab === 'gaming' && (gameFilter === 'standalone' || gameFilter === 'web')
 }
 
 // The tiles the Games strip is counting: the shipped web games and the hand-added web games under
 // Web, and the hand-added Standalone games under Standalone. An adult game is not one of them: it
-// belongs to the X-rated chip, which has no strip, so counting it here would file it under Other.
+// belongs to the Adult chip, which has no strip, so counting it here would file it under Other.
 function gameCategoryItems() {
   if (gameFilter === 'web') {
     return [...webGames, ...myGames.filter((game) => gameKind(game) === 'web')].filter((game) => !game.adult)
@@ -1449,10 +1449,10 @@ function render() {
   appsFiltersEl.hidden = tab !== 'apps'
   webFiltersEl.hidden = tab !== 'web'
   // The sorts are the left column's own control on every chip that has them: Video, Music and Books,
-  // where the FMHY sections split the shelf, and X-Rated while the parental section is open. Gone the
+  // where the FMHY sections split the shelf, and Adult while the parental section is open. Gone the
   // moment a chip without sorts is pressed, or the section is shut.
   const showWebSorts = tab === 'web' && sortTable(webFilter).length > 0 && (webFilter !== 'xrated' || xratedVisible)
-  // The cost tabs are on every Entertainment chip: under the sorts on X-Rated, alone on the rest.
+  // The cost tabs are on every Entertainment chip: under the sorts on Adult, alone on the rest.
   const showWebTiers = tab === 'web' && (webFilter !== 'xrated' || xratedVisible)
   if (showWebTiers) {
     renderWebTiers()
@@ -1461,7 +1461,7 @@ function render() {
   }
   webSortsEl.hidden = !showWebTiers
   webTiersEl.hidden = !showWebTiers
-  // The sorts are a drop-down under the costs: it is there on X-Rated while the shelf is open, its
+  // The sorts are a drop-down under the costs: it is there on Adult while the shelf is open, its
   // entrance names the sort showing, and both go when the shelf does.
   if (webCategoryEl) webCategoryEl.hidden = !showWebSorts
   setWebSorts(webSortsOpen && showWebSorts)
@@ -1469,7 +1469,7 @@ function render() {
   // The column scrolls once there are more pills than the band holds, and the pressed one is the one
   // worth seeing: it opens on its tab rather than wherever the column was last scrolled to.
   if (showWebTiers) {
-    // The column opens on the costs and, on X-Rated, the sorts' entrance — or on the pressed sort
+    // The column opens on the costs and, on Adult, the sorts' entrance — or on the pressed sort
     // while the checklist is out. A shelf with no sorts has nothing for it to reveal.
     const target = webSortsOpen
       ? webSortsEl.querySelector('.xrated-type[aria-selected="true"]')
@@ -1885,8 +1885,8 @@ function renderWebSorts() {
   }
 }
 
-// The cost tabs: under the X-rated sorts on that chip, and alone down the left of Video, Music,
-// Social and Cloud. The counts follow the chip and, on X-Rated, the sort, so a tab always says how
+// The cost tabs: under the Adult sorts on that chip, and alone down the left of Video, Music,
+// Social and Cloud. The counts follow the chip and, on Adult, the sort, so a tab always says how
 // many tiles pressing it would show. Rebuilt only when those counts change, so pressing a cost does
 // not pull the button out from under the pointer that pressed it.
 let webTierButtons = []
@@ -2444,7 +2444,7 @@ const SECTIONS = {
   devices: { title: 'Devices', subtitle: 'The NetShell Connect phone app, and the phones paired with this computer.' },
   credentials: {
     title: 'Credentials',
-    subtitle: 'The PIN that guards the X-rated section, and the keys for the services NetShell talks to.',
+    subtitle: 'The PIN that guards the Adult section, and the keys for the services NetShell talks to.',
   },
   advanced: {
     title: 'Advanced',
@@ -3985,7 +3985,7 @@ function openEdit(kind, item) {
   if (kind === 'site') editSiteType.value = item.type || 'other'
   syncTypeSelects()
   // A hand-added program, a web application, a standalone game and a web game are filed by
-  // category; a website, an X-rated game and a game added as a ROM are not, and the shipped entries
+  // category; a website, an Adult game and a game added as a ROM are not, and the shipped entries
   // have no Edit button to open this form with.
   const gameCategorized =
     kind === 'game' && (item.kind === 'web' || (item.kind === 'pc' && !item.adult))
@@ -4305,7 +4305,7 @@ function fillCategorySelects() {
   fillGameCategoryOptions(gameWebCategorySelect)
 }
 
-// What the + offers on what is in view. The X-Rated section is for M+ games on PC, so its button says
+// What the + offers on what is in view. The Adult section is for M+ games on PC, so its button says
 // that and its menu offers the one kind with a line saying what belongs there, rather than listing
 // every way to add a game.
 function syncAddLabel() {
@@ -4392,7 +4392,7 @@ async function refreshParental() {
   renderParental()
 }
 
-// The Games tab's X-Rated chip follows the saved state, not the click: it is there only while a PIN is
+// The Games tab's Adult chip follows the saved state, not the click: it is there only while a PIN is
 // set and the switch off, and a chip that is gone cannot leave its tiles on screen.
 async function refreshParentalGate() {
   if (!api || typeof api.parental !== 'function') return
@@ -4408,7 +4408,7 @@ async function refreshParentalGate() {
   xratedUnlocked = Boolean(xratedVisible && state && state.unlocked)
   if (xratedChip) {
     xratedChip.hidden = !xratedVisible
-    xratedChip.title = xratedUnlocked ? 'X-Rated' : 'X-Rated — PIN required'
+    xratedChip.title = xratedUnlocked ? 'Adult' : 'Adult — PIN required'
   }
   if (!xratedVisible || !xratedUnlocked) {
     if (gameFilter === 'xrated') {
@@ -4418,10 +4418,10 @@ async function refreshParentalGate() {
       if (tab === 'gaming') applyFilter()
     }
   }
-  // The Entertainment tab has the same X-rated chip, and the add form's section list follows it.
+  // The Entertainment tab has the same Adult chip, and the add form's section list follows it.
   if (webXratedChip) {
     webXratedChip.hidden = !xratedVisible
-    webXratedChip.title = xratedUnlocked ? 'X-Rated' : 'X-Rated — PIN required'
+    webXratedChip.title = xratedUnlocked ? 'Adult' : 'Adult — PIN required'
   }
   siteXratedOption.hidden = !xratedVisible
   siteXratedOption.disabled = !xratedVisible
@@ -4457,7 +4457,7 @@ function renderParental() {
   parentalStatus.classList.toggle('online', parentalSaved.pinSet && !parentalSaved.hidden && parentalSaved.unlocked)
   parentalNote.hidden = false
   parentalNote.textContent = !parentalSaved.pinSet
-    ? 'Choose a PIN to bring the X-rated section to the Games tab. Without one it never appears.'
+    ? 'Choose a PIN to bring the Adult section to the Games tab. Without one it never appears.'
     : parentalSaved.hidden
       ? 'Enter the PIN to change any of this. The section stays off the Games tab while this switch is off.'
       : 'Enter the PIN to change any of this, or a new one below to change the PIN.'
@@ -4490,18 +4490,18 @@ async function applyParental(input) {
   parentalSaved = { pinSet: false, hidden: false, ...(result.state || {}) }
   renderParental()
   parentalNote.textContent = !parentalSaved.pinSet
-    ? 'Removed. The X-rated section is away from the Games tab.'
+    ? 'Removed. The Adult section is away from the Games tab.'
     : parentalSaved.hidden
-      ? 'Saved. The X-rated section is off the Games tab while this switch is off.'
-      : 'Saved. The X-rated section is on the Games tab.'
-  // The stores and the X-rated sites are filtered where those lists are built, so both are read
+      ? 'Saved. The Adult section is off the Games tab while this switch is off.'
+      : 'Saved. The Adult section is on the Games tab.'
+  // The stores and the Adult sites are filtered where those lists are built, so both are read
   // again, and the chips follow the saved state as it is now.
   loadGames()
   loadSites()
   refreshParentalGate()
 }
 
-// The one PIN prompt, used by the X-rated chips and by kiosk mode. `mode: 'check'` checks the digits
+// The one PIN prompt, used by the Adult chips and by kiosk mode. `mode: 'check'` checks the digits
 // without opening the shelf; the default unlocks it for thirty minutes and reloads the games, because
 // the adult entries were left out of the list while it was locked.
 function askPin({ title = 'Enter PIN', note = '', mode = 'unlock' }) {
@@ -4692,8 +4692,8 @@ ledReset.addEventListener('click', async () => {
   await applyLeds()
 })
 
-// Only the X-rated kind is split further, so its type select is only on screen for that kind — in the
-// add form when X-rated is picked, and in the edit form when the site being edited is already one.
+// Only the Adult kind is split further, so its type select is only on screen for that kind — in the
+// add form when Adult is picked, and in the edit form when the site being edited is already one.
 function syncTypeSelects() {
   siteType.hidden = siteKind.value !== 'xrated'
   editSiteType.hidden = editKindRow.hidden || editSiteKind.value !== 'xrated'
@@ -4722,7 +4722,7 @@ siteForm.addEventListener('submit', async (event) => {
     closeAddMenu()
     if (tab === 'gaming') setMyGames(result)
     else {
-      // Land on the tab the new site belongs to, so a site added to X-rated is in front of the person
+      // Land on the tab the new site belongs to, so a site added to Adult is in front of the person
       // who added it instead of behind another tab.
       if (siteKind.value === 'xrated' && webFilter === 'xrated') webSort = siteType.value || 'other'
       else if (siteKind.value === webFilter && sortTable(webFilter).length) webSort = sortOf({ kind: webFilter, type: '' })
@@ -4764,14 +4764,14 @@ webappForm.addEventListener('submit', async (event) => {
 
 // The two pickers behind the Games tab's +. A cancelled dialog comes back as null, which is not an
 // error: the menu simply stays where it was. A PC game is chosen with the program dialog, but its
-// category is picked in the small form first; the X-rated chip keeps its direct picker because that
+// category is picked in the small form first; the Adult chip keeps its direct picker because that
 // section has no categories.
 async function addPcGameNow(category) {
   if (!api) return
   gameError.hidden = true
   const adult = tab === 'gaming' && gameFilter === 'xrated'
   const chosen = adult ? 'other' : category || standaloneCategory
-  // A game added under the X-Rated chip belongs to that section, wherever its file lives.
+  // A game added under the Adult chip belongs to that section, wherever its file lives.
   const result = await api.addPcGame('', { adult, category: chosen })
   if (!result) return
   if (!result.ok) {
@@ -4991,7 +4991,7 @@ for (const button of gameFilterButtons) {
       if (!xratedVisible) return
       if (!xratedUnlocked) {
         const ok = await askPin({
-          title: 'Unlock X-rated',
+          title: 'Unlock Adult',
           note: 'Enter the parental PIN — A opens the keypad. The shelf opens for thirty minutes, then locks itself again.',
         })
         if (!ok) return
@@ -5026,7 +5026,7 @@ for (const button of webKindButtons) {
       if (!xratedVisible) return
       if (!xratedUnlocked) {
         const ok = await askPin({
-          title: 'Unlock X-rated',
+          title: 'Unlock Adult',
           note: 'Enter the parental PIN — A opens the keypad. The shelf opens for thirty minutes, then locks itself again.',
         })
         if (!ok) return
@@ -5068,7 +5068,7 @@ if (api && typeof api.onTabStep === 'function') {
   api.onTabStep((direction) => stepTab(direction === 'left' ? -1 : 1))
 }
 
-// A controller's triggers step along the kind chips under the tabs: Stores, Standalone, X-Rated and
+// A controller's triggers step along the kind chips under the tabs: Stores, Standalone, Adult and
 // Web in Games, and the row the current tab shows. The strips down the left are left to the
 // pointer: the triggers only move along the pills at the top. Whatever is chosen is clicked rather
 // than set here, so the filter, its note and the + label all go through the one path a click takes.
@@ -5115,7 +5115,7 @@ if (api && typeof api.onShown === 'function') {
       loadInfo()
       loadGames()
       loadRecents()
-      // The thirty-minute X-rated session may have run out while the launcher was away; the chip and
+      // The thirty-minute Adult session may have run out while the launcher was away; the chip and
       // the tiles follow the state the main process has now.
       refreshParentalGate()
     })

@@ -76,7 +76,7 @@ function cleanTier(value) {
 
 // NetShell's built-in Web tab, each with the chip it belongs on. These are not written to the user's
 // site store: they ship with NetShell, cannot be removed, and are shown apart from the sites the user
-// adds. Social and Cloud ship empty: a site added there is what fills them. X-Rated ships out of
+// adds. Social and Cloud ship empty: a site added there is what fills them. Adult ships out of
 // xrated-sites.js, which is just as permanent and is folded in beside these.
 const CORE_WEBSITES = [
   { id: 'youtube', name: 'YouTube', url: 'https://www.youtube.com/', kind: 'video', tier: 'freemium' },
@@ -205,15 +205,15 @@ const CORE_WEBSITES = [
   // The rest of the three shelves, harvested from FMHY: see electron/fmhy-sites.js.
   ...FMHY_SITES,
   // The anime, manga and novel index from TheIndex.moe, harvested into electron/index-sites.js. Its
-  // X-rated rows live here too, since build() drops those while the parental section is shut.
+  // Adult rows live here too, since build() drops those while the parental section is shut.
   ...INDEX_SITES,
   // The sites in r/Piracy's megathread, harvested into electron/megathread-sites.js. They are free
-  // and none of their sections are X-rated, so they need no gate of their own.
+  // and none of their sections are Adult, so they need no gate of their own.
   ...MEGATHREAD_SITES,
 ]
 
 /**
- * Whether the Entertainment tab's X-rated chip is open: it needs a PIN set in Settings → Family and
+ * Whether the Entertainment tab's Adult chip is open: it needs a PIN set in Settings → Family and
  * the switch there off. While it is shut, those sites are left out of the list rather than drawn and
  * hidden behind a chip that is not there.
  */
@@ -302,7 +302,7 @@ const DEFAULT_WEB_APPS = [
   { id: 'wetransfer', name: 'WeTransfer', url: 'https://wetransfer.com/' },
 ]
 
-// The X-rated sites are built-ins too, not entries in the site store: they cannot be edited or
+// The Adult sites are built-ins too, not entries in the site store: they cannot be edited or
 // removed, and while the parental section is shut they are dropped from the list before the page
 // ever sees them, addresses included.
 const DEFAULT_WEBSITES = [...CORE_WEBSITES, ...XRATED_SITES]
@@ -362,7 +362,7 @@ function isSite(entry) {
 // A site is either an Entertainment website or a web application from the Applications tab. Older
 // entries carry no section, and they are entertainment websites.
 
-// The Applications tab files every tile under one category, the way X-Rated files its sites by sort.
+// The Applications tab files every tile under one category, the way Adult files its sites by sort.
 // The shipped web applications are filed here by id; a web application added by hand carries the
 // category it was added with. The list also lives in src/desktop/desktop.js, which draws the strip.
 const APP_CATEGORIES = new Set([
@@ -441,7 +441,7 @@ const WEB_APP_CATEGORY = {
   wetransfer: 'utilities',
 }
 
-// What a site is inside its kind. Only X-Rated is split this far — tubes, boorus, studios and the
+// What a site is inside its kind. Only Adult is split this far — tubes, boorus, studios and the
 // rest — but the field is read for every site so the store's shape does not change with the kind.
 // A site with nothing recorded reads as "other", which is a tab of its own, so a hand-added site is
 // never left somewhere no tab can reach.
@@ -463,7 +463,7 @@ function siteEntry(entry) {
     url: entry.url,
     icon: cleanIcon(entry.icon),
     section,
-    // Only web applications are filed by category; the Entertainment tab keeps its own X-rated
+    // Only web applications are filed by category; the Entertainment tab keeps its own Adult
     // sorts. A web application with none is Other, so it is always somewhere on the tab.
     category: section === 'apps' ? cleanAppCategory(entry.category) : '',
     kind: cleanKind(entry.kind),
@@ -533,7 +533,7 @@ async function build() {
   // bar draws it on the site's window button instead of the browser's icon. This list is never held
   // up by the network: icons that are cached go out with it, and the rest are fetched behind it.
   await favicons.load()
-  // While the parental gate is shut, the X-rated sites are not part of the list at all: they are not
+  // While the parental gate is shut, the Adult sites are not part of the list at all: they are not
   // drawn, and their addresses never reach the page.
   const open = await xratedOpen()
   const allowed = (entry) => open || cleanKind(entry.kind) !== 'xrated'
@@ -617,7 +617,7 @@ favicons.onChange(async () => {
 })
 
 async function getSites() {
-  // The parental gate decides whether the X-rated sites are in the list at all, so a change to it
+  // The parental gate decides whether the Adult sites are in the list at all, so a change to it
   // rebuilds rather than handing back the list built while it was open.
   const gate = await xratedOpen()
   if (!cache || cache.gate !== gate) cache = await build()
@@ -667,7 +667,7 @@ async function addSite(input) {
   const section = input && input.section === 'apps' ? 'apps' : 'web'
   const kind = cleanKind(input && input.kind)
   if (kind === 'xrated' && !(await xratedOpen())) {
-    return { ok: false, error: 'The X-rated section is closed on this PC.' }
+    return { ok: false, error: 'The Adult section is closed on this PC.' }
   }
   const normalized = parsed.toString()
   const already = current.entries.some((entry) => sameUrl(entry.url, normalized)) || isDefaultUrl(normalized)
@@ -684,7 +684,7 @@ async function addSite(input) {
     // A site added by hand is free until it is known otherwise; there is no cost to choose at add
     // time, so nothing is claimed about it.
     tier: cleanTier(input && input.tier),
-    // A site added to X-rated keeps the sort of site it was added as, so it lands in that tab.
+    // A site added to Adult keeps the sort of site it was added as, so it lands in that tab.
     type: cleanType(input && input.type),
   })
   await saveStore()
@@ -720,11 +720,11 @@ async function editSite(id, input) {
   entry.name = String((input && input.name) || '').trim() || entry.name
   entry.url = normalized
   // A site can be moved to another Entertainment chip, which is how the sites that were here before
-  // the chips existed leave Video. X-rated is only allowed while its section is open.
+  // the chips existed leave Video. Adult is only allowed while its section is open.
   if (input && input.kind !== undefined) {
     const kind = cleanKind(input.kind)
     if (kind === 'xrated' && !(await xratedOpen())) {
-      return { ok: false, error: 'The X-rated section is closed on this PC.' }
+      return { ok: false, error: 'The Adult section is closed on this PC.' }
     }
     entry.kind = kind
   }

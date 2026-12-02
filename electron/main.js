@@ -185,7 +185,7 @@ let desktopProbeBusy = false
 let shellActive = false
 // Whether the launcher's Settings sheet is up, which hands the controller's d-pad to the page.
 let settingsShown = false
-// The PIN card takes the pad too, and it is opened from the X-rated chip as well as the sheet.
+// The PIN card takes the pad too, and it is opened from the Adult chip as well as the sheet.
 let pinShown = false
 // A hide waits for the launcher's 260ms slide-out before the window actually goes away.
 let hideTimer = null
@@ -411,7 +411,7 @@ async function showStatusMenu(kind, point, event) {
 }
 
 function hideOverlay() {
-  // The X-rated shelf is a session: putting the launcher away, or opening something from it, locks
+  // The Adult shelf is a session: putting the launcher away, or opening something from it, locks
   // the section again. Leaving it open across launches would make the PIN a one-time switch.
   parental.lock()
   settingsShown = false
@@ -1319,8 +1319,8 @@ if (!app.requestSingleInstanceLock()) {
       onLauncherNav: (direction) => {
         if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:tab-step', direction)
       },
-      // L2/R2 move along the kind chips under whichever tab is showing: Stores, Standalone, X-Rated
-      // and Web in Games, and the same row in Applications and Entertainment — and on into the X-rated
+      // L2/R2 move along the kind chips under whichever tab is showing: Stores, Standalone, Adult
+      // and Web in Games, and the same row in Applications and Entertainment — and on into the Adult
       // sorts when that chip is the one pressed.
       onLauncherKind: (direction) => {
         if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:kind-step', direction)

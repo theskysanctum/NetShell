@@ -242,7 +242,7 @@ body.closing::before {
   --rail-glyph: calc(var(--icon) * 1.3);
   --rail-label: calc(var(--text-xs) * 0.5);
   --rail-width: calc(var(--icon) * 5.4);
-  /* The X-rated strip is the one rail read from the couch rather than from the desk, so it is drawn
+  /* The Adult strip is the one rail read from the couch rather than from the desk, so it is drawn
      at its own larger scale: a wider column, taller pills, and words half again the rail's size. */
   --xrated-width: calc(var(--icon) * 7);
   --xrated-height: max(56px, calc(var(--rail-icon) * 1.1));
@@ -343,7 +343,7 @@ body.has-programs .home {
   padding-right: calc(clamp(20px, 3vw, 56px) + var(--rail-width) + 24px);
 }
 
-/* The X-rated grid's type strip: one column down the left of the tiles, the mirror of the programs
+/* The Adult grid's type strip: one column down the left of the tiles, the mirror of the programs
    rail on the right, held outside the scrolling grid so it stays put while the tiles move past it.
    There is no "All" — a tab is a choice of one sort of site. */
 .xrated-types {
@@ -431,7 +431,7 @@ body.has-programs .home {
   font-variant-numeric: tabular-nums;
 }
 
-/* The Entertainment tab's left column: the X-rated sorts (that chip only) with the cost tabs under
+/* The Entertainment tab's left column: the Adult sorts (that chip only) with the cost tabs under
    them. One fixed column holds both, so the two never overlap and only the column scrolls. The
    strips inside it are ordinary lists: they give up their own fixed placement and scrolling to it,
    and the scroll cue is the column's. */
@@ -472,7 +472,7 @@ body.has-programs .home {
   gap: calc(var(--gap) * 0.55);
 }
 
-/* The X-rated sorts in a drop-down under the cost tabs: the entrance names the sort showing, and the
+/* The Adult sorts in a drop-down under the cost tabs: the entrance names the sort showing, and the
    checklist opens inside the column, which scrolls it into view like any other strip. */
 .web-category {
   flex: none;
@@ -2125,7 +2125,7 @@ kbd {
   text-align: left;
 }
 
-/* What this section's + is for: the X-Rated section says so above its one kind. */
+/* What this section's + is for: the Adult section says so above its one kind. */
 .game-note {
   margin: 0 0 2px;
   color: var(--muted);

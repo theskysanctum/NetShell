@@ -1,10 +1,10 @@
 'use strict'
 
-// The X-rated sites that ship with NetShell: permanent built-ins, like the Video and Music ones.
+// The Adult sites that ship with NetShell: permanent built-ins, like the Video and Music ones.
 // They cannot be edited or removed — editSite and removeSite refuse any id starting with "builtin:" —
 // and while the parental section is shut the whole list is out of what the page is sent.
 //
-// Grouped by what each site is, and every row says which in its type: that word is what the X-rated
+// Grouped by what each site is, and every row says which in its type: that word is what the Adult
 // grid's left-hand tabs filter on. The types are tube, studio, cam, ai, leak, chat, vr, hookup,
 // booru, board, hentai, korean, fetish, furry, doujin, interactive, audio and books. Each row also says
 // what it costs (free, freemium or premium): the Entertainment

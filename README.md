@@ -78,13 +78,13 @@ starts hidden; the tray icon or the shortcut brings it up.
 | Switch windows | Click a button on NetShell's bar at the bottom |
 | Search everything | Type once the launcher is up — programs, sites and games all match, whichever tab is showing |
 | Recent things | The **Recent** row above the grid, newest first; **Clear** empties it |
-| Unlock the X-rated shelf | Press its chip and enter the PIN (A opens the keypad, digits only); it stays open for thirty minutes, then locks itself |
+| Unlock the Adult shelf | Press its chip and enter the PIN (A opens the keypad, digits only); it stays open for thirty minutes, then locks itself |
 | Move between tiles | `←` `→` `↑` `↓` (follows the grid columns) |
 | Clear the search | `Esc` (a second `Esc` hides the launcher) |
 | Put the launcher away | `Esc`, `Alt` + `F4`, or the tray icon |
 | Add something | The `+` button, top right: a file picker in Apps, a form in Web |
 | Remove a tile | Hover it, click `×` |
-| Use the desktop from the controller | Left stick moves, X clicks and Circle right-clicks, right stick scrolls, L1/R1 step the launcher's tabs and go back and forward in Brave, L2/R2 step the chips under those tabs and the X-rated sorts below them, L2 forward |
+| Use the desktop from the controller | Left stick moves, X clicks and Circle right-clicks, right stick scrolls, L1/R1 step the launcher's tabs and go back and forward in Brave, L2/R2 step the chips under those tabs and the Adult sorts below them, L2 forward |
 | Type something | `Ctrl` + `Alt` + `K`, or press *L3* (click the left stick) |
 | Power options | The power button, top right |
 | Open settings | The gear button, top right, or tray menu → *Settings…* |
@@ -125,10 +125,10 @@ programs are picked by hand. Hover a user-added tile to edit its name, address o
 its icon, or to remove it.
 
 The Entertainment tab sorts its sites twice. The chips across the top pick the kind — Video, Music,
-Social, Cloud, Books, X-Rated — and a strip down the left picks what it costs: **Free**, **Freemium** or
+Social, Cloud, Books, Adult — and a strip down the left picks what it costs: **Free**, **Freemium** or
 **Premium**. A tile that is not free says so in its corner, `$` for a site that is paid and `?` for
 one with a free tier and a paid one above it, and each cost tab carries how many tiles the pressed
-chip holds, so a paid service is known before it is opened. On Video, Music, Books and X-Rated the
+chip holds, so a paid service is known before it is opened. On Video, Music, Books and Adult the
 costs stay at the top of the column and the sorts are a drop-down under them — the FMHY sections the
 harvest keeps, labels and all, with NetShell's own **Services** shelf first — with a tick on the sort
 showing; both narrow the same grid, so a few hundred tiles become the shelf you wanted. A chip or a sort opens on Free whenever
@@ -147,7 +147,7 @@ first).
 
 The three shelves also carry [The Index](https://theindex.moe/)'s anime, manga and novel sites — 209 of
 them, in `electron/index-sites.js`, filed under the same sorts as FMHY's rows of that shelf. Hentai,
-image board and doujin sites come with them, behind the parental section like the rest of X-Rated. Its
+image board and doujin sites come with them, behind the parental section like the rest of Adult. Its
 applications, its BitTorrent trackers and its VPNs are left out: programs, clients and subscriptions
 rather than a site to watch or read. `npm run index` fetches its API again and rewrites that file the
 same way (`--dry-run` to look first); The Index is Unlicense and open source.
@@ -179,20 +179,20 @@ gives each: a crafting game is a puzzle, a Mario fangame a platformer, a virtual
 clients, wikis and chats are left out. `npm run webgames` reads the page again and rewrites that file,
 saying what it added and what went (`--dry-run` to look first).
 
-Its **X-Rated** chip holds the adult shops NetShell knows — Nutaku, DLsite, Kagura, JAST and
-MangaGamer — and six adult browser-game sites: Funny Games' adult shelf, Mopoga, Lewdzone, Hentai
-Heroes, Play Classic's adult shelf and itch.io's adult tag. Those six are listed in
-`electron/gaming.js` with the other web games, and they exist only while the parental section is
-open: locked, they are not drawn, their names and addresses never reach the page, and their icons are
-not fetched.
+Its **Adult** chip holds the adult shops NetShell knows — Nutaku, DLsite, Kagura, JAST and
+MangaGamer — and twelve adult browser-game sites: Funny Games' adult shelf, Mopoga, Lewdzone, Hentai
+Heroes, Play Classic's adult shelf, itch.io's adult tag, LustNexus, SexGames.cc, Comdotgame,
+Lewd.ninja, Games of Desire and EroGames. Those twelve are listed in `electron/gaming.js` with the
+other web games, and they exist only while the parental section is open: locked, they are not drawn,
+their names and addresses never reach the page, and their icons are not fetched.
 
 ## Parental controls
 
-Settings → **Credentials** sets a 4–8 digit PIN. With one set, the X-rated chips stay on the Games
+Settings → **Credentials** sets a 4–8 digit PIN. With one set, the Adult chips stay on the Games
 and Entertainment strips but their tiles are away until the PIN is entered at the chip — on a
 controller, A on the prompt opens a digits-only keypad, and A on a key types it. The unlock
 is a thirty-minute session, not a setting: hiding the launcher, opening something from it, changing the
-PIN or turning the X-rated switch off locks it again. While it is locked, X-rated sites and games are
+PIN or turning the Adult switch off locks it again. While it is locked, Adult sites and games are
 also left out of search and the Recent row, so a search cannot be a way round the shelf. Five wrong
 tries are free; after that the wait doubles from 30 seconds up to five minutes and is remembered
 across restarts. The kiosk switch is behind the same PIN when one is set, since it is the control
@@ -221,7 +221,7 @@ not recognise on its own.
 NetShell also does the desktop mapping itself, which is what replaces JoyXoff: the left stick moves
 the pointer, the south face button (X on a DualSense, A on an Xbox pad) holds the left mouse button
 and the east face (Circle, B) the right, L2/R2 step the kind chips under the launcher's tabs and,
-under the Entertainment tab's X-Rated chip, the sorts below them — L2 forwards, R2 back, and the
+under the Entertainment tab's Adult chip, the sorts below them — L2 forwards, R2 back, and the
 pressed sort is scrolled into the strip's band — the right
 stick scrolls up and down or, pushed left and right, side to side, and a DualShock/DualSense
 touchpad drags the pointer and clicks like a laptop trackpad. The wheel spins up as the stick is held and coasts a little when it

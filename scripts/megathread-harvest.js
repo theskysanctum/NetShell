@@ -272,7 +272,7 @@ async function main() {
           noUrlOut += 1
           continue
         }
-        // Adult-only sites stay off the open shelves: X-Rated has a section of its own, behind the PIN.
+        // Adult-only sites stay off the open shelves: Adult has a section of its own, behind the PIN.
         if (/\bnsfw\b|🌸|🔞/i.test(entry.text)) {
           nsfwOut += 1
           continue

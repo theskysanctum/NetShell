@@ -133,7 +133,7 @@ function cleanEntry(entry) {
     url: entry.kind === 'web' ? String(entry.url) : '',
     icon: typeof entry.icon === 'string' ? entry.icon : '',
     art: cleanArt(entry.art),
-    // A game added under the X-Rated chip belongs to that section, wherever its file lives.
+    // A game added under the Adult chip belongs to that section, wherever its file lives.
     adult: entry.adult === true,
     // Standalone and web games are filed by category; a game with none is Other.
     category: cleanCategory(entry.category),
@@ -200,7 +200,7 @@ async function iconFor(entry) {
 async function list() {
   await favicons.load()
   const current = await getStore()
-  // The X-rated shelf is a session: while it is locked, its games are left out of the list itself,
+  // The Adult shelf is a session: while it is locked, its games are left out of the list itself,
   // not merely hidden behind a chip.
   const parentalControls = await parental.state().catch(() => ({ unlocked: false }))
   // Listing is a disk read: every cover was looked up when its game was added or picked, so opening
@@ -264,7 +264,7 @@ async function addPc(parent, name = '', options = {}) {
     url: '',
     icon: '',
     art: null,
-    // The X-Rated chip's + files the game in that section; its tile then shows only there.
+    // The Adult chip's + files the game in that section; its tile then shows only there.
     adult: options.adult === true,
     category: cleanCategory(options.category),
     padGuard: true,
@@ -368,7 +368,7 @@ async function launch(id) {
   const entry = current.entries.find((item) => item.id === String(id || ''))
   if (!entry) return { ok: false, error: 'That game is not here.' }
   if (entry.adult && !(await parental.isUnlocked())) {
-    return { ok: false, error: 'Enter the PIN to open the X-rated section.' }
+    return { ok: false, error: 'Enter the PIN to open the Adult section.' }
   }
 
   // A PC game is guarded unless its entry says otherwise: the launcher's own virtual pad would

@@ -1,6 +1,6 @@
 'use strict'
 
-// Parental controls for the X-rated section. Two things are kept: a PIN, and whether the section is
+// Parental controls for the Adult section. Two things are kept: a PIN, and whether the section is
 // allowed at all. The section is only there once a PIN has been set; the switch then keeps it away
 // while the PIN stays in use. Only a salted scrypt hash is written, so the file cannot be read to
 // learn the PIN, and changing the PIN, moving the switch or removing the PIN all need it.
@@ -156,7 +156,7 @@ async function state() {
   return { pinSet: saved.pinSet, hidden: saved.hidden, unlocked: isUnlocked() }
 }
 
-/** Unlocks the X-rated section for thirty minutes after a correct PIN. */
+/** Unlocks the Adult section for thirty minutes after a correct PIN. */
 async function unlock(pin) {
   const checked = await attempt(pin)
   if (!checked.ok) return checked
@@ -164,7 +164,7 @@ async function unlock(pin) {
   return { ok: true, state: await state(), minutes: Math.round(UNLOCK_MS / 60000) }
 }
 
-/** Checks a PIN without opening the X-rated section, for the kiosk switch. */
+/** Checks a PIN without opening the Adult section, for the kiosk switch. */
 async function check(pin) {
   return attempt(pin)
 }
@@ -184,7 +184,7 @@ async function save(input = {}) {
     if (!checked.ok) return checked
   }
 
-  // Removing the PIN takes the X-rated section away with it, which is where no PIN leaves it.
+  // Removing the PIN takes the Adult section away with it, which is where no PIN leaves it.
   if (input.remove === true) {
     lock()
     await write({ ...EMPTY })

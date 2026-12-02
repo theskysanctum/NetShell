@@ -162,7 +162,7 @@ const CATALOG = [
   { id: 'mangagamer', name: 'MangaGamer', names: ['mangagamer'], paths: [], url: 'https://www.mangagamer.com/', adult: true },
 ]
 
-// The adult browser games and portals, drawn on the Games tab's X-Rated chip beside the adult shops.
+// The adult browser games and portals, drawn on the Games tab's Adult chip beside the adult shops.
 // The shops NetShell already ships (Nutaku, DLsite, Kagura, JAST, MangaGamer) and the adult sites on the
 // Entertainment tab (Gamcore, F95zone, Nutaku) are not repeated here: one site is one tile, and the
 // chip that is open is the place to find it.
@@ -173,6 +173,12 @@ const ADULT_WEB_GAMES = [
   { id: 'hentai-heroes', name: 'Hentai Heroes', url: 'https://www.hentaiheroes.com/', adult: true },
   { id: 'playclassic-adult', name: 'Play Classic · Adult', url: 'https://playclassic.games/theme/adult', adult: true },
   { id: 'itch-adult', name: 'itch.io · Adult', url: 'https://itch.io/games/tag-adult', adult: true },
+  { id: 'lustnexus', name: 'LustNexus', url: 'https://lustnexus.com/', adult: true },
+  { id: 'sexgames-cc', name: 'SexGames.cc', url: 'https://www.sexgames.cc/', adult: true },
+  { id: 'comdotgame', name: 'Comdotgame', url: 'https://www.comdotgame.com/', adult: true },
+  { id: 'lewd-ninja', name: 'Lewd.ninja', url: 'https://lewdninja.com/', adult: true },
+  { id: 'games-of-desire', name: 'Games of Desire', url: 'https://www.gamesofdesire.com/', adult: true },
+  { id: 'erogames', name: 'EroGames', url: 'https://www.erogames.com/', adult: true },
 ]
 
 // The web games. They used to sit on the Web tab as websites, but they are games: they live on the
@@ -396,7 +402,7 @@ async function list() {
   } catch {
     // the Apps list only widens what is found; the usual install places still count
   }
-  // The adult stores belong to the X-rated section, which only exists once a PIN has been set and the
+  // The adult stores belong to the Adult section, which only exists once a PIN has been set and the
   // switch is off. While it does not, they are left out of the list itself: not drawn, and their
   // names never reach the page.
   const parentalControls = await parental.state().catch(() => ({ pinSet: false, hidden: false, unlocked: false }))
@@ -434,7 +440,7 @@ async function list() {
     name: entry.name,
     url: entry.url,
     category: entry.category || WEB_GAME_CATEGORY[entry.id] || 'other',
-    // The adult ones sit on the X-rated chip, and parental controls take them away with the shops.
+    // The adult ones sit on the Adult chip, and parental controls take them away with the shops.
     adult: Boolean(entry.adult),
     icon: favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
   }))

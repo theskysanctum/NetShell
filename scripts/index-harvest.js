@@ -95,7 +95,7 @@ function previousRows() {
 
 function moduleText(rows) {
   const order = ['video', 'books', 'xrated']
-  const label = { video: 'Video', books: 'Books', xrated: 'X-Rated' }
+  const label = { video: 'Video', books: 'Books', xrated: 'Adult' }
   const lines = []
   for (const kind of order) {
     const group = rows.filter((row) => row.kind === kind)

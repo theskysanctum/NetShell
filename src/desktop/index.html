@@ -39,7 +39,7 @@
           <button class="game-filter" type="button" data-filter="store" aria-pressed="true">Stores</button>
           <button class="game-filter" type="button" data-filter="standalone" aria-pressed="false">Standalone</button>
           <button class="game-filter" type="button" data-filter="web" aria-pressed="false">Web</button>
-          <button class="game-filter" type="button" data-filter="xrated" aria-pressed="false" hidden>X-Rated</button>
+          <button class="game-filter" type="button" data-filter="xrated" aria-pressed="false" hidden>Adult</button>
         </div>
         <div id="apps-filters" class="game-filters" role="group" aria-label="Application kinds" hidden>
           <button class="game-filter" type="button" data-apps="native" aria-pressed="true">Native</button>
@@ -51,7 +51,7 @@
           <button class="game-filter" type="button" data-kind="social" aria-pressed="false">Social</button>
           <button class="game-filter" type="button" data-kind="cloud" aria-pressed="false">Cloud</button>
           <button class="game-filter" type="button" data-kind="books" aria-pressed="false">Books</button>
-          <button class="game-filter" type="button" data-kind="xrated" aria-pressed="false" hidden>X-Rated</button>
+          <button class="game-filter" type="button" data-kind="xrated" aria-pressed="false" hidden>Adult</button>
         </div>
       </div>
 
@@ -185,9 +185,9 @@
               <option value="social">Social</option>
               <option value="cloud">Cloud</option>
               <option value="books">Books</option>
-              <option value="xrated" hidden disabled>X-Rated</option>
+              <option value="xrated" hidden disabled>Adult</option>
             </select>
-            <select id="site-type" class="site-input" aria-label="X-rated kind" hidden>
+            <select id="site-type" class="site-input" aria-label="Adult kind" hidden>
               <option value="tube">Tubes</option>
               <option value="studio">Studios</option>
               <option value="cam">Cams</option>
@@ -232,9 +232,9 @@
                 <option value="social">Social</option>
                 <option value="cloud">Cloud</option>
                 <option value="books">Books</option>
-                <option value="xrated" hidden disabled>X-Rated</option>
+                <option value="xrated" hidden disabled>Adult</option>
               </select>
-              <select id="edit-site-type" class="site-input" aria-label="X-rated kind" hidden>
+              <select id="edit-site-type" class="site-input" aria-label="Adult kind" hidden>
                 <option value="tube">Tubes</option>
                 <option value="studio">Studios</option>
                 <option value="cam">Cams</option>
@@ -328,7 +328,7 @@
       <div id="game-categories" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="Game categories" hidden></div>
       <div id="app-categories" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="Application categories" hidden></div>
       <!-- The Entertainment grid's left column: the cost tabs on every chip, with that chip's sorts
-           in a drop-down under them — the FMHY sections on Video, Music and Books, the X-rated ones on
+           in a drop-down under them — the FMHY sections on Video, Music and Books, the Adult ones on
            that chip — so both narrow the one grid. -->
       <div id="web-sorts" class="web-sorts" hidden>
         <div id="web-tiers" class="xrated-types web-tiers" role="tablist" aria-orientation="vertical" aria-label="Site cost" hidden></div>
@@ -1073,14 +1073,14 @@
             </form>
             <div class="setting-row">
               <div>
-                <h2>X-rated section</h2>
+                <h2>Adult section</h2>
                 <p>
-                  The switch shows the X-Rated section of the Games tab — Nutaku, Kagura Games,
+                  The switch shows the Adult section of the Games tab — Nutaku, Kagura Games,
                   DLsite, JAST USA and MangaGamer. It is only there at all once a PIN has been set;
                   switch it off and the section goes away again. The PIN is kept as a hash, never as
                   the digits themselves.
                 </p>
-                <p class="setting-note">Show the X-rated section</p>
+                <p class="setting-note">Show the Adult section</p>
               </div>
               <label class="setting-switch">
                 <input id="parental-enabled" type="checkbox" />
