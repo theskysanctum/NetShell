@@ -22,6 +22,9 @@ const windowList = require('./windows')
 const BASE_HEIGHT = 100
 const MIN_HEIGHT = 124
 const POLL_MS = 1500
+// The buttons' names, icons and the Apps list behind them are rebuilt on a real change, or after
+// this long so a window icon that had none at first still reaches the bar.
+const FULL_REBUILD_MS = 15000
 // Auto-hide: the bar slides away once the pointer has been off it for two seconds, and comes back as
 // soon as it touches the bottom edge. The reveal has no rest period of its own, so how quickly the
 // bar answers is bounded only by the cursor tick below.
@@ -37,6 +40,8 @@ let recreateTimer = null
 let listeners = false
 let busy = false
 let lastPayload = ''
+let lastSignature = ''
+let fullAt = 0
 let hiddenForFullscreen = false
 // Something of NetShell's own is open over the bar's strip; while it is, resting on the bottom edge
 // must not bring the bar back up over it.
@@ -101,6 +106,7 @@ function layout() {
 // icons remembered for windows that may be gone too.
 function reset() {
   lastPayload = ''
+  lastSignature = ''
   icons.clear()
   windowIcons.clear()
   groups.clear()
@@ -117,11 +123,20 @@ function show() {
   keepOnTop()
 }
 
-// The bar belongs over everything, including apps that mark themselves topmost.
-// Windows can bury a topmost window when another one is raised, so the claim is made again on every
-// poll; moveTop changes the z-order without taking focus from what is being used.
+// The bar belongs over everything, including apps that mark themselves topmost, and Windows can bury
+// a topmost window when another one is raised. Re-asserting that on every poll, though, forced a
+// z-order change and a repaint of the strip each 1.5 s for a window that had not moved: it is put
+// back at once when the flag was lost, and otherwise only now and then for a window that went
+// topmost above the bar. moveTop changes the z-order without taking focus from what is being used.
+const TOP_MS = 10000
+let toppedAt = 0
+
 function keepOnTop() {
   if (!barWin || barWin.isDestroyed() || !barWin.isVisible()) return
+  const lost = typeof barWin.isAlwaysOnTop === 'function' ? !barWin.isAlwaysOnTop() : true
+  const now = Date.now()
+  if (!lost && now - toppedAt < TOP_MS) return
+  toppedAt = now
   barWin.setAlwaysOnTop(true, 'screen-saver')
   if (typeof barWin.moveTop === 'function') barWin.moveTop()
 }
@@ -534,8 +549,8 @@ async function pollGroups() {
   return list
 }
 
-async function build() {
-  const list = await pollGroups()
+async function build(listing) {
+  const list = listing || (await pollGroups())
   let entries = []
   try {
     entries = (await programs.list()).programs
@@ -575,6 +590,16 @@ async function build() {
   // push as the window buttons, so the badge updates with the poll. Only the count is asked for: the
   // bar has no use for the notifications themselves.
   return { items, notifications: { unread: toast.unread() } }
+}
+
+// What the bar's buttons are made of, read cheaply: the windows and the unread count. Everything
+// else a build produces — the Apps list, window and program icons — only changes when the windows
+// do, so it is rebuilt on a change rather than on every tick.
+function signatureOf(list) {
+  const parts = list.map(
+    (group) => `${group.key}|${group.windows.length}|${group.windows[0].title}|${group.foreground ? 1 : 0}`,
+  )
+  return `${toast.unread()}|${parts.join('~')}`
 }
 
 // The window a button acts on when none of its own has the foreground: the next one in turn.
@@ -745,7 +770,16 @@ async function refresh() {
   if (barWin.webContents.isLoading()) return
   busy = true
   try {
-    const next = await build()
+    // The windows are the bar's whole subject, so a tick only has to notice when they changed:
+    // asking for the Apps list, resolving every window icon and serialising the lot to compare
+    // payloads took 60–240 ms on each 1.5 s tick for a picture that had not moved.
+    const list = await pollGroups()
+    const signature = signatureOf(list)
+    const now = Date.now()
+    if (signature === lastSignature && now - fullAt < FULL_REBUILD_MS) return
+    const next = await build(list)
+    lastSignature = signature
+    fullAt = now
     const key = JSON.stringify(next)
     if (key === lastPayload) return
     lastPayload = key
