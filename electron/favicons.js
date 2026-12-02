@@ -23,6 +23,10 @@ const inflight = new Map() // origin -> pending promise, so one site is asked on
 const attempted = new Set() // sites looked at during this run
 const listeners = new Set()
 let loading = null
+let saveTimer = null
+// A batch of icons used to rewrite the whole cache once per icon; the write is now one per few
+// seconds, so a launch that fetches hundreds of them does not spend its time on the disk.
+const SAVE_MS = 4000
 
 function cachePath() {
   return path.join(app.getPath('userData'), 'favicon-cache.json')
@@ -77,6 +81,16 @@ async function save() {
   } catch {
     // a cache that cannot be written is only a slower start next time
   }
+}
+
+// The write that a fetched icon asks for, at most once every few seconds: an icon lost to a kill
+// is fetched again next time, which is cheaper than a disk write per icon.
+function saveLater() {
+  if (saveTimer) return
+  saveTimer = setTimeout(() => {
+    saveTimer = null
+    save().catch(() => {})
+  }, SAVE_MS)
 }
 
 // The icon already known for a site, without touching the network. '' while there is none.
@@ -178,7 +192,7 @@ async function refresh(url) {
     // Nothing to be had: the old icon stays and the site is left alone for a while.
     const value = icon || previous
     cache.set(origin, { icon: value, at: Date.now() })
-    await save()
+    saveLater()
     if (!icon || icon === previous) return
     for (const listener of listeners) {
       try {

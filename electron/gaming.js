@@ -167,6 +167,7 @@ const CATALOG = [
 // Entertainment tab (Gamcore, F95zone, Nutaku) are not repeated here: one site is one tile, and the
 // chip that is open is the place to find it.
 const ADULT_WEB_GAMES = [
+  { id: 'bestporngames', name: 'Best Porn Games', url: 'https://bestporngames.com/', adult: true },
   { id: 'funny-games-adult', name: 'Funny Games · Adult', url: 'https://www.funny-games.biz/adult.html', adult: true },
   { id: 'mopoga', name: 'Mopoga', url: 'https://mopoga.com/', adult: true },
   { id: 'lewdzone', name: 'Lewdzone', url: 'https://lewdzone.com/', adult: true },
@@ -186,11 +187,22 @@ const ADULT_WEB_GAMES = [
   { id: 'loverslab', name: 'LoversLab', url: 'https://www.loverslab.com/', adult: true },
   { id: 'fenoxo-forums', name: 'Fenoxo Forums', url: 'https://forum.fenoxo.com/', adult: true },
   { id: 'fenoxo-games', name: 'Fenoxo Games', url: 'https://www.fenoxo.com/play-games/', adult: true },
-  { id: 'im3d', name: 'im3D', url: 'https://hentai-games.com/', adult: true },
+  { id: 'im3d', name: 'im3D', url: 'https://im3d.com/', adult: true },
   { id: 'eroticgames', name: 'EroticGames.com', url: 'https://www.eroticgames.com/', adult: true },
   { id: 'sexgames-xxx', name: 'SexGames.xxx', url: 'https://sexgames.xxx/', adult: true },
-  { id: 'adultgames-blog', name: 'AdultGames.blog', url: 'https://adultgames.blog/', adult: true },
-  { id: 'pridehosting', name: 'PrideHosting', url: 'https://pridehosting.org/', adult: true },
+  // More portals, then the niches that the big portals file too shallowly: otome and furry have shelves
+  // of their own. FapForFun answers a challenge to anything without a browser, so a fetch sees its
+  // interstitial while Brave gets the site.
+  { id: 'fapforfun', name: 'FapForFun', url: 'https://fapforfun.net/', adult: true },
+  { id: 'lewdspot', name: 'Lewdspot', url: 'https://lewdspot.com/', adult: true },
+  { id: 'hentaigames-app', name: 'Hentai Games', url: 'https://www.hentaigames.app/', adult: true },
+  { id: 'otome', name: 'Otome', url: 'https://otome.com/', adult: true },
+  { id: 'otome-games', name: 'Otome Games Online', url: 'https://otome.gg/', adult: true },
+  { id: 'playfurrygames', name: 'PlayFurryGames', url: 'https://playfurrygames.com/', adult: true },
+  { id: 'kemono-games', name: 'Kemono Games', url: 'https://kemono.games/', adult: true },
+  // Every other site Best Porn Games lists, one tile each: see electron/adultgames-sites.js.
+  // `npm run adultgames` rereads its front page and rewrites that file.
+  ...require('./adultgames-sites'),
 ]
 
 // The web games. They used to sit on the Web tab as websites, but they are games: they live on the
@@ -466,19 +478,97 @@ async function list() {
 }
 
 const ICON_BATCH = 6
+const ICON_PAUSE_MS = 140
+const ICON_NOTIFY_MS = 250
 
 /**
  * Fetches the missing web game icons a batch at a time, without holding the list up behind them. An
  * adult game is not asked for while the parental section is shut: a locked launcher does not reach out
  * to those sites, and the tile is not in the list to wear the icon anyway.
  */
-async function refreshWebGameIcons(xratedGone) {
+let iconRefresh = null
+let iconRefreshIncludesAdult = false
+let iconRefreshAgain = false
+
+async function fetchWebGameIcons(xratedGone) {
   const wanted = WEB_GAMES.filter((entry) => !(xratedGone && entry.adult))
   for (let index = 0; index < wanted.length; index += ICON_BATCH) {
     const batch = wanted.slice(index, index + ICON_BATCH)
     await Promise.all(batch.map((entry) => favicons.refresh(entry.url).catch(() => {})))
+    // A pause between batches keeps the fetches from crowding out the pointer while the launcher
+    // is being used; icons already in the cache skip the fetch and cost nothing here.
+    await new Promise((resolve) => setTimeout(resolve, ICON_PAUSE_MS))
   }
 }
+
+async function refreshWebGameIcons(xratedGone) {
+  // One round of fetches at a time: the list is asked for on startup and again when the parental
+  // section is opened, and a second round would only queue behind the first.
+  if (iconRefresh) {
+    // A round started while the Adult section was shut has no adult addresses in it, so unlocking
+    // asks for a wider round that follows this one — the new tiles get their icons in this
+    // session, not at the next restart.
+    if (!xratedGone && !iconRefreshIncludesAdult) iconRefreshAgain = true
+    return iconRefresh
+  }
+  const guard = (async () => {
+    try {
+      let includesAdult = !xratedGone
+      do {
+        iconRefreshIncludesAdult = includesAdult
+        iconRefreshAgain = false
+        await fetchWebGameIcons(!includesAdult)
+        includesAdult = true
+      } while (iconRefreshAgain)
+    } finally {
+      iconRefresh = null
+      iconRefreshIncludesAdult = false
+      iconRefreshAgain = false
+    }
+  })()
+  iconRefresh = guard
+  return guard
+}
+
+const iconListeners = new Set()
+
+// A fetched icon reaches the drawn tiles through this, so the Adult tiles fill in one by one
+// instead of waiting for the list to be asked for again.
+function onGameIcons(callback) {
+  iconListeners.add(callback)
+}
+
+let iconNotifyTimer = null
+const iconDirty = new Set()
+
+// The fetch reports the origin it just stored, so only the tiles on that origin are looked at:
+// walking all eleven hundred for every icon would parse eleven hundred URLs per icon.
+favicons.onChange((origin) => {
+  if (!snapshot) return
+  for (const game of snapshot.webGames) {
+    if (!game.url.startsWith(origin)) continue
+    const icon = favicons.peek(game.url)
+    if (icon && icon !== game.icon) {
+      game.icon = icon
+      iconDirty.add(game)
+    }
+  }
+  if (!iconDirty.size || iconNotifyTimer) return
+  // Icons land a handful at a time; the tiles are told once per moment rather than once per icon,
+  // so a first run does not rebuild the Games grid hundreds of times in a row.
+  iconNotifyTimer = setTimeout(() => {
+    iconNotifyTimer = null
+    const icons = [...iconDirty].map((game) => ({ id: game.id, icon: game.icon }))
+    iconDirty.clear()
+    for (const callback of iconListeners) {
+      try {
+        callback(icons)
+      } catch {
+        // a listener that throws must not stop the others
+      }
+    }
+  }, ICON_NOTIFY_MS)
+})
 
 async function launch(id) {
   const key = String(id || '')
@@ -499,4 +589,4 @@ async function launch(id) {
   return launchMaximized(game.target)
 }
 
-module.exports = { list, launch, WEB_GAMES }
+module.exports = { list, launch, WEB_GAMES, onGameIcons }

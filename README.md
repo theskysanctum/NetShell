@@ -180,14 +180,21 @@ clients, wikis and chats are left out. `npm run webgames` reads the page again a
 saying what it added and what went (`--dry-run` to look first).
 
 Its **Adult** chip holds the adult shops NetShell knows — Nutaku, DLsite, Kagura, JAST and
-MangaGamer — and twenty-two adult game sites: the portals that play in the browser (Funny Games'
-adult shelf, Mopoga, Lewdzone, Hentai Heroes, Play Classic's adult shelf, itch.io's adult tag,
-LustNexus, SexGames.cc, SexGames.xxx, Comdotgame, Lewd.ninja, im3D, EroticGames.com, EroGames,
-Games of Desire and AdultGames.blog) and the communities that catalogue and patch the rest (F95zone,
-LewdCorner, LoversLab, Fenoxo's forums and Fenoxo's play page, and PrideHosting's uncensored shelf).
-All twenty-two are listed in `electron/gaming.js` with the other web games, and they exist only while
-the parental section is open: locked, they are not drawn, their names and addresses never reach the
-page, and their icons are not fetched.
+MangaGamer — and twenty-eight adult game sites: the portals that play in the browser (Best Porn
+Games, Funny Games' adult shelf, Mopoga, Lewdzone, Hentai Heroes, Play Classic's adult shelf,
+itch.io's adult tag, LustNexus, SexGames.cc, SexGames.xxx, Comdotgame, Lewd.ninja, im3D, Hentai
+Games, EroticGames.com, EroGames, Lewdspot and Games of Desire), the communities that catalogue and
+patch the rest (F95zone, LewdCorner, LoversLab, Fenoxo's forums and play page, FapForFun), and the
+two niches the big portals file too shallowly: otome (Otome, Otome Games Online) and furry
+(PlayFurryGames, Kemono Games). Those twenty-eight are listed in `electron/gaming.js` with the other
+web games. Beside them sit the 573 sites Best Porn Games catalogues, one tile each in
+`electron/adultgames-sites.js`, filed under the Games strip's own categories the way that page files
+them into its forty sections, so this chip is narrowed by genre too (`npm run adultgames` reads those
+pages again and rewrites the file, saying what it added and what went; `--dry-run` to look first).
+The shops keep their own run pinned at the top of the chip, and the strip narrows only the sites below
+them, so a store is never filed under a game's genre or lost in Other. Everything adult exists only
+while the parental section is open: locked, the tiles and the category strip are not drawn, their
+names and addresses never reach the page, and their icons are not fetched.
 
 ## Parental controls
 

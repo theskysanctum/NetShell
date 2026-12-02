@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('netshell', {
   sites: () => ipcRenderer.invoke('shell:sites'),
   // A site icon that was still being fetched arrives this way, so the tile fills itself in.
   onSites: (callback) => ipcRenderer.on('sites:changed', (_event, payload) => callback(payload)),
+  // A web game's icon that was still being fetched arrives this way, so the tile fills itself in.
+  onGameIcons: (callback) => ipcRenderer.on('gaming:icons', (_event, payload) => callback(payload)),
   // The launcher tells the page each time it opens, so the lists it shows can be brought up to date.
   onShown: (callback) => ipcRenderer.on('shell:shown', () => callback()),
   // The launcher is about to slide away; the page plays the same exit NetShell uses.

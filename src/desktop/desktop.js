@@ -784,15 +784,17 @@ function gameCategoryOf(item) {
   return GAME_CATEGORY_IDS.has(category) ? category : 'other'
 }
 
-// The two Games chips the strip files. Stores and Adult keep their single run of tiles.
+// The Games chips the strip files. Stores keeps its single run of tiles; Web and Adult are filed by
+// category, because both are a shelf long enough to need narrowing before it can be read.
 function gameCategoryMode() {
-  return tab === 'gaming' && (gameFilter === 'standalone' || gameFilter === 'web')
+  return tab === 'gaming' && (gameFilter === 'standalone' || gameFilter === 'web' || gameFilter === 'xrated')
 }
 
 // The tiles the Games strip is counting: the shipped web games and the hand-added web games under
-// Web, and the hand-added Standalone games under Standalone. An adult game is not one of them: it
-// belongs to the Adult chip, which has no strip, so counting it here would file it under Other.
+// Web, and the hand-added Standalone games under Standalone. Adult counts its own tiles, which are not
+// elsewhere in the list: while the section is shut there are none to count, so it gets no strip.
 function gameCategoryItems() {
+  if (gameFilter === 'xrated') return webGames.filter((game) => game.adult)
   if (gameFilter === 'web') {
     return [...webGames, ...myGames.filter((game) => gameKind(game) === 'web')].filter((game) => !game.adult)
   }
@@ -944,12 +946,18 @@ function applyFilter() {
             (!gameCategoryMode() || gameCategoryOf(item) === selectedGameCategory()),
         )
       : list
+  // The stores ride in their own run at the top of the Adult chip, and the strip never narrows them
+  // away: they are not games and carry no category, so the one pressed is about the shelf below.
+  const narrowStores = (list) =>
+    tab === 'gaming' && gameFilter === 'xrated'
+      ? list.filter((item) => gameKind(item) === 'xrated')
+      : narrow(list)
   // The Web tab's built-in sites and the gaming roster read A to Z; the Apps tab keeps its shipped
   // order, and user-added tiles are alphabetical on every tab.
   const sortDefaults = tab === 'web' || tab === 'gaming'
   defaultVisible = sortDefaults
-    ? alphabetical(narrow(pick(groups.defaults)))
-    : narrow(pick(groups.defaults))
+    ? alphabetical(narrowStores(pick(groups.defaults)))
+    : narrowStores(pick(groups.defaults))
   webVisible = alphabetical(narrow(pick(groups.web || [])))
   addedVisible = alphabetical(narrow(pick(groups.added)))
   // NetShell's own programs ride in the fixed rail on every tab, clear of the tile groups — except
@@ -2112,6 +2120,25 @@ function mergeIcons(result) {
   sites = merged(sites)
   webApps = merged(webApps)
   if (!changed || (tab !== 'web' && tab !== 'apps')) return
+  applyFilter()
+}
+
+// A web game's icon that was still being fetched when the list arrived: swap it in the same way
+// the sites' are, so unlocking the Adult section fills its tiles without a restart.
+function mergeGameIcons(result) {
+  const list = Array.isArray(result) ? result : []
+  if (!list.length) return
+  const byId = new Map(list.map((game) => [String(game.id), game]))
+  let changed = false
+  webGames = webGames.map((game) => {
+    const next = byId.get(String(game.id))
+    if (next && next.icon && next.icon !== game.icon) {
+      changed = true
+      return { ...game, icon: next.icon }
+    }
+    return game
+  })
+  if (!changed || tab !== 'gaming') return
   applyFilter()
 }
 
@@ -5100,6 +5127,7 @@ loadGames()
 syncAddLabel()
 refreshParentalGate()
 if (api && typeof api.onSites === 'function') api.onSites((payload) => mergeIcons(payload))
+if (api && typeof api.onGameIcons === 'function') api.onGameIcons((payload) => mergeGameIcons(payload))
 // A cover looked up in the background after a game was added.
 if (api && typeof api.onGames === 'function') api.onGames((payload) => setMyGames(payload))
 let motionFrame = 0

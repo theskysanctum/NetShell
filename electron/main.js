@@ -893,6 +893,11 @@ function registerIpc() {
   appList.onIcons((payload) => {
     if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('sites:changed', payload)
   })
+  // A web game's icon fetched after the Games tab was drawn is sent the same way, so its tile
+  // fills in while the tab stays open.
+  gaming.onGameIcons((payload) => {
+    if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('gaming:icons', payload)
+  })
   ipcMain.handle('shell:launch', async (_event, id) => {
     const result = await appList.launch(String(id))
     // Whatever was launched is now the thing to look at, so the launcher gets out of the way.

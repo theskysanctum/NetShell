@@ -1829,24 +1829,15 @@ body.settings-open .programs {
   }
 }
 
-/* The themed rules drift their gradient along, slowly enough to read as light rather than movement. */
+/* The themed rules keep their gradient, but it sits still: sliding a wide background-position
+   repaints the band every frame, on two elements at once, and that is what made the pointer feel
+   slow. Nothing decorative is worth a repaint a frame. */
 .grid-rule {
   background-size: 200% 100%;
-  animation: rule-drift 11s linear infinite;
 }
 
 .tab[aria-selected='true'] {
   background-size: 220% 100%;
-  animation: rule-drift 9s linear infinite;
-}
-
-@keyframes rule-drift {
-  from {
-    background-position: 0% 50%;
-  }
-  to {
-    background-position: 200% 50%;
-  }
 }
 
 /* The six shades the chosen accent expands into, left (lightest) to right (darkest). They are the
