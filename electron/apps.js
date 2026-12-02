@@ -13,6 +13,7 @@ const { readJson, writeJson } = require('./store-file')
 const XRATED_SITES = require('./xrated-sites')
 const FMHY = require('./fmhy-sites')
 const INDEX_SITES = require('./index-sites')
+const MEGATHREAD_SITES = require('./megathread-sites')
 // An older harvest exported the rows on their own, without the sections' labels. The launcher has to
 // start from either file, so the plain array is read as the sites: spreading undefined at require time
 // would stop NetShell before its window opened. An old file has no sorts, so the page draws none.
@@ -206,6 +207,9 @@ const CORE_WEBSITES = [
   // The anime, manga and novel index from TheIndex.moe, harvested into electron/index-sites.js. Its
   // X-rated rows live here too, since build() drops those while the parental section is shut.
   ...INDEX_SITES,
+  // The sites in r/Piracy's megathread, harvested into electron/megathread-sites.js. They are free
+  // and none of their sections are X-rated, so they need no gate of their own.
+  ...MEGATHREAD_SITES,
 ]
 
 /**

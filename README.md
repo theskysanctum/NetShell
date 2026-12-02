@@ -152,6 +152,13 @@ applications, its BitTorrent trackers and its VPNs are left out: programs, clien
 rather than a site to watch or read. `npm run index` fetches its API again and rewrites that file the
 same way (`--dry-run` to look first); The Index is Unlicense and open source.
 
+And they carry what r/Piracy's [megathread](https://rentry.co/5sahc) lists: 113 more, in
+`electron/megathread-sites.js`. Its anime, movies and TV, books and music pages are read, each section
+filed under the FMHY sort for the same shelf; its games, mobile, software and tools pages are not,
+since those are programs rather than a site to watch or read, and the sites it marks NSFW stay off
+these shelves. `npm run megathread` reads the pages again and rewrites that file the same way
+(`--dry-run` to look first).
+
 ## Gaming
 
 The **Gaming** tab is a fixed set of tiles: RetroBat, Steam, Heroic and Playnite, kept
