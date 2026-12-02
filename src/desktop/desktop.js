@@ -1593,6 +1593,8 @@ async function launchProgram(program) {
 // A web game on the Games tab: the same site icon a Web tile wears, opened by Brave in app mode.
 function webGameTile(game) {
   const tile = tileShell(game, `${game.name} — ${game.url}`)
+  // The tile names itself, so an icon that lands later is put on this tile without a redraw.
+  tile.dataset.id = String(game.id)
 
   const iconWrap = document.createElement('span')
   iconWrap.className = 'tile-icon'
@@ -2139,7 +2141,20 @@ function mergeGameIcons(result) {
     return game
   })
   if (!changed || tab !== 'gaming') return
-  applyFilter()
+  paintGameIcons(list)
+}
+
+// An icon that landed after the grid was drawn goes straight onto its tile: redrawing the whole
+// shelf once per batch of icons would flicker the rows and rasterise every tile again for a handful
+// of images. A tile that is not on screen — another chip is open — is left for its next draw.
+function paintGameIcons(list) {
+  for (const game of list) {
+    const icon = String(game.icon || '')
+    if (!icon || icon.startsWith('data:image/svg')) continue
+    const tile = webGamesGrid.querySelector(`[data-id="${CSS.escape(String(game.id))}"]`)
+    const logo = tile && tile.querySelector('img.tile-logo')
+    if (logo) logo.src = icon
+  }
 }
 
 async function loadSites() {

@@ -518,13 +518,9 @@ function spawnDetached(file, args) {
   child.unref()
 }
 
-const ICON_BATCH = 6
-
-/** Fetches the missing icons a batch at a time, without holding the site list up behind them. */
-async function refreshIcons(urls) {
-  for (let index = 0; index < urls.length; index += ICON_BATCH) {
-    await Promise.all(urls.slice(index, index + ICON_BATCH).map((url) => favicons.refresh(url).catch(() => {})))
-  }
+/** Asks for the missing icons; the icon worker fetches them a few at a time. */
+function refreshIcons(urls) {
+  for (const url of urls) favicons.refresh(url)
 }
 
 async function build() {

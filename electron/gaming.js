@@ -477,57 +477,21 @@ async function list() {
   return snapshot
 }
 
-const ICON_BATCH = 6
-const ICON_PAUSE_MS = 140
 const ICON_NOTIFY_MS = 250
 
 /**
- * Fetches the missing web game icons a batch at a time, without holding the list up behind them. An
- * adult game is not asked for while the parental section is shut: a locked launcher does not reach out
- * to those sites, and the tile is not in the list to wear the icon anyway.
+ * Asks for the web game icons that are missing or old; the icon worker fetches them a few at a time,
+ * so the list is not held up behind them and neither is the launcher. An adult game is not asked for
+ * while the parental section is shut: a locked launcher does not reach out to those sites, and the
+ * tile is not in the list to wear the icon anyway. Unlocking asks for the whole list again, and the
+ * worker skips the icons it already has, so the new tiles are fetched then rather than at the next
+ * restart.
  */
-let iconRefresh = null
-let iconRefreshIncludesAdult = false
-let iconRefreshAgain = false
-
-async function fetchWebGameIcons(xratedGone) {
-  const wanted = WEB_GAMES.filter((entry) => !(xratedGone && entry.adult))
-  for (let index = 0; index < wanted.length; index += ICON_BATCH) {
-    const batch = wanted.slice(index, index + ICON_BATCH)
-    await Promise.all(batch.map((entry) => favicons.refresh(entry.url).catch(() => {})))
-    // A pause between batches keeps the fetches from crowding out the pointer while the launcher
-    // is being used; icons already in the cache skip the fetch and cost nothing here.
-    await new Promise((resolve) => setTimeout(resolve, ICON_PAUSE_MS))
+function refreshWebGameIcons(xratedGone) {
+  for (const entry of WEB_GAMES) {
+    if (xratedGone && entry.adult) continue
+    favicons.refresh(entry.url)
   }
-}
-
-async function refreshWebGameIcons(xratedGone) {
-  // One round of fetches at a time: the list is asked for on startup and again when the parental
-  // section is opened, and a second round would only queue behind the first.
-  if (iconRefresh) {
-    // A round started while the Adult section was shut has no adult addresses in it, so unlocking
-    // asks for a wider round that follows this one — the new tiles get their icons in this
-    // session, not at the next restart.
-    if (!xratedGone && !iconRefreshIncludesAdult) iconRefreshAgain = true
-    return iconRefresh
-  }
-  const guard = (async () => {
-    try {
-      let includesAdult = !xratedGone
-      do {
-        iconRefreshIncludesAdult = includesAdult
-        iconRefreshAgain = false
-        await fetchWebGameIcons(!includesAdult)
-        includesAdult = true
-      } while (iconRefreshAgain)
-    } finally {
-      iconRefresh = null
-      iconRefreshIncludesAdult = false
-      iconRefreshAgain = false
-    }
-  })()
-  iconRefresh = guard
-  return guard
 }
 
 const iconListeners = new Set()
