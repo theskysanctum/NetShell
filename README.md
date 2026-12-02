@@ -145,6 +145,13 @@ file in the repo. `npm run fmhy` fetches FMHY's pages again, keeps the same sect
 NetShell already ships and rewrites that file, saying what it added and what went (`--dry-run` to look
 first).
 
+The three shelves also carry [The Index](https://theindex.moe/)'s anime, manga and novel sites — 209 of
+them, in `electron/index-sites.js`, filed under the same sorts as FMHY's rows of that shelf. Hentai,
+image board and doujin sites come with them, behind the parental section like the rest of X-Rated. Its
+applications, its BitTorrent trackers and its VPNs are left out: programs, clients and subscriptions
+rather than a site to watch or read. `npm run index` fetches its API again and rewrites that file the
+same way (`--dry-run` to look first); The Index is Unlicense and open source.
+
 ## Gaming
 
 The **Gaming** tab is a fixed set of tiles: RetroBat, Steam, Heroic and Playnite, kept
