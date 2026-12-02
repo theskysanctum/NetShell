@@ -14,7 +14,9 @@ body {
   font-family: var(--font);
   overflow: hidden;
   user-select: none;
-  cursor: default;
+  /* The card is a couch surface: the pad walks it, so the pointer is not drawn over it at all. A
+     mouse still clicks a row, but nothing here asks the player to aim. */
+  cursor: none;
 }
 
 /* The card is only as tall as its rows, and the launcher sizes the window to it, so the card is
@@ -71,7 +73,10 @@ body {
   gap: 4px;
   flex: 1;
   min-height: 0;
-  /* A card taller than the screen scrolls its rows instead of hiding the last ones. */
+  /* A card taller than the screen scrolls its rows instead of hiding the last ones. Nothing in the
+     list is meant to be wider than the card, so anything that tries is clipped at the band rather
+     than pushing the card's right edge out of the window. */
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -105,7 +110,7 @@ body {
   background: transparent;
   font-size: 22px;
   color: var(--text);
-  transition: background 90ms ease, border-color 90ms ease, transform 90ms ease;
+  transition: background 90ms ease, border-color 90ms ease, padding 90ms ease;
 }
 
 .row .icon {
@@ -113,22 +118,29 @@ body {
   color: rgba(255, 255, 255, 0.7);
 }
 
+/* The label takes the room left over and wraps into it: a long name must not hold the row wider
+   than the card, which would push its detail out and cut the row off at the right. */
 .row .label {
   flex: 1;
+  min-width: 0;
 }
 
 .row .detail {
+  /* The value keeps its own width: it is short, and shrinking it would only clip it. */
+  flex: 0 0 auto;
   font-size: 15px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.6);
 }
 
-/* The focused row is the one A acts on: the accent leads, the same as every other NetShell focus. */
+/* The focused row is the one A acts on: the accent leads, the same as every other NetShell focus.
+   It steps right by its own padding rather than shifting: a moved row carries its right edge past
+   the scrolling band and is cut off there, which showed up as the card clipping on the right. */
 .row.focused {
+  padding-left: 18px;
   background: var(--accent-soft, rgba(255, 255, 255, 0.14));
   border-color: var(--accent-line, rgba(255, 255, 255, 0.7));
-  transform: translateX(2px);
 }
 
 .row.focused .icon {

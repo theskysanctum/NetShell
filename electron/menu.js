@@ -13,11 +13,13 @@ const path = require('node:path')
 const { app, BrowserWindow, ipcMain } = require('electron')
 
 const audio = require('./audio')
+const cursor = require('./cursor')
 const gamepad = require('./gamepad')
 const pointer = require('./pointer')
 const retroarch = require('./retroarch')
 const screenChoice = require('./screen-choice')
 const toast = require('./toast')
+const ui = require('./ui')
 const windows = require('./windows')
 
 // Wide enough that the larger TV type still leaves each label on one line.
@@ -99,6 +101,10 @@ function create() {
     minimizable: false,
     maximizable: false,
     fullscreenable: false,
+    // A frameless, transparent window keeps a resize frame on Windows unless it asks for it off, and
+    // that frame takes its edges out of the client area the card is drawn in. The quick controls ask
+    // for the same thing, for the same reason.
+    thickFrame: false,
     hasShadow: true,
     webPreferences: {
       preload: deps.preload,
@@ -151,17 +157,39 @@ function handFocus(hwnd, stillWanted) {
  * Sizes the card to the rows it holds, centred and never taller than the screen: past that the card's
  * own list scrolls rather than pushing its last rows out of the window.
  */
-function place(height = HEIGHT) {
+function bounds(height = HEIGHT) {
   const workArea = screenChoice.workArea()
   const wanted = Math.round(Number(height)) || HEIGHT
   const bounded = Math.max(240, Math.min(wanted, workArea.height - 24))
-  win.setBounds({
+  return {
     x: Math.round(workArea.x + (workArea.width - WIDTH) / 2),
     y: Math.round(workArea.y + (workArea.height - bounded) / 2),
     width: WIDTH,
     height: bounded,
-  })
-  return { width: WIDTH, height: bounded }
+  }
+}
+
+function place(height = HEIGHT) {
+  const frame = bounds(height)
+  const now = win.getBounds()
+  // A setBounds that asks for what the window already has still re-lays out a transparent window,
+  // and past the surface it was drawn on that shows as the card twitching. Only a real change is
+  // sent; the settle pass below is what corrects a window Windows placed while it was hidden.
+  if (now.x !== frame.x || now.y !== frame.y || now.width !== frame.width || now.height !== frame.height) {
+    win.setBounds(frame)
+  }
+  return { width: frame.width, height: frame.height }
+}
+
+/**
+ * A transparent window paints on the surface it was first drawn on, so a card placed while it was
+ * still hidden comes up with whatever lay outside that older surface missing — the right edge of the
+ * card among it. The quick controls and the other panels settle their frame once they are on screen;
+ * the card is the same kind of window and needs the same pass.
+ */
+function settleFrame() {
+  if (!win || win.isDestroyed()) return
+  ui.settle(win, () => bounds(win.getBounds().height))
 }
 
 function isOpen() {
@@ -319,11 +347,15 @@ async function open() {
   place()
   window.show()
   window.focus()
+  settleFrame()
   // `focus()` is a request, and once the game owns the foreground Windows refuses it from a
   // background process: the card was shown with the game still in front, so it sat behind a
   // fullscreen picture and looked like it never came up. The launcher puts its own window there for
   // real, through the same handoff that gives the game the foreground back on the way out.
   handFocus(nativeHandle(window), isOpen)
+  // The pointer comes off the screen with the card, everywhere: the pad walks it, so a dot left
+  // resting over the game behind it is only noise. close() puts it back.
+  cursor.hide().catch(() => {})
   // The panel has the pad from here: whatever is behind it must stop reading the same presses.
   deps.setPanelOpen(true)
   startPolling()
@@ -339,6 +371,7 @@ function close() {
   // window is out of the way of the handoff rather than the thing it has to push past.
   if (win && !win.isDestroyed()) win.hide()
   deps.setPanelOpen(false)
+  cursor.show().catch(() => {})
   if (gameWindow !== null) handFocus(gameWindow.hwnd, () => !isOpen())
   return { open: false }
 }
@@ -473,6 +506,7 @@ function init(options = {}) {
 function relayout() {
   if (!isOpen()) return
   place(win.getBounds().height)
+  settleFrame()
 }
 
 module.exports = { init, toggle, open, close, isOpen, state, run, relayout }

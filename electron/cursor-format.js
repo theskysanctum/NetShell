@@ -117,7 +117,10 @@ function maskBytes(size) {
   return size * Math.ceil(size / 32) * 4
 }
 
-function bitmap(pixels, size) {
+// `maskFill` is the 1bpp transparency mask: 0 draws the colour data, 0xFF leaves the screen alone.
+// The dot relies on its alpha channel; a cursor with no colour at all needs the mask to say so, or
+// Windows paints the zeroed pixels as an opaque black square.
+function bitmap(pixels, size, maskFill = 0) {
   const header = Buffer.alloc(40)
   header.writeUInt32LE(40, 0) // biSize
   header.writeInt32LE(size, 4) // biWidth
@@ -125,11 +128,11 @@ function bitmap(pixels, size) {
   header.writeUInt16LE(1, 12) // biPlanes
   header.writeUInt16LE(32, 14) // biBitCount
   header.writeUInt32LE(pixels.length + maskBytes(size), 20) // biSizeImage
-  return Buffer.concat([header, pixels, Buffer.alloc(maskBytes(size))])
+  return Buffer.concat([header, pixels, Buffer.alloc(maskBytes(size), maskFill)])
 }
 
 // One cursor image: directory, entry with the hotspot, then the bitmap.
-function image(pixels, size) {
+function image(pixels, size, maskFill = 0) {
   const directory = Buffer.alloc(6)
   directory.writeUInt16LE(2, 2) // type 2: a cursor
   directory.writeUInt16LE(1, 4) // one image
@@ -138,7 +141,7 @@ function image(pixels, size) {
   entry[1] = size
   entry.writeUInt16LE(size / 2, 4) // x hotspot
   entry.writeUInt16LE(size / 2, 6) // y hotspot
-  const data = bitmap(pixels, size)
+  const data = bitmap(pixels, size, maskFill)
   entry.writeUInt32LE(data.length, 8)
   entry.writeUInt32LE(22, 12) // straight after directory and entry
   return Buffer.concat([directory, entry, data])
@@ -188,4 +191,15 @@ function build(accent, shape, options = {}) {
   return animated(images, jiffies)
 }
 
-module.exports = { build, SIZES, FRAMES }
+// A cursor with nothing drawn on it: every pixel transparent, so Windows has a pointer it can draw
+// that leaves no mark. The hot spot and the clicks stay where they were — the pointer is taken off
+// the screen without changing what it does, which is what the guide card asks for while the pad is
+// walking it.
+function blank(size = SIZES[0]) {
+  const wanted = SIZES.includes(Number(size)) ? Number(size) : SIZES[0]
+  // Every mask bit set, so nothing is drawn; the zeroed colour data is what Windows would otherwise
+  // paint over the screen.
+  return image(Buffer.alloc(wanted * wanted * 4), wanted, 0xff)
+}
+
+module.exports = { build, blank, SIZES, FRAMES }

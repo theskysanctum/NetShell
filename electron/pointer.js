@@ -90,6 +90,7 @@ const runtime = {
   navDirection: '', // the Settings direction being repeated, and when it next fires
   navAt: 0,
   keyboardOpen: () => false, // the on-screen keyboard owns the pad while it is up
+  panelOpen: () => false, // the shell's own card is up: the pad is the card's, not the desktop's
   padOwned: false, // a pad owner (Play, an emulator) has the pad, so the mapping stands aside
   leftDown: false,
   rightDown: false,
@@ -347,7 +348,18 @@ function tick() {
   // A pad owner has the pad, so the mapping lets go — except while NetShell's own launcher is in
   // front, which is opened from the pad and has to stay usable with it.
   const owned = runtime.padOwned && !runtime.launcherOpen()
-  if (!runtime.settings.enabled || !sample || runtime.keyboardOpen() || owned || suppressed(Date.now())) {
+  // The card the guide button opens reads the same stick and face buttons as a menu of its own, so
+  // the mapping stands down while it is up: otherwise one push of the stick both walks the card and
+  // drags the desktop cursor along with it, and A clicks whatever sits behind the card as well as
+  // choosing the row. The mouse itself still works on the card, which is a desk's way in.
+  if (
+    !runtime.settings.enabled ||
+    !sample ||
+    runtime.keyboardOpen() ||
+    runtime.panelOpen() ||
+    owned ||
+    suppressed(Date.now())
+  ) {
     release()
     if (!sample) {
       runtime.triggerReady = false
@@ -436,6 +448,7 @@ function start(options) {
   runtime.settingsOpen = (options && options.settingsOpen) || (() => false)
   runtime.onPadNav = (options && options.onPadNav) || (() => {})
   runtime.keyboardOpen = (options && options.keyboardOpen) || (() => false)
+  runtime.panelOpen = (options && options.panelOpen) || (() => false)
   try {
     sendinput.ready()
     runtime.send = true

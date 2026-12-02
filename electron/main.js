@@ -1315,6 +1315,10 @@ if (!app.requestSingleInstanceLock()) {
       launcherOpen: () => Boolean(overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible()),
       // The keyboard owns the sticks and buttons while it is up, so the mouse mapping stands down.
       keyboardOpen: () => keyboard.isOpen(),
+      // The guide card is a menu the pad drives with the same stick and face buttons. Its own poll is
+      // what walks it, so the mouse mapping stands down while it is open rather than moving the
+      // cursor underneath and clicking whatever is behind the card.
+      panelOpen: () => menu.isOpen(),
       // Settings is driven from the pad: d-pad, A/B and the shoulders go to the page as focus moves.
       settingsOpen: () => settingsShown || pinShown,
       onPadNav: (action) => {

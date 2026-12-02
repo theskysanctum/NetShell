@@ -12,6 +12,11 @@ const gameEl = document.getElementById('game')
 let items = []
 let focus = 0
 let canvas = []
+// The value span of each row, kept beside the row it belongs to so a new volume level is written into
+// the row that is already on screen rather than into a rebuilt one.
+let details = []
+// The height last asked of the launcher: the card only resizes when its rows need a different one.
+let requested = 0
 
 function enabledIndexes() {
   return items.reduce((list, item, index) => (item.enabled ? [...list, index] : list), [])
@@ -28,6 +33,8 @@ function firstEnabled() {
 // keeps the pad's row in view.
 function fitToContent() {
   if (!api || typeof api.menuResize !== 'function') return
+  // Every request is a window resize, and a resize of this transparent window is what the card feels
+  // as a twitch. Rounding noise is not worth one, so only a real change is asked for.
   const card = document.getElementById('card')
   const gap = parseFloat(getComputedStyle(rowsEl).rowGap) || 0
   // Section labels are rows in the list too, so every direct child is measured rather than the
@@ -38,7 +45,10 @@ function fitToContent() {
   rowsHeight += gap * Math.max(0, children.length - 1)
   // The head, the hints and the padding are the same whether or not the rows are scrolling.
   const chrome = card.offsetHeight - rowsEl.offsetHeight
-  api.menuResize(Math.ceil(chrome + rowsHeight + 20))
+  const wanted = Math.ceil(chrome + rowsHeight + 20)
+  if (Math.abs(wanted - requested) < 2) return
+  requested = wanted
+  api.menuResize(wanted)
 }
 
 function reveal() {
@@ -48,6 +58,7 @@ function reveal() {
 
 function render() {
   rowsEl.textContent = ''
+  details = []
   let section = ''
   canvas = items.map((item, index) => {
     // The card groups its rows the way it is read: what happens to the game, what happens to the
@@ -78,11 +89,13 @@ function render() {
     label.textContent = item.label
     row.append(label)
 
+    details[index] = null
     if (item.detail) {
       const detail = document.createElement('span')
       detail.className = 'detail'
       detail.textContent = item.detail
       row.append(detail)
+      details[index] = detail
     }
 
     // A click is a real mouse, for a desk; the pad goes through the same act().
@@ -97,6 +110,47 @@ function render() {
   })
   fitToContent()
   reveal()
+}
+
+// What a row reports — the volume level, whether the pointer is on — changes after most selections,
+// while the rows themselves stay the same. Redrawing only those values keeps the card still: a
+// rebuild would restart every transition and ask for a new window height on every press.
+function updateDetails(next) {
+  next.forEach((item, index) => {
+    const row = canvas[index]
+    if (!row) return
+    let detail = details[index]
+    if (!item.detail) {
+      if (detail) {
+        detail.remove()
+        details[index] = null
+      }
+      return
+    }
+    if (!detail) {
+      detail = document.createElement('span')
+      detail.className = 'detail'
+      row.append(detail)
+      details[index] = detail
+    }
+    detail.textContent = item.detail
+  })
+}
+
+// The same rows in the same order with the same names: only their reported values differ.
+function sameRows(next) {
+  if (next.length !== items.length) return false
+  return next.every((item, index) => {
+    const row = items[index]
+    return Boolean(
+      row &&
+        row.id === item.id &&
+        row.section === item.section &&
+        row.label === item.label &&
+        row.icon === item.icon &&
+        row.enabled === item.enabled,
+    )
+  })
 }
 
 function paintFocus() {
@@ -127,13 +181,21 @@ async function act() {
 }
 
 function apply(state) {
-  items = Array.isArray(state && state.items) ? state.items : []
+  const next = Array.isArray(state && state.items) ? state.items : []
+  // Asked before the list is replaced, because the answer is about the rows already drawn.
+  const same = sameRows(next)
+  items = next
   if (!items.some((item, index) => index === focus && item.enabled)) {
     focus = firstEnabled()
   }
   const game = String((state && state.game) || '')
   gameEl.textContent = game
   gameEl.hidden = game.length === 0
+  if (same) {
+    updateDetails(items)
+    paintFocus()
+    return
+  }
   render()
 }
 
