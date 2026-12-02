@@ -179,6 +179,18 @@ const ADULT_WEB_GAMES = [
   { id: 'lewd-ninja', name: 'Lewd.ninja', url: 'https://lewdninja.com/', adult: true },
   { id: 'games-of-desire', name: 'Games of Desire', url: 'https://www.gamesofdesire.com/', adult: true },
   { id: 'erogames', name: 'EroGames', url: 'https://www.erogames.com/', adult: true },
+  // The communities, forums and hubs the portals point at: F95zone and its neighbours, where the games
+  // are catalogued, patched and talked over rather than just listed.
+  { id: 'f95zone', name: 'F95zone', url: 'https://f95zone.to/', adult: true },
+  { id: 'lewdcorner', name: 'LewdCorner', url: 'https://lewdcorner.com/', adult: true },
+  { id: 'loverslab', name: 'LoversLab', url: 'https://www.loverslab.com/', adult: true },
+  { id: 'fenoxo-forums', name: 'Fenoxo Forums', url: 'https://forum.fenoxo.com/', adult: true },
+  { id: 'fenoxo-games', name: 'Fenoxo Games', url: 'https://www.fenoxo.com/play-games/', adult: true },
+  { id: 'im3d', name: 'im3D', url: 'https://hentai-games.com/', adult: true },
+  { id: 'eroticgames', name: 'EroticGames.com', url: 'https://www.eroticgames.com/', adult: true },
+  { id: 'sexgames-xxx', name: 'SexGames.xxx', url: 'https://sexgames.xxx/', adult: true },
+  { id: 'adultgames-blog', name: 'AdultGames.blog', url: 'https://adultgames.blog/', adult: true },
+  { id: 'pridehosting', name: 'PrideHosting', url: 'https://pridehosting.org/', adult: true },
 ]
 
 // The web games. They used to sit on the Web tab as websites, but they are games: they live on the
