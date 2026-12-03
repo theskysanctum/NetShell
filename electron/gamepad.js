@@ -104,6 +104,11 @@ const BUTTON_FLAGS = [
   0x0008, // DPAD_RIGHT
 ]
 
+// SDL's GUIDE, in the order above. It is NetShell's own key — it opens the shell's card — so it is
+// never handed to the virtual pad: RetroArch reads this pad and binds a guide press to its own menu
+// through its controller profiles, which it applies after the kiosk config has turned that off.
+const GUIDE_INDEX = 5
+
 const AXIS = { leftX: 0, leftY: 1, rightX: 2, rightY: 3, leftTrigger: 4, rightTrigger: 5 }
 
 const XUSB_REPORT = koffi.struct('XUSB_REPORT', {
@@ -190,6 +195,7 @@ function toReport(sample) {
   const axes = sample.axes || []
   let wButtons = 0
   for (let index = 0; index < BUTTON_FLAGS.length; index += 1) {
+    if (index === GUIDE_INDEX) continue
     if (buttons[index]) wButtons |= BUTTON_FLAGS[index]
   }
   return {
