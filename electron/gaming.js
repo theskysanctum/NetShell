@@ -154,12 +154,13 @@ const CATALOG = [
     url: 'https://socialclub.rockstargames.com/rockstar-games-launcher',
   },
   // The adult storefronts are shops and downloaders rather than launchers with a library to read, so
-  // their tile is the shop itself. They are the ones parental controls hide.
-  { id: 'nutaku', name: 'Nutaku', names: ['nutaku'], paths: [], url: 'https://www.nutaku.net/', adult: true },
-  { id: 'kagura', name: 'Kagura Games', names: ['kagura games'], paths: [], url: 'https://www.kaguragames.com/', adult: true },
-  { id: 'dlsite', name: 'DLsite', names: ['dlsite', 'dlsite nest'], paths: [], url: 'https://www.dlsite.com/', adult: true },
-  { id: 'jast', name: 'JAST USA', names: ['jast usa', 'jastusa'], paths: [], url: 'https://jastusa.com/', adult: true },
-  { id: 'mangagamer', name: 'MangaGamer', names: ['mangagamer'], paths: [], url: 'https://www.mangagamer.com/', adult: true },
+  // their tile is the shop itself. They are the ones parental controls hide, and they carry the
+  // stores category so the Adult strip sorts them to a chip of their own instead of Other.
+  { id: 'nutaku', name: 'Nutaku', names: ['nutaku'], paths: [], url: 'https://www.nutaku.net/', category: 'stores', adult: true },
+  { id: 'kagura', name: 'Kagura Games', names: ['kagura games'], paths: [], url: 'https://www.kaguragames.com/', category: 'stores', adult: true },
+  { id: 'dlsite', name: 'DLsite', names: ['dlsite', 'dlsite nest'], paths: [], url: 'https://www.dlsite.com/', category: 'stores', adult: true },
+  { id: 'jast', name: 'JAST USA', names: ['jast usa', 'jastusa'], paths: [], url: 'https://jastusa.com/', category: 'stores', adult: true },
+  { id: 'mangagamer', name: 'MangaGamer', names: ['mangagamer'], paths: [], url: 'https://www.mangagamer.com/', category: 'stores', adult: true },
 ]
 
 // The adult browser games and portals, drawn on the Games tab's Adult chip beside the adult shops.

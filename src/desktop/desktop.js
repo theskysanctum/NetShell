@@ -630,7 +630,7 @@ function emulationTile(game) {
 
 function emptyGamesText() {
   if (!gameCategoriesEl.hidden && gameCategoryMode()) {
-    const label = GAME_CATEGORY_LABEL.get(selectedGameCategory()) || 'Other'
+    const label = gameCategoryLabel(selectedGameCategory())
     return `No ${label} games yet — add one with +`
   }
   return 'No games yet — add one with +'
@@ -865,6 +865,27 @@ const GAME_CATEGORIES = [
 const GAME_CATEGORY_IDS = new Set(GAME_CATEGORIES.map((entry) => entry.id))
 const GAME_CATEGORY_LABEL = new Map(GAME_CATEGORIES.map((entry) => [entry.id, entry.label]))
 
+// The shops that sell adult games are stores rather than games, so Stores is a category of the Adult
+// shelves alone: it is not one of the genres above, and the add and edit pickers never offer it. A
+// shelf draws it where it has shops, just before Other.
+const ADULT_STORES_CATEGORY = { id: 'stores', label: 'Stores' }
+
+function gameCategoryLabel(id) {
+  if (id === ADULT_STORES_CATEGORY.id) return ADULT_STORES_CATEGORY.label
+  return GAME_CATEGORY_LABEL.get(id) || 'Other'
+}
+
+// The categories a shelf's strip can draw, in the order it draws them: the genres, then Stores on a
+// shelf that holds shops, then Other.
+function gameCategoryTable(counts) {
+  const entries = GAME_CATEGORIES.slice()
+  if (counts && counts.get(ADULT_STORES_CATEGORY.id)) {
+    const at = entries.findIndex((entry) => entry.id === 'other')
+    entries.splice(at < 0 ? entries.length : at, 0, ADULT_STORES_CATEGORY)
+  }
+  return entries
+}
+
 // The same categories gathered into the sections the add and edit pickers show, so the long list can
 // be scanned by kind instead of read top to bottom. A game is still filed, counted and drawn from
 // GAME_CATEGORIES above; these headings only decide where the picker places a category, and one left
@@ -911,6 +932,7 @@ const GAME_CATEGORY_GROUPS = [
 
 function gameCategoryOf(item) {
   const category = item && item.category
+  if (category === ADULT_STORES_CATEGORY.id) return ADULT_STORES_CATEGORY.id
   return GAME_CATEGORY_IDS.has(category) ? category : 'other'
 }
 
@@ -918,13 +940,27 @@ function gameCategoryOf(item) {
 // category, because both are a shelf long enough to need narrowing before it can be read.
 function gameCategoryMode() {
   return tab === 'gaming' && (gameFilter === 'standalone' || gameFilter === 'web' || gameFilter === 'xrated')
+    || (tab === 'adult' && menuAdult !== 'sites')
 }
 
 // The tiles the Games strip is counting: the shipped web games and the hand-added web games under
 // Web, and the hand-added Standalone games under Standalone. Adult counts its own tiles, which are not
 // elsewhere in the list: while the section is shut there are none to count, so it gets no strip.
+// The adult games a shelf holds: Games is every adult game the launcher draws, and Standalone is
+// the ones a PC runs. An adult game's kind reads xrated whatever it is started from, so the
+// standalone ones are the games a PC runs rather than the kind the chips give them.
+function adultGameItems(shelf) {
+  const adultGames = [...webGames, ...myGames].filter((game) => game.adult)
+  return shelf === 'standalone' ? adultGames.filter((game) => game.kind === 'pc') : adultGames
+}
+
 function gameCategoryItems() {
-  if (gameFilter === 'xrated') return webGames.filter((game) => game.adult)
+  if (gameFilter === 'xrated') {
+    // Inside Adult the shelf is what the strip counts, so its Games shelf counts every adult
+    // game it draws rather than the Games tab's web shops alone.
+    if (tab !== 'adult') return webGames.filter((game) => game.adult)
+    return adultGameItems(menuAdult)
+  }
   if (gameFilter === 'web') {
     return [...webGames, ...myGames.filter((game) => gameKind(game) === 'web')].filter((game) => !game.adult)
   }
@@ -950,7 +986,8 @@ function gameCategoryCounts() {
 }
 
 function firstGameCategory(counts) {
-  const first = GAME_CATEGORIES.find((entry) => counts.get(entry.id))
+  const table = gameCategoryTable(counts)
+  const first = table.find((entry) => counts.get(entry.id))
   return first ? first.id : GAME_CATEGORIES[0].id
 }
 
@@ -1028,7 +1065,7 @@ function syncAppCategory() {
 
 // What the Adult tab says with nothing to show, in the words of the shelf its chips pressed.
 function emptyAdultText() {
-  return menuAdult === 'games' ? emptyGamesText() : emptyWebText()
+  return menuAdult === 'sites' ? emptyWebText() : emptyGamesText()
 }
 
 function emptyWebText() {
@@ -1115,16 +1152,28 @@ function applyFilter() {
   // them away: they are not games and carry no category, so the one pressed is about the shelf.
   const narrowStores = (list) =>
     view === 'gaming' && gameFilter === 'xrated'
-      ? list.filter((item) => gameKind(item) === 'xrated')
+      ? list.filter(
+          (item) =>
+            gameKind(item) === 'xrated' &&
+            (!gameCategoryMode() || gameCategoryOf(item) === selectedGameCategory()),
+        )
       : narrow(list)
+  // Adult's Standalone shelf is the same games the Games tab's Adult chip holds, less the web
+  // ones: it files the standalone games alone, and its own strip narrows them by category. An
+  // adult game's kind reads xrated whatever it is started from, so the standalone ones are the
+  // games a PC runs.
+  const narrowAdult = (list) =>
+    tab === 'adult' && menuAdult === 'standalone'
+      ? narrowStores(list).filter((item) => item.kind === 'pc')
+      : narrowStores(list)
   // The Web tab's built-in sites and the gaming roster read A to Z; the Apps tab keeps its shipped
   // order, and user-added tiles are alphabetical on every tab.
   const sortDefaults = view === 'web' || view === 'gaming'
   defaultVisible = sortDefaults
-    ? alphabetical(narrowStores(pick(groups.defaults)))
-    : narrowStores(pick(groups.defaults))
-  webVisible = alphabetical(narrow(pick(groups.web || [])))
-  addedVisible = alphabetical(narrow(pick(groups.added)))
+    ? alphabetical(narrowAdult(pick(groups.defaults)))
+    : narrowAdult(pick(groups.defaults))
+  webVisible = alphabetical(narrowAdult(pick(groups.web || [])))
+  addedVisible = alphabetical(narrowAdult(pick(groups.added)))
   // NetShell's own programs ride in the fixed rail on every tab, clear of the tile groups — except
   // under the Web chip, which is only about web applications.
   programsVisible =
@@ -1710,8 +1759,9 @@ function render() {
   }
   // The Games strip is the same column on Standalone and Web: it files the hand-added games and the
   // shipped web games by category, and the grid beside it holds the one pressed.
-  if (tab === 'gaming' && gameCategoryMode()) renderGameCategories()
-  const showGameCategories = tab === 'gaming' && gameCategoryMode() && gameCategoryButtons.length > 0
+  if ((tab === 'gaming' || tab === 'adult') && gameCategoryMode()) renderGameCategories()
+  const showGameCategories =
+    (tab === 'gaming' || tab === 'adult') && gameCategoryMode() && gameCategoryButtons.length > 0
   gameCategoriesEl.hidden = !showGameCategories
   document.body.classList.toggle('has-game-categories', showGameCategories)
   if (showGameCategories) {
@@ -2201,11 +2251,11 @@ let gameCategorySignature = ''
 function renderGameCategories() {
   const counts = gameCategoryCounts()
   // A category with nothing in it gets no tab, so the strip is never a column of dead ends.
-  const shown = GAME_CATEGORIES.filter((entry) => counts.get(entry.id))
+  const shown = gameCategoryTable(counts).filter((entry) => counts.get(entry.id))
   if (!shown.some((entry) => entry.id === selectedGameCategory())) {
     setSelectedGameCategory(firstGameCategory(counts))
   }
-  const signature = `${gameFilter}|${shown.map((entry) => `${entry.id}:${counts.get(entry.id)}`).join(',')}`
+  const signature = `${tab}|${menuAdult}|${gameFilter}|${shown.map((entry) => `${entry.id}:${counts.get(entry.id)}`).join(',')}`
   if (signature !== gameCategorySignature) {
     gameCategorySignature = signature
     gameCategoriesEl.textContent = ''
@@ -3150,12 +3200,13 @@ function menuCategoryOptions(kind) {
   if (kind === 'emulation') {
     return emulation.platforms.map((platform) => ({ value: platform.slug, label: platform.name }))
   }
-  // Adult collects the two places the launcher keeps adult content, named after its tabs: the
-  // Entertainment tab's xrated sites and the Games tab's adult games.
+  // Adult collects the places the launcher keeps adult content, named after its shelves: the
+  // Entertainment tab's xrated sites, the Games tab's adult games, and the standalone ones it files.
   if (kind === 'adult') {
     return [
       { value: 'sites', label: 'Entertainment' },
       { value: 'games', label: 'Games' },
+      { value: 'standalone', label: 'Standalone' },
     ]
   }
   const strip = kind === 'apps' ? appsFiltersEl : kind === 'gaming' ? gameFiltersEl : webFiltersEl
@@ -3176,7 +3227,11 @@ function menuCategoryOptions(kind) {
 // draws no strip; it is never a second row of the chips above it.
 function menuSorts(kind) {
   if (kind === 'web') return sortTable(webFilter)
-  if (kind === 'adult') return menuAdult === 'sites' ? sortTable('xrated') : []
+  if (kind === 'adult') {
+    if (menuAdult === 'sites') return sortTable('xrated')
+    const counts = gameCategoryCounts()
+    return gameCategoryTable(counts).filter((entry) => counts.get(entry.id)).map((entry) => ({ type: entry.id, label: entry.label }))
+  }
   if (kind === 'apps') {
     const counts = appCategoryCounts()
     return APP_CATEGORIES.filter((entry) => counts.get(entry.id)).map((entry) => ({ type: entry.id, label: entry.label }))
@@ -3184,7 +3239,7 @@ function menuSorts(kind) {
   if (kind === 'gaming') {
     if (!gameCategoryMode()) return []
     const counts = gameCategoryCounts()
-    return GAME_CATEGORIES.filter((entry) => counts.get(entry.id)).map((entry) => ({ type: entry.id, label: entry.label }))
+    return gameCategoryTable(counts).filter((entry) => counts.get(entry.id)).map((entry) => ({ type: entry.id, label: entry.label }))
   }
   return []
 }
@@ -3192,7 +3247,7 @@ function menuSorts(kind) {
 // The sort the launcher's strip is on for the kind, so the drop-down opens on the same one.
 function menuSortValue(kind) {
   if (kind === 'web') return sortIn(webFilter)
-  if (kind === 'adult') return menuAdult === 'sites' ? sortIn('xrated') : ''
+  if (kind === 'adult') return menuAdult === 'sites' ? sortIn('xrated') : selectedGameCategory()
   if (kind === 'apps') return selectedAppCategory()
   if (kind === 'gaming') return selectedGameCategory()
   return ''
@@ -3201,7 +3256,10 @@ function menuSortValue(kind) {
 // Picking a sort moves the launcher's strip to it, and the grid and this pane follow through applyFilter.
 function setMenuSort(kind, value) {
   if (kind === 'web') webSort = value
-  else if (kind === 'adult') webSort = value
+  else if (kind === 'adult') {
+    if (menuAdult === 'sites') webSort = value
+    else setSelectedGameCategory(value)
+  }
   else if (kind === 'apps') setSelectedAppCategory(value)
   else if (kind === 'gaming') setSelectedGameCategory(value)
 }
@@ -3215,7 +3273,7 @@ function menuFilter(kind) {
 // The launcher tab an Adult shelf draws from: its games are the Games tab's adult shops and its
 // sites are the Entertainment tab's xrated strip.
 function adultView() {
-  return menuAdult === 'games' ? 'gaming' : 'web'
+  return menuAdult === 'sites' ? 'web' : 'gaming'
 }
 
 // The Adult tab is the same two shelves the Menu's Adult kind holds: its chips choose one, and the
@@ -3229,12 +3287,13 @@ function setMenuFilter(kind, value) {
   if (kind === 'apps') appsFilter = value
   else if (kind === 'gaming') gameFilter = value
   else if (kind === 'adult') {
-    // The pane and the launcher's Adult tab read the same two shelves: the Entertainment tab's
-    // xrated strip for the sites and the Games tab's adult shops for the games. The tab is left to
-    // whoever asked for the shelf, so the Menu can show it without moving the launcher.
+    // The pane and the launcher's Adult tab read the same shelves: the Entertainment tab's
+    // xrated strip for the sites, the Games tab's adult shops for the games, and the standalone
+    // games the launcher files by hand. The tab is left to whoever asked for the shelf, so the
+    // Menu can show it without moving the launcher.
     menuAdult = value
-    if (value === 'games') gameFilter = 'xrated'
-    else webFilter = 'xrated'
+    if (value === 'sites') webFilter = 'xrated'
+    else gameFilter = 'xrated'
   } else if (kind === 'emulation') emulation.slug = value
   else webFilter = value
 }
@@ -3303,6 +3362,27 @@ function renderMenu() {
   menuSortsEl.hidden = sorts.length === 0
   if (sorts.length) fillOptions(menuSortSelect, sorts, menuSortValue(kind))
   menuEntriesEl.textContent = ''
+  // Inside the Menu the Adult kind is a kind of its own, so its panes are the shelves its
+  // Category row names rather than the lists the launcher's last tab left behind.
+  if (kind === 'adult') {
+    if (menuAdult === 'sites') {
+      const type = sortIn('xrated')
+      const here = (site) =>
+        (site.kind || 'video') === 'xrated' &&
+        tierOf(site) === webTier &&
+        (!type || sortOf(site) === type)
+      defaultVisible = alphabetical(sites.filter((site) => site.builtin && here(site)))
+      addedVisible = alphabetical(sites.filter((site) => !site.builtin && here(site)))
+      webVisible = []
+    } else {
+      const category = selectedGameCategory()
+      defaultVisible = alphabetical(
+        adultGameItems(menuAdult).filter((game) => gameCategoryOf(game) === category),
+      )
+      webVisible = []
+      addedVisible = []
+    }
+  }
   const bands = [
     { items: defaultVisible },
     { items: webVisible },
@@ -5699,6 +5779,9 @@ for (const button of gameFilterButtons) {
       }
     }
     gameFilter = wanted
+    // The Games strip's Adult chip is the shelf of every adult game, so it opens the Adult tab on
+    // that shelf rather than the standalone one the shelf before it may have left pressed.
+    if (wanted === 'xrated') menuAdult = 'games'
     for (const chip of gameFilterButtons) chip.setAttribute('aria-pressed', String(chip === button))
     // A note outlives its chip otherwise: the + on the new chip reports in the same place.
     showGamesNote('')
