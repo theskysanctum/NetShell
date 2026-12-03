@@ -1273,6 +1273,10 @@ if (!app.requestSingleInstanceLock()) {
       end: () => {
         bar.setPlayHold(false)
         showOverlay()
+        // Windows can settle the display back one mode at a time after the game's process ends, so the
+        // bar is placed once more when that has caught up: it sits on the bottom edge, not where the
+        // game's fullscreen mode left it.
+        setTimeout(() => bar.layout(), 600)
       },
     })
     screenChoice.set(startupPrefs.displayId)

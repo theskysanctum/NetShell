@@ -281,7 +281,19 @@ function setPlayHold(on) {
   awaySince = 0
   clearInterval(slideTimer)
   slideTimer = null
-  if (barWin && !barWin.isDestroyed() && !hiddenForFullscreen) barWin.hide()
+  if (!barWin || barWin.isDestroyed()) return
+  if (!next) {
+    // The game is gone. The display can have been switched under it — an exclusive fullscreen mode
+    // leaves Windows holding a mode the bar was not placed in — so the bar goes back to the bottom
+    // edge of the display as it is now, instead of waiting for the pointer to find it there.
+    if (hiddenForFullscreen) return
+    autoHidden = false
+    place()
+    show()
+    refresh()
+    return
+  }
+  if (!hiddenForFullscreen) barWin.hide()
 }
 
 function reveal() {
