@@ -105,8 +105,10 @@ const tabApps = document.getElementById('tab-apps')
 const tabWeb = document.getElementById('tab-web')
 const tabGaming = document.getElementById('tab-gaming')
 const tabAdult = document.getElementById('tab-adult')
+const tabShop = document.getElementById('tab-shop')
 const tabEmulation = document.getElementById('tab-emulation')
 const adultFiltersEl = document.getElementById('adult-filters')
+const shopFiltersEl = document.getElementById('shop-filters')
 const emulationFiltersEl = document.getElementById('emulation-filters')
 const adultFilterButtons = Array.from(document.querySelectorAll('#adult-filters .game-filter'))
 const settingsButton = document.getElementById('settings-button')
@@ -485,6 +487,15 @@ function alphabetical(list) {
 
 function groupsForTab(view = tab) {
   if (view === 'web') {
+    // The Shopping tab draws the shops the chip pressed names, and nothing else: no cost, no FMHY
+    // section, just the kind of shop.
+    if (tab === 'shop') {
+      const here = (site) => (site.kind || '') === 'shopping' && sortOf(site) === shopFilter
+      return {
+        defaults: sites.filter((site) => site.builtin && here(site)),
+        added: sites.filter((site) => !site.builtin && here(site)),
+      }
+    }
     // The Entertainment chips split the sites the way the Games chips split the games: a site has one
     // kind, and the chip that is pressed is the only one drawn. A site older stores wrote without a
     // kind is a video site.
@@ -646,6 +657,72 @@ const WEB_KIND_WORDS = {
   xrated: 'Adult',
 }
 
+// The Shopping tab's chips: the kinds of shop the shipped sites are filed under, in the order it
+// draws them. A shop whose type is none of these is Other, so it still has somewhere to be seen.
+const SHOPPING_TYPES = [
+  { type: 'marketplaces', label: 'Marketplaces' },
+  { type: 'electronics', label: 'Electronics' },
+  { type: 'computers', label: 'Computers' },
+  { type: 'fashion', label: 'Fashion' },
+  { type: 'home', label: 'Home' },
+  { type: 'beauty', label: 'Beauty' },
+  { type: 'groceries', label: 'Groceries' },
+  { type: 'books', label: 'Books' },
+  { type: 'music', label: 'Music' },
+  { type: 'outdoors', label: 'Outdoors' },
+  { type: 'hobbies', label: 'Hobbies' },
+  { type: 'deals', label: 'Deals' },
+  { type: 'gifts', label: 'Gifts' },
+  { type: 'weird', label: 'Weird' },
+  { type: 'alternative', label: 'Alternative' },
+  { type: 'spiritual', label: 'Spiritual' },
+  { type: 'occult', label: 'Occult' },
+  { type: 'other', label: 'Other' },
+]
+// The shop the Shopping tab is narrowed to, and the chip that pressed it.
+let shopFilter = 'marketplaces'
+let shopChipButtons = []
+let shopChipSignature = ''
+
+// The Shopping tab's chips: one per kind of shop that has sites, with the count. Rebuilt only when
+// the counts change, so pressing a chip does not pull it out from under the pointer.
+function renderShopChips() {
+  const counts = new Map()
+  for (const site of sites) {
+    if ((site.kind || '') !== 'shopping') continue
+    const type = sortOf(site)
+    counts.set(type, (counts.get(type) || 0) + 1)
+  }
+  const shown = SHOPPING_TYPES.filter((entry) => counts.get(entry.type))
+  if (!shown.some((entry) => entry.type === shopFilter)) {
+    shopFilter = shown.length ? shown[0].type : SHOPPING_TYPES[0].type
+  }
+  const signature = `${shown.map((entry) => `${entry.type}:${counts.get(entry.type)}`).join(',')}|${shopFilter}`
+  if (signature === shopChipSignature) {
+    for (const button of shopChipButtons) button.setAttribute('aria-pressed', String(button.dataset.shop === shopFilter))
+    return
+  }
+  shopChipSignature = signature
+  shopFiltersEl.textContent = ''
+  // The row keeps its array: the controller's kind stepper holds onto it.
+  shopChipButtons.length = 0
+  for (const entry of shown) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'game-filter'
+    button.dataset.shop = entry.type
+    button.setAttribute('aria-pressed', String(entry.type === shopFilter))
+    button.textContent = entry.label
+    button.addEventListener('click', () => {
+      shopFilter = entry.type
+      for (const chip of shopChipButtons) chip.setAttribute('aria-pressed', String(chip.dataset.shop === shopFilter))
+      applyFilter()
+    })
+    shopFiltersEl.append(button)
+    shopChipButtons.push(button)
+  }
+}
+
 // The Adult grid is split by what each site is, down a strip on the left. There is no "All": the
 // strip is a choice of one sort of site, and the grid under it holds only that. The order is the
 // order the shipped list is grouped in.
@@ -683,6 +760,7 @@ let fmhySorts = {}
 const sortTables = new Map()
 function sortTable(kind) {
   if (kind === 'xrated') return XRATED_TYPES
+  if (kind === 'shopping') return SHOPPING_TYPES
   if (sortTables.has(kind)) return sortTables.get(kind)
   const sections = fmhySorts[kind] || []
   const table = sections.length
@@ -704,7 +782,7 @@ function sortOf(site) {
   const table = sortTable(kind)
   if (!table.length) return ''
   const type = site.type || ''
-  if (!type) return kind === 'xrated' ? 'other' : 'services'
+  if (!type) return kind === 'xrated' || kind === 'shopping' ? 'other' : 'services'
   return table.some((entry) => entry.type === type) ? type : 'other'
 }
 
@@ -940,7 +1018,7 @@ function gameCategoryOf(item) {
 // category, because both are a shelf long enough to need narrowing before it can be read.
 function gameCategoryMode() {
   return tab === 'gaming' && (gameFilter === 'standalone' || gameFilter === 'web' || gameFilter === 'xrated')
-    || (tab === 'adult' && menuAdult !== 'sites')
+    || (tab === 'adult' && (menuAdult === 'games' || menuAdult === 'standalone'))
 }
 
 // The tiles the Games strip is counting: the shipped web games and the hand-added web games under
@@ -950,8 +1028,12 @@ function gameCategoryMode() {
 // the ones a PC runs. An adult game's kind reads xrated whatever it is started from, so the
 // standalone ones are the games a PC runs rather than the kind the chips give them.
 function adultGameItems(shelf) {
-  const adultGames = [...webGames, ...myGames].filter((game) => game.adult)
-  return shelf === 'standalone' ? adultGames.filter((game) => game.kind === 'pc') : adultGames
+  // The catalog's shops, the shipped web games and the ones added by hand: the three lists the
+  // Adult shelves draw.
+  const adultGames = [...games, ...webGames, ...myGames].filter((game) => game.adult)
+  if (shelf === 'standalone') return adultGames.filter((game) => game.kind === 'pc')
+  if (shelf === 'stores') return adultGames.filter((game) => gameCategoryOf(game) === 'stores')
+  return adultGames
 }
 
 function gameCategoryItems() {
@@ -1068,6 +1150,12 @@ function emptyAdultText() {
   return menuAdult === 'sites' ? emptyWebText() : emptyGamesText()
 }
 
+// What the Shopping tab says with nothing to show: the chip pressed, in its own words.
+function emptyShopText() {
+  const entry = SHOPPING_TYPES.find((item) => item.type === shopFilter)
+  return `No ${(entry ? entry.label : 'other').toLowerCase()} shops yet`
+}
+
 function emptyWebText() {
   const cost = (WEB_TIER_LABEL.get(webTier) || 'free').toLowerCase()
   // A split shelf names the sort that is empty, since the kind has tiles elsewhere.
@@ -1162,10 +1250,12 @@ function applyFilter() {
   // ones: it files the standalone games alone, and its own strip narrows them by category. An
   // adult game's kind reads xrated whatever it is started from, so the standalone ones are the
   // games a PC runs.
-  const narrowAdult = (list) =>
-    tab === 'adult' && menuAdult === 'standalone'
-      ? narrowStores(list).filter((item) => item.kind === 'pc')
-      : narrowStores(list)
+  const narrowAdult = (list) => {
+    if (tab !== 'adult') return narrowStores(list)
+    if (menuAdult === 'standalone') return narrowStores(list).filter((item) => item.kind === 'pc')
+    if (menuAdult === 'stores') return narrowStores(list).filter((item) => gameCategoryOf(item) === 'stores')
+    return narrowStores(list)
+  }
   // The Web tab's built-in sites and the gaming roster read A to Z; the Apps tab keeps its shipped
   // order, and user-added tiles are alphabetical on every tab.
   const sortDefaults = view === 'web' || view === 'gaming'
@@ -1718,6 +1808,13 @@ function render() {
   webFiltersEl.hidden = tab !== 'web'
   // Adult is a tab of its own here too, so its chips name the two shelves it holds.
   adultFiltersEl.hidden = tab !== 'adult'
+  // The Shopping chips are one per kind of shop, drawn from the shops the launcher holds, so a kind
+  // with none of them gets no chip.
+  shopFiltersEl.hidden = tab !== 'shop'
+  if (tab === 'shop') renderShopChips()
+  // The shops are the list NetShell ships: the + would add a site to another shelf, so it stays off
+  // this one.
+  addWrap.hidden = tab === 'shop'
   emulationFiltersEl.hidden = tab !== 'emulation'
   if (tab === 'emulation') renderEmulationChips()
   for (const chip of adultFilterButtons) {
@@ -1728,7 +1825,7 @@ function render() {
   // moment a chip without sorts is pressed, or the section is shut.
   // The Adult tab draws the same left column as Entertainment for its sites, and none for its
   // games, so the cost and the sorts stand where the launcher would draw them.
-  const webShelf = tab === 'web' || (tab === 'adult' && menuAdult !== 'games')
+  const webShelf = tab === 'web' || (tab === 'adult' && menuAdult === 'sites')
   const showWebSorts = webShelf && sortTable(webFilter).length > 0 && (webFilter !== 'xrated' || xratedVisible)
   // The cost tabs are on every Entertainment chip: under the sorts on Adult, alone on the rest.
   const showWebTiers = webShelf && (webFilter !== 'xrated' || xratedVisible)
@@ -1798,13 +1895,15 @@ function render() {
   // cost tabs were added: a chip and a cost can hold nothing between them, and the note is what says
   // so. Every other tab still waits for the rail.
   const noTiles = !defaultVisible.length && !webVisible.length && !addedVisible.length
-  if (noTiles && (tab === 'gaming' || tab === 'web' || tab === 'adult' || !programsVisible.length)) {
+  if (noTiles && (tab === 'gaming' || tab === 'web' || tab === 'shop' || tab === 'adult' || !programsVisible.length)) {
     emptyEl.hidden = false
     if (input.value.trim()) {
       const what =
         tab === 'web'
           ? 'entertainment'
-          : tab === 'gaming'
+          : tab === 'shop'
+            ? 'shopping'
+            : tab === 'gaming'
             ? 'games'
             : tab === 'emulation'
               ? 'games'
@@ -1816,7 +1915,9 @@ function render() {
       emptyEl.textContent =
         tab === 'web'
           ? emptyWebText()
-          : tab === 'gaming'
+          : tab === 'shop'
+            ? emptyShopText()
+            : tab === 'gaming'
             ? emptyGamesText()
             : tab === 'emulation'
               ? emptyEmulationText()
@@ -3187,6 +3288,7 @@ const MENU_KINDS = [
   { kind: 'gaming', label: 'Games' },
   { kind: 'web', label: 'Entertainment' },
   { kind: 'emulation', label: 'Emulation' },
+  { kind: 'shopping', label: 'Shopping' },
   { kind: 'adult', label: 'Adult' },
 ]
 
@@ -3200,6 +3302,10 @@ function menuCategoryOptions(kind) {
   if (kind === 'emulation') {
     return emulation.platforms.map((platform) => ({ value: platform.slug, label: platform.name }))
   }
+  // The Shopping kind's categories are the kinds of shop its chips draw.
+  if (kind === 'shopping') {
+    return SHOPPING_TYPES.map((entry) => ({ value: entry.type, label: entry.label }))
+  }
   // Adult collects the places the launcher keeps adult content, named after its shelves: the
   // Entertainment tab's xrated sites, the Games tab's adult games, and the standalone ones it files.
   if (kind === 'adult') {
@@ -3207,6 +3313,7 @@ function menuCategoryOptions(kind) {
       { value: 'sites', label: 'Entertainment' },
       { value: 'games', label: 'Games' },
       { value: 'standalone', label: 'Standalone' },
+      { value: 'stores', label: 'Stores' },
     ]
   }
   const strip = kind === 'apps' ? appsFiltersEl : kind === 'gaming' ? gameFiltersEl : webFiltersEl
@@ -3227,8 +3334,12 @@ function menuCategoryOptions(kind) {
 // draws no strip; it is never a second row of the chips above it.
 function menuSorts(kind) {
   if (kind === 'web') return sortTable(webFilter)
+  // The shops are already the Shopping kind's Category row, so there is nothing left to sort by.
+  if (kind === 'shopping') return []
   if (kind === 'adult') {
     if (menuAdult === 'sites') return sortTable('xrated')
+    // Stores is one shelf of shops, so it has nothing to sort by.
+    if (menuAdult === 'stores') return []
     const counts = gameCategoryCounts()
     return gameCategoryTable(counts).filter((entry) => counts.get(entry.id)).map((entry) => ({ type: entry.id, label: entry.label }))
   }
@@ -3247,7 +3358,11 @@ function menuSorts(kind) {
 // The sort the launcher's strip is on for the kind, so the drop-down opens on the same one.
 function menuSortValue(kind) {
   if (kind === 'web') return sortIn(webFilter)
-  if (kind === 'adult') return menuAdult === 'sites' ? sortIn('xrated') : selectedGameCategory()
+  if (kind === 'shopping') return ''
+  if (kind === 'adult') {
+    if (menuAdult === 'sites') return sortIn('xrated')
+    return menuAdult === 'stores' ? '' : selectedGameCategory()
+  }
   if (kind === 'apps') return selectedAppCategory()
   if (kind === 'gaming') return selectedGameCategory()
   return ''
@@ -3258,13 +3373,14 @@ function setMenuSort(kind, value) {
   if (kind === 'web') webSort = value
   else if (kind === 'adult') {
     if (menuAdult === 'sites') webSort = value
-    else setSelectedGameCategory(value)
+    else if (menuAdult !== 'stores') setSelectedGameCategory(value)
   }
   else if (kind === 'apps') setSelectedAppCategory(value)
   else if (kind === 'gaming') setSelectedGameCategory(value)
 }
 
 function menuFilter(kind) {
+  if (kind === 'shopping') return shopFilter
   if (kind === 'adult') return menuAdult
   if (kind === 'emulation') return emulation.slug
   return kind === 'apps' ? appsFilter : kind === 'gaming' ? gameFilter : webFilter
@@ -3280,11 +3396,14 @@ function adultView() {
 // lists that tab would draw are narrowed to adult by the filter the shelf sets.
 function viewTab() {
   if (tab === 'adult') return adultView()
+  // Shopping draws the same shelf Entertainment does, narrowed to the shops.
+  if (tab === 'shop') return 'web'
   return tab
 }
 
 function setMenuFilter(kind, value) {
   if (kind === 'apps') appsFilter = value
+  else if (kind === 'shopping') shopFilter = value
   else if (kind === 'gaming') gameFilter = value
   else if (kind === 'adult') {
     // The pane and the launcher's Adult tab read the same shelves: the Entertainment tab's
@@ -3374,6 +3493,10 @@ function renderMenu() {
       defaultVisible = alphabetical(sites.filter((site) => site.builtin && here(site)))
       addedVisible = alphabetical(sites.filter((site) => !site.builtin && here(site)))
       webVisible = []
+    } else if (menuAdult === 'stores') {
+      defaultVisible = alphabetical(adultGameItems('stores'))
+      webVisible = []
+      addedVisible = []
     } else {
       const category = selectedGameCategory()
       defaultVisible = alphabetical(
@@ -4999,6 +5122,7 @@ function syncAddLabel() {
 function renderTabs() {
   tabApps.setAttribute('aria-selected', String(tab === 'apps'))
   tabWeb.setAttribute('aria-selected', String(tab === 'web'))
+  tabShop.setAttribute('aria-selected', String(tab === 'shop'))
   tabGaming.setAttribute('aria-selected', String(tab === 'gaming'))
   tabEmulation.setAttribute('aria-selected', String(tab === 'emulation'))
   tabAdult.setAttribute('aria-selected', String(tab === 'adult'))
@@ -5013,7 +5137,9 @@ function switchTab(next) {
       ? 'Search applications'
       : tab === 'web'
         ? 'Search entertainment'
-        : tab === 'emulation'
+        : tab === 'shop'
+          ? 'Search shopping'
+          : tab === 'emulation'
           ? 'Search emulation'
           : tab === 'adult'
           ? 'Search adult'
@@ -5370,7 +5496,7 @@ for (const button of menuStartEl.querySelectorAll('.menu-kind')) {
       setMenuFilter('adult', menuAdult)
       tab = adultView()
     } else {
-      tab = kind
+      tab = kind === 'shopping' ? 'shop' : kind
     }
     menuKind = kind
     applyFilter()
@@ -5392,7 +5518,7 @@ menuKindSelect.addEventListener('change', async () => {
   if (kind === 'adult') {
     setMenuFilter('adult', menuAdult)
     tab = adultView()
-  } else tab = kind
+  } else tab = kind === 'shopping' ? 'shop' : kind
   menuKind = kind
   applyFilter()
 })
@@ -5848,6 +5974,9 @@ tabAdult.addEventListener('click', async () => {
   switchTab('adult')
   applyFilter()
 })
+tabShop.addEventListener('click', () => {
+  switchTab('shop')
+})
 for (const button of adultFilterButtons) {
   button.addEventListener('click', () => {
     menuAdult = button.dataset.adult
@@ -5861,7 +5990,7 @@ for (const button of adultFilterButtons) {
 
 // A controller's shoulders step along the same strip, left to right as the tabs are drawn:
 // Applications, Games, Entertainment, wrapping at either end. L1 arrives as 'left', R1 as 'right'.
-const TAB_ORDER = ['apps', 'gaming', 'web']
+  const TAB_ORDER = ['apps', 'gaming', 'web', 'shop']
 function stepTab(step) {
   // The settings sheet covers the tabs, so a shoulder press there belongs to whatever it has open.
   if (settingsVisible) return
@@ -5888,6 +6017,7 @@ const KIND_ROWS = {
   apps: appsKindButtons,
   gaming: gameFilterButtons,
   web: webKindButtons,
+  shop: shopChipButtons,
   adult: adultFilterButtons,
 }
 function stepKind(step) {

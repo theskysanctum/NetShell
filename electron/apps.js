@@ -11,6 +11,7 @@ const { launchAndMaximize } = require('./launch-maximized')
 const parental = require('./parental')
 const { readJson, writeJson } = require('./store-file')
 const XRATED_SITES = require('./xrated-sites')
+const SHOPPING_SITES = require('./shopping-sites')
 const FMHY = require('./fmhy-sites')
 const INDEX_SITES = require('./index-sites')
 const MEGATHREAD_SITES = require('./megathread-sites')
@@ -49,7 +50,7 @@ function shippedIcon(id) {
 }
 
 // The chips the Entertainment tab is sorted by, in the order they are drawn.
-const KINDS = new Set(['video', 'music', 'social', 'cloud', 'books', 'xrated'])
+const KINDS = new Set(['video', 'music', 'social', 'cloud', 'books', 'shopping', 'xrated'])
 
 /**
  * A site's chip. Anything unset, and anything older stores wrote without one, is a video site. The
@@ -305,7 +306,9 @@ const DEFAULT_WEB_APPS = [
 // The Adult sites are built-ins too, not entries in the site store: they cannot be edited or
 // removed, and while the parental section is shut they are dropped from the list before the page
 // ever sees them, addresses included.
-const DEFAULT_WEBSITES = [...CORE_WEBSITES, ...XRATED_SITES]
+// The Shopping sites are built-ins too: the shops the Shopping tab draws, filed by the kind of shop
+// each one is. They are never part of the site store, so they cannot be edited or removed.
+const DEFAULT_WEBSITES = [...CORE_WEBSITES, ...SHOPPING_SITES, ...XRATED_SITES]
 
 // Everything NetShell ships as a tile, whichever tab it lives on: the Entertainment sites and the web
 // applications. Addresses are matched against all of them, so none can be added twice or edited away.
@@ -448,6 +451,11 @@ const WEB_APP_CATEGORY = {
 const SITE_TYPES = new Set([
   'tube', 'studio', 'cam', 'ai', 'leak', 'chat', 'vr', 'hookup', 'booru', 'board',
   'hentai', 'korean', 'fetish', 'furry', 'doujin', 'interactive', 'audio', 'books', 'other',
+  // The Shopping sites are filed by the kind of shop: the tab's chips and the menu's Category row
+  // are these words.
+  'marketplaces', 'electronics', 'computers', 'fashion', 'home', 'beauty', 'groceries',
+  'music', 'outdoors', 'hobbies', 'deals', 'gifts',
+  'weird', 'alternative', 'spiritual', 'occult',
 ])
 
 function cleanType(value) {

@@ -31,6 +31,7 @@
         <button id="tab-apps" class="tab" type="button" role="tab" aria-selected="false">Applications</button>
         <button id="tab-gaming" class="tab" type="button" role="tab" aria-selected="true">Games</button>
         <button id="tab-web" class="tab" type="button" role="tab" aria-selected="false">Entertainment</button>
+        <button id="tab-shop" class="tab" type="button" role="tab" aria-selected="false">Shopping</button>
         <button id="tab-emulation" class="tab" type="button" role="tab" aria-selected="false">Emulation</button>
         <button id="tab-adult" class="tab" type="button" role="tab" aria-selected="false" hidden>Adult</button>
         </div>
@@ -55,12 +56,16 @@
           <button class="game-filter" type="button" data-kind="books" aria-pressed="false">Books</button>
           <button class="game-filter" type="button" data-kind="xrated" aria-pressed="false" hidden>Adult</button>
         </div>
+        <!-- Shopping is a top level of its own: one chip per kind of shop, drawn from the shops the
+             launcher ships rather than from a fixed row. -->
+        <div id="shop-filters" class="game-filters" role="group" aria-label="Shopping kinds" hidden></div>
         <!-- Adult is a tab of its own in Grid and List too, so its two shelves are named here the
              way the Menu's Adult kind names them. -->
         <div id="adult-filters" class="game-filters" role="group" aria-label="Adult shelves" hidden>
           <button class="game-filter" type="button" data-adult="sites" aria-pressed="true">Entertainment</button>
           <button class="game-filter" type="button" data-adult="games" aria-pressed="false">Games</button>
           <button class="game-filter" type="button" data-adult="standalone" aria-pressed="false">Standalone</button>
+          <button class="game-filter" type="button" data-adult="stores" aria-pressed="false">Stores</button>
         </div>
         <!-- The Emulation shelf is the library: one chip per platform folder, then that platform's games. -->
         <div id="emulation-filters" class="game-filters" role="group" aria-label="Platforms" hidden></div>
@@ -375,6 +380,7 @@
         <button class="menu-kind" type="button" data-kind="apps">Applications</button>
         <button class="menu-kind" type="button" data-kind="gaming">Games</button>
         <button class="menu-kind" type="button" data-kind="web">Entertainment</button>
+        <button class="menu-kind" type="button" data-kind="shopping">Shopping</button>
         <button class="menu-kind" type="button" data-kind="emulation">Emulation</button>
         <button class="menu-kind" type="button" data-kind="adult" hidden>Adult</button>
       </div>

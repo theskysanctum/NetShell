@@ -102,6 +102,22 @@ body.closing::before {
   margin-top: 6px;
 }
 
+/* Grid and List draw their tiles on their own, so they have no search bar: the field is still the
+   one the keyboard types into, kept a pixel wide and clear of the row, so typing still narrows the
+   tiles the way the Start menu's does. */
+body.menu-grid .search,
+body.menu-list .search {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 /* The search box is a lit well in the chrome: a hairline, a shallow inner gradient, and the
    accent's outline only while it holds the keyboard. */
 .search {

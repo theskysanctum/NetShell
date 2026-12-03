@@ -156,11 +156,72 @@ const CATALOG = [
   // The adult storefronts are shops and downloaders rather than launchers with a library to read, so
   // their tile is the shop itself. They are the ones parental controls hide, and they carry the
   // stores category so the Adult strip sorts them to a chip of their own instead of Other.
+  //
+  // Hentai and eroge shops in English: the big multi-genre storefronts that sell or hand out the
+  // games themselves.
   { id: 'nutaku', name: 'Nutaku', names: ['nutaku'], paths: [], url: 'https://www.nutaku.net/', category: 'stores', adult: true },
-  { id: 'kagura', name: 'Kagura Games', names: ['kagura games'], paths: [], url: 'https://www.kaguragames.com/', category: 'stores', adult: true },
   { id: 'dlsite', name: 'DLsite', names: ['dlsite', 'dlsite nest'], paths: [], url: 'https://www.dlsite.com/', category: 'stores', adult: true },
+  { id: 'kagura', name: 'Kagura Games', names: ['kagura games'], paths: [], url: 'https://www.kaguragames.com/', category: 'stores', adult: true },
   { id: 'jast', name: 'JAST USA', names: ['jast usa', 'jastusa'], paths: [], url: 'https://jastusa.com/', category: 'stores', adult: true },
   { id: 'mangagamer', name: 'MangaGamer', names: ['mangagamer'], paths: [], url: 'https://www.mangagamer.com/', category: 'stores', adult: true },
+  { id: 'fakku', name: 'FAKKU', names: ['fakku'], paths: [], url: 'https://www.fakku.net/', category: 'stores', adult: true },
+  { id: 'jlist', name: 'J-List', names: ['j-list', 'jlist'], paths: [], url: 'https://www.jlist.com/', category: 'stores', adult: true },
+  { id: 'denpasoft', name: 'Denpasoft', names: ['denpasoft'], paths: [], url: 'https://denpasoft.com/', category: 'stores', adult: true },
+  { id: 'nekonyan', name: 'NekoNyan', names: ['nekonyan'], paths: [], url: 'https://nekonyansoft.com/', category: 'stores', adult: true },
+  { id: 'shiravune', name: 'Shiravune', names: ['shiravune'], paths: [], url: 'https://shiravune.com/', category: 'stores', adult: true },
+  // The Japanese doujin shops: doujin games, CG collections and sound works, new and second hand.
+  { id: 'fanza', name: 'FANZA', names: ['fanza', 'dmm'], paths: [], url: 'https://www.dmm.co.jp/digital/pcgame/', category: 'stores', adult: true },
+  { id: 'getchu', name: 'Getchu', names: ['getchu'], paths: [], url: 'https://www.getchu.com/', category: 'stores', adult: true },
+  { id: 'melonbooks', name: 'Melonbooks', names: ['melonbooks'], paths: [], url: 'https://www.melonbooks.co.jp/', category: 'stores', adult: true },
+  { id: 'toranoana', name: 'Toranoana', names: ['toranoana'], paths: [], url: 'https://www.toranoana.jp/', category: 'stores', adult: true },
+  { id: 'booth', name: 'BOOTH', names: ['booth'], paths: [], url: 'https://booth.pm/', category: 'stores', adult: true },
+  { id: 'gyutto', name: 'Gyutto', names: ['gyutto'], paths: [], url: 'https://www.gyutto.com/', category: 'stores', adult: true },
+  { id: 'digiket', name: 'DiGiket', names: ['digiket'], paths: [], url: 'https://www.digiket.com/', category: 'stores', adult: true },
+  { id: 'doujinrepublic', name: 'Doujin Republic', names: ['doujin republic'], paths: [], url: 'https://doujinrepublic.com/', category: 'stores', adult: true },
+  { id: 'sofmap', name: 'Sofmap', names: ['sofmap'], paths: [], url: 'https://www.sofmap.com/', category: 'stores', adult: true },
+  { id: 'mandarake', name: 'Mandarake', names: ['mandarake'], paths: [], url: 'https://www.mandarake.co.jp/', category: 'stores', adult: true },
+  { id: 'surugaya', name: 'Suruga-ya', names: ['surugaya', 'suruga-ya'], paths: [], url: 'https://www.suruga-ya.jp/', category: 'stores', adult: true },
+  // 3DCG and the games built around it: renders, interactive scenes and the worlds people meet in.
+  { id: 'affect3d', name: 'Affect3D', names: ['affect3d'], paths: [], url: 'https://affect3d.com/', category: 'stores', adult: true },
+  { id: 'thrixxx', name: 'ThriXXX', names: ['thrixxx'], paths: [], url: 'https://www.thrixxx.com/', category: 'stores', adult: true },
+  { id: '3dxchat', name: '3DXChat', names: ['3dxchat'], paths: [], url: 'https://3dxchat.com/', category: 'stores', adult: true },
+  // Furry: the game indexes, the marketplaces and the community that sells and trades the art.
+  { id: 'kemono-games', name: 'Kemono Games', names: ['kemono games'], paths: [], url: 'https://kemono.games/', category: 'stores', adult: true },
+  { id: 'playfurrygames', name: 'Furrygames', names: ['furrygames'], paths: [], url: 'https://playfurrygames.com/', category: 'stores', adult: true },
+  { id: 'dealersden', name: 'The Dealers Den', names: ['dealers den'], paths: [], url: 'https://www.thedealersden.com/', category: 'stores', adult: true },
+  { id: 'bad-dragon', name: 'Bad Dragon', names: ['bad dragon'], paths: [], url: 'https://bad-dragon.com/', category: 'stores', adult: true },
+  { id: 'furaffinity', name: 'FurAffinity', names: ['furaffinity'], paths: [], url: 'https://www.furaffinity.net/', category: 'stores', adult: true },
+  { id: 'ych', name: 'YCH.commishes', names: ['ych'], paths: [], url: 'https://ych.commishes.com/', category: 'stores', adult: true },
+  // Sex toy and wellness shops: the merchandise the adult shelves are about as much as the games are.
+  { id: 'adam-and-eve', name: 'Adam & Eve', names: ['adam & eve', 'adamandeve'], paths: [], url: 'https://www.adamandeve.com/', category: 'stores', adult: true },
+  { id: 'lovehoney', name: 'Lovehoney', names: ['lovehoney'], paths: [], url: 'https://www.lovehoney.com/', category: 'stores', adult: true },
+  { id: 'pinkcherry', name: 'PinkCherry', names: ['pinkcherry'], paths: [], url: 'https://www.pinkcherry.com/', category: 'stores', adult: true },
+  { id: 'babeland', name: 'Babeland', names: ['babeland'], paths: [], url: 'https://www.babeland.com/', category: 'stores', adult: true },
+  { id: 'good-vibes', name: 'Good Vibrations', names: ['good vibrations', 'goodvibes'], paths: [], url: 'https://www.goodvibes.com/', category: 'stores', adult: true },
+  { id: 'shevibe', name: 'SheVibe', names: ['shevibe'], paths: [], url: 'https://shevibe.com/', category: 'stores', adult: true },
+  { id: 'fleshlight', name: 'Fleshlight', names: ['fleshlight'], paths: [], url: 'https://www.fleshlight.com/', category: 'stores', adult: true },
+  { id: 'doc-johnson', name: 'Doc Johnson', names: ['doc johnson'], paths: [], url: 'https://www.docjohnson.com/', category: 'stores', adult: true },
+  { id: 'lelo', name: 'LELO', names: ['lelo'], paths: [], url: 'https://www.lelo.com/', category: 'stores', adult: true },
+  { id: 'we-vibe', name: 'We-Vibe', names: ['we-vibe', 'wevibe'], paths: [], url: 'https://www.we-vibe.com/', category: 'stores', adult: true },
+  { id: 'svakom', name: 'Svakom', names: ['svakom'], paths: [], url: 'https://www.svakom.com/', category: 'stores', adult: true },
+  { id: 'satisfyer', name: 'Satisfyer', names: ['satisfyer'], paths: [], url: 'https://www.satisfyer.com/', category: 'stores', adult: true },
+  { id: 'fun-factory', name: 'Fun Factory', names: ['fun factory'], paths: [], url: 'https://www.funfactory.com/', category: 'stores', adult: true },
+  // Fetish and gear shops, where the toys and the clothes that go with them are sold.
+  { id: 'stockroom', name: 'Stockroom', names: ['stockroom'], paths: [], url: 'https://www.stockroom.com/', category: 'stores', adult: true },
+  { id: 'extreme-restraints', name: 'Extreme Restraints', names: ['extreme restraints'], paths: [], url: 'https://www.extreme-restraints.com/', category: 'stores', adult: true },
+  { id: 'libidex', name: 'Libidex', names: ['libidex'], paths: [], url: 'https://www.libidex.com/', category: 'stores', adult: true },
+  { id: 'honour-clothing', name: 'Honour Clothing', names: ['honour clothing'], paths: [], url: 'https://honourclothing.com/', category: 'stores', adult: true },
+  { id: 'regulation', name: 'Regulation', names: ['regulation'], paths: [], url: 'https://www.regulation.co.uk/', category: 'stores', adult: true },
+  { id: 'uberkinky', name: 'Uberkinky', names: ['uberkinky'], paths: [], url: 'https://www.uberkinky.co.uk/', category: 'stores', adult: true },
+  // Adult film shops and video on demand: the studios' own catalogues, bought or streamed.
+  { id: 'adult-dvd-empire', name: 'Adult DVD Empire', names: ['adult dvd empire'], paths: [], url: 'https://www.adultdvdempire.com/', category: 'stores', adult: true },
+  { id: 'hotmovies', name: 'HotMovies', names: ['hotmovies'], paths: [], url: 'https://www.hotmovies.com/', category: 'stores', adult: true },
+  { id: 'aebn', name: 'AEBN', names: ['aebn'], paths: [], url: 'https://www.aebn.com/', category: 'stores', adult: true },
+  { id: 'nakedsword', name: 'NakedSword', names: ['nakedsword'], paths: [], url: 'https://www.nakedsword.com/', category: 'stores', adult: true },
+  { id: 'belami', name: 'BelAmi', names: ['belami'], paths: [], url: 'https://www.belamionline.com/', category: 'stores', adult: true },
+  { id: 'falcon-studios', name: 'Falcon Studios', names: ['falcon studios'], paths: [], url: 'https://www.falconstudios.com/', category: 'stores', adult: true },
+  { id: 'raging-stallion', name: 'Raging Stallion', names: ['raging stallion'], paths: [], url: 'https://www.ragingstallion.com/', category: 'stores', adult: true },
+  { id: 'lucas-entertainment', name: 'Lucas Entertainment', names: ['lucas entertainment'], paths: [], url: 'https://www.lucasentertainment.com/', category: 'stores', adult: true },
 ]
 
 // The adult browser games and portals, drawn on the Games tab's Adult chip beside the adult shops.
@@ -452,6 +513,9 @@ async function list() {
       url: entry.url || '',
       // Adult shops get their own chip on the Games tab, and parental controls take them away.
       adult: Boolean(entry.adult),
+      // The category the shelf files the tile under: the adult shops are stores, and a launcher that
+      // names none lands under Other.
+      category: entry.category || '',
       icon,
     })
   }
