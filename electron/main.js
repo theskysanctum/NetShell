@@ -1151,6 +1151,17 @@ function registerIpc() {
   ipcMain.handle('shell:edit-program', (_event, id, input) => programs.update(String(id), input || {}))
   ipcMain.handle('shell:remove-program', (_event, id) => programs.remove(String(id)))
   ipcMain.handle('shell:launch-program', async (_event, id) => {
+    // Play is walked with the pad: with no controller it would open a screen nothing can be driven
+    // on, with the shell's bar and launcher held back behind it. It is not opened at all, and the
+    // announcement says what to connect — the tile is a couch's way in, and it can say so.
+    if (netshellPrograms.needsController(String(id)) && !gamepad.status().pad) {
+      toast.show({
+        title: 'NetShell Play',
+        text: 'Connect a controller to open Play.',
+        icon: 'sports_esports',
+      })
+      return { ok: false, error: 'Connect a controller to open Play.' }
+    }
     const result = await programs.launch(String(id))
     if (result && result.ok) hideOverlay()
     return result

@@ -50,6 +50,10 @@ const PROGRAMS = [
     // RetroAchievements wiring — is a Manage screen inside Play, which took NetShell ROMs' and
     // NetShell Config's windows over. One tile carries the whole subsystem.
     description: 'The emulated library: a fullscreen pad frontend, with a Manage screen for folders, emulators and RetroAchievements',
+    // Play is walked with the pad, so it is not opened without one: with no controller it is a
+    // fullscreen shelf nothing can be driven on, and the shell's bar and launcher are held back
+    // behind it. The launcher's answer says what to connect instead (see shell:launch-program).
+    needsController: true,
     // The Store installs this one too, so its tile stays when the checkout is missing.
     installable: true,
     glyph: 'play_circle',
@@ -118,6 +122,12 @@ function locate(program, base) {
   return bases(base)
     .map((root) => directoryFor(program, root))
     .find(isReady) || ''
+}
+
+/** Whether a program is walked with the pad, and so is not opened without a controller in hand. */
+function needsController(id) {
+  const program = PROGRAMS.find((candidate) => candidate.id === id)
+  return Boolean(program && program.needsController)
 }
 
 /** A program is runnable when its own package.json is there; an empty folder is not enough. */
@@ -289,6 +299,7 @@ module.exports = {
   PROGRAMS,
   available,
   isShipped,
+  needsController,
   matchWindow,
   spawnedProgram,
   forWindow,
