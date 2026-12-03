@@ -86,8 +86,9 @@ let pressed = { confirm: false, back: false }
 
 function create() {
   if (win && !win.isDestroyed()) return win
-  // Opens at the size the card asks for anyway, so the first frame is not a small card growing in
-  // front of the player.
+  // The card's default height, for as long as the page has yet to measure its rows: the first open
+  // grows or shrinks to the measured height a moment after it appears, and every later open reuses
+  // the window at the height the card last asked for.
   const frame = bounds()
   win = new BrowserWindow({
     width: frame.width,

@@ -76,6 +76,8 @@ const WINDOWED = process.argv.includes('--windowed')
 const QUIT_REQUESTED = process.argv.includes('--quit')
 const TOGGLE_SHORTCUT = 'CommandOrControl+Alt+Space'
 const KEYBOARD_SHORTCUT = 'CommandOrControl+Alt+K'
+// The guide card is the pad's own menu, and a desk has no guide key, so it gets one here.
+const GUIDE_SHORTCUT = 'CommandOrControl+Alt+G'
 const STATUS_SHORTCUTS = {
   audio: 'CommandOrControl+Alt+Shift+V',
   wifi: 'CommandOrControl+Alt+Shift+W',
@@ -449,6 +451,14 @@ function toggleOverlay() {
     .catch(() => {})
 }
 
+// The guide card is the pad's own menu over whatever is playing. On a desk there is no guide key,
+// so the tray and a shortcut open the same card, and the pad's guide button is handed this as well.
+// Not over Play, though — the card is the shell's, and Play's shelf has nothing of the shell's on it.
+async function guideCard() {
+  if (await playFrontmost()) return
+  await menu.toggle()
+}
+
 function destroyTray() {
   if (!tray) return
   tray.destroy()
@@ -462,6 +472,7 @@ function applyTrayMenu() {
   const template = [
     { label: 'Show launcher', click: showOverlay },
     { label: 'Hide launcher', click: hideOverlay },
+    { label: 'Guide card', click: () => guideCard().catch(() => {}) },
     { label: 'Settings…', click: () => showSettings('wifi', 'tray') },
   ]
   if (!kioskMode) template.push({ type: 'separator' }, { label: 'Quit NetShell', click: () => app.quit() })
@@ -471,7 +482,7 @@ function applyTrayMenu() {
 function createTray() {
   if (tray) return
   tray = new Tray(asset('tray.png'))
-  tray.setToolTip(`NetShell — launcher (${TOGGLE_SHORTCUT})`)
+  tray.setToolTip(`NetShell — launcher (${TOGGLE_SHORTCUT}), guide card (${GUIDE_SHORTCUT})`)
   applyTrayMenu()
   tray.on('click', toggleOverlay)
 }
@@ -1347,13 +1358,9 @@ if (!app.requestSingleInstanceLock()) {
       },
       // The guide button is the pad's own key, and it opens the popup menu over whatever is
       // playing — a game, an emulator Play started, the desktop.
-      onGuide: async () => {
-        // The popup menu's first row leaves the game: one press more than a bare quit, and nothing
-        // closes by accident mid-game. Not over Play, though — the menu is the shell's and its shelf
-        // has nothing of the shell's on it, so there the key does nothing.
-        if (await playFrontmost()) return
-        await menu.toggle()
-      },
+      // The same card the tray and the shortcut open: its first row leaves the game, one press
+      // more than a bare quit, so nothing closes by accident mid-game.
+      onGuide: guideCard,
     })
     console.log('Controller Start button ready')
     // The popup menu the guide opens. It leaves a game through the window helper, after hiding,
@@ -1486,6 +1493,9 @@ if (!app.requestSingleInstanceLock()) {
     }
     if (!globalShortcut.register(KEYBOARD_SHORTCUT, () => keyboard.toggle())) {
       console.warn(`Could not register ${KEYBOARD_SHORTCUT}; use L3 on the controller.`)
+    }
+    if (!globalShortcut.register(GUIDE_SHORTCUT, () => guideCard().catch(() => {}))) {
+      console.warn(`Could not register ${GUIDE_SHORTCUT}; use the tray or the pad's guide button.`)
     }
     for (const [kind, accelerator] of Object.entries(STATUS_SHORTCUTS)) {
       if (!globalShortcut.register(accelerator, () => openStatusPanel(kind))) {
