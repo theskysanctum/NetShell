@@ -31,6 +31,7 @@
         <button id="tab-apps" class="tab" type="button" role="tab" aria-selected="false">Applications</button>
         <button id="tab-gaming" class="tab" type="button" role="tab" aria-selected="true">Games</button>
         <button id="tab-web" class="tab" type="button" role="tab" aria-selected="false">Entertainment</button>
+        <button id="tab-emulation" class="tab" type="button" role="tab" aria-selected="false">Emulation</button>
         <button id="tab-adult" class="tab" type="button" role="tab" aria-selected="false" hidden>Adult</button>
         </div>
 
@@ -60,6 +61,8 @@
           <button class="game-filter" type="button" data-adult="sites" aria-pressed="true">Entertainment</button>
           <button class="game-filter" type="button" data-adult="games" aria-pressed="false">Games</button>
         </div>
+        <!-- The Emulation shelf is the library: one chip per platform folder, then that platform's games. -->
+        <div id="emulation-filters" class="game-filters" role="group" aria-label="Platforms" hidden></div>
       </div>
 
       <div class="settings-wrap">
@@ -371,6 +374,7 @@
         <button class="menu-kind" type="button" data-kind="apps">Applications</button>
         <button class="menu-kind" type="button" data-kind="gaming">Games</button>
         <button class="menu-kind" type="button" data-kind="web">Entertainment</button>
+        <button class="menu-kind" type="button" data-kind="emulation">Emulation</button>
         <button class="menu-kind" type="button" data-kind="adult" hidden>Adult</button>
       </div>
       <div id="menu-panes" class="menu-panes" hidden>
@@ -429,6 +433,9 @@
         </button>
         <button class="settings-tab" type="button" data-section="credentials" aria-selected="false">
           <span class="icon" aria-hidden="true">key</span>Credentials
+        </button>
+        <button class="settings-tab" type="button" data-section="emulation" aria-selected="false">
+          <span class="icon" aria-hidden="true">sports_esports</span>Emulation
         </button>
         <button class="settings-tab" type="button" data-section="advanced" aria-selected="false">
           <span class="icon" aria-hidden="true">tune</span>Advanced
@@ -1157,6 +1164,73 @@
             </div>
           </section>
 
+          <!-- The emulated library's own settings: the folders and BIOS it reads, and which
+               emulator each platform opens in. This was NetShell Play's Manage screen. -->
+          <section class="settings-pane" data-pane="emulation" hidden>
+            <div class="setting-field">
+              <span class="setting-label">Games folder</span>
+              <p class="setting-note">
+                The ROM library under Games reads this folder, one sub-folder per platform. Drive pools
+                below are read as part of the same library.
+              </p>
+              <p id="gaming-roms-root" class="gaming-path">—</p>
+              <div class="setting-actions">
+                <button id="gaming-roms-change" class="setting-button" type="button">
+                  Change folder
+                </button>
+              </div>
+            </div>
+
+            <div class="setting-field">
+              <span class="setting-label">Emulators folder</span>
+              <p class="setting-note">
+                Where NetShell Store installs emulators. The Emulation shelf looks here for the
+                emulators it starts games with.
+              </p>
+              <p id="gaming-emulators-root" class="gaming-path">—</p>
+              <div class="setting-actions">
+                <button id="gaming-emulators-change" class="setting-button" type="button">
+                  Change folder
+                </button>
+              </div>
+            </div>
+
+            <div class="setting-field">
+              <span class="setting-label">Drive pools</span>
+              <p class="setting-note">
+                More folders to read ROMs from: a folder on another drive, or a whole drive. Each one is
+                merged into the library, so a collection split across drives still reads as one list.
+              </p>
+              <ul id="gaming-pools" class="gaming-pool-list"></ul>
+              <p id="gaming-paths-note" class="setting-note" hidden></p>
+              <div class="setting-actions">
+                <button id="gaming-pool-add" class="setting-button" type="button">Add a folder…</button>
+              </div>
+            </div>
+
+            <div class="setting-field">
+              <span class="setting-label">BIOS folder</span>
+              <p class="setting-note">
+                Where the emulators look for BIOS files. Set it once and every platform that needs one
+                finds it; the RetroAchievements name lives in Credentials.
+              </p>
+              <p id="emu-bios-path" class="gaming-path">—</p>
+              <div class="setting-actions">
+                <button id="emu-bios-change" class="setting-button" type="button">Change folder</button>
+              </div>
+              <p id="emu-note" class="setting-note" hidden></p>
+            </div>
+
+            <div class="setting-field">
+              <span class="setting-label">Platforms</span>
+              <p class="setting-note">
+                Which emulator each platform opens in. Automatic follows Batocera's table and what is
+                installed on this machine; picking one by hand makes that platform open in it.
+              </p>
+              <ul id="emu-platforms" class="emu-platform-list"></ul>
+            </div>
+          </section>
+
           <section class="settings-pane" data-pane="advanced" hidden>
             <div class="setting-field">
               <span class="setting-label">Sounds</span>
@@ -1209,46 +1283,6 @@
               <p id="profile-note" class="setting-note" hidden></p>
             </div>
 
-            <div class="setting-field">
-              <span class="setting-label">Games folder</span>
-              <p class="setting-note">
-                The ROM library under Games reads this folder, one sub-folder per platform. Drive pools
-                below are read as part of the same library.
-              </p>
-              <p id="gaming-roms-root" class="gaming-path">—</p>
-              <div class="setting-actions">
-                <button id="gaming-roms-change" class="setting-button" type="button">
-                  Change folder
-                </button>
-              </div>
-            </div>
-
-            <div class="setting-field">
-              <span class="setting-label">Emulators folder</span>
-              <p class="setting-note">
-                Where NetShell Store installs emulators. NetShell Play and the other programs look here
-                for the emulators they start games with.
-              </p>
-              <p id="gaming-emulators-root" class="gaming-path">—</p>
-              <div class="setting-actions">
-                <button id="gaming-emulators-change" class="setting-button" type="button">
-                  Change folder
-                </button>
-              </div>
-            </div>
-
-            <div class="setting-field">
-              <span class="setting-label">Drive pools</span>
-              <p class="setting-note">
-                More folders to read ROMs from: a folder on another drive, or a whole drive. Each one is
-                merged into the library, so a collection split across drives still reads as one list.
-              </p>
-              <ul id="gaming-pools" class="gaming-pool-list"></ul>
-              <p id="gaming-paths-note" class="setting-note" hidden></p>
-              <div class="setting-actions">
-                <button id="gaming-pool-add" class="setting-button" type="button">Add a folder…</button>
-              </div>
-            </div>
           </section>
 
           <section class="settings-pane" data-pane="about" hidden>

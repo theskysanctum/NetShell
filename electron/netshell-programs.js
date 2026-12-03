@@ -14,24 +14,10 @@ const { spawn } = require('node:child_process')
 // A tile exists only while the program's folder does, so a checkout that is missing leaves no dead
 // tile behind, and a packaged launcher with no siblings beside it shows none of these.
 
-// Play's tile wears a red Space Invader rather than a Material glyph: eleven by eight pixels of the
-// arcade crab, drawn as an SVG so it stays sharp on the plate at any --ui, and red so the rail's one
-// game button reads as the one that starts a game.
-const INVADER = `data:image/svg+xml,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 11 8" shape-rendering="crispEdges">' +
-    '<path fill="#ef4444" d="M2 0h1v1H2zM8 0h1v1H8z' +
-    'M3 1h1v1H3zM7 1h1v1H7z' +
-    'M2 2h7v1H2z' +
-    'M1 3h2v1H1zM4 3h3v1H4zM8 3h2v1H8z' +
-    'M0 4h11v1H0z' +
-    'M0 5h1v1H0zM2 5h7v1H2zM10 5h1v1H10z' +
-    'M0 6h1v1H0zM2 6h1v1H2zM8 6h1v1H8zM10 6h1v1H10z' +
-    'M3 7h2v1H3zM6 7h2v1H6z"/></svg>',
-)}`
-
 // The order here is the order of the rail, top to bottom. Store comes first because it is where
-// Play and the rest of the family are installed from, so the tile that fixes a missing program sits
-// above the programs it can fix; Play follows it.
+// the rest of the family is installed from, so the tile that fixes a missing program sits above the
+// programs it can fix. The emulated library has no tile: it is the Emulation top level now, and a
+// game is started from the launcher itself.
 const PROGRAMS = [
   {
     id: 'netshell-store',
@@ -40,25 +26,6 @@ const PROGRAMS = [
     folder: 'netshell-store',
     description: 'Installs emulators and tools from plain URLs, then wires them',
     glyph: 'storefront',
-  },
-  {
-    id: 'netshell-play',
-    name: 'NetShell Play',
-    label: 'Play',
-    folder: 'netshell-play',
-    // Everything the emulated library needs set up — folders, platform folders, emulators, BIOS and
-    // RetroAchievements wiring — is a Manage screen inside Play, which took NetShell ROMs' and
-    // NetShell Config's windows over. One tile carries the whole subsystem.
-    description: 'The emulated library: a fullscreen pad frontend, with a Manage screen for folders, emulators and RetroAchievements',
-    // Play is walked with the pad, so it is not opened without one: with no controller it is a
-    // fullscreen shelf nothing can be driven on, and the shell's bar and launcher are held back
-    // behind it. The launcher's answer says what to connect instead (see shell:launch-program).
-    needsController: true,
-    // The Store installs this one too, so its tile stays when the checkout is missing.
-    installable: true,
-    glyph: 'play_circle',
-    // The tile draws this instead of the glyph; the glyph stays for anything that wants a name.
-    art: INVADER,
   },
   {
     id: 'netshell-downloads',

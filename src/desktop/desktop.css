@@ -1552,6 +1552,32 @@ body.settings-open .programs {
   display: none;
 }
 
+/* The platforms' wiring in the Emulation pane: one row per platform, its name and how many games
+   on the left and the emulator it opens in on the right. */
+.emu-platform-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.emu-platform {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.emu-platform-name {
+  color: #dcdcdc;
+  font-size: 12px;
+}
+
+.emu-platform-select {
+  max-width: 260px;
+}
+
 .gaming-pool {
   display: flex;
   align-items: center;

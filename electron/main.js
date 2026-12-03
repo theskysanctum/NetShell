@@ -54,6 +54,7 @@ const power = require('./power')
 const pointer = require('./pointer')
 const preferences = require('./settings')
 const programs = require('./programs')
+const emulation = require('./emulation')
 const launching = require('./launch-maximized')
 const parental = require('./parental')
 const netshellConnect = require('./netshell-connect')
@@ -1234,6 +1235,22 @@ function registerIpc() {
     if (result && result.ok) hideOverlay()
     return result
   })
+  // The Emulation top level's library: every platform folder with something playable in it, and the
+  // emulator each one opens in (see emulation.js).
+  ipcMain.handle('shell:emulation', () => emulation.scan())
+  // The Emulation section of Settings: the folders and BIOS the library reads, the emulators found
+  // on this machine, and which one each platform opens in.
+  ipcMain.handle('shell:emulation-manage', () => emulation.manage())
+  ipcMain.handle('shell:emulation-wire', (_event, slug, id) => emulation.wire(String(slug || ''), String(id || '')))
+  ipcMain.handle('shell:emulation-bios', () => emulation.chooseBios(overlayWin))
+  ipcMain.handle('shell:emulation-launch', async (_event, slug, romPath) => {
+    try {
+      const result = await emulation.launch(String(slug || ''), String(romPath || ''))
+      return result || { ok: true }
+    } catch (error) {
+      return { ok: false, error: String((error && error.message) || error) }
+    }
+  })
   // A click on NetShell's bar maximises that app (or minimises it when it already has the
   // foreground) and puts the launcher away; a right click closes it.
   ipcMain.handle('bar:launcher', () => {
@@ -1308,6 +1325,18 @@ if (!app.requestSingleInstanceLock()) {
     // The style was chosen before this run began, so the bar is born on the strip it asks for and
     // Start 7's windows behave from the first launch.
     applyStyle(overlayStyle)
+    // A game started from the Emulation level takes the screen: the launcher steps out of the way and
+    // the bar stays down until that emulator is gone, the way Play's own window behaved.
+    emulation.setSessionHooks({
+      start: () => {
+        hideOverlay()
+        bar.setPlayHold(true)
+      },
+      end: () => {
+        bar.setPlayHold(false)
+        showOverlay()
+      },
+    })
     screenChoice.set(startupPrefs.displayId)
     registerIpc()
     parental.onChange(() => {

@@ -105,7 +105,9 @@ const tabApps = document.getElementById('tab-apps')
 const tabWeb = document.getElementById('tab-web')
 const tabGaming = document.getElementById('tab-gaming')
 const tabAdult = document.getElementById('tab-adult')
+const tabEmulation = document.getElementById('tab-emulation')
 const adultFiltersEl = document.getElementById('adult-filters')
+const emulationFiltersEl = document.getElementById('emulation-filters')
 const adultFilterButtons = Array.from(document.querySelectorAll('#adult-filters .game-filter'))
 const settingsButton = document.getElementById('settings-button')
 const kodiButton = document.getElementById('kodi-button')
@@ -213,6 +215,10 @@ const gamingEmulatorsRoot = document.getElementById('gaming-emulators-root')
 const gamingRomsChange = document.getElementById('gaming-roms-change')
 const gamingEmulatorsChange = document.getElementById('gaming-emulators-change')
 const gamingPools = document.getElementById('gaming-pools')
+const emuBiosPath = document.getElementById('emu-bios-path')
+const emuBiosChange = document.getElementById('emu-bios-change')
+const emuNote = document.getElementById('emu-note')
+const emuPlatforms = document.getElementById('emu-platforms')
 const gamingPoolAdd = document.getElementById('gaming-pool-add')
 const gamingPathsNote = document.getElementById('gaming-paths-note')
 const startIconsEl = document.getElementById('start-icons')
@@ -513,6 +519,113 @@ function groupsForTab(view = tab) {
 
 // What the Games tab says with nothing to show, in the words of the category its strip is showing
 // once the strip has drawn.
+// The Emulation top level is the emulated library: a platform ribbon, and the games one platform
+// holds. It was NetShell Play's own program, so the library is read from the same files its window
+// read, and a game starts in the same emulator.
+let emulation = { platforms: [], slug: '', loaded: false, busy: false }
+
+function emulationPlatform() {
+  const platforms = emulation.platforms
+  if (!platforms.length) return null
+  return platforms.find((platform) => platform.slug === emulation.slug) || platforms[0]
+}
+
+function emulationTiles() {
+  const platform = emulationPlatform()
+  if (!platform) return []
+  return (platform.games || []).map((game) => ({
+    id: `${platform.slug}:${game.path}`,
+    name: game.title || game.file || 'Untitled',
+    slug: platform.slug,
+    path: game.path,
+    art: game.art || '',
+  }))
+}
+
+function emptyEmulationText() {
+  if (!emulation.loaded) return emulation.busy ? 'Reading the library…' : 'The library has not been read yet.'
+  if (!emulation.platforms.length) {
+    return 'No games found. Point Settings → Advanced at the folder your games live in.'
+  }
+  return 'That platform has no games on this machine.'
+}
+
+// The platform ribbon: one chip per platform the library holds, in alphabetical order, pressed on
+// the one whose games are drawn.
+function renderEmulationChips() {
+  if (!emulationFiltersEl) return
+  const signature = emulation.platforms.map((platform) => `${platform.slug}:${platform.name}`).join(',')
+  if (emulationFiltersEl.dataset.signature !== signature) {
+    emulationFiltersEl.textContent = ''
+    for (const platform of emulation.platforms) {
+      const chip = document.createElement('button')
+      chip.className = 'game-filter'
+      chip.type = 'button'
+      chip.dataset.emulation = platform.slug
+      chip.textContent = platform.name
+      chip.addEventListener('click', () => {
+        emulation.slug = platform.slug
+        applyFilter()
+      })
+      emulationFiltersEl.append(chip)
+    }
+    emulationFiltersEl.dataset.signature = signature
+  }
+  const pressed = emulationPlatform()
+  for (const chip of emulationFiltersEl.querySelectorAll('.game-filter')) {
+    chip.setAttribute('aria-pressed', String(Boolean(pressed) && chip.dataset.emulation === pressed.slug))
+  }
+}
+
+async function loadEmulation() {
+  if (!api || typeof api.emulation !== 'function') return
+  emulation.busy = true
+  let platforms = []
+  try {
+    const result = await api.emulation()
+    platforms = Array.isArray(result && result.platforms) ? result.platforms : []
+  } catch {
+    platforms = []
+  }
+  emulation.busy = false
+  emulation.loaded = true
+  emulation.platforms = platforms
+  if (!platforms.some((platform) => platform.slug === emulation.slug)) {
+    emulation.slug = platforms.length ? platforms[0].slug : ''
+  }
+  applyFilter()
+}
+
+// A game in the Emulation shelf: its cover when the launcher already has one, and its name either
+// way — a poster like a site's, so the same grid lays it out. A click starts it.
+function emulationTile(game) {
+  const tile = tileShell(game, `${game.name} — ${platformLabel(game.slug)}`)
+  const artWrap = document.createElement('span')
+  artWrap.className = 'globe'
+  if (game.art) {
+    const image = document.createElement('img')
+    image.className = 'tile-logo'
+    image.alt = ''
+    image.decoding = 'async'
+    image.src = game.art
+    image.addEventListener('error', () => artWrap.replaceChildren(nameInitial(game.name)))
+    artWrap.append(image)
+  } else {
+    artWrap.append(nameInitial(game.name))
+  }
+  const name = document.createElement('span')
+  name.className = 'tile-name'
+  name.textContent = game.name
+  tile.append(artWrap, name)
+  tile.addEventListener('click', async () => {
+    if (!api || typeof api.launchEmulation !== 'function') return
+    showGamesNote('')
+    const result = await api.launchEmulation(game.slug, game.path)
+    if (result && result.ok === false) showGamesNote(result.error || `${game.name} could not start.`)
+  })
+  return tile
+}
+
 function emptyGamesText() {
   if (!gameCategoriesEl.hidden && gameCategoryMode()) {
     const label = GAME_CATEGORY_LABEL.get(selectedGameCategory()) || 'Other'
@@ -966,6 +1079,17 @@ function applyFilter() {
   // The Adult tab draws the lists the tab it names would, narrowed to adult by the shelf its chips
   // press, so the grouping below reads its view rather than the tab itself.
   const view = viewTab()
+  // The Emulation top level is its own shelf: a platform ribbon, and the games that platform holds,
+  // read from the library rather than from a tab's lists.
+  if (view === 'emulation') {
+    if (!emulation.loaded && !emulation.busy) loadEmulation()
+    defaultVisible = emulationTiles()
+    webVisible = []
+    addedVisible = []
+    programsVisible = []
+    render()
+    return
+  }
   // A strip's choice narrows its grid before it is grouped, so a category with no tile under the
   // chip in view is never left pressed while another one is drawn.
   if (view === 'apps') syncAppCategory()
@@ -1061,6 +1185,7 @@ function iconNode(site) {
 }
 
 function tileFor(item) {
+  if (tab === 'emulation') return emulationTile(item)
   if (tab === 'web') return siteTile(item)
   // A web application is a tile with an address, so it opens the same way a website does.
   if (tab === 'apps' && item.url) return siteTile(item)
@@ -1542,6 +1667,8 @@ function render() {
   webFiltersEl.hidden = tab !== 'web'
   // Adult is a tab of its own here too, so its chips name the two shelves it holds.
   adultFiltersEl.hidden = tab !== 'adult'
+  emulationFiltersEl.hidden = tab !== 'emulation'
+  if (tab === 'emulation') renderEmulationChips()
   for (const chip of adultFilterButtons) {
     chip.setAttribute('aria-pressed', String(chip.dataset.adult === menuAdult))
   }
@@ -1623,7 +1750,15 @@ function render() {
     emptyEl.hidden = false
     if (input.value.trim()) {
       const what =
-        tab === 'web' ? 'entertainment' : tab === 'gaming' ? 'games' : tab === 'adult' ? 'adult' : 'applications'
+        tab === 'web'
+          ? 'entertainment'
+          : tab === 'gaming'
+            ? 'games'
+            : tab === 'emulation'
+              ? 'games'
+              : tab === 'adult'
+                ? 'adult'
+                : 'applications'
       emptyEl.textContent = `No matching ${what}`
     } else {
       emptyEl.textContent =
@@ -1631,9 +1766,11 @@ function render() {
           ? emptyWebText()
           : tab === 'gaming'
             ? emptyGamesText()
-            : tab === 'adult'
-              ? emptyAdultText()
-              : emptyAppsText()
+            : tab === 'emulation'
+              ? emptyEmulationText()
+              : tab === 'adult'
+                ? emptyAdultText()
+                : emptyAppsText()
     }
     // The Games tab goes on to draw its programs rail under the note; no other tab has more to add.
     if (tab !== 'gaming') return
@@ -2584,6 +2721,10 @@ const SECTIONS = {
   audio: { title: 'Audio', subtitle: 'Output, input, volume and mute.' },
       display: { title: 'Display', subtitle: 'The screen NetShell uses, plus monitors and the primary display.' },
   power: { title: 'Power', subtitle: 'Battery, power plans and shut down actions.' },
+  emulation: {
+    title: 'Emulation',
+    subtitle: 'The library folders, its BIOS and which emulator each platform opens in.',
+  },
   devices: { title: 'Devices', subtitle: 'The NetShell Connect phone app, and the phones paired with this computer.' },
   credentials: {
     title: 'Credentials',
@@ -2660,6 +2801,12 @@ function showSection(name) {
   if (name === 'advanced') {
     refreshGamingPaths()
     refreshAutostart()
+  }
+  if (name === 'emulation') {
+    // The folders are the same ones Advanced edits, so the same editor fills them here, together
+    // with the BIOS and the platforms' wiring.
+    refreshGamingPaths()
+    refreshEmulationManage()
   }
   if (name === 'about') renderAbout()
 }
@@ -2985,6 +3132,7 @@ const MENU_KINDS = [
   { kind: 'apps', label: 'Applications' },
   { kind: 'gaming', label: 'Games' },
   { kind: 'web', label: 'Entertainment' },
+  { kind: 'emulation', label: 'Emulation' },
   { kind: 'adult', label: 'Adult' },
 ]
 
@@ -2994,6 +3142,10 @@ function menuKinds() {
 }
 
 function menuCategoryOptions(kind) {
+  // The Emulation kind's categories are the platform folders the library holds.
+  if (kind === 'emulation') {
+    return emulation.platforms.map((platform) => ({ value: platform.slug, label: platform.name }))
+  }
   // Adult collects the two places the launcher keeps adult content, named after its tabs: the
   // Entertainment tab's xrated sites and the Games tab's adult games.
   if (kind === 'adult') {
@@ -3052,6 +3204,7 @@ function setMenuSort(kind, value) {
 
 function menuFilter(kind) {
   if (kind === 'adult') return menuAdult
+  if (kind === 'emulation') return emulation.slug
   return kind === 'apps' ? appsFilter : kind === 'gaming' ? gameFilter : webFilter
 }
 
@@ -3064,8 +3217,8 @@ function adultView() {
 // The Adult tab is the same two shelves the Menu's Adult kind holds: its chips choose one, and the
 // lists that tab would draw are narrowed to adult by the filter the shelf sets.
 function viewTab() {
-  if (tab !== 'adult') return tab
-  return adultView()
+  if (tab === 'adult') return adultView()
+  return tab
 }
 
 function setMenuFilter(kind, value) {
@@ -3078,7 +3231,8 @@ function setMenuFilter(kind, value) {
     menuAdult = value
     if (value === 'games') gameFilter = 'xrated'
     else webFilter = 'xrated'
-  } else webFilter = value
+  } else if (kind === 'emulation') emulation.slug = value
+  else webFilter = value
 }
 
 // Adult is a kind of the menu, so opening it asks what the launcher's chip asks: the PIN once, and
@@ -3420,6 +3574,83 @@ function renderGamingPaths(state) {
   gamingPathsNote.hidden = pools.length > 0
   gamingPathsNote.textContent =
     'No pools yet. A folder on another drive is read beside the games folder, as one library.'
+}
+
+// The Emulation pane: the BIOS folder and the platforms' wiring, read when it opens. The folders
+// above it are the Advanced pane's own editor, drawn in this pane as it is there.
+async function refreshEmulationManage() {
+  if (!api || typeof api.emulationManage !== 'function') return
+  try {
+    renderEmulationManage(await api.emulationManage())
+  } catch {
+    // The pane keeps what it last showed.
+  }
+}
+
+function showEmulationNote(message) {
+  if (!emuNote) return
+  emuNote.hidden = !message
+  emuNote.textContent = message || ''
+}
+
+function renderEmulationManage(state) {
+  if (!state) return
+  if (emuBiosPath) {
+    emuBiosPath.textContent = state.biosRoot || '—'
+    emuBiosPath.classList.toggle('missing', state.biosExists === false)
+  }
+  if (!emuPlatforms) return
+  emuPlatforms.textContent = ''
+  for (const platform of state.platforms || []) {
+    const row = document.createElement('li')
+    row.className = 'emu-platform'
+
+    const name = document.createElement('span')
+    name.className = 'emu-platform-name'
+    name.textContent = `${platform.name} · ${platform.games}`
+
+    const select = document.createElement('select')
+    select.className = 'menu-select emu-platform-select'
+    select.setAttribute('aria-label', `Emulator for ${platform.name}`)
+    select.add(new Option('Automatic', ''))
+    for (const emulator of state.detected || []) select.add(new Option(emulator.name, emulator.id))
+    // A path picked by hand that is no longer installed still shows what it was, rather than
+    // silently reading as Automatic.
+    if (platform.manual && !Array.from(select.options).some((option) => option.value === platform.manual)) {
+      select.add(new Option('Not installed', platform.manual))
+    }
+    select.value = platform.manual || ''
+    select.addEventListener('change', async () => {
+      const result = await api.wireEmulation(platform.slug, select.value)
+      if (result && result.ok === false) {
+        showEmulationNote(result.error || 'That emulator could not be wired.')
+        return
+      }
+      // The shelf that was read before the wiring changed is read again on its next open.
+      emulation.loaded = false
+      const chosen = select.value ? select.selectedOptions[0].textContent : "Batocera's table"
+      showEmulationNote(`${platform.name} opens in ${chosen}.`)
+      refreshEmulationManage()
+    })
+
+    row.append(name, select)
+    emuPlatforms.append(row)
+  }
+}
+
+if (emuBiosChange) {
+  emuBiosChange.addEventListener('click', async () => {
+    if (!api || typeof api.chooseEmulationBios !== 'function') return
+    const result = await api.chooseEmulationBios()
+    if (!result || result.cancelled) return
+    if (result.ok === false) {
+      showEmulationNote(result.error || 'That folder could not be used.')
+      return
+    }
+    emulation.loaded = false
+    showEmulationNote('')
+    refreshEmulationManage()
+  })
 }
 
 async function refreshGamingPaths() {
@@ -4685,6 +4916,7 @@ function renderTabs() {
   tabApps.setAttribute('aria-selected', String(tab === 'apps'))
   tabWeb.setAttribute('aria-selected', String(tab === 'web'))
   tabGaming.setAttribute('aria-selected', String(tab === 'gaming'))
+  tabEmulation.setAttribute('aria-selected', String(tab === 'emulation'))
   tabAdult.setAttribute('aria-selected', String(tab === 'adult'))
 }
 
@@ -4697,7 +4929,9 @@ function switchTab(next) {
       ? 'Search applications'
       : tab === 'web'
         ? 'Search entertainment'
-        : tab === 'adult'
+        : tab === 'emulation'
+          ? 'Search emulation'
+          : tab === 'adult'
           ? 'Search adult'
           : 'Search games'
   // Every tab adds something now: programs, websites, and games (PC or web).
@@ -5493,6 +5727,8 @@ if (webCategoryButton) {
 tabApps.addEventListener('click', () => switchTab('apps'))
 tabWeb.addEventListener('click', () => switchTab('web'))
 tabGaming.addEventListener('click', () => switchTab('gaming'))
+// The Emulation level reads the library on its first open; later opens use what it read.
+tabEmulation.addEventListener('click', () => switchTab('emulation'))
 // Adult is a tab of its own in Grid and List, the way it is a kind of its own in the Menu, so it
 // asks the PIN that kind asks before it opens; the chips on it choose its shelf.
 tabAdult.addEventListener('click', async () => {
