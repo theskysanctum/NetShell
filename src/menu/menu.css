@@ -1,5 +1,15 @@
 /* The popup menu is its own small window, so the card fills it and the window itself is see-through:
-   the rounded corners come from the card, not from a shaped window. */
+   the rounded corners come from the card, not from a shaped window.
+
+   Every length here is a baseline multiplied by --ui, the same television scale the bar and the
+   quick controls use (ui-scale.js): a 720p display and a 4K one get the same proportions, and the
+   launcher sizes this window by that same factor, so the card is never drawn larger or smaller than
+   the window it sits in. */
+
+:root {
+  /* What a page shows before ui-scale.js has had its say. */
+  --ui: 1;
+}
 
 * {
   box-sizing: border-box;
@@ -27,16 +37,20 @@ body {
 }
 
 .card {
+  /* The breathing room around the card, which is also what its shadow is drawn in. The page tells the
+     launcher how tall it needs to be including this, so the two are kept in one place. */
+  --card-gap: calc(10px * var(--ui));
+
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
   height: auto;
-  max-height: calc(100% - 20px);
-  margin: 10px;
-  padding: 18px 18px 12px;
+  max-height: calc(100% - (var(--card-gap) * 2));
+  margin: var(--card-gap);
+  padding: calc(18px * var(--ui)) calc(18px * var(--ui)) calc(12px * var(--ui));
   border: 1px solid var(--stroke, rgba(255, 255, 255, 0.14));
-  border-radius: var(--radius-lg, 16px);
+  border-radius: calc(var(--radius-lg, 16px) * var(--ui));
   /* The shell's own surface tokens, with the theme's colour breathed into the top corner the way the
      close prompt does: black chrome, accent only where something is selected or named. */
   background:
@@ -48,14 +62,14 @@ body {
 
 .card-head h1 {
   margin: 0;
-  font-size: 26px;
+  font-size: calc(26px * var(--ui));
   font-weight: 600;
   letter-spacing: 0.01em;
 }
 
 .game {
-  margin: 6px 0 0;
-  font-size: 14px;
+  margin: calc(6px * var(--ui)) 0 0;
+  font-size: calc(14px * var(--ui));
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.55);
@@ -66,11 +80,11 @@ body {
 
 .rows {
   list-style: none;
-  margin: 14px 0 0;
+  margin: calc(14px * var(--ui)) 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: calc(4px * var(--ui));
   flex: 1;
   min-height: 0;
   /* A card taller than the screen scrolls its rows instead of hiding the last ones. Nothing in the
@@ -85,9 +99,9 @@ body {
    and keeps its place when the card is short enough to show everything. */
 .menu-section {
   flex: 0 0 auto;
-  padding: 6px 16px 0;
+  padding: calc(6px * var(--ui)) calc(16px * var(--ui)) 0;
   color: rgba(255, 255, 255, 0.42);
-  font-size: 13px;
+  font-size: calc(13px * var(--ui));
   font-weight: 600;
   letter-spacing: 0.14em;
   line-height: 1.4;
@@ -103,18 +117,18 @@ body {
   align-items: center;
   /* Rows keep their own height so the list scrolls rather than squashing them. */
   flex: 0 0 auto;
-  gap: 16px;
-  padding: 9px 16px;
+  gap: calc(16px * var(--ui));
+  padding: calc(9px * var(--ui)) calc(16px * var(--ui));
   border: 1px solid transparent;
-  border-radius: var(--radius, 14px);
+  border-radius: calc(var(--radius, 14px) * var(--ui));
   background: transparent;
-  font-size: 22px;
+  font-size: calc(22px * var(--ui));
   color: var(--text);
   transition: background 90ms ease, border-color 90ms ease, padding 90ms ease;
 }
 
 .row .icon {
-  font-size: 28px;
+  font-size: calc(28px * var(--ui));
   color: rgba(255, 255, 255, 0.7);
 }
 
@@ -128,7 +142,7 @@ body {
 .row .detail {
   /* The value keeps its own width: it is short, and shrinking it would only clip it. */
   flex: 0 0 auto;
-  font-size: 15px;
+  font-size: calc(15px * var(--ui));
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.6);
@@ -138,7 +152,7 @@ body {
    It steps right by its own padding rather than shifting: a moved row carries its right edge past
    the scrolling band and is cut off there, which showed up as the card clipping on the right. */
 .row.focused {
-  padding-left: 18px;
+  padding-left: calc(18px * var(--ui));
   background: var(--accent-soft, rgba(255, 255, 255, 0.14));
   border-color: var(--accent-line, rgba(255, 255, 255, 0.7));
 }
@@ -153,9 +167,9 @@ body {
 
 .hints {
   display: flex;
-  gap: 20px;
-  padding: 12px 6px 4px;
-  font-size: 13px;
+  gap: calc(20px * var(--ui));
+  padding: calc(12px * var(--ui)) calc(6px * var(--ui)) calc(4px * var(--ui));
+  font-size: calc(13px * var(--ui));
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.5);

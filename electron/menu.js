@@ -17,12 +17,12 @@ const cursor = require('./cursor')
 const gamepad = require('./gamepad')
 const pointer = require('./pointer')
 const retroarch = require('./retroarch')
-const screenChoice = require('./screen-choice')
 const toast = require('./toast')
 const ui = require('./ui')
 const windows = require('./windows')
 
-// Wide enough that the larger TV type still leaves each label on one line.
+// Wide enough that the larger TV type still leaves each label on one line, at the same television
+// scale the bar and the quick controls are drawn at (ui.metrics().scale).
 const WIDTH = 560
 // The height the card opens at. It is a starting point: the page measures its rows and asks for the
 // height they need, so a row added later is never below the bottom of a window that stayed fixed.
@@ -86,9 +86,12 @@ let pressed = { confirm: false, back: false }
 
 function create() {
   if (win && !win.isDestroyed()) return win
+  // Opens at the size the card asks for anyway, so the first frame is not a small card growing in
+  // front of the player.
+  const frame = bounds()
   win = new BrowserWindow({
-    width: WIDTH,
-    height: HEIGHT,
+    width: frame.width,
+    height: frame.height,
     show: false,
     frame: false,
     // The card is rounded, so the window behind it has to be see-through.
@@ -157,19 +160,23 @@ function handFocus(hwnd, stillWanted) {
  * Sizes the card to the rows it holds, centred and never taller than the screen: past that the card's
  * own list scrolls rather than pushing its last rows out of the window.
  */
-function bounds(height = HEIGHT) {
-  const workArea = screenChoice.workArea()
-  const wanted = Math.round(Number(height)) || HEIGHT
-  const bounded = Math.max(240, Math.min(wanted, workArea.height - 24))
+function bounds(height = 0) {
+  const { scale, area } = ui.metrics()
+  // The width is the one length the page cannot ask for: the card fills the window, and its type is
+  // scaled by the same --ui, so the window is the card's baseline width at the shell's TV scale.
+  const width = Math.min(Math.round(WIDTH * scale), area.width - 24)
+  // The height comes back from the page already measured at that scale, so it is not scaled again.
+  const wanted = Math.round(Number(height) || HEIGHT * scale)
+  const bounded = Math.max(240, Math.min(wanted, area.height - 24))
   return {
-    x: Math.round(workArea.x + (workArea.width - WIDTH) / 2),
-    y: Math.round(workArea.y + (workArea.height - bounded) / 2),
-    width: WIDTH,
+    x: Math.round(area.x + (area.width - width) / 2),
+    y: Math.round(area.y + (area.height - bounded) / 2),
+    width,
     height: bounded,
   }
 }
 
-function place(height = HEIGHT) {
+function place(height = 0) {
   const frame = bounds(height)
   const now = win.getBounds()
   // A setBounds that asks for what the window already has still re-lays out a transparent window,

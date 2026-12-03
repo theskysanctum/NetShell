@@ -43,9 +43,12 @@ function fitToContent() {
   let rowsHeight = 0
   for (const child of children) rowsHeight += child.getBoundingClientRect().height
   rowsHeight += gap * Math.max(0, children.length - 1)
-  // The head, the hints and the padding are the same whether or not the rows are scrolling.
+  // The head, the hints and the padding are the same whether or not the rows are scrolling; the
+  // card's own margin is the room the window needs around it, and it scales with the rest of the card.
+  const style = getComputedStyle(card)
+  const margins = (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0)
   const chrome = card.offsetHeight - rowsEl.offsetHeight
-  const wanted = Math.ceil(chrome + rowsHeight + 20)
+  const wanted = Math.ceil(chrome + rowsHeight + margins)
   if (Math.abs(wanted - requested) < 2) return
   requested = wanted
   api.menuResize(wanted)
