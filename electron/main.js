@@ -54,6 +54,7 @@ const power = require('./power')
 const pointer = require('./pointer')
 const preferences = require('./settings')
 const programs = require('./programs')
+const launching = require('./launch-maximized')
 const parental = require('./parental')
 const netshellConnect = require('./netshell-connect')
 const progman = require('./progman')
@@ -187,6 +188,9 @@ let desktopProbeBusy = false
 let shellActive = false
 // Whether the launcher's Settings sheet is up, which hands the controller's d-pad to the page.
 let settingsShown = false
+// The launcher's own style is its setting's: the list and the grid fill the display, and the menu
+// is the Windows 7 Start menu's panel above the bar. The style decides the window's bounds.
+let overlayStyle = 'list'
 // The PIN card takes the pad too, and it is opened from the Adult chip as well as the sheet.
 let pinShown = false
 // A hide waits for the launcher's 260ms slide-out before the window actually goes away.
@@ -229,9 +233,32 @@ function overlayBounds() {
   }
 }
 
+// The menu view is the Windows 7 Start menu's own panel: a narrow rectangle taller than it is wide,
+// standing at the bottom left above the bar. Its height is 570px at 96 DPI, scaled with the room it
+// has, and its width keeps the rail's five plates on one row.
+function menuBounds() {
+  const area = screenChoice.bounds()
+  const strip = bar.height()
+  const height = Math.max(240, Math.min(ui.px(570), area.height - strip - ui.px(24)))
+  const width = Math.round(height * (460 / 570))
+  return {
+    x: area.x + ui.px(12),
+    y: area.y + area.height - strip - ui.px(6) - height,
+    width,
+    height,
+  }
+}
+
 function layout() {
   if (WINDOWED || !overlayWin || overlayWin.isDestroyed()) return
-  overlayWin.setBounds(overlayBounds())
+  // The settings sheet is laid out for a whole screen, so it takes the window back to the display
+  // while it is up — the menu's panel is too narrow for its two panes — and gives it back after.
+  if (settingsShown) {
+    const area = screenChoice.bounds()
+    overlayWin.setBounds({ x: area.x, y: area.y, width: area.width, height: area.height })
+    return
+  }
+  overlayWin.setBounds(overlayStyle === 'menu' ? menuBounds() : overlayBounds())
 }
 
 // NetShell is a tray app that keeps a launcher in front on request. The launcher is a
@@ -282,7 +309,20 @@ function createOverlay() {
   // The bar rides over the grid, so it follows this window: whichever way the launcher is opened,
   // hidden or closed, the bar is told the state that is true afterwards, and it cannot be left
   // thinking the grid is still up.
-  const syncLauncher = () => bar.setLauncherOpen(launcherOpen())
+  const syncLauncher = () => {
+    const open = launcherOpen()
+    // Start 7 is a panel over the bar, not the grid: with that style chosen the bar keeps its
+    // shorter height all the time, so it neither grows as the panel opens nor shrinks as it closes,
+    // and the panel reserves that band under itself. The other styles keep the full strip.
+    bar.setCompact(overlayStyle === 'menu')
+    // Start 7 reserves the bar's strip: the bar stays up in place for the whole style instead of
+    // sliding away with the pointer, so the panel always has a taskbar under it.
+    bar.setReserved(overlayStyle === 'menu')
+    // Start 7 opens what is clicked as Windows would: nothing is maximized, minimized or put in
+    // place behind it, while the other styles bring the window they start up full screen.
+    launching.setPlain(overlayStyle === 'menu')
+    bar.setLauncherOpen(open)
+  }
   overlayWin.on('show', syncLauncher)
   overlayWin.on('hide', syncLauncher)
   overlayWin.on('closed', syncLauncher)
@@ -954,6 +994,22 @@ function registerIpc() {
     kioskMode = Boolean(saved.kiosk)
     applyTrayMenu()
     broadcastPrefs(saved)
+    // The menu is the Start menu's panel and every other style fills the display, so a change
+    // re-places the launcher instead of waiting for the next time it opens.
+    const nextStyle = saved.menuStyle === 'menu' ? 'menu' : 'list'
+    if (nextStyle !== overlayStyle) {
+      overlayStyle = nextStyle
+      layout()
+      // The bar keeps the height the chosen style asks for, whether or not a panel is up, and
+      // Start 7 holds its strip in place rather than letting it slide away.
+      bar.setCompact(nextStyle === 'menu')
+      bar.setReserved(nextStyle === 'menu')
+      launching.setPlain(nextStyle === 'menu')
+      // Start 7 leaves windows the size they were put at: the watch that puts them back up full
+      // screen runs for the launcher's other styles only.
+      if (nextStyle === 'menu') windowList.stopWatch()
+      else windowList.startWatch()
+    }
     // Which display the shell lives on can change without a restart; every other window places
     // itself from the same choice on its next show.
     if (String(before.displayId || '') !== String(saved.displayId || '')) {
@@ -1003,6 +1059,8 @@ function registerIpc() {
   ipcMain.handle('shell:pointer-reapply', () => cursor.reapply())
   ipcMain.on('shell:settings-visible', (_event, visible) => {
     settingsShown = Boolean(visible)
+    // The menu's panel is narrower than the sheet's two panes, so the sheet grows the window.
+    layout()
   })
   ipcMain.on('shell:pin-visible', (_event, visible) => {
     pinShown = Boolean(visible)
@@ -1243,6 +1301,12 @@ if (!app.requestSingleInstanceLock()) {
     // rather than appearing on the primary screen for a frame and then moving.
     const startupPrefs = await preferences.get().catch(() => ({ ...preferences.DEFAULTS }))
     kioskMode = Boolean(startupPrefs.kiosk)
+    overlayStyle = startupPrefs.menuStyle === 'menu' ? 'menu' : 'list'
+    // Start 7 was chosen before this run began: the bar is born at its shorter height rather than
+    // starting full and shrinking once the panel first opens.
+    bar.setCompact(overlayStyle === 'menu')
+    bar.setReserved(overlayStyle === 'menu')
+    launching.setPlain(overlayStyle === 'menu')
     screenChoice.set(startupPrefs.displayId)
     registerIpc()
     parental.onChange(() => {
@@ -1253,7 +1317,9 @@ if (!app.requestSingleInstanceLock()) {
     // desktop is dressed before anyone opens its panel. Missing or packaged out, this is a no-op.
     programs.startBackground('netshell-escapes')
     // A window restored by hand goes back up full screen: nothing is left floating on the screen.
-    windowList.startWatch()
+    // Start 7 opens what is clicked as Windows would and leaves its windows at the size they were put
+    // at, so the watch that puts every window back up full screen belongs to the other styles only.
+    if (overlayStyle !== 'menu') windowList.startWatch()
     // NetShell Connect: the shell serves the phone app on this network, and Settings → Devices shows the
     // address, the pairing code and the paired phones.
     const tellOverlay = (channel, payload) => {

@@ -20,6 +20,12 @@ const clockEl = document.getElementById('bar-clock')
 const navBack = document.getElementById('nav-back')
 const navForward = document.getElementById('nav-forward')
 
+// Start 7 draws the bar at a smaller height; the whole page is scaled to the window that much
+// shorter, so the strip stays compact and its buttons keep working where they are.
+if (api && typeof api.onCompact === 'function') {
+  api.onCompact((compact) => document.body.classList.toggle('compact', Boolean(compact)))
+}
+
 let prefs = {}
 let volume = { level: 0, mute: false }
 let batteryState = null

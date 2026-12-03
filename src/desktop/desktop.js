@@ -104,6 +104,9 @@ const editCancel = document.getElementById('edit-cancel')
 const tabApps = document.getElementById('tab-apps')
 const tabWeb = document.getElementById('tab-web')
 const tabGaming = document.getElementById('tab-gaming')
+const tabAdult = document.getElementById('tab-adult')
+const adultFiltersEl = document.getElementById('adult-filters')
+const adultFilterButtons = Array.from(document.querySelectorAll('#adult-filters .game-filter'))
 const settingsButton = document.getElementById('settings-button')
 const kodiButton = document.getElementById('kodi-button')
 const settingsView = document.getElementById('settings')
@@ -177,6 +180,19 @@ const triggerStrengthRight = document.getElementById('trigger-strength-right')
 const triggerStrengthRightValue = document.getElementById('trigger-strength-right-value')
 const uiFontSelect = document.getElementById('ui-font')
 const uiMenuStyle = document.getElementById('ui-menu-style')
+const menuEl = document.getElementById('menu')
+const menuStartEl = document.getElementById('menu-start')
+const menuPanesEl = document.getElementById('menu-panes')
+const menuBack = document.getElementById('menu-back')
+const menuKindSelect = document.getElementById('menu-kind-select')
+const menuCategorySelect = document.getElementById('menu-category-select')
+const menuPricesEl = document.getElementById('menu-prices')
+const menuPriceSelect = document.getElementById('menu-price-select')
+const menuSortsEl = document.getElementById('menu-sorts')
+const menuSortSelect = document.getElementById('menu-sort-select')
+const menuEntriesEl = document.getElementById('menu-entries')
+const menuEmpty = document.getElementById('menu-empty')
+const menuAdultEl = document.querySelector('#menu-start .menu-kind[data-kind="adult"]')
 // Theme → Theme colour: one hundred and twenty-eight swatches, each one colour blended through three
 // tones of itself.
 const paletteSwatches = document.getElementById('palette-swatches')
@@ -401,6 +417,10 @@ let pinBusy = false
 let padFocus = null
 let editing = null
 let tab = 'gaming' // Games is the launcher's front page
+// The menu's kind: empty on its first screen of kinds, then the kind whose panes are open.
+let menuKind = ''
+// The Adult kind's own category: which of the launcher's two adult shelves its pane collects.
+let menuAdult = 'sites'
 
 // The pad's lights: a lightbar colour and a five-bit dot pattern, matching electron/leds.js.
 const DEFAULT_LEDS = { colour: '#0000ff', pattern: 0x04 }
@@ -455,8 +475,8 @@ function alphabetical(list) {
   return list.slice().sort((a, b) => nameCollator.compare(String(a.name || ''), String(b.name || '')))
 }
 
-function groupsForTab() {
-  if (tab === 'web') {
+function groupsForTab(view = tab) {
+  if (view === 'web') {
     // The Entertainment chips split the sites the way the Games chips split the games: a site has one
     // kind, and the chip that is pressed is the only one drawn. A site older stores wrote without a
     // kind is a video site.
@@ -474,7 +494,7 @@ function groupsForTab() {
       added: sites.filter((site) => !site.builtin && here(site)),
     }
   }
-  if (tab === 'apps') {
+  if (view === 'apps') {
     // The Applications tab has two chips. Web is only the web applications; Native is the programs —
     // NetShell's own in the rail beside the grid, the permanent ones, and whatever was picked off
     // this PC by hand. Each chip's grid holds one category of that list, chosen down its strip.
@@ -546,7 +566,6 @@ const XRATED_TYPES = [
 // a type the harvest never mentioned.
 let fmhySorts = {}
 const sortTables = new Map()
-
 function sortTable(kind) {
   if (kind === 'xrated') return XRATED_TYPES
   if (sortTables.has(kind)) return sortTables.get(kind)
@@ -892,6 +911,11 @@ function syncAppCategory() {
   if (!counts.get(selectedAppCategory())) setSelectedAppCategory(firstAppCategory(counts))
 }
 
+// What the Adult tab says with nothing to show, in the words of the shelf its chips pressed.
+function emptyAdultText() {
+  return menuAdult === 'games' ? emptyGamesText() : emptyWebText()
+}
+
 function emptyWebText() {
   const cost = (WEB_TIER_LABEL.get(webTier) || 'free').toLowerCase()
   // A split shelf names the sort that is empty, since the kind has tiles elsewhere.
@@ -923,34 +947,48 @@ function gameKind(item) {
 }
 
 function applyFilter() {
+  // Adult is a kind of the menu and a tab of the launcher, so the xrated shelf belongs to it: a
+  // menu pane or a launcher tab above it never stays on that shelf, whose chip is gone from the
+  // strips, and falls back to its first category before the lists are grouped.
+  if (prefs.menuStyle === 'menu' && menuKind && menuKind !== 'adult' && menuFilter(menuKind) === 'xrated') {
+    const first = menuCategoryOptions(menuKind)[0]
+    if (first) setMenuFilter(menuKind, first.value)
+  }
+  if (tab !== 'adult' && menuFilter(tab) === 'xrated' && !(prefs.menuStyle === 'menu' && menuKind)) {
+    const first = menuCategoryOptions(tab)[0]
+    if (first) setMenuFilter(tab, first.value)
+  }
+  // The Adult tab draws the lists the tab it names would, narrowed to adult by the shelf its chips
+  // press, so the grouping below reads its view rather than the tab itself.
+  const view = viewTab()
   // A strip's choice narrows its grid before it is grouped, so a category with no tile under the
   // chip in view is never left pressed while another one is drawn.
-  if (tab === 'apps') syncAppCategory()
-  else if (tab === 'gaming' && gameCategoryMode()) syncGameCategory()
+  if (view === 'apps') syncAppCategory()
+  else if (view === 'gaming' && gameCategoryMode()) syncGameCategory()
   // The Entertainment cost strip follows its chip and sort the same way, before the grid is grouped.
-  if (tab === 'web') syncWebTier()
+  if (view === 'web') syncWebTier()
   const query = input.value.trim().toLowerCase()
-  const groups = groupsForTab()
+  const groups = groupsForTab(view)
   const pick = (list) => (query ? list.filter((item) => matches(item, query)) : list)
   // The kind chips narrow the Games tab to one sort of tile; a chip is always pressed. Under
   // Standalone and Web the category strip narrows it one more step.
   const narrow = (list) =>
-    tab === 'gaming'
+    view === 'gaming'
       ? list.filter(
           (item) =>
             gameKind(item) === gameFilter &&
             (!gameCategoryMode() || gameCategoryOf(item) === selectedGameCategory()),
         )
       : list
-  // The stores ride in their own run at the top of the Adult chip, and the strip never narrows them
-  // away: they are not games and carry no category, so the one pressed is about the shelf below.
+  // The stores ride in their own run at the top of the Adult shelf, and the strip never narrows
+  // them away: they are not games and carry no category, so the one pressed is about the shelf.
   const narrowStores = (list) =>
-    tab === 'gaming' && gameFilter === 'xrated'
+    view === 'gaming' && gameFilter === 'xrated'
       ? list.filter((item) => gameKind(item) === 'xrated')
       : narrow(list)
   // The Web tab's built-in sites and the gaming roster read A to Z; the Apps tab keeps its shipped
   // order, and user-added tiles are alphabetical on every tab.
-  const sortDefaults = tab === 'web' || tab === 'gaming'
+  const sortDefaults = view === 'web' || view === 'gaming'
   defaultVisible = sortDefaults
     ? alphabetical(narrowStores(pick(groups.defaults)))
     : narrowStores(pick(groups.defaults))
@@ -959,7 +997,7 @@ function applyFilter() {
   // NetShell's own programs ride in the fixed rail on every tab, clear of the tile groups — except
   // under the Web chip, which is only about web applications.
   programsVisible =
-    tab === 'apps' && appsFilter === 'web' ? [] : pick(apps.filter((program) => program.shipped))
+    view === 'apps' && appsFilter === 'web' ? [] : pick(apps.filter((program) => program.shipped))
   render()
 }
 
@@ -1480,6 +1518,7 @@ function render() {
     return
   }
   document.body.classList.remove('searching')
+  renderMenu()
   searchGrid.hidden = true
   searchGrid.textContent = ''
   renderArtNote()
@@ -1496,12 +1535,20 @@ function render() {
   gameFiltersEl.hidden = tab !== 'gaming'
   appsFiltersEl.hidden = tab !== 'apps'
   webFiltersEl.hidden = tab !== 'web'
+  // Adult is a tab of its own here too, so its chips name the two shelves it holds.
+  adultFiltersEl.hidden = tab !== 'adult'
+  for (const chip of adultFilterButtons) {
+    chip.setAttribute('aria-pressed', String(chip.dataset.adult === menuAdult))
+  }
   // The sorts are the left column's own control on every chip that has them: Video, Music and Books,
   // where the FMHY sections split the shelf, and Adult while the parental section is open. Gone the
   // moment a chip without sorts is pressed, or the section is shut.
-  const showWebSorts = tab === 'web' && sortTable(webFilter).length > 0 && (webFilter !== 'xrated' || xratedVisible)
+  // The Adult tab draws the same left column as Entertainment for its sites, and none for its
+  // games, so the cost and the sorts stand where the launcher would draw them.
+  const webShelf = tab === 'web' || (tab === 'adult' && menuAdult !== 'games')
+  const showWebSorts = webShelf && sortTable(webFilter).length > 0 && (webFilter !== 'xrated' || xratedVisible)
   // The cost tabs are on every Entertainment chip: under the sorts on Adult, alone on the rest.
-  const showWebTiers = tab === 'web' && (webFilter !== 'xrated' || xratedVisible)
+  const showWebTiers = webShelf && (webFilter !== 'xrated' || xratedVisible)
   if (showWebTiers) {
     renderWebTiers()
     // The sorts differ from kind to kind, so the list is the render's to rebuild, not setSites'.
@@ -1567,10 +1614,11 @@ function render() {
   // cost tabs were added: a chip and a cost can hold nothing between them, and the note is what says
   // so. Every other tab still waits for the rail.
   const noTiles = !defaultVisible.length && !webVisible.length && !addedVisible.length
-  if (noTiles && (tab === 'gaming' || tab === 'web' || !programsVisible.length)) {
+  if (noTiles && (tab === 'gaming' || tab === 'web' || tab === 'adult' || !programsVisible.length)) {
     emptyEl.hidden = false
     if (input.value.trim()) {
-      const what = tab === 'web' ? 'entertainment' : tab === 'gaming' ? 'games' : 'applications'
+      const what =
+        tab === 'web' ? 'entertainment' : tab === 'gaming' ? 'games' : tab === 'adult' ? 'adult' : 'applications'
       emptyEl.textContent = `No matching ${what}`
     } else {
       emptyEl.textContent =
@@ -1578,7 +1626,9 @@ function render() {
           ? emptyWebText()
           : tab === 'gaming'
             ? emptyGamesText()
-            : emptyAppsText()
+            : tab === 'adult'
+              ? emptyAdultText()
+              : emptyAppsText()
     }
     // The Games tab goes on to draw its programs rail under the note; no other tab has more to add.
     if (tab !== 'gaming') return
@@ -2907,21 +2957,227 @@ function applyTheme() {
   if (typeof window.applyNetShellTheme === 'function') window.applyNetShellTheme(prefs)
 }
 
-// The launcher's shelf is either a list with a row to every tile or a grid of posters, several to a
-// row: the sheet draws the one the setting names. A poster's caption wraps to two lines, so its name
-// is not shrunk to one; the list fits every name to its row again.
+// The launcher's shelf is a list with a row to every tile, a grid of posters several to a row, or the
+// Windows 7 Start menu's panel: the sheet draws the one the setting names. A poster's caption wraps
+// to two lines, so its name is not shrunk to one; the list and the menu fit every name to its row.
 function applyMenuStyle() {
+  const menu = prefs.menuStyle === 'menu'
   const grid = prefs.menuStyle === 'grid'
+  document.body.classList.toggle('menu-menu', menu)
   document.body.classList.toggle('menu-grid', grid)
-  document.body.classList.toggle('menu-list', !grid)
+  document.body.classList.toggle('menu-list', !menu && !grid)
   for (const name of document.querySelectorAll('.tile-name')) name.style.fontSize = ''
+  // The menu opens on its first screen of kinds; the other shelves have no first screen.
+  if (menu) menuKind = ''
+  menuEl.hidden = !menu
   scheduleFitNames()
+  if (loaded) applyFilter()
+}
+
+// The kinds the menu opens on are the launcher's tabs, with Adult raised above them: everything
+// the launcher's Adult chips hold comes under this one kind instead of a chip in two other lists.
+const MENU_KINDS = [
+  { kind: 'apps', label: 'Applications' },
+  { kind: 'gaming', label: 'Games' },
+  { kind: 'web', label: 'Entertainment' },
+  { kind: 'adult', label: 'Adult' },
+]
+
+// Adult is only offered while a PIN is set, the way the launcher hides its chip.
+function menuKinds() {
+  return MENU_KINDS.filter((entry) => entry.kind !== 'adult' || xratedVisible)
+}
+
+function menuCategoryOptions(kind) {
+  // Adult collects the two places the launcher keeps adult content, named after its tabs: the
+  // Entertainment tab's xrated sites and the Games tab's adult games.
+  if (kind === 'adult') {
+    return [
+      { value: 'sites', label: 'Entertainment' },
+      { value: 'games', label: 'Games' },
+    ]
+  }
+  const strip = kind === 'apps' ? appsFiltersEl : kind === 'gaming' ? gameFiltersEl : webFiltersEl
+  if (!strip) return []
+  return [...strip.querySelectorAll('.game-filter')]
+    .filter((button) => !button.hidden)
+    .map((button) => ({
+      value: button.dataset.filter || button.dataset.apps || button.dataset.kind || '',
+      label: button.textContent.trim(),
+    }))
+    // The Adult chip is a kind of its own now, so it is not a category of the strips below it.
+    .filter((entry) => entry.value !== 'xrated')
+}
+
+// The Sort drop-down is the launcher's own strip for the kind: the Entertainment category's FMHY
+// sections, the Applications categories its tiles are filed under, and the Games categories once the
+// Standalone or Web chip is pressed. A kind with none of them has no Sort row, the way the launcher
+// draws no strip; it is never a second row of the chips above it.
+function menuSorts(kind) {
+  if (kind === 'web') return sortTable(webFilter)
+  if (kind === 'adult') return menuAdult === 'sites' ? sortTable('xrated') : []
+  if (kind === 'apps') {
+    const counts = appCategoryCounts()
+    return APP_CATEGORIES.filter((entry) => counts.get(entry.id)).map((entry) => ({ type: entry.id, label: entry.label }))
+  }
+  if (kind === 'gaming') {
+    if (!gameCategoryMode()) return []
+    const counts = gameCategoryCounts()
+    return GAME_CATEGORIES.filter((entry) => counts.get(entry.id)).map((entry) => ({ type: entry.id, label: entry.label }))
+  }
+  return []
+}
+
+// The sort the launcher's strip is on for the kind, so the drop-down opens on the same one.
+function menuSortValue(kind) {
+  if (kind === 'web') return sortIn(webFilter)
+  if (kind === 'adult') return menuAdult === 'sites' ? sortIn('xrated') : ''
+  if (kind === 'apps') return selectedAppCategory()
+  if (kind === 'gaming') return selectedGameCategory()
+  return ''
+}
+
+// Picking a sort moves the launcher's strip to it, and the grid and this pane follow through applyFilter.
+function setMenuSort(kind, value) {
+  if (kind === 'web') webSort = value
+  else if (kind === 'adult') webSort = value
+  else if (kind === 'apps') setSelectedAppCategory(value)
+  else if (kind === 'gaming') setSelectedGameCategory(value)
+}
+
+function menuFilter(kind) {
+  if (kind === 'adult') return menuAdult
+  return kind === 'apps' ? appsFilter : kind === 'gaming' ? gameFilter : webFilter
+}
+
+// The launcher tab an Adult shelf draws from: its games are the Games tab's adult shops and its
+// sites are the Entertainment tab's xrated strip.
+function adultView() {
+  return menuAdult === 'games' ? 'gaming' : 'web'
+}
+
+// The Adult tab is the same two shelves the Menu's Adult kind holds: its chips choose one, and the
+// lists that tab would draw are narrowed to adult by the filter the shelf sets.
+function viewTab() {
+  if (tab !== 'adult') return tab
+  return adultView()
+}
+
+function setMenuFilter(kind, value) {
+  if (kind === 'apps') appsFilter = value
+  else if (kind === 'gaming') gameFilter = value
+  else if (kind === 'adult') {
+    // The pane and the launcher's Adult tab read the same two shelves: the Entertainment tab's
+    // xrated strip for the sites and the Games tab's adult shops for the games. The tab is left to
+    // whoever asked for the shelf, so the Menu can show it without moving the launcher.
+    menuAdult = value
+    if (value === 'games') gameFilter = 'xrated'
+    else webFilter = 'xrated'
+  } else webFilter = value
+}
+
+// Adult is a kind of the menu, so opening it asks what the launcher's chip asks: the PIN once, and
+// the shelf it opens stays open for the thirty minutes the chip gives.
+async function unlockAdult() {
+  if (!xratedVisible) return false
+  if (xratedUnlocked) return true
+  return askPin({
+    title: 'Unlock Adult',
+    note: 'Enter the parental PIN — A opens the keypad. The shelf opens for thirty minutes, then locks itself again.',
+  })
+}
+
+// A drop-down is rebuilt only when its entries change, so a pick is not thrown away while its list
+// is open; a value the entries do not offer falls back to the first one that they do.
+function fillOptions(select, entries, value) {
+  if (!entries.length) {
+    select.textContent = ''
+    select.dataset.signature = ''
+    return
+  }
+  const signature = entries.map((entry) => entry.value + ':' + entry.label).join(',')
+  if (select.dataset.signature !== signature) {
+    select.textContent = ''
+    for (const entry of entries) select.add(new Option(entry.label, entry.value))
+    select.dataset.signature = signature
+  }
+  const chosen = entries.some((entry) => entry.value === value) ? value : entries[0].value
+  if (select.value !== chosen) select.value = chosen
+}
+
+// The menu view reads the same filtered lists the grids do: the kinds are its first screen, and
+// choosing one turns it to the panes — Kind, Category and Sort on the left, the rows on the right.
+function renderMenu() {
+  const open = prefs.menuStyle === 'menu'
+  menuEl.hidden = !open
+  if (!open) return
+  const kind = menuKind
+  menuStartEl.hidden = Boolean(kind)
+  menuPanesEl.hidden = !kind
+  // Adult is a kind of its own, so it stands on the first screen while a PIN is set, and the Kind
+  // row is drawn with the same kinds the screen offers.
+  if (menuAdultEl) menuAdultEl.hidden = !xratedVisible
+  fillOptions(
+    menuKindSelect,
+    menuKinds().map((entry) => ({ value: entry.kind, label: entry.label })),
+    kind,
+  )
+  if (!kind) return
+  fillOptions(menuCategorySelect, menuCategoryOptions(kind), menuFilter(kind))
+  // The price is the launcher's cost strip: Free, Freemium and Premium are always drawn for
+  // Entertainment and for Adult's sites, all three, and picking one is what the grid's tabs do.
+  const prices =
+    kind === 'web' || (kind === 'adult' && menuAdult === 'sites')
+      ? WEB_TIERS.map((entry) => ({ value: entry.tier, label: entry.label }))
+      : []
+  menuPricesEl.hidden = prices.length === 0
+  if (prices.length) {
+    if (!prices.some((entry) => entry.value === webTier)) webTier = prices[0].value
+    fillOptions(menuPriceSelect, prices, webTier)
+  }
+  // The sorts are the launcher's strips for the kind, drawn only where the launcher draws them.
+  const sorts = menuSorts(kind).map((entry) => ({ value: entry.type, label: entry.label }))
+  menuSortsEl.hidden = sorts.length === 0
+  if (sorts.length) fillOptions(menuSortSelect, sorts, menuSortValue(kind))
+  menuEntriesEl.textContent = ''
+  const bands = [
+    { items: defaultVisible },
+    { items: webVisible },
+    { items: addedVisible },
+  ].filter((band) => band.items.length)
+  const fragment = document.createDocumentFragment()
+  bands.forEach((band, index) => {
+    if (index) {
+      const rule = document.createElement('span')
+      rule.className = 'menu-rule'
+      rule.setAttribute('aria-hidden', 'true')
+      fragment.append(rule)
+    }
+    for (const item of band.items) fragment.append(tileFor(item))
+  })
+  menuEntriesEl.append(fragment)
+  // The grid's note over an empty grid says the same words here.
+  const noTiles = !defaultVisible.length && !webVisible.length && !addedVisible.length
+  if (menuEmpty) {
+    menuEmpty.hidden = !noTiles
+    if (noTiles) {
+      if (input.value.trim()) {
+        const what = kind === 'web' ? 'entertainment' : kind === 'gaming' ? 'games' : 'applications'
+        menuEmpty.textContent = `No matching ${what}`
+      } else {
+        menuEmpty.textContent =
+          kind === 'web' ? emptyWebText() : kind === 'gaming' ? emptyGamesText() : emptyAppsText()
+      }
+    }
+  }
 }
 
 function renderTheme() {
   applyMenuStyle()
   uiFontSelect.value = prefs.uiFont || 'gaming'
-  if (uiMenuStyle) uiMenuStyle.value = prefs.menuStyle === 'grid' ? 'grid' : 'list'
+  // The sheet shows the style that was picked, the Start menu included, not just the two shelves:
+  // dropping it back to List made the Menu choice look like it had never taken.
+  if (uiMenuStyle) uiMenuStyle.value = prefs.menuStyle === 'grid' || prefs.menuStyle === 'menu' ? prefs.menuStyle : 'list'
   // A saved palette is the theme; older settings only have the accent, and that is what they picked.
   const chosen = String(prefs.palette || prefs.accent || '').toLowerCase()
   if (paletteSwatches) {
@@ -4423,7 +4679,15 @@ function switchTab(next) {
   tabApps.setAttribute('aria-selected', String(tab === 'apps'))
   tabWeb.setAttribute('aria-selected', String(tab === 'web'))
   tabGaming.setAttribute('aria-selected', String(tab === 'gaming'))
-  input.placeholder = tab === 'apps' ? 'Search applications' : tab === 'web' ? 'Search entertainment' : 'Search games'
+  tabAdult.setAttribute('aria-selected', String(tab === 'adult'))
+  input.placeholder =
+    tab === 'apps'
+      ? 'Search applications'
+      : tab === 'web'
+        ? 'Search entertainment'
+        : tab === 'adult'
+          ? 'Search adult'
+          : 'Search games'
   // Every tab adds something now: programs, websites, and games (PC or web).
   addWrap.hidden = false
   syncAddLabel()
@@ -4497,9 +4761,12 @@ async function refreshParentalGate() {
   // Thirty minutes of access, entered at the chip. A PIN that is set is not the same as a shelf that is
   // open: the chip can be on the strip while the tiles behind it stay away.
   xratedUnlocked = Boolean(xratedVisible && state && state.unlocked)
-  if (xratedChip) {
-    xratedChip.hidden = !xratedVisible
-  }
+  // Adult is a tab of its own in every launcher style now, so the kind chips below keep it out and
+  // the tab takes their place while a PIN is set.
+  if (xratedChip) xratedChip.hidden = true
+  if (tabAdult) tabAdult.hidden = !xratedVisible
+  // A launcher left on the Adult tab when the gate closes goes back to Entertainment.
+  if (tab === 'adult') switchTab('web')
   if (!xratedVisible || !xratedUnlocked) {
     if (gameFilter === 'xrated') {
       gameFilter = 'store'
@@ -4508,10 +4775,8 @@ async function refreshParentalGate() {
       if (tab === 'gaming') applyFilter()
     }
   }
-  // The Entertainment tab has the same Adult chip, and the add form's section list follows it.
-  if (webXratedChip) {
-    webXratedChip.hidden = !xratedVisible
-  }
+  // The Entertainment tab's Adult chip is the same tab now; the add form's section list follows it.
+  if (webXratedChip) webXratedChip.hidden = true
   siteXratedOption.hidden = !xratedVisible
   siteXratedOption.disabled = !xratedVisible
   editXratedOption.hidden = !xratedVisible
@@ -4521,7 +4786,12 @@ async function refreshParentalGate() {
     for (const chip of webKindButtons) chip.setAttribute('aria-pressed', String(chip.dataset.kind === webFilter))
     if (tab === 'web') applyFilter()
   }
+  // Adult is a kind of the menu too, so a pane left open when the gate closes goes back to the
+  // first screen; renderMenu draws the kinds the gate now offers.
+  if (menuKind === 'adult' && !xratedUnlocked) menuKind = ''
   renderRecent()
+  // The Adult chip comes and goes with the PIN, so the pane's rows are read again.
+  renderMenu()
   if (settingsVisible && section === 'credentials') renderParental()
 }
 
@@ -4608,6 +4878,14 @@ function askPin({ title = 'Enter PIN', note = '', mode = 'unlock' }) {
   pinInput.dataset.mode = mode
   pinDialog.hidden = false
   pinInput.focus()
+  // A drop-down that asked for this card is still open for a moment after its change, and it takes
+  // the keyboard back when it closes, so the field asks for it again once that has gone instead of
+  // leaving the digits to type into the select.
+  const takeFocus = () => {
+    if (!pinDialog.hidden) pinInput.focus()
+  }
+  requestAnimationFrame(takeFocus)
+  setTimeout(takeFocus, 160)
   // The card takes the d-pad from the grid behind it, so A and B reach the prompt rather than a
   // tile: without this the controller had no way into a PIN asked for at the chip.
   if (api && typeof api.setPinVisible === 'function') api.setPinVisible(true)
@@ -4727,10 +5005,66 @@ backdropImageClear.addEventListener('click', () => {
 
 uiFontSelect.addEventListener('change', () => savePrefs({ uiFont: uiFontSelect.value }))
 
+// The menu's first screen: a kind opens its panes, and the two selects that follow switch the kind
+// and the category without going back. Adult comes and goes with the PIN, so the Kind row is drawn
+// in renderMenu with the kinds that are offered.
+for (const button of menuStartEl.querySelectorAll('.menu-kind')) {
+  button.addEventListener('click', async () => {
+    const kind = button.dataset.kind
+    if (kind === 'adult') {
+      if (!(await unlockAdult())) return
+      setMenuFilter('adult', menuAdult)
+      tab = adultView()
+    } else {
+      tab = kind
+    }
+    menuKind = kind
+    applyFilter()
+  })
+}
+
+// Back goes from the panes to the first screen of kinds, with the kind it left still selected.
+menuBack.addEventListener('click', () => {
+  menuKind = ''
+  renderMenu()
+})
+
+menuKindSelect.addEventListener('change', async () => {
+  const kind = menuKindSelect.value
+  if (kind === 'adult' && !(await unlockAdult())) {
+    renderMenu()
+    return
+  }
+  if (kind === 'adult') {
+    setMenuFilter('adult', menuAdult)
+    tab = adultView()
+  } else tab = kind
+  menuKind = kind
+  applyFilter()
+})
+
+menuCategorySelect.addEventListener('change', () => {
+  setMenuFilter(menuKind, menuCategorySelect.value)
+  // The Adult kind's two shelves are drawn from two launcher tabs, so its games come from Games.
+  if (menuKind === 'adult') tab = adultView()
+  applyFilter()
+})
+
+menuPriceSelect.addEventListener('change', () => {
+  webTier = menuPriceSelect.value
+  applyFilter()
+})
+
+menuSortSelect.addEventListener('change', () => {
+  setMenuSort(menuKind, menuSortSelect.value)
+  applyFilter()
+})
+
 if (uiMenuStyle) {
-  uiMenuStyle.addEventListener('change', () =>
-    savePrefs({ menuStyle: uiMenuStyle.value === 'grid' ? 'grid' : 'list' }),
-  )
+  uiMenuStyle.addEventListener('change', () => {
+    const value = uiMenuStyle.value === 'grid' ? 'grid' : uiMenuStyle.value === 'menu' ? 'menu' : 'list'
+    savePrefs({ menuStyle: value })
+  })
 }
 
 startImageBrowse.addEventListener('click', async () => {
@@ -5147,6 +5481,24 @@ if (webCategoryButton) {
 tabApps.addEventListener('click', () => switchTab('apps'))
 tabWeb.addEventListener('click', () => switchTab('web'))
 tabGaming.addEventListener('click', () => switchTab('gaming'))
+// Adult is a tab of its own in Grid and List, the way it is a kind of its own in the Menu, so it
+// asks the PIN that kind asks before it opens; the chips on it choose its shelf.
+tabAdult.addEventListener('click', async () => {
+  if (!(await unlockAdult())) return
+  setMenuFilter('adult', menuAdult)
+  switchTab('adult')
+  applyFilter()
+})
+for (const button of adultFilterButtons) {
+  button.addEventListener('click', () => {
+    menuAdult = button.dataset.adult
+    for (const chip of adultFilterButtons) chip.setAttribute('aria-pressed', String(chip === button))
+    if (tab === 'adult') {
+      setMenuFilter('adult', menuAdult)
+      applyFilter()
+    }
+  })
+}
 
 // A controller's shoulders step along the same strip, left to right as the tabs are drawn:
 // Applications, Games, Entertainment, wrapping at either end. L1 arrives as 'left', R1 as 'right'.
@@ -5154,8 +5506,15 @@ const TAB_ORDER = ['apps', 'gaming', 'web']
 function stepTab(step) {
   // The settings sheet covers the tabs, so a shoulder press there belongs to whatever it has open.
   if (settingsVisible) return
-  const index = TAB_ORDER.indexOf(tab)
-  switchTab(TAB_ORDER[(index + step + TAB_ORDER.length) % TAB_ORDER.length])
+  // Adult joins the strip while the PIN is set; stepping onto it asks the PIN like a click does.
+  const order = tabAdult.hidden ? TAB_ORDER : [...TAB_ORDER, 'adult']
+  const index = order.indexOf(tab)
+  const next = order[(index + step + order.length) % order.length]
+  if (next === 'adult' && !xratedUnlocked) {
+    tabAdult.click()
+    return
+  }
+  switchTab(next)
 }
 if (api && typeof api.onTabStep === 'function') {
   api.onTabStep((direction) => stepTab(direction === 'left' ? -1 : 1))
@@ -5166,7 +5525,12 @@ if (api && typeof api.onTabStep === 'function') {
 // pointer: the triggers only move along the pills at the top. Whatever is chosen is clicked rather
 // than set here, so the filter, its note and the + label all go through the one path a click takes.
 // L2 arrives as 'left', R2 as 'right', and a hidden chip is stepped over rather than selected.
-const KIND_ROWS = { apps: appsKindButtons, gaming: gameFilterButtons, web: webKindButtons }
+const KIND_ROWS = {
+  apps: appsKindButtons,
+  gaming: gameFilterButtons,
+  web: webKindButtons,
+  adult: adultFilterButtons,
+}
 function stepKind(step) {
   if (settingsVisible) return
   const chips = (KIND_ROWS[tab] || []).filter((chip) => !chip.hidden)

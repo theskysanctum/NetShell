@@ -1153,3 +1153,381 @@ body:has(.dialog) {
     flex: 1 1 auto;
   }
 }
+
+/* ------------------------------------------------------------------ the menu view */
+
+/* The menu the setting names is the Windows 7 Start menu's panel: the rail across the top, the
+   kinds' first screen or the two panes in the middle, and Settings, Kodi, Add and Power along the
+   bottom. The window is the panel's own rectangle, so everything inside is the panel's layout. */
+
+body.menu-menu {
+  display: flex;
+  flex-direction: column;
+  /* The window is clear and the panel floats in it: a margin of desktop round the outside and a
+     rounded edge, with the theme's colour drawn round that edge instead of a square window. */
+  padding: 6px;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+/* The desktop shows round the floating panel, so the window's own dimming is not painted here. */
+body.menu-menu::before {
+  background: none;
+}
+
+/* The frame round the outside is part of the panel, not a still line on the window: it slides in
+   and out with the panel, at the panel's own timings, so it never shows before the panel arrives
+   or stays after it has gone. */
+body.menu-menu::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  border: 2px solid var(--accent);
+  border-radius: 16px;
+  pointer-events: none;
+  transform: translateX(0);
+  transition: transform 320ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+body.booting.menu-menu::after,
+body.closing.menu-menu::after {
+  transform: translateX(-100vw);
+}
+
+body.closing.menu-menu::after {
+  transition-duration: 260ms;
+  transition-timing-function: cubic-bezier(0.32, 0, 0.67, 0);
+}
+
+body.menu-menu .home,
+body.menu-menu .search,
+body.menu-menu .tab-stack {
+  display: none;
+}
+
+body.menu-menu .programs {
+  /* Positioned, not static: the window's scrim is a fixed layer that paints over plain blocks, so
+     the rail and the panel have to sit above it like the launcher's own rows do. The dock's own
+     left/right/bottom offsets are cleared, or a relative rail would be shifted off the window. */
+  position: relative;
+  z-index: 1;
+  inset: auto;
+  order: 0;
+  flex: none;
+  justify-content: flex-start;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: calc(var(--gap) * 0.35) calc(var(--gap) * 0.5);
+  border-bottom: 1px solid var(--stroke);
+  border-radius: 0;
+  box-shadow: none;
+  background: #000;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+body.menu-menu .programs[hidden] {
+  display: none;
+}
+
+/* The rail is a row of small plates in this panel, not the launcher's dock: the icon and the name
+   sit side by side, and neither is the size a lone tile in the launcher takes. */
+body.menu-menu .programs .tile {
+  flex: 0 0 auto;
+  flex-direction: row;
+  width: auto;
+  min-width: 0;
+  gap: 4px;
+  min-height: 0;
+  padding: 3px 6px;
+  border-radius: calc(var(--radius) - 5px);
+}
+
+body.menu-menu .programs .tile-icon {
+  width: 20px;
+  height: 20px;
+}
+
+body.menu-menu .programs .tile-icon .icon {
+  font-size: 14px;
+}
+
+body.menu-menu .programs .tile-name {
+  font-size: 11px;
+}
+
+/* A program's pads sit over its tile in this panel, at a small size instead of a couch's. */
+body.menu-menu .programs .tile-edit,
+body.menu-menu .programs .tile-remove {
+  position: absolute;
+  top: 1px;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+}
+
+body.menu-menu .programs .tile-edit {
+  left: 1px;
+}
+
+body.menu-menu .programs .tile-remove {
+  right: 1px;
+}
+
+body.menu-menu .programs .tile-edit .icon,
+body.menu-menu .programs .tile-remove .icon {
+  font-size: 11px;
+}
+
+body.menu-menu .home-header {
+  order: 2;
+  position: static;
+  flex: none;
+  justify-content: center;
+  gap: calc(var(--gap) * 0.5);
+  margin: 0;
+  padding: calc(var(--gap) * 0.35) calc(var(--gap) * 0.5);
+  border-top: 1px solid var(--stroke);
+  background: #000;
+}
+
+body.menu-menu .settings-wrap,
+body.menu-menu .add-wrap,
+body.menu-menu .power-wrap {
+  order: 0;
+  margin-top: 0;
+}
+
+body.menu-menu .settings-button,
+body.menu-menu .add-button,
+body.menu-menu .power-button {
+  width: calc(var(--touch) * 0.7);
+  height: calc(var(--touch) * 0.7);
+  border-radius: calc(var(--radius) - 5px);
+}
+
+body.menu-menu .settings-button .icon,
+body.menu-menu .add-button .icon,
+body.menu-menu .power-button .icon {
+  font-size: calc(var(--icon) * 0.8);
+}
+
+body.menu-menu .menu {
+  position: relative;
+  inset: auto;
+  z-index: 1;
+  order: 1;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--gap) * 0.4);
+  /* The shell's accent lights the panel's top corner the way the settings sheet is lit; the chrome
+     behind it stays black, whatever the theme. */
+  background:
+    radial-gradient(320px 200px at 100% -8%, var(--accent-soft), transparent 70%),
+    #000;
+  /* The rows and the side column scroll; the panel itself is the window's size. */
+  overflow: hidden;
+  /* The picked theme colour frames the whole panel: a thin, still line inside its rounded edge,
+     with the window's own rounded outline drawn outside it. */
+  border-radius: 11px;
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* The entries are tiles too, but this view is a list, not the launcher's plate: the sweep that
+   turns round a launcher tile has no place here. */
+body.menu-menu .tile-sonar {
+  display: none;
+}
+
+body.menu-menu .menu[hidden],
+body.menu-menu .menu-start[hidden],
+body.menu-menu .menu-panes[hidden] {
+  display: none;
+}
+
+/* The first screen: the three kinds, one row each. */
+body.menu-menu .menu-start {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap) * 0.3);
+}
+
+body.menu-menu .menu-kind {
+  min-height: var(--touch);
+  padding: 0 calc(var(--gap) * 0.7);
+  border: 1px solid var(--stroke);
+  border-radius: calc(var(--radius) - 4px);
+  background: rgba(255, 255, 255, 0.04);
+  color: #fff;
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+body.menu-menu .menu-kind:hover,
+body.menu-menu .menu-kind:focus-visible {
+  border-color: var(--accent-line);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* The panes: Kind, Category and Sort on the left, the entries on the right. */
+body.menu-menu .menu-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+  gap: calc(var(--gap) * 0.4);
+  flex: 1;
+  min-height: 0;
+  padding: calc(var(--gap) * 0.3) calc(var(--gap) * 0.3) 0;
+}
+
+body.menu-menu .menu-side {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap) * 0.3);
+  padding-right: calc(var(--gap) * 0.3);
+  border-right: 1px solid var(--stroke);
+  overflow-y: auto;
+}
+
+body.menu-menu .menu-back {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: calc(var(--touch) * 0.7);
+  height: calc(var(--touch) * 0.7);
+  min-height: 0;
+  margin-bottom: calc(var(--gap) * 0.15);
+  padding: 0;
+  border: 1px solid var(--stroke);
+  border-radius: calc(var(--radius) - 5px);
+  background: rgba(255, 255, 255, 0.04);
+  color: #fff;
+}
+
+body.menu-menu .menu-back:hover,
+body.menu-menu .menu-back:focus-visible {
+  border-color: var(--accent-line);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+body.menu-menu .menu-back .icon {
+  font-size: calc(var(--icon) * 0.85);
+}
+
+body.menu-menu .menu-label {
+  color: #fff;
+  font-size: calc(var(--text-xs) * 0.6);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+body.menu-menu .menu-select {
+  width: 100%;
+  min-height: calc(var(--touch) * 0.7);
+  padding: 0 calc(var(--gap) * 0.35);
+  border: 1px solid var(--stroke);
+  border-radius: calc(var(--radius) - 5px);
+  background: #101010;
+  color: #fff;
+  font-size: calc(var(--text-xs) * 0.7);
+}
+
+/* The launcher's cue for a control under the hand: an accent hairline and its soft bloom. */
+body.menu-menu .menu-select:hover {
+  border-color: var(--accent-line);
+}
+
+body.menu-menu .menu-select:focus,
+body.menu-menu .menu-select:focus-visible {
+  border-color: var(--accent-line);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+body.menu-menu .menu-select option {
+  background: #101010;
+  color: #fff;
+}
+
+/* The rows are the grid's shelves in the same order, and the column between them scrolls as one. */
+body.menu-menu .menu-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+body.menu-menu .menu-entries {
+  padding: 0 calc(var(--gap) * 0.2);
+}
+
+/* The hairline the grid draws between its shelves, and the words it puts over an empty one. */
+body.menu-menu .menu-rule {
+  display: block;
+  height: 1px;
+  margin: calc(var(--gap) * 0.25) calc(var(--gap) * 0.35);
+  background: var(--stroke);
+}
+
+body.menu-menu .menu-empty {
+  padding: calc(var(--gap) * 0.35) calc(var(--gap) * 0.35) 0;
+  color: #9a9a9a;
+  font-size: calc(var(--text-xs) * 0.7);
+}
+
+/* An entry is a row: the icon, then the name, at the panel's own size. */
+body.menu-menu .menu-entries .tile {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  gap: calc(var(--gap) * 0.35);
+  padding: calc(var(--gap) * 0.22) calc(var(--gap) * 0.35);
+  /* The row's edge is a thin still line: the launcher's sweep, which turns the accent round a
+     plate, is switched off for this view below. */
+  border: 1px solid var(--stroke-strong, rgba(255, 255, 255, 0.14));
+  border-radius: calc(var(--radius) - 6px);
+  background: none;
+  box-shadow: none;
+}
+
+body.menu-menu .menu-entries .tile:hover,
+body.menu-menu .menu-entries .tile:focus-visible,
+body.menu-menu .menu-entries .tile.pad-focus {
+  border-color: var(--accent-line);
+  background: rgba(255, 255, 255, 0.07);
+  /* The row is a list line, not a launcher plate: it does not lift under the pointer. */
+  transform: none;
+  outline: none;
+}
+
+body.menu-menu .menu-entries .tile-icon {
+  width: calc(var(--icon) * 0.9);
+  height: calc(var(--icon) * 0.9);
+}
+
+/* An entry's plate is small, so its letter is too; a poster's letter would spill out of it. */
+body.menu-menu .menu-entries .tile-initial {
+  font-size: calc(var(--text-xs) * 0.6);
+  line-height: 1;
+}
+
+body.menu-menu .menu-entries .tile-name {
+  font-size: calc(var(--text-xs) * 0.75);
+  line-height: 1.2;
+}
+
+body.menu-menu .menu-entries .tile-tier {
+  position: static;
+  margin-left: auto;
+}

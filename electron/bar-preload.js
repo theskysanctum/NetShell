@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('netshellBar', {
   onStatusActive: (callback) => ipcRenderer.on('bar:status-active', (_event, kind) => callback(kind)),
   onSound: (callback) => ipcRenderer.on('sound:play', (_event, cue) => callback(cue)),
   onStatusPaused: (callback) => ipcRenderer.on('bar:status-paused', (_event, paused) => callback(paused)),
+  onCompact: (callback) => ipcRenderer.on('bar:compact', (_event, compact) => callback(compact)),
   network: () => ipcRenderer.invoke('shell:system-status'),
   audioLevel: () => ipcRenderer.invoke('shell:audio-level'),
   battery: () => ipcRenderer.invoke('shell:battery'),

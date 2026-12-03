@@ -21,6 +21,10 @@ const windowList = require('./windows')
 // The bar is two lines of window buttons with a rule on a line of its own above them.
 const BASE_HEIGHT = 100
 const MIN_HEIGHT = 124
+// Start 7 is a small panel over the bar, not the grid: for it the bar draws at this fraction of
+// its height, so the panel keeps a shorter strip reserved underneath and the programs on the bar
+// still draw at their own places and click as they always do.
+const COMPACT = 0.66
 const POLL_MS = 1500
 // The buttons' names, icons and the Apps list behind them are rebuilt on a real change, or after
 // this long so a window icon that had none at first still reaches the bar.
@@ -46,6 +50,11 @@ let hiddenForFullscreen = false
 // Something of NetShell's own is open over the bar's strip; while it is, resting on the bottom edge
 // must not bring the bar back up over it.
 let panelHold = false
+// Whether Start 7 has the bar drawn at its smaller height; the panel reserves that strip below.
+let compact = false
+// Whether Start 7 reserves the bar's strip: it stays up in place rather than sliding away with the
+// pointer, so the screen under the panel has a taskbar at all times.
+let reserved = false
 // NetShell Play owns the screen while it is up. The bar steps aside for it the way it does for any
 // fullscreen app, but without the second poll that keeps an alt-tab from making it blink, and with
 // no way back from the bottom edge: the frontend's own start menu is the way out of it, and nothing
@@ -77,7 +86,38 @@ let pressBusy = 0
 // The bar grows with the display rather than staying a desktop-sized 46px strip: its clock and
 // window labels must remain readable from across a room. 52px is the floor even at 720p.
 function height() {
-  return Math.max(MIN_HEIGHT, Math.round(BASE_HEIGHT * ui.metrics().scale))
+  const base = Math.max(MIN_HEIGHT, Math.round(BASE_HEIGHT * ui.metrics().scale))
+  return compact ? Math.round(base * COMPACT) : base
+}
+
+// Start 7 keeps the bar up as a shorter strip: the page is scaled to the same fraction, so the
+// buttons stay where they were, and the panel above reserves the smaller band rather than the full
+// status bar's.
+function setCompact(on) {
+  const next = Boolean(on)
+  if (next === compact) return
+  compact = next
+  if (!barWin || barWin.isDestroyed()) return
+  place()
+  barWin.webContents.send('bar:compact', compact)
+}
+
+// Start 7 reserves the bar's strip: it comes up in its place and stays there, whatever the pointer
+// does. The style that no longer reserves it lets the bar slide away again as it always did.
+function setReserved(on) {
+  const next = Boolean(on)
+  if (next === reserved) return
+  reserved = next
+  awaySince = 0
+  restingSince = 0
+  if (!reserved) return
+  autoHidden = false
+  clearInterval(slideTimer)
+  slideTimer = null
+  if (!barWin || barWin.isDestroyed() || hiddenForFullscreen) return
+  place()
+  show()
+  refresh()
 }
 
 function barBounds() {
@@ -313,6 +353,11 @@ function cursorTick() {
     awaySince = 0
     return
   }
+  // Start 7 reserves the strip, so the bar stays up wherever the pointer is on the screen.
+  if (reserved) {
+    awaySince = 0
+    return
+  }
   if (!awaySince) awaySince = now
   else if (now - awaySince >= HIDE_AFTER_MS) autoHide()
 }
@@ -354,6 +399,7 @@ function create() {
   barWin.loadFile(path.join(__dirname, '..', 'src', 'bar', 'index.html'))
   barWin.webContents.on('did-finish-load', () => {
     place()
+    barWin.webContents.send('bar:compact', compact)
     barWin.webContents.send('bar:status-paused', statusPaused)
     barWin.webContents.send('bar:status-active', statusActive)
   })
@@ -868,6 +914,8 @@ module.exports = {
   reveal,
   hideForPanel,
   releasePanel,
+  setCompact,
+  setReserved,
   setLauncherOpen,
   setPlayHold,
   setStatusPaused,

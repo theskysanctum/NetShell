@@ -34,6 +34,12 @@ body::before {
 
 /* The arrows ride on a line of their own, above the window buttons. The separator runs under them,
    the same accent rule as the one along the top, so the line reads as part of the bar. */
+/* Start 7 reserves a shorter strip for the bar, so the page is drawn at the same fraction of its
+   size: the buttons sit in the smaller window the main process places for it. */
+body.compact {
+  zoom: 0.66;
+}
+
 .bar-arrow-row {
   position: relative;
   display: flex;

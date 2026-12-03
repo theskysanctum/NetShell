@@ -31,6 +31,7 @@
         <button id="tab-apps" class="tab" type="button" role="tab" aria-selected="false">Applications</button>
         <button id="tab-gaming" class="tab" type="button" role="tab" aria-selected="true">Games</button>
         <button id="tab-web" class="tab" type="button" role="tab" aria-selected="false">Entertainment</button>
+        <button id="tab-adult" class="tab" type="button" role="tab" aria-selected="false" hidden>Adult</button>
         </div>
 
         <!-- The kind chips sit under the tabs they belong to, so the row starts at the same edge
@@ -52,6 +53,12 @@
           <button class="game-filter" type="button" data-kind="cloud" aria-pressed="false">Cloud</button>
           <button class="game-filter" type="button" data-kind="books" aria-pressed="false">Books</button>
           <button class="game-filter" type="button" data-kind="xrated" aria-pressed="false" hidden>Adult</button>
+        </div>
+        <!-- Adult is a tab of its own in Grid and List too, so its two shelves are named here the
+             way the Menu's Adult kind names them. -->
+        <div id="adult-filters" class="game-filters" role="group" aria-label="Adult shelves" hidden>
+          <button class="game-filter" type="button" data-adult="sites" aria-pressed="true">Entertainment</button>
+          <button class="game-filter" type="button" data-adult="games" aria-pressed="false">Games</button>
         </div>
       </div>
 
@@ -354,6 +361,42 @@
         <button id="art-note-button" class="site-secondary art-note-button" type="button">Look up box art</button>
       </p>
     </main>
+
+    <!-- The Windows 7 menu: its first screen is the four kinds, and choosing one opens the two
+         panes — Kind, Category and (where the kind has them) Sort on the left, the entries on the
+         right. Adult has a level of its own: the launcher's adult sites and adult games both come
+         under it. The rail is above it and the system keys below it. -->
+    <div id="menu" class="menu" hidden>
+      <div id="menu-start" class="menu-start" role="listbox" aria-label="Menu">
+        <button class="menu-kind" type="button" data-kind="apps">Applications</button>
+        <button class="menu-kind" type="button" data-kind="gaming">Games</button>
+        <button class="menu-kind" type="button" data-kind="web">Entertainment</button>
+        <button class="menu-kind" type="button" data-kind="adult" hidden>Adult</button>
+      </div>
+      <div id="menu-panes" class="menu-panes" hidden>
+        <div class="menu-side">
+          <button id="menu-back" class="menu-back" type="button" aria-label="Back to kinds" title="Back">
+            <span class="icon" aria-hidden="true">arrow_back</span>
+          </button>
+          <label class="menu-label" for="menu-kind-select">Kind</label>
+          <select id="menu-kind-select" class="menu-select"></select>
+          <label class="menu-label" for="menu-category-select">Category</label>
+          <select id="menu-category-select" class="menu-select"></select>
+          <div id="menu-prices" class="menu-prices" hidden>
+            <label class="menu-label" for="menu-price-select">Price</label>
+            <select id="menu-price-select" class="menu-select"></select>
+          </div>
+          <div id="menu-sorts" class="menu-sorts" hidden>
+            <label class="menu-label" for="menu-sort-select">Sort</label>
+            <select id="menu-sort-select" class="menu-select"></select>
+          </div>
+        </div>
+        <div class="menu-body">
+          <p id="menu-empty" class="menu-empty" hidden></p>
+          <div id="menu-entries" class="menu-entries" role="listbox" aria-label="Entries"></div>
+        </div>
+      </div>
+    </div>
 
     <div id="programs" class="programs" role="listbox" aria-label="NetShell programs" hidden></div>
 
@@ -664,10 +707,13 @@
               <select id="ui-menu-style" class="setting-select">
                 <option value="list">List — a row for every tile</option>
                 <option value="grid">Grid — tiles as posters</option>
+                <option value="menu">Menu — a Windows 7 Start menu</option>
               </select>
               <p class="setting-note">
                 Grid lays the launcher's tiles out as posters, several to a row, with the name in a
                 caption band across the tile's foot. The list gives every tile a row of its own.
+                Menu is the Windows 7 Start menu: a narrow panel that opens on Applications, Games
+                and Entertainment, with the rail on top and Settings, Kodi, Add and Power below.
               </p>
             </div>
             <div class="setting-field">
