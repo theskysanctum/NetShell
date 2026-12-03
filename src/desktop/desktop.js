@@ -954,10 +954,15 @@ function applyFilter() {
     const first = menuCategoryOptions(menuKind)[0]
     if (first) setMenuFilter(menuKind, first.value)
   }
-  if (tab !== 'adult' && menuFilter(tab) === 'xrated' && !(prefs.menuStyle === 'menu' && menuKind)) {
+  // The launcher's own tabs reset whenever it is the one drawing: a style left for the list or the
+  // grid must not keep the menu's Adult shelf pressed with no chip on the strip to show it.
+  if (prefs.menuStyle !== 'menu' && tab !== 'adult' && menuFilter(tab) === 'xrated') {
     const first = menuCategoryOptions(tab)[0]
     if (first) setMenuFilter(tab, first.value)
   }
+  // The tab buttons carry the tab that is drawn, whether it was clicked, chosen by the menu's kind or
+  // put back by the gate.
+  renderTabs()
   // The Adult tab draws the lists the tab it names would, narrowed to adult by the shelf its chips
   // press, so the grouping below reads its view rather than the tab itself.
   const view = viewTab()
@@ -4673,13 +4678,20 @@ function syncAddLabel() {
   gameKindNote.textContent = xrated ? 'This section is for M+ games on PC.' : ''
 }
 
-function switchTab(next) {
-  if (tab === next) return
-  tab = next
+// The tabs' buttons say which tab is drawn, however it was chosen: a click of their own, the menu's
+// kind, or the gate putting the launcher back. The lists are grouped by the same state, so the buttons
+// are written where the lists are drawn instead of only where they are clicked.
+function renderTabs() {
   tabApps.setAttribute('aria-selected', String(tab === 'apps'))
   tabWeb.setAttribute('aria-selected', String(tab === 'web'))
   tabGaming.setAttribute('aria-selected', String(tab === 'gaming'))
   tabAdult.setAttribute('aria-selected', String(tab === 'adult'))
+}
+
+function switchTab(next) {
+  if (tab === next) return
+  tab = next
+  renderTabs()
   input.placeholder =
     tab === 'apps'
       ? 'Search applications'

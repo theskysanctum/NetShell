@@ -20,10 +20,13 @@ const clockEl = document.getElementById('bar-clock')
 const navBack = document.getElementById('nav-back')
 const navForward = document.getElementById('nav-forward')
 
-// Start 7 draws the bar at a smaller height; the whole page is scaled to the window that much
-// shorter, so the strip stays compact and its buttons keep working where they are.
+// Start 7 draws the bar at a smaller height and sends the fraction it uses, so the page is scaled
+// by that same number: the strip stays compact and its buttons keep working where they are, and the
+// one fraction lives in the shell rather than being written out again here.
 if (api && typeof api.onCompact === 'function') {
-  api.onCompact((compact) => document.body.classList.toggle('compact', Boolean(compact)))
+  api.onCompact((scale) => {
+    document.body.style.zoom = String(scale > 0 ? scale : 1)
+  })
 }
 
 let prefs = {}

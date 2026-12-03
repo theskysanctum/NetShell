@@ -22,8 +22,9 @@ const windowList = require('./windows')
 const BASE_HEIGHT = 100
 const MIN_HEIGHT = 124
 // Start 7 is a small panel over the bar, not the grid: for it the bar draws at this fraction of
-// its height, so the panel keeps a shorter strip reserved underneath and the programs on the bar
-// still draw at their own places and click as they always do.
+// its height, and its page is scaled by the same number, so the panel keeps a shorter strip
+// reserved underneath and the programs on the bar still draw at their own places and click as they
+// always do.
 const COMPACT = 0.66
 const POLL_MS = 1500
 // The buttons' names, icons and the Apps list behind them are rebuilt on a real change, or after
@@ -99,7 +100,7 @@ function setCompact(on) {
   compact = next
   if (!barWin || barWin.isDestroyed()) return
   place()
-  barWin.webContents.send('bar:compact', compact)
+  barWin.webContents.send('bar:compact', compact ? COMPACT : 1)
 }
 
 // Start 7 reserves the bar's strip: it comes up in its place and stays there, whatever the pointer
@@ -399,7 +400,7 @@ function create() {
   barWin.loadFile(path.join(__dirname, '..', 'src', 'bar', 'index.html'))
   barWin.webContents.on('did-finish-load', () => {
     place()
-    barWin.webContents.send('bar:compact', compact)
+    barWin.webContents.send('bar:compact', compact ? COMPACT : 1)
     barWin.webContents.send('bar:status-paused', statusPaused)
     barWin.webContents.send('bar:status-active', statusActive)
   })
