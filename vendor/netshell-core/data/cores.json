@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "coreVersion": "1.3.0",
+  "coreVersion": "1.5.16",
   "source": {
     "repo": "theskysanctum/gridshell",
     "ref": "master",
@@ -145,7 +145,7 @@
     },
     {
       "slug": "nes",
-      "core": "fceumm"
+      "core": "nestopia"
     },
     {
       "slug": "ngp",

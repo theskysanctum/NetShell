@@ -1,0 +1,4 @@
+# The vendored core is byte-compared with the upstream checkout by
+# tools/sync-to-app.sh --check, so Git must not rewrite its line endings:
+# keep the files exactly as the core wrote them.
+vendor/netshell-core/** text eol=lf

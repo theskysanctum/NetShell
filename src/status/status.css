@@ -33,6 +33,13 @@ body {
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
 
+.status-head-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
 .status-heading {
   display: flex;
   min-width: 0;
@@ -79,6 +86,19 @@ body {
   flex: 1;
   overflow: auto;
   padding: 14px 16px;
+}
+
+/* The notifications pane fills the panel so its empty state can sit in the middle of it. */
+.notice-pane {
+  min-height: 100%;
+}
+
+/* A hidden action must not be drawn: the notifications panel has no settings page of its own, and an
+   author rule for .status-button would otherwise win over the hidden attribute. */
+.status-button[hidden],
+.status-pill[hidden],
+.icon-button[hidden] {
+  display: none;
 }
 
 .status-pane {
@@ -286,23 +306,70 @@ body {
   font-size: 11px;
 }
 
-/* Notifications: one row per card the toast window raised, newest first. */
+/* Notifications: what the toast window has raised, newest first, in the order it arrived. Only the
+   notifications pane uses these, so the sizes live here rather than being restated per pane, and
+   they ride the same UI scale as the rest of the shell. */
+.notice-summary {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 2px 2px;
+}
+
+.notice-count {
+  color: var(--muted);
+  font-size: calc(15px * var(--ui));
+}
+
 .notice-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
+}
+
+/* A day's rows sit under its name, with the rule carrying the eye across the panel. */
+.notice-day {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 12px 2px 6px;
+  color: var(--muted);
+  font-size: calc(13.5px * var(--ui));
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.notice-day:first-child {
+  margin-top: 0;
+}
+
+.notice-day::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.07);
 }
 
 .notice {
   display: flex;
   align-items: stretch;
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  gap: 2px;
+  border: 1px solid transparent;
   border-radius: var(--radius-sm, 9px);
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(255, 255, 255, 0.025);
 }
 
-.notice:hover {
+.notice:hover,
+.notice:focus-within {
+  border-color: rgba(255, 255, 255, 0.08);
   background: rgba(255, 255, 255, 0.06);
+}
+
+.notice.unread {
+  background: var(--accent-soft, rgba(56, 189, 248, 0.09));
 }
 
 .notice-open {
@@ -310,16 +377,26 @@ body {
   min-width: 0;
   flex: 1;
   align-items: center;
-  gap: 10px;
-  padding: 9px 6px 9px 11px;
+  gap: calc(14px * var(--ui));
+  padding: calc(13px * var(--ui)) calc(7px * var(--ui)) calc(13px * var(--ui)) calc(13px * var(--ui));
   color: inherit;
   text-align: left;
 }
 
 .notice-icon {
+  display: grid;
   flex: none;
+  place-items: center;
+  width: calc(46px * var(--ui));
+  height: calc(46px * var(--ui));
+  border-radius: calc(11px * var(--ui));
+  background: rgba(255, 255, 255, 0.05);
   color: var(--accent);
-  font-size: 18px;
+  font-size: calc(25px * var(--ui));
+}
+
+.notice.unread .notice-icon {
+  background: var(--accent-soft, rgba(56, 189, 248, 0.14));
 }
 
 .notice-body {
@@ -327,7 +404,7 @@ body {
   min-width: 0;
   flex: 1;
   flex-direction: column;
-  gap: 1px;
+  gap: calc(4px * var(--ui));
 }
 
 .notice-title,
@@ -338,33 +415,97 @@ body {
 }
 
 .notice-title {
-  font-size: 12.5px;
+  font-size: calc(19px * var(--ui));
   font-weight: 600;
 }
 
 .notice-text {
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: calc(16.5px * var(--ui));
+}
+
+.notice-tail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(7px * var(--ui));
+  padding: calc(13px * var(--ui)) calc(10px * var(--ui)) calc(13px * var(--ui)) 0;
 }
 
 .notice-meta {
-  flex: none;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: calc(14px * var(--ui));
+  font-variant-numeric: tabular-nums;
 }
 
+.notice-dot {
+  width: calc(8px * var(--ui));
+  height: calc(8px * var(--ui));
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+
+/* The dismiss button is there for the pointer and the D-pad, but does not crowd the row. */
 .notice-dismiss {
   display: grid;
   flex: none;
+  align-self: center;
   place-items: center;
-  width: 30px;
-  border-radius: var(--radius-sm, 9px);
+  width: calc(38px * var(--ui));
+  height: calc(38px * var(--ui));
+  margin-right: calc(5px * var(--ui));
+  border-radius: 9px;
   color: var(--muted);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.notice:hover .notice-dismiss,
+.notice:focus-within .notice-dismiss,
+.notice-dismiss:focus-visible {
+  opacity: 1;
 }
 
 .notice-dismiss:hover {
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.08);
   color: var(--text);
+}
+
+.notice-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 28px 22px 46px;
+  text-align: center;
+}
+
+/* The empty state sets its own display, so hiding it has to be said as plainly as showing it. */
+.notice-empty[hidden] {
+  display: none;
+}
+
+.notice-empty-icon {
+  color: rgba(255, 255, 255, 0.16);
+  font-size: calc(56px * var(--ui));
+}
+
+.notice-empty-title {
+  margin: 4px 0 0;
+  font-size: calc(19px * var(--ui));
+  font-weight: 600;
+}
+
+.notice-empty-text {
+  max-width: 32ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: calc(15.5px * var(--ui));
+  line-height: 1.5;
 }
 
 .password-box {
@@ -437,3 +578,147 @@ kbd {
 .password-row input {
   -webkit-app-region: no-drag;
 }
+
+/* The header, its button and the hint are shared with every other quick control, so this pane borrows
+   them at its own larger size; the rows below are this pane's alone and are sized where they are drawn. */
+body[data-panel='notifications'] .status-heading h1 {
+  font-size: calc(20px * var(--ui));
+}
+
+body[data-panel='notifications'] .status-heading .icon {
+  font-size: calc(28px * var(--ui));
+}
+
+body[data-panel='notifications'] .status-button {
+  height: calc(40px * var(--ui));
+  padding: 0 calc(16px * var(--ui));
+  font-size: calc(15px * var(--ui));
+}
+
+body[data-panel='notifications'] .status-hint {
+  color: #8a8a8a;
+  font-size: calc(13.5px * var(--ui));
+}
+
+/* One notification in full: a row has room for a single line, and this is the rest of it. */
+.notice-detail {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: calc(14px * var(--ui));
+}
+
+.notice-detail[hidden],
+.notice-list[hidden],
+.notice-summary[hidden] {
+  display: none;
+}
+
+.notice-detail-head {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(12px * var(--ui));
+}
+
+.notice-detail-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(46px * var(--ui));
+  height: calc(46px * var(--ui));
+  border-radius: calc(11px * var(--ui));
+  background: var(--accent-soft, rgba(56, 189, 248, 0.14));
+  color: var(--accent);
+  font-size: calc(25px * var(--ui));
+}
+
+.notice-detail-heading {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: calc(3px * var(--ui));
+}
+
+.notice-detail-title {
+  margin: 0;
+  font-size: calc(19px * var(--ui));
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.notice-detail-meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: calc(14px * var(--ui));
+}
+
+.notice-detail-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: calc(12px * var(--ui));
+  overflow: auto;
+}
+
+.notice-detail-text {
+  margin: 0;
+  font-size: calc(16.5px * var(--ui));
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.notice-detail .status-note {
+  font-size: calc(13px * var(--ui));
+}
+
+.notice-reply {
+  display: flex;
+  flex-direction: column;
+  gap: calc(6px * var(--ui));
+}
+
+.notice-reply[hidden] {
+  display: none;
+}
+
+.notice-reply-label {
+  color: var(--muted);
+  font-size: calc(12px * var(--ui));
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.notice-reply-row {
+  display: flex;
+  gap: calc(8px * var(--ui));
+  padding: 0 calc(2px * var(--ui));
+}
+
+.notice-reply-input {
+  flex: 1;
+  min-width: 0;
+  height: calc(40px * var(--ui));
+  padding: 0 calc(12px * var(--ui));
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: var(--radius-sm, 9px);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: calc(15px * var(--ui));
+}
+
+.notice-detail-actions {
+  display: flex;
+  gap: calc(8px * var(--ui));
+}
+
+/* The shared ring is a square outline drawn over a rounded field, which reads as a clipped edge
+   against the panel; a shadow follows the field's own corners instead. */
+.notice-detail .notice-reply-input:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 calc(2px * var(--ui)) var(--accent-line);
+}
+

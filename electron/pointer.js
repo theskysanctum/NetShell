@@ -3,21 +3,25 @@
 // The desktop pointer and a few shortcuts, from a controller: the job JoyXoff used to do through
 // the virtual pad, done by NetShell itself.
 //
-// The left stick moves the cursor, R2 and L2 hold the left and right mouse buttons, the right stick
-// scrolls — up and down for the Y axis, side to side for the X — L1/R1 step along the launcher's tab
-// strip while it is open and go back and forward with
-// Alt+Left / Alt+Right while Brave is in front, and a DualShock/DualSense touchpad drags the cursor
-// and clicks like a laptop trackpad. Everything goes through sendinput.js, so it is ordinary mouse
+// The left stick moves the cursor; the south face button (X on a DualSense, A on an Xbox pad) holds
+// the left mouse button and the east face (Circle, B) holds the right; the right stick scrolls — up
+// and down for the Y axis, side to side for the X — L1/R1 step along the launcher's tabs while it is
+// open and go back and forward with Alt+Left / Alt+Right while Brave is in front, L2/R2 step along
+// the kind chips under those tabs and, under Entertainment's Adult chip, the sorts below them (L2
+// forwards, R2 back), and a DualShock/DualSense touchpad drags
+// the cursor and clicks like a laptop trackpad. Everything goes through sendinput.js, so it is ordinary mouse
 // and keyboard input to Windows: whatever has focus gets it.
 //
-// Three things keep it out of the way. A fullscreen window in front (a game, a video, F11) switches
-// it off, using the same test the bar uses to step aside; the on-screen keyboard pauses it while
-// that is open; and the launcher's settings have a switch. In every case a held mouse button
-// is let go first, so a trigger held when a game comes up cannot leave the desktop in a drag.
+// Four things keep it out of the way. A fullscreen window in front (a game, a video, F11) switches
+// it off, using the same test the bar uses to step aside; a pad owner — NetShell Play, or an
+// emulator — puts it aside while that program is open, because those read the pad themselves;
+// the on-screen keyboard pauses it while that is up; and the launcher's settings have a switch.
+// In every case a held mouse button is let go first, so a trigger held when a game comes up
+// cannot leave the desktop in a drag.
 
-const fsp = require('node:fs/promises')
 const path = require('node:path')
 const { app } = require('electron')
+const { readJson, writeJson } = require('./store-file')
 
 const brave = require('./brave')
 const fullscreen = require('./fullscreen')
@@ -25,6 +29,8 @@ const gamepad = require('./gamepad')
 const sendinput = require('./sendinput')
 
 const TICK_MS = 16 // one tick, the pace the stick is sampled at
+const NAV_FIRST_MS = 400 // a held direction in Settings waits this long before repeating
+const NAV_REPEAT_MS = 120
 const DEADZONE = 0.15 // of full radial stick travel, unless the saved setting says otherwise
 const CURVE = 1.3 // cursor response exponent; above 1 gives finer control near the centre
 const SCROLL_UNITS = 6 // wheel units per tick at full deflection; 120 is one notch
@@ -50,10 +56,23 @@ const VK_ALT = 0x12
 const VK_LEFT = 0x25
 const VK_RIGHT = 0x27
 
-// SDL's button order, as gamepad.js reads it, and its axis order.
+// SDL's button order, as gamepad.js reads it, and its axis order. The face buttons are read by
+// position rather than by letter: the same button is A on an Xbox pad and X on a DualSense.
+const BUTTON_SOUTH = 0 // X on a DualSense, A on an Xbox pad: the left mouse button
+const BUTTON_EAST = 1 // Circle on a DualSense, B on an Xbox pad: the right mouse button
 const BUTTON_LEFT_SHOULDER = 9
 const BUTTON_RIGHT_SHOULDER = 10
+const BUTTON_DPAD_UP = 11
+const BUTTON_DPAD_DOWN = 12
+const BUTTON_DPAD_LEFT = 13
+const BUTTON_DPAD_RIGHT = 14
 const AXIS = { leftX: 0, leftY: 1, rightX: 2, rightY: 3, leftTrigger: 4, rightTrigger: 5 }
+const SETTINGS_DIRECTIONS = [
+  [BUTTON_DPAD_UP, 'up'],
+  [BUTTON_DPAD_DOWN, 'down'],
+  [BUTTON_DPAD_LEFT, 'left'],
+  [BUTTON_DPAD_RIGHT, 'right'],
+]
 
 let cache = null
 
@@ -64,7 +83,15 @@ const runtime = {
   read: null, // where a sample comes from; gamepad.read unless a test passes its own
   launcherOpen: () => false, // the launcher is a fullscreen window of our own, not a game
   onLauncherNav: () => {}, // where a shoulder press goes while the launcher is open
+  onLauncherKind: () => {}, // where a trigger press goes: the kind chips under the tabs
+  settingsOpen: () => false, // the settings sheet takes the d-pad and face buttons
+  onPadNav: () => {}, // where a settings navigation press goes
+  wasSettingsOpen: false,
+  navDirection: '', // the Settings direction being repeated, and when it next fires
+  navAt: 0,
   keyboardOpen: () => false, // the on-screen keyboard owns the pad while it is up
+  panelOpen: () => false, // the shell's own card is up: the pad is the card's, not the desktop's
+  padOwned: false, // a pad owner (Play, an emulator) has the pad, so the mapping stands aside
   leftDown: false,
   rightDown: false,
   triggerLeft: false,
@@ -110,11 +137,7 @@ function clean(input) {
 
 async function get() {
   if (cache) return cache
-  try {
-    cache = clean(JSON.parse(await fsp.readFile(filePath(), 'utf8')))
-  } catch {
-    cache = { ...DEFAULTS }
-  }
+  cache = clean(await readJson(filePath(), DEFAULTS))
   return cache
 }
 
@@ -124,8 +147,7 @@ async function set(input) {
   cache = next
   runtime.settings = next
   try {
-    await fsp.mkdir(path.dirname(filePath()), { recursive: true })
-    await fsp.writeFile(filePath(), `${JSON.stringify(next, null, 2)}\n`, 'utf8')
+    await writeJson(filePath(), next)
   } catch {
     // The choice still applies for this session even if it cannot be written.
   }
@@ -148,6 +170,8 @@ function release() {
   // look like a fresh click on the first sample after re-enabling.
   runtime.triggerReady = false
   runtime.lastButtons = []
+  runtime.navDirection = ''
+  runtime.navAt = 0
   runtime.touchpadPosition = null
   // A paused wheel does not come back with momentum it built up before the pause.
   runtime.scroll = { x: 0, y: 0 }
@@ -279,7 +303,63 @@ function takeWheel(axis) {
 
 function tick() {
   const sample = runtime.read ? runtime.read() : null
-  if (!runtime.settings.enabled || !sample || runtime.keyboardOpen() || suppressed(Date.now())) {
+
+  // Settings is a controller surface of its own: the d-pad walks the controls spatially, A confirms
+  // and B goes back, so a sofa does not need the stick and a mouse click to change a setting. The
+  // mapping stands aside for those buttons, and a mouse button held as the sheet opens is let go
+  // rather than left down underneath it.
+  if (sample && !runtime.keyboardOpen() && runtime.settingsOpen()) {
+    const held = sample.buttons || []
+    if (!runtime.wasSettingsOpen) {
+      release()
+      // The button that opened the sheet, or closed the keyboard onto it, is not a press here.
+      runtime.lastButtons = held
+    }
+    runtime.wasSettingsOpen = true
+    const fresh = (index) => Boolean(held[index]) && !runtime.lastButtons[index]
+    // A held direction walks a list and turns a slider without a tap for every step. It waits
+    // briefly first, then repeats at the pace the on-screen keyboard uses.
+    const now = Date.now()
+    const direction = SETTINGS_DIRECTIONS.find(([button]) => Boolean(held[button]))
+    if (direction) {
+      const [, action] = direction
+      if (runtime.navDirection !== action) {
+        runtime.navDirection = action
+        runtime.navAt = now + NAV_FIRST_MS
+        runtime.onPadNav(action)
+      } else if (now >= runtime.navAt) {
+        runtime.navAt = now + NAV_REPEAT_MS
+        runtime.onPadNav(action)
+      }
+    } else {
+      runtime.navDirection = ''
+      runtime.navAt = 0
+    }
+    if (fresh(BUTTON_SOUTH)) runtime.onPadNav('confirm')
+    if (fresh(BUTTON_EAST)) runtime.onPadNav('back')
+    if (fresh(BUTTON_LEFT_SHOULDER)) runtime.onPadNav('tab-left')
+    if (fresh(BUTTON_RIGHT_SHOULDER)) runtime.onPadNav('tab-right')
+    runtime.lastButtons = held
+    return
+  }
+  runtime.wasSettingsOpen = false
+  runtime.navDirection = ''
+  runtime.navAt = 0
+  // A pad owner has the pad, so the mapping lets go — except while NetShell's own launcher is in
+  // front, which is opened from the pad and has to stay usable with it.
+  const owned = runtime.padOwned && !runtime.launcherOpen()
+  // The card the guide button opens reads the same stick and face buttons as a menu of its own, so
+  // the mapping stands down while it is up: otherwise one push of the stick both walks the card and
+  // drags the desktop cursor along with it, and A clicks whatever sits behind the card as well as
+  // choosing the row. The mouse itself still works on the card, which is a desk's way in.
+  if (
+    !runtime.settings.enabled ||
+    !sample ||
+    runtime.keyboardOpen() ||
+    runtime.panelOpen() ||
+    owned ||
+    suppressed(Date.now())
+  ) {
     release()
     if (!sample) {
       runtime.triggerReady = false
@@ -310,27 +390,53 @@ function tick() {
   const rightTrigger = triggerPressed(step.rightLevel, runtime.triggerRest.right, runtime.triggerRight)
   runtime.triggerRest.left = learnTrigger(runtime.triggerRest.left, step.leftLevel, leftTrigger)
   runtime.triggerRest.right = learnTrigger(runtime.triggerRest.right, step.rightLevel, rightTrigger)
+  // A trigger held since the last tick is not a new tab step.
+  const triggerStepLeft = leftTrigger && !runtime.triggerLeft
+  const triggerStepRight = rightTrigger && !runtime.triggerRight
   runtime.triggerLeft = leftTrigger
   runtime.triggerRight = rightTrigger
 
+  // The face buttons click, held for a drag rather than tapped: the menu a right click opens belongs
+  // under the button the hand is already on. The triggers are no longer mouse buttons — they change
+  // the launcher's tabs, below.
+  const held = sample.buttons || []
+  const faceLeft = Boolean(held[BUTTON_SOUTH])
+  const faceRight = Boolean(held[BUTTON_EAST])
   const touchpadClick = touchpadStep(sample)
-  setButton(leftTrigger || touchpadClick, sendinput.FLAGS.leftDown, sendinput.FLAGS.leftUp, 'leftDown')
-  setButton(rightTrigger, sendinput.FLAGS.rightDown, sendinput.FLAGS.rightUp, 'rightDown')
+  setButton(faceLeft || touchpadClick, sendinput.FLAGS.leftDown, sendinput.FLAGS.leftUp, 'leftDown')
+  setButton(faceRight, sendinput.FLAGS.rightDown, sendinput.FLAGS.rightUp, 'rightDown')
 
-  // Held shoulders would fire a new Alt+Left every tick; only a fresh press counts. With the
-  // launcher open the same buttons step its tab strip instead, so a controller never has to reach
-  // for the stick to change tabs. Browser back/forward is intentionally Brave-only.
-  const buttons = sample.buttons || []
+  // Held shoulders and triggers would fire a new step every tick; only a fresh press counts. With
+  // the launcher open, L1/R1 and L2/R2 move along the tabs under the search bar, so a controller
+  // never has to reach for the stick to change tabs. Outside the launcher the shoulders keep their
+  // own job, browser back/forward, which is intentionally Brave-only.
   const launcher = runtime.launcherOpen()
-  if (step.back && !runtime.lastButtons[BUTTON_LEFT_SHOULDER]) {
-    if (launcher) runtime.onLauncherNav('left')
-    else if (brave.isForeground()) sendinput.press(VK_LEFT, [VK_ALT])
+  const back = step.back && !runtime.lastButtons[BUTTON_LEFT_SHOULDER]
+  const forward = step.forward && !runtime.lastButtons[BUTTON_RIGHT_SHOULDER]
+  if (launcher) {
+    if (back) runtime.onLauncherNav('left')
+    if (forward) runtime.onLauncherNav('right')
+    // The triggers walk the kind chips under the tabs — Stores, Standalone, Adult, Web — not the
+    // tabs themselves, which is what the shoulders are for. L2 moves forward along the row and R2
+    // back, which is the way round the fingers already sit on the triggers.
+    if (triggerStepLeft) runtime.onLauncherKind('right')
+    if (triggerStepRight) runtime.onLauncherKind('left')
+  } else {
+    if (back && brave.isForeground()) sendinput.press(VK_LEFT, [VK_ALT])
+    if (forward && brave.isForeground()) sendinput.press(VK_RIGHT, [VK_ALT])
   }
-  if (step.forward && !runtime.lastButtons[BUTTON_RIGHT_SHOULDER]) {
-    if (launcher) runtime.onLauncherNav('right')
-    else if (brave.isForeground()) sendinput.press(VK_RIGHT, [VK_ALT])
-  }
-  runtime.lastButtons = buttons
+  runtime.lastButtons = held
+}
+
+// NetShell Play and the emulators read the pad themselves, so the mapping stands aside while one
+// is open: its buttons are that program's, not the desktop's, and a mouse button held as it opened
+// is let go rather than left down behind it. The launcher is the exception, since the pad opens it.
+function setPadOwned(on) {
+  const next = Boolean(on)
+  if (runtime.padOwned === next) return status()
+  runtime.padOwned = next
+  if (next) release()
+  return status()
 }
 
 function start(options) {
@@ -338,7 +444,11 @@ function start(options) {
   runtime.read = (options && options.sample) || (() => gamepad.read())
   runtime.launcherOpen = (options && options.launcherOpen) || (() => false)
   runtime.onLauncherNav = (options && options.onLauncherNav) || (() => {})
+  runtime.onLauncherKind = (options && options.onLauncherKind) || (() => {})
+  runtime.settingsOpen = (options && options.settingsOpen) || (() => false)
+  runtime.onPadNav = (options && options.onPadNav) || (() => {})
   runtime.keyboardOpen = (options && options.keyboardOpen) || (() => false)
+  runtime.panelOpen = (options && options.panelOpen) || (() => false)
   try {
     sendinput.ready()
     runtime.send = true
@@ -363,7 +473,7 @@ function stop() {
 }
 
 function status() {
-  return { running: Boolean(runtime.timer), failure: runtime.failure, settings: runtime.settings }
+  return { running: Boolean(runtime.timer), failure: runtime.failure, padOwned: runtime.padOwned, settings: runtime.settings }
 }
 
-module.exports = { get, set, start, stop, status, plan }
+module.exports = { get, set, start, stop, status, plan, setPadOwned }

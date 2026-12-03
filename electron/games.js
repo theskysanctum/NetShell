@@ -4,25 +4,98 @@
 //
 // Three kinds, because NetShell starts them in three different ways:
 //   pc    an executable or shortcut, started and maximized (launch-maximized.js)
-//   rom   a file for one platform, started by the vendored core. The file is one the user chose, so
-//         it need not sit under the ROM root: core.library.launchFile starts it where it is
+//   rom   a file for one platform, started by the vendored core. These are the entries added before
+//         NetShell Play took emulation over: nothing adds one now, but they still edit and start.
 //   web   an address, opened in a Brave app window (apps.launchUrl)
 //
 // The store is this app's own file, userData/games.json; nothing here is written to the Apps store
 // or the site store, so a game is never two entries on two tabs.
 
-const fsp = require('node:fs/promises')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
 const { app, dialog } = require('electron')
 
 const apps = require('./apps')
 const favicons = require('./favicons')
-const roms = require('./roms')
+const { readJson, writeJson } = require('./store-file')
+const apiKeys = require('./api-keys')
+const parental = require('./parental')
+const padGuard = require('./pad-guard')
 const { launchMaximized } = require('./launch-maximized')
 const core = require('../vendor/netshell-core')
 
 const KINDS = ['pc', 'rom', 'web']
+
+// The Games tab's Standalone and Web strips file hand-added games by category. The shipped web games
+// are filed in gaming.js. The same list is drawn in src/desktop/desktop.js; anything else is Other.
+const CATEGORIES = new Set([
+  'action',
+  'adventure',
+  'arcade',
+  'rpg',
+  'strategy',
+  'simulation',
+  'sports',
+  'puzzle',
+  'tabletop',
+  'other',
+  'shooter',
+  'fighting',
+  'platformer',
+  'beat-em-up',
+  'hack-and-slash',
+  'stealth',
+  'survival',
+  'horror',
+  'roguelike',
+  'metroidvania',
+  'battle-royale',
+  'bullet-hell',
+  'shoot-em-up',
+  'sandbox',
+  'open-world',
+  'mmo',
+  'moba',
+  'rts',
+  'turn-based',
+  'tactics',
+  'four-x',
+  'tower-defense',
+  'auto-battler',
+  'deckbuilder',
+  'card',
+  'casino',
+  'management',
+  'tycoon',
+  'building',
+  'farming',
+  'life-sim',
+  'flight',
+  'trivia',
+  'word',
+  'educational',
+  'idle',
+  'escape-room',
+  'hidden-object',
+  'physics',
+  'rhythm',
+  'music',
+  'creative',
+  'visual-novel',
+  'point-and-click',
+  'casual',
+  'retro',
+  'endless-runner',
+  'match-3',
+  'typing',
+  'coding',
+  'fitness',
+])
+
+function cleanCategory(value) {
+  const category = String(value || '').trim().toLowerCase()
+  return CATEGORIES.has(category) ? category : 'other'
+}
 
 let store = null
 
@@ -60,13 +133,19 @@ function cleanEntry(entry) {
     url: entry.kind === 'web' ? String(entry.url) : '',
     icon: typeof entry.icon === 'string' ? entry.icon : '',
     art: cleanArt(entry.art),
+    // A game added under the Adult chip belongs to that section, wherever its file lives.
+    adult: entry.adult === true,
+    // Standalone and web games are filed by category; a game with none is Other.
+    category: cleanCategory(entry.category),
+    // A PC game is guarded unless it says otherwise; nothing else is started as a PC game.
+    padGuard: entry.padGuard !== false,
   }
 }
 
 async function getStore() {
   if (store) return store
   try {
-    const parsed = JSON.parse(await fsp.readFile(storePath(), 'utf8'))
+    const parsed = await readJson(storePath(), null)
     const entries = Array.isArray(parsed) ? parsed : Array.isArray(parsed && parsed.entries) ? parsed.entries : []
     store = { entries: entries.filter(isGame).map(cleanEntry) }
   } catch {
@@ -76,8 +155,7 @@ async function getStore() {
 }
 
 async function saveStore() {
-  await fsp.mkdir(path.dirname(storePath()), { recursive: true })
-  await fsp.writeFile(storePath(), `${JSON.stringify({ entries: store.entries }, null, 2)}\n`, 'utf8')
+  await writeJson(storePath(), { entries: store.entries })
 }
 
 let onArtLanded = null
@@ -97,7 +175,7 @@ async function artFor(entry) {
       await core.metadata.lookup({
         game: { id: entry.target, file: path.basename(entry.target), title: entry.name },
         platform,
-        igdb: roms.igdbCredentials(),
+        igdb: igdbCredentials(),
       }),
     )
   } catch {
@@ -122,10 +200,14 @@ async function iconFor(entry) {
 async function list() {
   await favicons.load()
   const current = await getStore()
+  // The Adult shelf is a session: while it is locked, its games are left out of the list itself,
+  // not merely hidden behind a chip.
+  const parentalControls = await parental.state().catch(() => ({ unlocked: false }))
   // Listing is a disk read: every cover was looked up when its game was added or picked, so opening
   // the tab never waits on the network per game.
   const entries = []
   for (const entry of current.entries) {
+    if (entry.adult && !parentalControls.unlocked) continue
     entries.push({ ...entry, icon: entry.icon || (await iconFor(entry)) })
   }
   entries.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
@@ -138,31 +220,25 @@ function platforms() {
   return core.platforms.all().map((platform) => ({ slug: platform.slug, name: platform.name, category: platform.category }))
 }
 
-/** A ROM's platform is read from its extension; a .zip is an arcade set, which means MAME. */
-function guessPlatform(filePath) {
-  let extension = ''
-  try {
-    extension = path.extname(String(filePath || '')).toLowerCase()
-  } catch {
-    return null
+// IGDB is the one source of covers that needs credentials: the pair is entered in Settings →
+// Credentials (see api-keys.js), or set NETSHELL_IGDB_CLIENT_ID and NETSHELL_IGDB_CLIENT_SECRET for
+// a development run. Without them a lookup answers from the sources that need no key.
+function igdbCredentials() {
+  const fromEnv = {
+    clientId: process.env.NETSHELL_IGDB_CLIENT_ID || '',
+    clientSecret: process.env.NETSHELL_IGDB_CLIENT_SECRET || '',
   }
-  if (!extension) return null
+  if (fromEnv.clientId && fromEnv.clientSecret) return fromEnv
 
-  let matches = []
-  try {
-    matches = core.platforms.findByExtension(extension)
-  } catch {
-    return null
-  }
-  if (!Array.isArray(matches) || matches.length === 0) return null
-  return matches.find((platform) => platform.slug === 'mame') || matches[0]
+  const { igdb } = apiKeys.get()
+  return { clientId: igdb.clientId, clientSecret: igdb.clientSecret }
 }
 
 function samePath(a, b) {
   return path.resolve(String(a || '')).toLowerCase() === path.resolve(String(b || '')).toLowerCase()
 }
 
-async function addPc(parent, name = '') {
+async function addPc(parent, name = '', options = {}) {
   const result = await dialog.showOpenDialog(parent, {
     title: 'Add a PC game',
     properties: ['openFile'],
@@ -188,57 +264,14 @@ async function addPc(parent, name = '') {
     url: '',
     icon: '',
     art: null,
+    // The Adult chip's + files the game in that section; its tile then shows only there.
+    adult: options.adult === true,
+    category: cleanCategory(options.category),
+    padGuard: true,
   }
   current.entries.push(entry)
   await saveStore()
   // The cover is looked up after the answer is on its way, as for an emulated game.
-  catchUpArt(entry).catch(() => {})
-  return { ok: true, ...(await list()) }
-}
-
-/**
- * Adds one ROM file. With a platform slug the picker only offers that platform's extensions; without
- * one the platform is read from whatever file is chosen.
- */
-async function addRom(parent, slug = '', name = '') {
-  const wanted = String(slug || '')
-  const platform = wanted ? core.platforms.find(wanted) : null
-  if (wanted && platform === null) return { ok: false, error: `"${wanted}" is not a platform NetShell knows.` }
-
-  const extensions = platform
-    ? platform.extensions.map((extension) => extension.replace(/^\./, ''))
-    : [...new Set(core.platforms.all().flatMap((entry) => entry.extensions.map((extension) => extension.replace(/^\./, ''))))]
-
-  const result = await dialog.showOpenDialog(parent, {
-    title: platform ? `Add a ${platform.name} game` : 'Add an emulated game',
-    properties: ['openFile'],
-    filters: [{ name: platform ? platform.name : 'Games', extensions }],
-  })
-  if (result.canceled || result.filePaths.length === 0) return null
-
-  const target = result.filePaths[0]
-  const resolved = platform || guessPlatform(target)
-  if (!resolved) return { ok: false, error: `Nothing in the platform table plays ${path.basename(target)}.` }
-
-  const current = await getStore()
-  if (current.entries.some((entry) => entry.kind === 'rom' && samePath(entry.target, target))) {
-    return { ok: false, error: 'That game is already here.' }
-  }
-
-  const entry = {
-    id: randomUUID(),
-    kind: 'rom',
-    name: String(name || '').trim() || path.basename(target, path.extname(target)),
-    target,
-    platform: resolved.slug,
-    url: '',
-    icon: '',
-    art: null,
-  }
-  current.entries.push(entry)
-  await saveStore()
-  // The cover is looked up after the answer is on its way, so adding is instant and the tile's art
-  // turns up when the lookup finishes.
   catchUpArt(entry).catch(() => {})
   return { ok: true, ...(await list()) }
 }
@@ -272,6 +305,7 @@ async function addWeb(input = {}) {
     url: normalized,
     icon: '',
     art: null,
+    category: cleanCategory(input.category),
   })
   await saveStore()
   return { ok: true, ...(await list()) }
@@ -298,6 +332,10 @@ async function update(id, input = {}) {
   }
 
   if (entry.kind === 'pc' && hasText(input.target)) entry.target = String(input.target)
+  const wasGuarded = entry.padGuard !== false
+  const guardedTarget = entry.target
+  if (entry.kind === 'pc' && typeof input.padGuard === 'boolean') entry.padGuard = input.padGuard
+  if (Object.prototype.hasOwnProperty.call(input, 'category')) entry.category = cleanCategory(input.category)
 
   if (entry.kind === 'rom' && hasText(input.platform)) {
     const platform = core.platforms.find(String(input.platform))
@@ -306,6 +344,13 @@ async function update(id, input = {}) {
   }
 
   await saveStore()
+  // Switched off here, so the guard goes with it: the saved entry its last launch wrote down is
+  // dropped, and a copy of the game that is still running lets go of the pad at the next look — a
+  // restart must not keep the pad away for a game that no longer asks for it.
+  if (entry.kind === 'pc' && wasGuarded && entry.padGuard === false) {
+    await padGuard.forget(entry.target)
+    if (guardedTarget !== entry.target) await padGuard.forget(guardedTarget)
+  }
   return { ok: true, ...(await list()) }
 }
 
@@ -322,8 +367,16 @@ async function launch(id) {
   const current = await getStore()
   const entry = current.entries.find((item) => item.id === String(id || ''))
   if (!entry) return { ok: false, error: 'That game is not here.' }
+  if (entry.adult && !(await parental.isUnlocked())) {
+    return { ok: false, error: 'Enter the PIN to open the Adult section.' }
+  }
 
-  if (entry.kind === 'pc') return launchMaximized(entry.target)
+  // A PC game is guarded unless its entry says otherwise: the launcher's own virtual pad would
+  // otherwise turn up as a second controller in a game that reads pads itself.
+  if (entry.kind === 'pc') {
+    const result = await launchMaximized(entry.target)
+    return { ...result, name: entry.name, padGuard: entry.padGuard !== false }
+  }
   if (entry.kind === 'web') return apps.launchUrl(entry.url, entry.name, entry.icon)
 
   try {
@@ -403,7 +456,7 @@ async function scrape(id, query = '') {
     const candidates = await core.metadata.search({
       name: String(query || '').trim() || entry.name,
       platform,
-      igdb: roms.igdbCredentials(),
+      igdb: igdbCredentials(),
     })
     return { ok: true, candidates }
   } catch (error) {
@@ -433,12 +486,17 @@ async function applyArt(id, candidate = {}) {
   return { ok: true, ...(await list()) }
 }
 
+/** One stored game, for the launcher's own questions about it. */
+async function findEntry(id) {
+  const current = await getStore()
+  return current.entries.find((item) => item.id === String(id || '')) || null
+}
+
 module.exports = {
   list,
+  findEntry,
   platforms,
-  guessPlatform,
   addPc,
-  addRom,
   addWeb,
   update,
   remove,

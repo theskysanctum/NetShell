@@ -19,13 +19,15 @@ igdb.json
 # Each has its own history, tags and remote; none of them is tracked here and none is a submodule.
 netshell-*/
 
-# The one netshell-* folder that belongs here: the core this app runs on, vendored by
-# netshell-core/tools/sync-to-app.sh. The Gaming tab's ROM library needs it.
+# The netshell-* folders that belong here: the core this app runs on, vendored by
+# netshell-core/tools/sync-to-app.sh (the Gaming tab's ROM library needs it), and the phone page,
+# which took the program's name.
 !vendor/netshell-core/
+!src/netshell-connect/
 
-# The app is built in the NetConnect repo and downloaded from its release; a copy dropped here
-# for local testing stays out of the tree.
-src/netconnect/netconnect.apk
+# The app is built in the NetShell Connect repo and downloaded from its release; a copy dropped
+# here for local testing stays out of the tree.
+src/netshell-connect/netshell-connect.apk
 
-# Netscapes is its own repo, kept beside this one while it is worked on.
-/Netscapes/
+# Escapes is its own repo, kept beside this one while it is worked on.
+/netshell-escapes/

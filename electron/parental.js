@@ -1,22 +1,32 @@
 'use strict'
 
-// Parental controls for the Games tab's X-rated section. Two things are kept: a PIN, and whether the
-// section is hidden from the Games tab. The section is only there at all once a PIN has been set, so
-// a PC where nobody has set one has no way into those stores; the switch then keeps it away while the
-// PIN stays in use. Only a salted scrypt hash of the PIN is written, so the file cannot be read to
-// learn it, and changing the PIN, moving the switch or removing the PIN all need it.
+// Parental controls for the Adult section. Two things are kept: a PIN, and whether the section is
+// allowed at all. The section is only there once a PIN has been set; the switch then keeps it away
+// while the PIN stays in use. Only a salted scrypt hash is written, so the file cannot be read to
+// learn the PIN, and changing the PIN, moving the switch or removing the PIN all need it.
+//
+// The section is a session, not a setting: entering the PIN unlocks it for thirty minutes, and hiding
+// the launcher or changing any of these settings locks it again. That is the difference between a
+// switch a child can leave on and a PIN that actually guards the shelf.
 
-const crypto = require('node:crypto')
-const fsp = require('node:fs/promises')
 const path = require('node:path')
 const { app } = require('electron')
+const { readJson, writeJson } = require('./store-file')
+const pinHash = require('./pin-hash')
 
-const EMPTY = { pinSet: false, salt: '', hash: '', hidden: false }
-const PIN = /^\d{4,8}$/
+const UNLOCK_MS = 30 * 60 * 1000
+const FREE_TRIES = 5
+const BLOCK_MS = 30 * 1000
+const BLOCK_MAX_MS = 5 * 60 * 1000
+
+const EMPTY = { pinSet: false, salt: '', hash: '', hidden: false, attempts: 0, blockedUntil: 0 }
 
 let cache = null
 // Saves are serialized, so two quick clicks cannot both start from the same older state.
 let writeQueue = Promise.resolve()
+let unlockedUntil = 0
+let unlockTimer = null
+const listeners = new Set()
 
 function filePath() {
   return path.join(app.getPath('userData'), 'parental.json')
@@ -29,16 +39,21 @@ function clean(input) {
   const pinSet = Boolean(salt && hash)
   // Files written when the PIN and the switch were one setting said `enabled`; that was the switch.
   const wanted = input && input.hidden !== undefined ? input.hidden : input && input.enabled
-  return { pinSet, salt: pinSet ? salt : '', hash: pinSet ? hash : '', hidden: pinSet ? Boolean(wanted) : false }
+  const attempts = Number(input && input.attempts)
+  const blocked = Number(input && input.blockedUntil)
+  return {
+    pinSet,
+    salt: pinSet ? salt : '',
+    hash: pinSet ? hash : '',
+    hidden: pinSet ? Boolean(wanted) : false,
+    attempts: Number.isFinite(attempts) ? Math.max(0, Math.min(1000, Math.round(attempts))) : 0,
+    blockedUntil: Number.isFinite(blocked) && blocked > 0 ? Math.round(blocked) : 0,
+  }
 }
 
 async function read() {
   if (cache) return cache
-  try {
-    cache = clean(JSON.parse(await fsp.readFile(filePath(), 'utf8')))
-  } catch {
-    cache = { ...EMPTY }
-  }
+  cache = clean(await readJson(filePath(), EMPTY))
   return cache
 }
 
@@ -46,8 +61,7 @@ function write(next) {
   const run = writeQueue.then(async () => {
     cache = next
     try {
-      await fsp.mkdir(path.dirname(filePath()), { recursive: true })
-      await fsp.writeFile(filePath(), `${JSON.stringify(next, null, 2)}\n`, 'utf8')
+      await writeJson(filePath(), next)
     } catch {
       // The choice still applies for this session even if it cannot be written.
     }
@@ -57,22 +71,102 @@ function write(next) {
   return run
 }
 
-function hashPin(pin, salt) {
-  return crypto.scryptSync(pin, salt, 32).toString('hex')
+function emit() {
+  const current = isUnlocked()
+  for (const listener of listeners) {
+    try {
+      listener(current)
+    } catch {
+      // a listener that fails is not a reason to lose the lock state
+    }
+  }
 }
 
-/** Whether the digits match the saved PIN. The PIN itself is not saved, so this is the only check. */
-function matches(saved, pin) {
-  if (!saved.pinSet) return true
-  const candidate = Buffer.from(hashPin(pin, saved.salt), 'hex')
-  const known = Buffer.from(saved.hash, 'hex')
-  return known.length === candidate.length && crypto.timingSafeEqual(known, candidate)
+function clearTimer() {
+  if (!unlockTimer) return
+  clearTimeout(unlockTimer)
+  unlockTimer = null
 }
 
-/** What the pane and the Games tab ask about: whether a PIN is set, and whether the section is hidden. */
+function isUnlocked() {
+  return unlockedUntil > Date.now()
+}
+
+function lock() {
+  const was = isUnlocked()
+  unlockedUntil = 0
+  clearTimer()
+  if (was) emit()
+  return { unlocked: false }
+}
+
+function unlockForWindow() {
+  unlockedUntil = Date.now() + UNLOCK_MS
+  clearTimer()
+  unlockTimer = setTimeout(() => {
+    unlockTimer = null
+    unlockedUntil = 0
+    emit()
+  }, UNLOCK_MS)
+  unlockTimer.unref?.()
+  emit()
+}
+
+function secondsLeft(blockedUntil) {
+  return Math.max(1, Math.ceil((Number(blockedUntil) - Date.now()) / 1000))
+}
+
+/**
+ * Checks the digits against the saved PIN, with a small backoff after repeated misses. Both the
+ * settings pane and the unlock prompt come through here, so neither is a way around the other.
+ */
+async function attempt(pin) {
+  const saved = await read()
+  if (!saved.pinSet) return { ok: false, error: 'No PIN is set.' }
+  const now = Date.now()
+  if (saved.blockedUntil > now) {
+    return {
+      ok: false,
+      error: `Too many tries. Wait ${secondsLeft(saved.blockedUntil)} seconds and try again.`,
+      blocked: true,
+    }
+  }
+  if (pinHash.matches(saved, pin)) {
+    if (saved.attempts || saved.blockedUntil) await write({ ...saved, attempts: 0, blockedUntil: 0 })
+    return { ok: true }
+  }
+  const attempts = saved.attempts + 1
+  // Five free tries, then a wait that doubles each time, up to five minutes. Persisted, so closing
+  // the launcher is not a way to start over.
+  const blockedUntil =
+    attempts >= FREE_TRIES ? now + Math.min(BLOCK_MAX_MS, BLOCK_MS * 2 ** (attempts - FREE_TRIES)) : 0
+  await write({ ...saved, attempts, blockedUntil })
+  return {
+    ok: false,
+    error: blockedUntil
+      ? `Too many tries. Wait ${secondsLeft(blockedUntil)} seconds and try again.`
+      : 'That PIN is not right.',
+    blocked: Boolean(blockedUntil),
+  }
+}
+
+/** What the pane and the Games tab ask about: the settings, and whether this session is unlocked. */
 async function state() {
   const saved = await read()
-  return { pinSet: saved.pinSet, hidden: saved.hidden }
+  return { pinSet: saved.pinSet, hidden: saved.hidden, unlocked: isUnlocked() }
+}
+
+/** Unlocks the Adult section for thirty minutes after a correct PIN. */
+async function unlock(pin) {
+  const checked = await attempt(pin)
+  if (!checked.ok) return checked
+  unlockForWindow()
+  return { ok: true, state: await state(), minutes: Math.round(UNLOCK_MS / 60000) }
+}
+
+/** Checks a PIN without opening the Adult section, for the kiosk switch. */
+async function check(pin) {
+  return attempt(pin)
 }
 
 /**
@@ -85,22 +179,45 @@ async function save(input = {}) {
   const pin = String(input.pin || '').trim()
   const next = String(input.newPin || '').trim()
 
-  if (saved.pinSet && !matches(saved, pin)) return { ok: false, error: 'That PIN is not right.' }
+  if (saved.pinSet) {
+    const checked = await attempt(pin)
+    if (!checked.ok) return checked
+  }
 
-  // Removing the PIN takes the X-rated section away with it, which is where no PIN leaves it.
+  // Removing the PIN takes the Adult section away with it, which is where no PIN leaves it.
   if (input.remove === true) {
+    lock()
     await write({ ...EMPTY })
     return { ok: true, state: await state() }
   }
 
   const chosen = saved.pinSet ? next : pin
   if (!saved.pinSet && !chosen) return { ok: false, error: 'Choose a PIN of 4 to 8 digits.' }
-  if (chosen && !PIN.test(chosen)) return { ok: false, error: 'A PIN is 4 to 8 digits.' }
+  if (chosen && !pinHash.validPin(chosen)) return { ok: false, error: 'A PIN is 4 to 8 digits.' }
 
-  const salt = chosen ? crypto.randomBytes(16).toString('hex') : saved.salt
-  const hash = chosen ? hashPin(chosen, salt) : saved.hash
+  const salt = chosen ? pinHash.newSalt() : saved.salt
+  const hash = chosen ? pinHash.hashPin(chosen, salt) : saved.hash
+  // Any change to the PIN re-locks the section: the old unlock was permission for the old state.
+  lock()
   await write(clean({ pinSet: true, salt, hash, hidden: Boolean(input.hidden) }))
   return { ok: true, state: await state() }
 }
 
-module.exports = { state, save, filePath }
+/** A listener for the lock state, so an open launcher can redraw when the thirty minutes run out. */
+function onChange(listener) {
+  if (typeof listener !== 'function') return () => {}
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+module.exports = {
+  state,
+  save,
+  unlock,
+  lock,
+  check,
+  attempt,
+  isUnlocked,
+  onChange,
+  filePath,
+}

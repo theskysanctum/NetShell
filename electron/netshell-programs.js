@@ -14,52 +14,11 @@ const { spawn } = require('node:child_process')
 // A tile exists only while the program's folder does, so a checkout that is missing leaves no dead
 // tile behind, and a packaged launcher with no siblings beside it shows none of these.
 
-// Play's tile wears a red Space Invader rather than a Material glyph: eleven by eight pixels of the
-// arcade crab, drawn as an SVG so it stays sharp on the plate at any --ui, and red so the rail's one
-// game button reads as the one that starts a game.
-const INVADER = `data:image/svg+xml,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 11 8" shape-rendering="crispEdges">' +
-    '<path fill="#ef4444" d="M2 0h1v1H2zM8 0h1v1H8z' +
-    'M3 1h1v1H3zM7 1h1v1H7z' +
-    'M2 2h7v1H2z' +
-    'M1 3h2v1H1zM4 3h3v1H4zM8 3h2v1H8z' +
-    'M0 4h11v1H0z' +
-    'M0 5h1v1H0zM2 5h7v1H2zM10 5h1v1H10z' +
-    'M0 6h1v1H0zM2 6h1v1H2zM8 6h1v1H8zM10 6h1v1H10z' +
-    'M3 7h2v1H3zM6 7h2v1H6z"/></svg>',
-)}`
-
+// The order here is the order of the rail, top to bottom. Store comes first because it is where
+// the rest of the family is installed from, so the tile that fixes a missing program sits above the
+// programs it can fix. The emulated library has no tile: it is the Emulation top level now, and a
+// game is started from the launcher itself.
 const PROGRAMS = [
-  {
-    id: 'netshell-setup',
-    name: 'NetShell Config',
-    // The rail is narrow and already NetShell's own, so its tiles drop the prefix.
-    label: 'Config',
-    folder: 'netshell-setup',
-    description: 'First run: platform folders, emulator detection, BIOS and RetroAchievements wiring',
-    // A wrench, not a gear: the gear is NetShell's own Settings button, top right of the launcher.
-    glyph: 'build',
-  },
-  {
-    id: 'netshell-roms',
-    name: 'NetShell ROMs',
-    label: 'ROMs',
-    folder: 'netshell-roms',
-    description: "Browses the platform folders and launches a pick with that platform's emulator",
-    glyph: 'sports_esports',
-  },
-  {
-    id: 'netshell-play',
-    name: 'NetShell Play',
-    label: 'Play',
-    folder: 'netshell-play',
-    description: 'A fullscreen frontend for the emulated library, browsed and started with a pad',
-    // The Store installs this one too, so its tile stays when the checkout is missing.
-    installable: true,
-    glyph: 'play_circle',
-    // The tile draws this instead of the glyph; the glyph stays for anything that wants a name.
-    art: INVADER,
-  },
   {
     id: 'netshell-store',
     name: 'NetShell Store',
@@ -90,11 +49,10 @@ const PROGRAMS = [
     glyph: 'cloud_download',
   },
   {
-    id: 'netscapes',
-    name: 'Netscapes',
-    // It has no NetShell prefix to drop, so its tile wears its own name.
-    label: 'Netscapes',
-    folder: 'Netscapes',
+    id: 'netshell-escapes',
+    name: 'NetShell Escapes',
+    label: 'Escapes',
+    folder: 'netshell-escapes',
     description: 'Animated desktop wallpapers: web, image, video and application wallpapers, with an editor and a creator',
     installable: true,
     glyph: 'wallpaper',
@@ -133,6 +91,12 @@ function locate(program, base) {
     .find(isReady) || ''
 }
 
+/** Whether a program is walked with the pad, and so is not opened without a controller in hand. */
+function needsController(id) {
+  const program = PROGRAMS.find((candidate) => candidate.id === id)
+  return Boolean(program && program.needsController)
+}
+
 /** A program is runnable when its own package.json is there; an empty folder is not enough. */
 function isReady(directory) {
   try {
@@ -153,7 +117,7 @@ function available(base, { packaged = isPackaged() } = {}) {
     const directory = locate(program, base)
     // A program the Store installs keeps its tile when it is not on this PC: faded, and a click on
     // it opens the Store. The rail then says what the launcher can have instead of hiding it, which
-    // is the only way to find out that Downloads, RGSX or Netscapes exist before installing one.
+    // is the only way to find out that Downloads, RGSX or Escapes exist before installing one.
     if (!directory && program.installable !== true) continue
     present.push({
       id: program.id,
@@ -271,7 +235,7 @@ function launch(id, options = {}) {
 }
 
 /**
- * Starts a shipped program with its window shut: the launcher does this for Netscapes when it opens,
+ * Starts a shipped program with its window shut: the launcher does this for Escapes when it opens,
  * so the desktop wallpaper is already drawn before anyone opens the program's panel. The program is
  * handed its own background switch, so this never flashes a window on the screen.
  */
@@ -302,6 +266,7 @@ module.exports = {
   PROGRAMS,
   available,
   isShipped,
+  needsController,
   matchWindow,
   spawnedProgram,
   forWindow,

@@ -2,20 +2,21 @@
 
 const gamepad = require('./gamepad')
 
-// SDL3's START/MENU button, the same one NetShell uses for ToggleMenu, and its Select/Back button.
-// Both are edge-triggered, so a held button opens the launcher once and pressing the pair switches
-// the controller pointer once, not on every poll.
+// SDL3's buttons in the order gamepad.js lists them: GUIDE is the pad's own logo key, the one that
+// opens NetShell's card, and START/MENU is the one that opens the launcher. Both are edge-triggered,
+// so a held button opens its panel once, not on every poll.
+const GUIDE_BUTTON = 5
 const START_BUTTON = 6
-const SELECT_BUTTON = 4
 const POLL_MS = 50
 
 let timer = null
-let last = false
+let lastStart = false
+let lastGuide = false
 
 function start(options) {
   if (timer) return { running: true }
   const onStart = (options && options.onStart) || (() => {})
-  const onInputToggle = (options && options.onInputToggle) || (() => {})
+  const onGuide = (options && options.onGuide) || (() => {})
   const shouldHandle = (options && options.shouldHandle) || (() => true)
   const read = (options && options.sample) || (() => gamepad.read())
   timer = setInterval(() => {
@@ -26,20 +27,17 @@ function start(options) {
       sample = null
     }
     if (!sample) {
-      last = false
+      lastStart = false
+      lastGuide = false
       return
     }
     const buttons = (sample && sample.buttons) || []
-    const startPressed = Boolean(buttons[START_BUTTON])
-    // Select+Start is the pointer's switch, so START with Select held must not also open the launcher.
-    if (startPressed && Boolean(buttons[SELECT_BUTTON])) {
-      if (!last) onInputToggle()
-      last = true
-      return
-    }
-    const pressed = startPressed && shouldHandle()
-    if (pressed && !last) onStart()
-    last = pressed
+    const guide = Boolean(buttons[GUIDE_BUTTON])
+    if (guide && !lastGuide) onGuide()
+    lastGuide = guide
+    const pressed = Boolean(buttons[START_BUTTON]) && shouldHandle()
+    if (pressed && !lastStart) onStart()
+    lastStart = pressed
   }, POLL_MS)
   return { running: true }
 }
@@ -49,7 +47,8 @@ function stop() {
     clearInterval(timer)
     timer = null
   }
-  last = false
+  lastStart = false
+  lastGuide = false
 }
 
 module.exports = { start, stop }

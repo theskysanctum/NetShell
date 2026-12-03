@@ -1,7 +1,7 @@
 'use strict'
 
 const koffi = require('koffi')
-const { screen } = require('electron')
+const screenChoice = require('./screen-choice')
 
 // A window that covers the whole display is fullscreen — a game, a video, a browser's F11 — and
 // NetShell's bar gets out of its way. The bar claims no work area, so a maximised window covers the
@@ -56,8 +56,9 @@ function load() {
 }
 
 function displayRect() {
-  // Electron works in DIPs; the shell's window rectangles are pixels.
-  const display = screen.getPrimaryDisplay()
+  // Electron works in DIPs; the shell's window rectangles are pixels. This is the display NetShell
+  // was told to live on, so a game on the television is the one the bar steps aside for.
+  const display = screenChoice.display()
   const scale = display.scaleFactor || 1
   const left = Math.round(display.bounds.x * scale)
   const top = Math.round(display.bounds.y * scale)
@@ -164,7 +165,7 @@ function screenFillingWindow() {
   }
 }
 
-function isFullscreenOnPrimary() {
+function isFullscreenOnShellDisplay() {
   try {
     const windows = load()
     const foreground = windows.foreground()
@@ -204,4 +205,10 @@ function foregroundWindow() {
   }
 }
 
-module.exports = { isFullscreenOnPrimary, screenFillingWindow, foregroundWindow, fillsDisplay }
+module.exports = {
+  isFullscreenOnPrimary: isFullscreenOnShellDisplay,
+  isFullscreenOnShellDisplay,
+  screenFillingWindow,
+  foregroundWindow,
+  fillsDisplay,
+}

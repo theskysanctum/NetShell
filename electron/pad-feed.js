@@ -35,6 +35,14 @@ let stopping = false
 const clients = new Set()
 let lastText = ''
 let lastSent = 0
+// Whether a program other than the frontend itself holds the pad. NetShell Play is a pad owner for the
+// virtual pad's sake, but it is the listener here: counting its own window would switch the navigation
+// it feeds off.
+let padOwner = false
+// Whether NetShell's own panel is up. It is a window of the launcher's, not a game, so the owner test
+// above does not cover it — and while it is open the same presses are the panel's, never the
+// frontend's behind it.
+let panelOpen = false
 
 function feedFile() {
   return path.join(app.getPath('userData'), 'pad-feed.json')
@@ -42,9 +50,19 @@ function feedFile() {
 
 function sample() {
   const current = gamepad.read()
-  if (!current) return { connected: false }
+  // Whether something else owns the pad this instant: NetShell stands its virtual pad down for a game
+  // or an emulator in front, and a listener that navigates from these samples has to do the same or
+  // the same stick moves both.
+  const owner = padOwner
+  // The SDL GUID travels too: an emulator that names a controller by GUID can only be pointed at this
+  // pad from inside the process that has it open.
+  const guid = gamepad.status().guid || ''
+  if (!current) return { connected: false, owner, panel: panelOpen, guid }
   return {
     connected: true,
+    owner,
+    panel: panelOpen,
+    guid,
     name: current.name || 'Controller',
     wired: Boolean(current.wired),
     buttons: current.buttons,
@@ -52,7 +70,25 @@ function sample() {
   }
 }
 
+// The pad itself is published beside the port and token, rewritten only when it changes: a program
+// that wires emulators then knows which controller to expect without a socket of its own, and the GUID
+// is only readable in here.
+let lastPadText = ''
+function publishPad() {
+  const status = gamepad.status()
+  const pad = { name: status.controller || '', guid: status.guid || '' }
+  const text = JSON.stringify(pad)
+  if (text === lastPadText) return
+  lastPadText = text
+  try {
+    fs.writeFileSync(feedFile(), `${JSON.stringify({ port, token, pid: process.pid, pad })}\n`)
+  } catch {
+    // publish() reports a folder that cannot be written; this copy is not worth a second report
+  }
+}
+
 function broadcast(force) {
+  publishPad()
   if (clients.size === 0) return
   const text = JSON.stringify(sample())
   const now = Date.now()
@@ -72,7 +108,7 @@ function publish() {
   const file = feedFile()
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true })
-    fs.writeFileSync(file, `${JSON.stringify({ port, token, pid: process.pid })}\n`)
+    fs.writeFileSync(file, `${JSON.stringify({ port, token, pid: process.pid, pad: JSON.parse(lastPadText || '{}') })}\n`)
   } catch (error) {
     console.warn(`Pad feed: could not publish ${file}: ${String((error && error.message) || error)}`)
   }
@@ -161,6 +197,19 @@ function stop() {
   unpublish()
   lastText = ''
   lastSent = 0
+  lastPadText = ''
 }
 
-module.exports = { start, stop, feedFile }
+function setPadOwner(on) {
+  padOwner = Boolean(on)
+}
+
+/** The panel going up or down is told to the listeners at once, not at the next change. */
+function setPanelOpen(on) {
+  const next = Boolean(on)
+  if (next === panelOpen) return
+  panelOpen = next
+  broadcast(true)
+}
+
+module.exports = { start, stop, setPadOwner, setPanelOpen, feedFile }

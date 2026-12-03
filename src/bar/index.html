@@ -8,32 +8,30 @@
     />
     <title>NetShell bar</title>
     <script src="../ui-scale.js"></script>
-    <link rel="stylesheet" href="../theme.css" />
+    <link rel="stylesheet" href="../../vendor/netshell-core/src/theme/theme.css" />
     <link rel="stylesheet" href="bar.css" />
     <link rel="stylesheet" href="../responsive.css" />
   </head>
   <body>
     <div class="bar-arrow-row">
-      <button id="nav-back" class="nav-switch" type="button" title="Go back" aria-label="Go back">
+      <button id="nav-back" class="nav-switch" type="button" aria-label="Go back">
         <span class="icon" aria-hidden="true">arrow_back</span>
       </button>
-      <button id="nav-forward" class="nav-switch" type="button" title="Go forward" aria-label="Go forward">
+      <button id="nav-forward" class="nav-switch" type="button" aria-label="Go forward">
         <span class="icon" aria-hidden="true">arrow_forward</span>
       </button>
     </div>
     <div class="bar-main">
-      <button id="launcher" class="launcher-button" type="button" title="Open NetShell" aria-label="Open NetShell">
+      <button id="launcher" class="launcher-button" type="button" aria-label="Open NetShell">
         <span id="launcher-glyph" class="icon" aria-hidden="true">grid_view</span>
         <img id="launcher-image" class="launcher-image" alt="" hidden />
       </button>
       <div id="items" class="bar-items"></div>
-      <div id="tray" class="bar-tray" role="group" aria-label="Notification area" hidden></div>
       <div class="bar-status">
         <button
           id="volume"
           class="bar-status-button"
           type="button"
-          title="Volume"
           aria-label="Volume"
           aria-haspopup="dialog"
           aria-expanded="false"
@@ -45,7 +43,6 @@
           id="battery"
           class="bar-status-button"
           type="button"
-          title="Battery"
           aria-label="Battery"
           hidden
         >
@@ -56,7 +53,6 @@
           id="wifi"
           class="bar-status-button"
           type="button"
-          title="Wi-Fi"
           aria-label="Wi-Fi"
           aria-haspopup="dialog"
           aria-expanded="false"
@@ -68,7 +64,6 @@
           id="bluetooth"
           class="bar-status-button"
           type="button"
-          title="Bluetooth"
           aria-label="Bluetooth"
           aria-haspopup="dialog"
           aria-expanded="false"
@@ -76,12 +71,10 @@
         >
           <span id="bluetooth-icon" class="icon" aria-hidden="true">bluetooth</span>
         </button>
-        <span id="bar-clock" class="bar-clock"></span>
         <button
           id="notifications"
           class="bar-status-button"
           type="button"
-          title="Notifications"
           aria-label="Notifications"
           aria-haspopup="dialog"
           aria-expanded="false"
@@ -89,10 +82,13 @@
           <span id="notifications-icon" class="icon" aria-hidden="true">notifications</span>
           <span id="notifications-badge" class="bar-badge" aria-hidden="true" hidden></span>
         </button>
+        <!-- The clock is the last thing in the strip and sits against the right edge of the screen.
+             It must never move from here: no button, badge or status icon goes after it. -->
+        <span id="bar-clock" class="bar-clock"></span>
       </div>
     </div>
-    <script src="../theme.js"></script>
-    <script src="../cursor.js"></script>
+    <script src="../../vendor/netshell-core/src/theme/theme.js"></script>
+    <script src="../sfx.js"></script>
     <script src="bar.js"></script>
   </body>
 </html>

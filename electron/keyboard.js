@@ -8,12 +8,14 @@
 //
 // Controls: D-pad moves, A types the selected key, X is backspace, Y is space, R3 is
 // shift (tap for one key, double-tap to lock), the right stick moves the window around, and B closes
-// it. Select/Back + Y opens it from anywhere, and so does Ctrl+Alt+K.
+// it. L3, the left stick's click, opens it from anywhere and closes it again, the same toggle
+// Ctrl+Alt+K is; B closes it too.
 
 const path = require('node:path')
 const { BrowserWindow, ipcMain, screen } = require('electron')
 
 const gamepad = require('./gamepad')
+const screenChoice = require('./screen-choice')
 const sendinput = require('./sendinput')
 const ui = require('./ui')
 
@@ -25,7 +27,7 @@ const MOVE_PER_TICK = 14 // the right stick's window movement, px per tick at fu
 const WIDTH = 880
 const HEIGHT = 520
 
-const BUTTON = { A: 0, B: 1, X: 2, Y: 3, BACK: 4, R3: 8, UP: 11, DOWN: 12, LEFT: 13, RIGHT: 14 }
+const BUTTON = { A: 0, B: 1, X: 2, Y: 3, BACK: 4, L3: 7, R3: 8, UP: 11, DOWN: 12, LEFT: 13, RIGHT: 14 }
 const DIRECTIONS = [
   [BUTTON.UP, 'up'],
   [BUTTON.DOWN, 'down'],
@@ -41,6 +43,7 @@ const runtime = {
   nav: null, // the direction being repeated, and when it next fires
   navAt: 0,
   nintendo: null, // whether the hint labels need Nintendo's swapped face buttons
+  mode: 'text', // 'text' for the full grid, 'pin' for the digits-only pad
 }
 
 function isOpen() {
@@ -53,6 +56,10 @@ function sendAction(action) {
 
 function sendHint(nintendo) {
   if (runtime.win && !runtime.win.isDestroyed()) runtime.win.webContents.send('keyboard:hint', Boolean(nintendo))
+}
+
+function sendMode() {
+  if (runtime.win && !runtime.win.isDestroyed()) runtime.win.webContents.send('keyboard:mode', runtime.mode)
 }
 
 function frame() {
@@ -97,19 +104,36 @@ function create() {
   })
   // A controller drives it; a click would land in whatever is underneath, not on a key.
   runtime.win.setIgnoreMouseEvents(true)
-  runtime.win.loadFile(path.join(__dirname, '..', 'src', 'keyboard', 'index.html'))
+  // The grid is the core's, shared with Play and any later program; this window and its typing are
+  // NetShell's door into it.
+  runtime.win.loadFile(path.join(__dirname, '..', 'vendor', 'netshell-core', 'src', 'keyboard', 'index.html'))
   runtime.win.on('closed', () => {
     runtime.win = null
     runtime.open = false
   })
 }
 
-function open() {
-  if (runtime.open) return
+function open(mode) {
+  // A PIN field asks for the digits-only pad; every other caller gets the full keyboard.
+  const wanted = mode === 'pin' ? 'pin' : 'text'
+  if (runtime.open) {
+    // Already up: a different pad is the only news, and switching starts the new one fresh.
+    if (runtime.mode !== wanted) {
+      runtime.mode = wanted
+      sendMode()
+      sendAction('reset')
+    }
+    return
+  }
   if (!runtime.win) create()
+  runtime.mode = wanted
   runtime.open = true
   runtime.nav = null
   runtime.nintendo = null
+  // Opening from a press (A in Settings) must not type that press: whatever is down now is the
+  // baseline the first poll compares against.
+  const opening = gamepad.read()
+  runtime.lastButtons = (opening && opening.buttons) || []
   // Nothing is put away here: the keyboard never takes focus itself, so the window that was in
   // front — the launcher and the field in it as much as any app — keeps the keyboard and is what the
   // keys are typed into.
@@ -117,6 +141,7 @@ function open() {
   runtime.win.setBounds(frame())
   const show = () => {
     if (!runtime.win || runtime.win.isDestroyed()) return
+    sendMode()
     sendAction('reset')
     sendHint(false)
     runtime.win.showInactive()
@@ -159,7 +184,7 @@ function moveWindow(axes) {
   if (!dx && !dy) return
 
   const bounds = runtime.win.getBounds()
-  const area = screen.getPrimaryDisplay().workArea
+  const area = screenChoice.workArea()
   runtime.win.setBounds({
     x: Math.max(area.x, Math.min(area.x + area.width - bounds.width, bounds.x + dx)),
     y: Math.max(area.y, Math.min(area.y + area.height - bounds.height, bounds.y + dy)),
@@ -180,9 +205,12 @@ function poll() {
   }
 
   if (!runtime.open) {
-    // Select/Back + Y opens it from anywhere. Y alone would fire all the time, so it needs the
-    // other button held with it.
-    if (buttons[BUTTON.Y] && buttons[BUTTON.BACK] && !runtime.lastButtons[BUTTON.Y]) open()
+    // L3 opens it from anywhere, so it needs no other button held with it. Nothing else in NetShell
+    // uses the stick click, and the press is read on its edge so holding it cannot reopen the
+    // keyboard the moment it is closed. A pad owner in front — Play, an emulator, a guarded game —
+    // is the exception: there the stick click belongs to whatever is playing, and a keyboard over
+    // the game would be the one thing it cannot answer.
+    if (!gamepad.status().suspended && pressed(BUTTON.L3)) open()
     runtime.lastButtons = buttons
     return
   }
@@ -206,6 +234,10 @@ function poll() {
   if (pressed(BUTTON.Y)) sendAction('space')
   if (pressed(BUTTON.R3)) sendAction('shift')
   if (pressed(BUTTON.B)) close()
+  // The stick click is the toggle it already is from the other side: a second press puts the
+  // keyboard away instead of doing nothing. The press that opened it was seeded as the baseline, so
+  // holding it cannot close what it just opened.
+  if (pressed(BUTTON.L3)) close()
 
   if (sample && Array.isArray(sample.axes)) moveWindow(sample.axes)
   runtime.lastButtons = buttons
@@ -245,4 +277,4 @@ function stop() {
   runtime.win = null
 }
 
-module.exports = { start, stop, toggle, isOpen }
+module.exports = { start, stop, open, toggle, isOpen, relayout: relayoutKeyboard }

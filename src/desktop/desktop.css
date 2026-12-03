@@ -34,16 +34,19 @@ body::before {
 .home-header,
 .home,
 .settings,
-.programs {
+.programs,
+.menu {
   transition: transform 320ms cubic-bezier(0.33, 1, 0.68, 1);
 }
 
 body.booting .home-header,
 body.booting .home,
 body.booting .settings,
+body.booting .menu,
 body.closing .home-header,
 body.closing .home,
-body.closing .settings {
+body.closing .settings,
+body.closing .menu {
   transform: translateX(-100vw);
 }
 
@@ -60,7 +63,8 @@ body.closing::before {
 body.closing .home-header,
 body.closing .home,
 body.closing .settings,
-body.closing .programs {
+body.closing .programs,
+body.closing .menu {
   transition-duration: 260ms;
   transition-timing-function: cubic-bezier(0.32, 0, 0.67, 0);
 }
@@ -73,9 +77,45 @@ body.closing::before {
 .home-header {
   position: relative;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 20px;
   padding: 22px 40px 16px;
+}
+
+/* The header reads left to right like a console's home bar: the sections and their filters own the
+   left corner, the search well and the system keys (settings, Kodi, add, power) gather at the right
+   end, clear of the tabs' own row. */
+.tab-stack {
+  order: 0;
+}
+
+.search {
+  order: 1;
+  margin-left: auto;
+  margin-top: 6px;
+}
+
+.settings-wrap,
+.add-wrap,
+.power-wrap {
+  order: 2;
+  margin-top: 6px;
+}
+
+/* Grid and List draw their tiles on their own, so they have no search bar: the field is still the
+   one the keyboard types into, kept a pixel wide and clear of the row, so typing still narrows the
+   tiles the way the Start menu's does. */
+body.menu-grid .search,
+body.menu-list .search {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 /* The search box is a lit well in the chrome: a hairline, a shallow inner gradient, and the
@@ -233,111 +273,6 @@ body.closing::before {
   display: none;
 }
 
-/* The Gaming tab's ROM library: a column of platforms, and the chosen platform's games in the
-   grid beside it, so picking a platform changes the grid instead of opening another window. Its
-   own thin rule separates it from the games grid above, the way added games are separated from
-   the shipped ones. */
-.roms {
-  display: grid;
-  grid-template-columns: minmax(168px, 216px) minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
-  margin-top: 40px;
-  padding-top: 20px;
-  border-top: 1px solid var(--stroke-strong, rgba(255, 255, 255, 0.14));
-}
-
-.roms[hidden] {
-  display: none;
-}
-
-/* With nothing scanned there is no platform column to sit beside, so the library takes the whole
-   width and its note reads as a sentence instead of a stack of words. */
-.roms:has(.rom-platforms[hidden]) .rom-library {
-  grid-column: 1 / -1;
-}
-
-.rom-platforms {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  max-height: 56vh;
-  overflow-y: auto;
-  padding-right: 4px;
-}
-
-.rom-platforms[hidden] {
-  display: none;
-}
-
-.rom-platform {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  border-radius: var(--radius-sm);
-  padding: 8px 12px;
-  color: #cfcfcf;
-  font-size: 12.5px;
-  text-align: left;
-  transition: background var(--speed) var(--ease), color var(--speed) var(--ease);
-}
-
-.rom-platform:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #ffffff;
-}
-
-.rom-platform[aria-selected='true'] {
-  background: var(--blend-fill);
-  color: var(--accent-ink);
-  box-shadow: 0 6px 18px -14px var(--accent-glow);
-}
-
-.rom-platform-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rom-count {
-  flex: none;
-  color: var(--muted, rgba(255, 255, 255, 0.55));
-  font-size: 11px;
-}
-
-.rom-platform[aria-selected='true'] .rom-count {
-  color: rgba(10, 10, 10, 0.62);
-}
-
-.rom-library {
-  min-width: 0;
-}
-
-.rom-library .grid {
-  margin: 0;
-  /* a ROM tile carries box art, so its rows are a little taller than an app's */
-  grid-auto-rows: 132px;
-}
-
-.rom-library .tile-icon,
-.rom-library .tile-icon .globe {
-  width: 56px;
-  height: 56px;
-}
-
-.rom-library .tile-icon .globe {
-  overflow: hidden;
-}
-
-/* Art is the point of the tile, so it is neither greyed out nor shrunk to an app icon's size. */
-.rom-library .tile-icon .app-icon {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 10px;
-}
-
 /* The rail's sizes come from the launcher's own tokens rather than from fixed pixels, so a display
    large enough for a bigger --ui scales the strip with everything beside it. The fractions keep a
    rail button a step smaller than a grid tile at every size, which is why the rail is not simply
@@ -345,32 +280,47 @@ body.closing::before {
 :root {
   --rail-icon: calc(var(--icon) * 1.75); /* the plate the glyph sits on */
   --rail-glyph: calc(var(--icon) * 1.3);
-  --rail-label: calc(var(--text-xs) * 0.5);
-  --rail-width: calc(var(--icon) * 5.4);
+  --rail-label: calc(var(--text-xs) * 0.58);
+  /* The Adult strip is the one rail read from the couch rather than from the desk, so it is drawn
+     at its own larger scale: a wider column, taller pills, and words half again the rail's size. */
+  --xrated-width: calc(var(--icon) * 7);
+  --xrated-height: max(56px, calc(var(--rail-icon) * 1.1));
+  --xrated-label: calc(var(--text-xs) * 0.78);
 }
 
-/* NetShell's own programs: one column down the centre right of the launcher. Held outside the
-   scrolling grid so they stay where they are while the apps move past them. */
+/* NetShell's own programs: a dock of shortcut cards along the bottom of the launcher, where a
+   console keeps the things that are always reachable. Held outside the scrolling grid so they stay
+   put while the apps move past them. */
 .programs {
   position: fixed;
-  /* The strip starts under the header, not on a share of the screen: the header's height depends on
-     the search box beside it, and a fixed guess was putting the rail's first button over the corner
-     buttons. --header-height is measured by the launcher and published like --bar-height. */
-  top: calc(var(--header-height, 88px) + 16px);
-  right: clamp(20px, 3vw, 56px);
+  left: 0;
+  right: 0;
+  bottom: calc(var(--bar-height, 0px) + clamp(14px, 1.6vw, 24px));
   z-index: 3;
-  /* The rail is an exact band, and its tiles divide that band between them rather than each asking
-     for a fixed ninety pixels. Seven programs wanted 663px of a 624px band, so the strip scrolled -
-     which on a pad-reachable strip with its scrollbar hidden means the last tile was simply cut in
-     half. Shrinking instead keeps every tile whole, and a short rail stays centred by its own
-     justify-content rather than hugging the top. */
+  /* The cards sit on one row, centred, each asking for a fixed width instead of dividing a band:
+     the dock never has to shrink them, so a new program simply extends the row. */
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: stretch;
   justify-content: center;
-  gap: calc(var(--gap) * 0.7);
-  width: var(--rail-width);
-  height: calc(100% - var(--header-height, 88px) - var(--bar-height, 0px) - 32px);
-  overflow: hidden;
+  gap: calc(var(--gap) * 0.5);
+  /* The cards sit on one panel that hugs them, centred: a dock rather than a strip pinned to an
+     edge. It scrolls sideways only if the row outgrows the launcher. */
+  width: fit-content;
+  max-width: calc(100vw - 2 * clamp(20px, 3vw, 56px));
+  margin: 0 auto;
+  height: auto;
+  padding: calc(var(--gap) * 0.55);
+  border-radius: calc(var(--radius) * 1.15);
+  background: rgba(0, 0, 0, 0.42);
+  box-shadow: inset 0 0 0 1px var(--stroke), 0 20px 44px -30px rgba(0, 0, 0, 0.9);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.programs::-webkit-scrollbar {
+  display: none;
 }
 
 .programs[hidden] {
@@ -383,17 +333,19 @@ body.closing::before {
    name is one line that ends in an ellipsis, so adding a program costs a little height from all of
    them instead of cutting the last one off. */
 .programs .tile {
-  flex: 1 1 0;
+  flex: 0 0 auto;
+  width: clamp(112px, 9vw, 168px);
   min-height: 0;
-  max-height: 90px;
-  padding: calc(var(--gap) * 0.5) calc(var(--gap) * 0.45);
-  gap: calc(var(--gap) * 0.35);
+  max-height: none;
+  /* At least the ring's 8px plus a breath, even when the band's own gap setting is small. */
+  padding: max(12px, calc(var(--gap) * 0.55)) max(12px, calc(var(--gap) * 0.45));
+  gap: calc(var(--gap) * 0.4);
   overflow: hidden;
 }
 
 .programs .tile-icon {
-  width: auto;
-  height: min(var(--rail-icon), 52%);
+  width: var(--rail-icon);
+  height: var(--rail-icon);
   aspect-ratio: 1;
 }
 
@@ -438,34 +390,65 @@ body.closing::before {
   -webkit-box-orient: initial;
 }
 
-/* While the rail is on screen the grid stops short of it instead of running underneath. */
+/* While the dock is on screen the grid stops above it instead of running underneath. */
 body.has-programs .home {
-  padding-right: calc(clamp(20px, 3vw, 56px) + var(--rail-width) + 24px);
+  padding-right: clamp(20px, 3vw, 56px);
+  padding-bottom: calc(var(--rail-icon) * 2.7 + var(--gap) * 2);
 }
 
-/* The X-rated grid's type strip: one column down the left of the tiles, the mirror of the programs
+/* The sorts strip on the left stops above the dock for the same reason. */
+body.has-programs .xrated-types {
+  bottom: calc(var(--bar-height, 0px) + var(--rail-icon) * 1.9 + 24px);
+}
+
+/* The Adult grid's type strip: one column down the left of the tiles, the mirror of the programs
    rail on the right, held outside the scrolling grid so it stays put while the tiles move past it.
    There is no "All" — a tab is a choice of one sort of site. */
 .xrated-types {
   position: fixed;
-  /* Centred in the part of the screen the bar leaves free, like the rail. */
-  top: calc((100% - var(--bar-height, 0px)) / 2);
+  /* Hung from the header the way the programs rail is, not centred on a share of the screen: the
+     middle of a short screen reaches back up behind the search box, and a list of sorts is taller
+     than the few chips that used to live up there. --header-height is measured by the launcher. */
+  top: calc(var(--header-height, 88px) + 16px);
+  bottom: calc(var(--bar-height, 0px) + 16px);
   left: clamp(20px, 3vw, 56px);
   z-index: 3;
   display: flex;
   flex-direction: column;
   gap: calc(var(--gap) * 0.55);
-  width: var(--rail-width);
+  width: var(--xrated-width);
   /* Ten sorts of site have to fit the band between the header and the bar; past that the strip
-     scrolls the way the rail does. Its scrollbar stays hidden: it is reached with a pad, not a mouse. */
-  max-height: calc(100% - var(--bar-height, 0px) - 116px);
+     scrolls rather than pushing its first pills up over the header, and a short list stays centred.
+     Its scrollbar stays hidden: it is reached with a pad, not a mouse. */
+  /* Top-aligned rather than centred: the strips are the launcher's left nav, and every tab's list
+     has to start at the same edge or the tabs under the header look like they moved. */
+  justify-content: flex-start;
   overflow-y: auto;
   scrollbar-width: none;
-  transform: translateY(-50%);
 }
 
 .xrated-types::-webkit-scrollbar {
   display: none;
+}
+
+/* Sorts past the strip's edge fade out rather than being cut square, so a pad user can see there is
+   more above or below. It is the strip's own mask, so it adds no element and no space, and each
+   edge's fade goes as soon as there is nothing beyond it. */
+.xrated-types.has-more {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+}
+.xrated-types.has-more-above {
+  mask-image: linear-gradient(to bottom, transparent, #000 22px);
+}
+/* One mask with both fades: two mask layers would composite additively and cancel them out. */
+.xrated-types.has-more.has-more-above {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 22px,
+    #000 calc(100% - 22px),
+    transparent
+  );
 }
 
 .xrated-types[hidden] {
@@ -480,14 +463,14 @@ body.has-programs .home {
   align-items: center;
   justify-content: space-between;
   gap: calc(var(--gap) * 0.4);
-  min-height: max(38px, calc(var(--rail-icon) * 0.82));
-  padding: 0 calc(var(--gap) * 0.65);
+  min-height: var(--xrated-height);
+  padding: 0 calc(var(--gap) * 0.8);
   border: 1px solid rgba(255, 255, 255, 0.13);
-  border-radius: calc(var(--gap) * 0.7);
+  border-radius: calc(var(--gap) * 0.75);
   background: rgba(255, 255, 255, 0.04);
   color: var(--muted);
   font: inherit;
-  font-size: var(--rail-label);
+  font-size: var(--xrated-label);
   line-height: 1.2;
   text-align: left;
   cursor: pointer;
@@ -508,9 +491,132 @@ body.has-programs .home {
   font-variant-numeric: tabular-nums;
 }
 
-/* While the strip is on screen the grid stops short of it instead of running underneath. */
-body.has-xrated-types .home {
-  padding-left: calc(clamp(20px, 3vw, 56px) + var(--rail-width) + 24px);
+/* The Entertainment tab's left column: the Adult sorts (that chip only) with the cost tabs under
+   them. One fixed column holds both, so the two never overlap and only the column scrolls. The
+   strips inside it are ordinary lists: they give up their own fixed placement and scrolling to it,
+   and the scroll cue is the column's. */
+.web-sorts {
+  position: fixed;
+  top: calc(var(--header-height, 88px) + 16px);
+  bottom: calc(var(--bar-height, 0px) + 16px);
+  left: clamp(20px, 3vw, 56px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap) * 0.9);
+  width: var(--xrated-width);
+  /* Top-aligned like the other strips: a column of sorts that floated to the middle of the
+     screen changed place whenever the tab changed. */
+  justify-content: flex-start;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.web-sorts::-webkit-scrollbar {
+  display: none;
+}
+
+.web-sorts[hidden] {
+  display: none;
+}
+
+.web-sorts .xrated-types {
+  position: static;
+  top: auto;
+  bottom: auto;
+  left: auto;
+  width: auto;
+  /* The strips take their pills' height rather than being squeezed into the band: the column is
+     what scrolls, and a strip that shrank instead would push its lower pills out of reach. */
+  flex: none;
+  overflow: visible;
+  justify-content: flex-start;
+  gap: calc(var(--gap) * 0.55);
+}
+
+/* The Adult sorts in a drop-down under the cost tabs: the entrance names the sort showing, and the
+   checklist opens inside the column, which scrolls it into view like any other strip. */
+.web-category {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap) * 0.55);
+}
+
+.web-category[hidden] {
+  display: none;
+}
+
+.web-category-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--gap) * 0.4);
+  width: 100%;
+  min-height: var(--xrated-height);
+  padding: 0 calc(var(--gap) * 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: calc(var(--gap) * 0.75);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--xrated-label);
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+
+.web-category-button:hover {
+  color: #ededed;
+}
+
+.web-category-button[aria-expanded='true'] {
+  border-color: var(--accent);
+  color: #ededed;
+}
+
+.web-category-caret {
+  font-size: 10px;
+  transition: transform 140ms ease;
+}
+
+.web-category-button[aria-expanded='true'] .web-category-caret {
+  transform: rotate(180deg);
+}
+
+/* The checklist: the pills the sorts already use, with a tick on the one showing. */
+.web-category-menu .xrated-type::after {
+  content: '✓';
+  opacity: 0;
+}
+
+.web-category-menu .xrated-type[aria-selected='true']::after {
+  opacity: 0.9;
+}
+
+/* The column carries the fades the strips used to: a sort or a cost past either edge is seen to be
+   there instead of being cut square. */
+.web-sorts.has-more {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+}
+.web-sorts.has-more-above {
+  mask-image: linear-gradient(to bottom, transparent, #000 22px);
+}
+.web-sorts.has-more.has-more-above {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 22px,
+    #000 calc(100% - 22px),
+    transparent
+  );
+}
+
+/* While either strip is on screen the grid stops short of it instead of running underneath. */
+body.has-web-sorts .home,
+body.has-game-categories .home,
+body.has-app-categories .home {
+  padding-left: calc(clamp(20px, 3vw, 56px) + var(--xrated-width) + 24px);
 }
 
 .tile {
@@ -518,6 +624,7 @@ body.has-xrated-types .home {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 10px;
   height: 100%;
   min-height: 0;
@@ -526,61 +633,147 @@ body.has-xrated-types .home {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012)), rgba(0, 0, 0, 0.32);
   text-align: center;
   box-shadow: 0 3px 16px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.035);
-  transition: background var(--speed) var(--ease), transform var(--speed) var(--ease),
-    box-shadow var(--speed) var(--ease);
+  /* Only the lift is animated: the shadow stays exactly as it is, so nothing on the tile repaints
+     while the pad moves. The background changes in one paint, not over a transition. */
+  transition: transform var(--speed) var(--ease);
 }
 
+/* The hovered plate is drawn on the sweep's inside, which is what covers the tile's own face:
+   the tile itself only lifts, so its shadow stays exactly where it is. */
 .tile:hover {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.02)),
-    rgba(var(--backdrop-rgb), 0.34);
   transform: translateY(-2px);
-  box-shadow: 0 12px 26px -18px rgba(0, 0, 0, 0.9), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+/* A tile's cost mark: $ for a site that is paid, ? for one with a free tier and a paid one on top.
+   It sits in the corner away from the edit and remove pads, and it is a label rather than a
+   control, so a click on it opens the site like any other part of the tile. */
+.tile-tier {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  min-width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  padding: 0 4px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--muted);
+  font-size: calc(var(--text-xs) * 0.8);
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.tile-tier[data-tier='premium'] {
+  border-color: rgba(255, 214, 10, 0.45);
+  color: #ffd60a;
 }
 
 .tile:active {
   transform: translateY(0);
 }
 
-/* NetShell's selection cue: the theme's colour line around the tile's edge with a lit stretch that
-   travels along it, so the highlight is a light being traced round the tile rather than a border
-   that brightens in place. */
-.tile::after {
-  content: '';
+/* NetShell's selection cue: a sweep of the accent that turns inside the tile's edge. It is drawn in
+   three layers, so a press costs the compositor nothing but a transform:
+     .tile          the unclipped outer wrapper — the drop shadow is its own and is never sliced
+     .tile-sonar    the ring container — overflow hidden, so the sweep can only reach its edge
+     ::before       the sweep — one static conic gradient of the accent, turned by transform alone
+     ::after        the interior — opaque, inset by the ring's thickness, so the sweep is never
+                    seen behind the tile's content
+   Nothing animates a gradient's angle, a custom property or the shadow: the sweep is rasterised once
+   and then only its layer is rotated, so a frame of it is a compositor transform and no repaint. */
+.tile-sonar {
   position: absolute;
   inset: 0;
-  padding: 3px;
   border-radius: inherit;
-  /* The ring keeps the theme's colours; a dim arc turns over it, leaving one stretch lit, so the
-     light runs the outline and the line behind it stays drawn. */
-  background:
-    conic-gradient(
-      from var(--tile-angle),
-      rgba(0, 0, 0, 0) 0deg,
-      rgba(0, 0, 0, 0.1) 30deg,
-      rgba(0, 0, 0, 0.45) 110deg,
-      rgba(0, 0, 0, 0.8) 200deg,
-      rgba(0, 0, 0, 0.8) 360deg
-    ),
-    var(--blend-ring);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  opacity: 0;
+  overflow: hidden;
   pointer-events: none;
-  transition: opacity 120ms ease;
+  opacity: 0;
+  transition: opacity 160ms ease;
 }
 
-.tile:hover::after {
+.tile-sonar::before {
+  content: '';
+  /* A centred square a little over twice the tile's width. A rectangle that is merely oversized runs
+     out at the corners as it turns — its shortest side stops reaching them — which is what made the
+     band pinch there; a square this size covers the tile's corners at every angle. */
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 220%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) rotate(0deg);
+  background: conic-gradient(
+    from 0deg,
+    color-mix(in srgb, var(--accent) 80%, transparent),
+    transparent 42%
+  );
+  animation: tile-sonar 2.4s linear infinite;
+  animation-play-state: paused;
+  will-change: transform;
+}
+
+@keyframes tile-sonar {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.tile-sonar::after {
+  content: '';
+  /* The ring's thickness, exactly: 8px of the sweep shows all the way round the edge, and the
+     opaque inside is what keeps it out of the tile's face. It is the tile's own fill over an opaque
+     base, so the plate still reads and the sweep never glows through it. */
+  position: absolute;
+  inset: 8px;
+  border-radius: calc(var(--radius) - 8px);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012)),
+    #070709;
+}
+
+/* The hovered plate, the same one the tile used to fade in: it changes in one paint, not over a
+   transition, so nothing on the tile animates but the lift and the sweep. */
+.tile:hover > .tile-sonar::after {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.02)),
+    #0d0d11;
+}
+
+/* The tile's own children sit above the sweep: the ring is a cue round the edge, not a lid over
+   the icon and the name. */
+.tile > :not(.tile-sonar) {
+  position: relative;
+}
+
+/* The pointer's hover and the pad's focus both light the ring; the inside stays black chrome. */
+.tile:hover > .tile-sonar,
+.tile:focus-visible > .tile-sonar {
   opacity: 1;
-  animation: tile-ring-spin var(--ring-speed, 2.6s) linear infinite reverse;
 }
 
-/* Reduced motion: the line is still drawn on the tile, evenly, without a light travelling it. */
+.tile:hover > .tile-sonar::before,
+.tile:focus-visible > .tile-sonar::before {
+  animation-play-state: running;
+}
+
+/* The sweep is the tile's focus highlight, so the shell's static outline is not drawn round it as
+   well: one cue, not two. */
+.tile:focus-visible {
+  outline: none;
+}
+
+/* A controller never hovers, so a tile the pad has landed on keeps the ring visible even when the
+   page asked for less motion: it is the cue, not decoration. */
 @media (prefers-reduced-motion: reduce) {
-  .tile:hover::after {
+  .tile-sonar::before {
     animation: none;
-    background: var(--blend-ring);
   }
 }
 
@@ -605,15 +798,16 @@ body.has-xrated-types .home {
 }
 
 .tile-name {
-  display: -webkit-box;
+  display: block;
   overflow: hidden;
-  max-height: 2.6em;
+  max-width: 100%;
   color: #ededed;
   font-size: 12px;
   line-height: 1.3;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  /* One line, never two. A name too long for its tile is shrunk until it fits (fitName below);
+     the ellipsis is only what is left once it has reached the smallest size it may take. */
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .empty {
@@ -754,6 +948,34 @@ body.has-xrated-types .home {
   flex: 1;
 }
 
+/* The one switch a game carries: whether the launcher's pad steps out of its way. It sits with the
+   target row, above the icon buttons, because it is about how the game is started. */
+.edit-guard {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--muted, rgba(255, 255, 255, 0.72));
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.edit-guard[hidden] {
+  display: none;
+}
+
+.edit-guard input {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 1px 0 0;
+  accent-color: var(--accent, #7aa2f7);
+}
+
+.edit-guard-note {
+  display: block;
+  opacity: 0.72;
+}
+
 .edit-icon-preview {
   flex: none;
 }
@@ -860,8 +1082,13 @@ body.has-xrated-types .home {
   font-size: 15px;
 }
 
+/* Settings and Kodi share one plate row at the right end of the header: Settings first, Kodi right
+   beside it. */
 .settings-wrap {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin-left: auto;
 }
 
@@ -879,14 +1106,85 @@ body.has-xrated-types .home {
   font-size: 19px;
 }
 
-.led-colour {
-  width: 100%;
-  height: 30px;
-  padding: 2px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+/* Kodi wears its own mark rather than a Material glyph, in white so it reads as an app logo beside
+   the grey Settings cog. The path is the logo, filled with the button's colour. */
+.kodi-button {
+  color: #ffffff;
+}
+
+.kodi-button .kodi-mark {
+  width: 19px;
+  height: 19px;
+  fill: currentColor;
+}
+
+.led-colour-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.led-colour-preview {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 7px;
+  background: var(--led-colour, #0000ff);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24), 0 0 16px -6px var(--led-colour, #0000ff);
+}
+
+/* The lightbar picker: presets a d-pad can walk in two rows, then sliders for any value. */
+.led-colour-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+  margin: 2px 0 15px;
+}
+
+.led-swatch {
+  position: relative;
+  aspect-ratio: 2 / 1;
+  min-height: 30px;
   border-radius: 8px;
-  cursor: pointer;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  transition: transform 160ms var(--ease), box-shadow 200ms var(--ease);
+}
+
+.led-swatch:hover {
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.36), 0 10px 20px -12px var(--swatch);
+}
+
+.led-swatch[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 3px #ffffff, 0 0 0 2px var(--swatch), 0 10px 20px -12px var(--swatch);
+}
+
+.led-fine {
+  display: grid;
+  gap: 8px;
+}
+
+.led-fine-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 38px;
+  align-items: center;
+  gap: 10px;
+}
+
+.led-fine-row label {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.led-fine-row .setting-value {
+  text-align: right;
+}
+
+@media (max-width: 900px) {
+  .led-colour-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .led-dots {
@@ -1270,6 +1568,32 @@ body.settings-open .programs {
   display: none;
 }
 
+/* The platforms' wiring in the Emulation pane: one row per platform, its name and how many games
+   on the left and the emulator it opens in on the right. */
+.emu-platform-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.emu-platform {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.emu-platform-name {
+  color: #dcdcdc;
+  font-size: 12px;
+}
+
+.emu-platform-select {
+  max-width: 260px;
+}
+
 .gaming-pool {
   display: flex;
   align-items: center;
@@ -1565,7 +1889,8 @@ body.settings-open .programs {
   transform: translateX(16px);
 }
 
-.setting-switch input:focus-visible + span {
+.setting-switch input:focus-visible + span,
+.settings .setting-switch input.pad-focus + span {
   box-shadow: 0 0 0 3px var(--accent-line);
 }
 
@@ -1577,11 +1902,6 @@ body.settings-open .programs {
 
 .setting-range:disabled {
   opacity: 0.45;
-}
-
-.setting-colour {
-  width: 132px;
-  height: 34px;
 }
 
 /* One hundred and twenty-eight theme swatches: sixteen colour families, each in eight tones, blended
@@ -1635,7 +1955,7 @@ body.settings-open .programs {
   padding: 2px;
   border-radius: 13px;
   background: conic-gradient(
-    from var(--tile-angle),
+    from 0deg,
     transparent 0deg,
     var(--swatch) 70deg,
     transparent 150deg,
@@ -1646,7 +1966,6 @@ body.settings-open .programs {
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
-  animation: tile-ring-spin 4s linear infinite;
   pointer-events: none;
 }
 
@@ -1657,24 +1976,15 @@ body.settings-open .programs {
   }
 }
 
-/* The themed rules drift their gradient along, slowly enough to read as light rather than movement. */
+/* The themed rules keep their gradient, but it sits still: sliding a wide background-position
+   repaints the band every frame, on two elements at once, and that is what made the pointer feel
+   slow. Nothing decorative is worth a repaint a frame. */
 .grid-rule {
   background-size: 200% 100%;
-  animation: rule-drift 11s linear infinite;
 }
 
 .tab[aria-selected='true'] {
   background-size: 220% 100%;
-  animation: rule-drift 9s linear infinite;
-}
-
-@keyframes rule-drift {
-  from {
-    background-position: 0% 50%;
-  }
-  to {
-    background-position: 200% 50%;
-  }
 }
 
 /* The six shades the chosen accent expands into, left (lightest) to right (darkest). They are the
@@ -1753,6 +2063,178 @@ body.settings-open .programs {
   margin: 0;
 }
 
+/* The launcher's own recent strip: the last things opened, centred in the menu with its label
+   and Clear at the same size as the rest of the launcher, so the first thing opened today is one
+   press away without pinning it anywhere. */
+.recent {
+  margin: 0 auto 22px;
+}
+
+.recent[hidden] {
+  display: none;
+}
+
+.recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  margin-bottom: 14px;
+}
+
+.recent-title {
+  color: var(--muted);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.recent-clear {
+  padding: 7px 14px;
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: 18px;
+}
+
+.recent-clear:hover {
+  color: #ededed;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.recent-grid {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 4px 4px 10px;
+  scrollbar-width: none;
+}
+
+.recent-grid::-webkit-scrollbar {
+  display: none;
+}
+
+.recent-chip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  max-width: 230px;
+  padding: 7px 12px 7px 8px;
+  border: 1px solid var(--stroke);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.36);
+  color: #dedede;
+  font-size: 12px;
+  transition: background var(--speed) var(--ease), border-color var(--speed) var(--ease);
+}
+
+.recent-chip:hover {
+  border-color: var(--accent-line);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.recent-chip img,
+.recent-chip .recent-initial {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  object-fit: contain;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.recent-chip .recent-initial {
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.recent-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A search result says where it came from, since one grid now mixes all three tabs. */
+.tile-source {
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.48);
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+/* While a search is up, the strips and the recent row belong to the tab view, not the results. */
+body.searching .web-sorts,
+body.searching .xrated-types,
+body.searching .game-filters,
+body.searching .programs,
+body.searching .recent {
+  display: none !important;
+}
+
+body.searching .home {
+  padding-left: 40px;
+  padding-right: 40px;
+}
+
+/* The PIN prompt is a real modal: it covers the launcher so a stray click cannot reach a tile
+   underneath, and the on-screen keyboard types into its field like any other. */
+.pin-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(7px);
+}
+
+.pin-dialog[hidden] {
+  display: none;
+}
+
+.pin-card {
+  display: flex;
+  width: min(380px, 100%);
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px;
+  border: 1px solid var(--stroke-strong, rgba(255, 255, 255, 0.16));
+  border-radius: var(--radius-lg, 18px);
+  background:
+    radial-gradient(320px 190px at 0% 0%, var(--accent-soft), transparent 72%),
+    linear-gradient(180deg, #141418, #09090c);
+  box-shadow: var(--elev-3);
+}
+
+.pin-card h2 {
+  margin: 0;
+  font-size: 21px;
+}
+
+/* A controller has to be able to see where it is on a busy sheet; `:focus-visible` alone does not
+   follow a programmatic focus, so the pad navigation adds this class explicitly. */
+.settings .pad-focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 kbd {
   padding: 1px 5px;
   border: 1px solid var(--stroke);
@@ -1766,8 +2248,8 @@ kbd {
 /* Games +: one kind at a time, then only the fields that kind needs. */
 .game-kinds,
 .game-panel,
-.game-web-form,
-#game-rom-panel {
+.game-pc-form,
+.game-web-form {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1775,8 +2257,8 @@ kbd {
 
 .game-kinds[hidden],
 .game-panel[hidden],
-.game-web-form[hidden],
-#game-rom-panel[hidden] {
+.game-pc-form[hidden],
+.game-web-form[hidden] {
   display: none;
 }
 
@@ -1784,7 +2266,7 @@ kbd {
   text-align: left;
 }
 
-/* What this section's + is for: the X-Rated section says so above its one kind. */
+/* What this section's + is for: the Adult section says so above its one kind. */
 .game-note {
   margin: 0 0 2px;
   color: var(--muted);
@@ -1934,7 +2416,18 @@ kbd {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin: 0 0 14px;
+  margin: 0;
+}
+
+/* The tabs and the chips that belong to them: one column, so every tab's chips start on the tabs'
+   own left edge instead of wherever the row happens to be wide. */
+.tab-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .game-filters[hidden] {
@@ -1997,7 +2490,7 @@ kbd {
   opacity: 0.65;
 }
 
-/* Settings → Devices: the NetConnect address and its one-time pairing code. */
+/* Settings → Devices: the NetShell Connect address and its one-time pairing code. */
 .link-inline {
   display: flex;
   gap: 8px;

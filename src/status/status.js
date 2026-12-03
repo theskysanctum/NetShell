@@ -44,6 +44,18 @@ const notificationsList = document.getElementById('notifications-list')
 const notificationsCount = document.getElementById('notifications-count')
 const notificationsEmpty = document.getElementById('notifications-empty')
 const notificationsClear = document.getElementById('notifications-clear')
+const noticeSummary = notificationsPane.querySelector('.notice-summary')
+const noticeDetail = document.getElementById('notice-detail')
+const noticeDetailBack = document.getElementById('notice-detail-back')
+const noticeDetailIcon = document.getElementById('notice-detail-icon')
+const noticeDetailTitle = document.getElementById('notice-detail-title')
+const noticeDetailMeta = document.getElementById('notice-detail-meta')
+const noticeDetailText = document.getElementById('notice-detail-text')
+const noticeDetailNote = document.getElementById('notice-detail-note')
+const noticeDetailDismiss = document.getElementById('notice-detail-dismiss')
+const noticeReply = document.getElementById('notice-reply')
+const noticeReplyInput = document.getElementById('notice-reply-input')
+const noticeReplySend = document.getElementById('notice-reply-send')
 
 let audioState = { output: { devices: [], level: 0, mute: false } }
 let wifiState = {}
@@ -409,7 +421,7 @@ bluetoothScan.addEventListener('click', discoverBluetooth)
 
 /* --------------------------------------------------------- notifications */
 
-// The list the toast window keeps: a card is on screen for three seconds, and what it said reads
+// The list the toast window keeps: a card is on screen for five seconds, and what it said reads
 // here afterwards. Opening the panel marks it read, which is what the bar's badge counts.
 function timeAgo(at) {
   const seconds = Math.max(0, Math.round((Date.now() - Number(at)) / 1000))
@@ -420,20 +432,46 @@ function timeAgo(at) {
   return `${hours} h ago`
 }
 
+// Which day a row belongs under. The list reads like a feed, so "Today" and "Yesterday" say more than
+// a date does, and anything from the past week gets its weekday instead.
+function dayLabel(at) {
+  const then = new Date(Number(at))
+  const now = new Date()
+  const midnight = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+  const days = Math.round((midnight(now) - midnight(then)) / 86400000)
+  if (days <= 0) return 'Today'
+  if (days === 1) return 'Yesterday'
+  if (days < 7) return then.toLocaleDateString(undefined, { weekday: 'long' })
+  return then.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+}
+
 // One row per notification, kept between polls. The panel refreshes every couple of seconds while it
 // is open, and rebuilding the list each time would take the keyboard and D-pad focus with it, so rows
-// are added, removed and relabelled in place and focus is left where the reader put it.
-const noticeRows = new Map() // id -> { row, open, glyph, title, text, meta }
+// and day headings are added, removed and relabelled in place and focus is left where the reader put
+// it.
+const noticeRows = new Map() // id -> { row, open, glyph, title, text, meta, dot, dismiss }
+const noticeDays = new Map() // day label -> its heading
+const noticeItems = new Map() // id -> the notification as the panel last saw it
+// The drawer reading one notification in full, or null while the list is showing.
+let detailId = null
+// Opening the panel marks everything read. What was new is remembered for as long as it stays open,
+// or the marker would vanish on the next poll and say nothing about what had just arrived.
+let newSinceOpen = new Set()
+
+function unread(item) {
+  return !item.seen || newSinceOpen.has(item.id)
+}
 
 function updateNotice(entry, item) {
   const name = item.title || 'Notification'
-  entry.open.title = name
-  entry.open.setAttribute('aria-label', `Open ${name}`)
+  entry.open.setAttribute('aria-label', item.text ? `${name}: ${item.text}` : name)
   entry.title.textContent = name
   entry.text.textContent = item.text || ''
   entry.text.hidden = !item.text
   entry.glyph.textContent = item.icon || 'notifications'
   entry.meta.textContent = timeAgo(item.at)
+  entry.dot.hidden = !unread(item)
+  entry.row.classList.toggle('unread', unread(item))
   entry.dismiss.setAttribute('aria-label', `Dismiss ${name}`)
 }
 
@@ -456,18 +494,21 @@ function noticeRow(item) {
   text.className = 'notice-text'
   body.append(title, text)
 
+  const tail = document.createElement('span')
+  tail.className = 'notice-tail'
   const meta = document.createElement('span')
   meta.className = 'notice-meta'
-  open.append(glyph, body, meta)
-  open.addEventListener('click', async () => {
-    if (api && typeof api.notificationsActivate === 'function') await api.notificationsActivate(item.id)
-    refreshNotifications()
-  })
+  const dot = document.createElement('span')
+  dot.className = 'notice-dot'
+  tail.append(meta, dot)
+
+  open.append(glyph, body, tail)
+  // A row has room for one line, so a click opens the notification in full rather than acting on it.
+  open.addEventListener('click', () => openNotice(item.id))
 
   const dismiss = document.createElement('button')
   dismiss.type = 'button'
   dismiss.className = 'notice-dismiss'
-  dismiss.title = 'Dismiss'
   dismiss.append(icon('close'))
   dismiss.addEventListener('click', async () => {
     if (api && typeof api.notificationsDismiss === 'function') await api.notificationsDismiss(item.id)
@@ -475,9 +516,20 @@ function noticeRow(item) {
   })
 
   row.append(open, dismiss)
-  const entry = { row, open, glyph, title, text, meta, dismiss }
+  const entry = { row, open, glyph, title, text, meta, dot, dismiss }
   updateNotice(entry, item)
   return entry
+}
+
+function dayHeading(label) {
+  let heading = noticeDays.get(label)
+  if (!heading) {
+    heading = document.createElement('p')
+    heading.className = 'notice-day'
+    heading.textContent = label
+    noticeDays.set(label, heading)
+  }
+  return heading
 }
 
 function renderNotifications(state) {
@@ -492,11 +544,21 @@ function renderNotifications(state) {
     if (entry.row.contains(active)) lostFocus = true
     entry.row.remove()
     noticeRows.delete(id)
+    noticeItems.delete(id)
   }
 
-  // Newest first, so the list is walked in order and each row put where it belongs.
+  // Newest first, so the list is walked once and every row is put under the heading for its day.
+  const days = new Set()
   let previous = null
   for (const item of items) {
+    const label = dayLabel(item.at)
+    if (!days.has(label)) {
+      days.add(label)
+      const heading = dayHeading(label)
+      const target = previous ? previous.nextSibling : notificationsList.firstChild
+      if (target !== heading) notificationsList.insertBefore(heading, target)
+      previous = heading
+    }
     let entry = noticeRows.get(item.id)
     if (!entry) {
       entry = noticeRow(item)
@@ -504,13 +566,30 @@ function renderNotifications(state) {
     } else {
       updateNotice(entry, item)
     }
+    noticeItems.set(item.id, item)
     const target = previous ? previous.nextSibling : notificationsList.firstChild
     if (target !== entry.row) notificationsList.insertBefore(entry.row, target)
     previous = entry.row
   }
 
-  notificationsCount.textContent = items.length ? `${items.length} recent` : 'Nothing yet'
-  notificationsEmpty.hidden = items.length > 0
+  for (const [label, heading] of noticeDays) {
+    if (days.has(label)) continue
+    heading.remove()
+    noticeDays.delete(label)
+  }
+
+  const fresh = items.filter((item) => unread(item)).length
+  notificationsCount.textContent = !items.length
+    ? 'Nothing yet'
+    : fresh
+      ? `${fresh} new · ${items.length} recent`
+      : `${items.length} recent · all read`
+  // The drawer takes the pane's place while it is open, so the list stays out of the way until it is
+  // closed, and one that was taken away underneath it closes itself.
+  if (detailId !== null && !keep.has(detailId)) closeNotice({ quiet: true })
+  notificationsEmpty.hidden = items.length > 0 || detailId !== null
+  notificationsList.hidden = detailId !== null
+  noticeSummary.hidden = detailId !== null
   notificationsClear.disabled = !items.length
 
   // The row that had focus can be the one that was just dismissed: move to the row that took its
@@ -522,10 +601,58 @@ function renderNotifications(state) {
   }
 }
 
+// The full notification behind a row: the title in full, who sent it and when, every line of the
+// text, and a reply when the sender is a phone that can be answered.
+function openNotice(id) {
+  const item = noticeItems.get(Number(id))
+  if (!item) return
+  detailId = Number(id)
+  const name = item.title || 'Notification'
+  noticeDetailTitle.textContent = name
+  noticeDetailIcon.textContent = item.icon || 'notifications'
+  const source = item.replyTo && item.replyTo.name ? item.replyTo.name : ''
+  noticeDetailMeta.textContent = source ? `${source} · ${timeAgo(item.at)}` : timeAgo(item.at)
+  noticeDetailText.textContent = item.text || ''
+  noticeDetailText.hidden = !item.text
+  noticeDetailNote.textContent = ''
+  const canReply = Boolean(item.replyTo && item.replyTo.id)
+  noticeReply.hidden = !canReply
+  noticeReplyInput.value = ''
+  noticeReplyInput.placeholder =
+    canReply && item.replyTo.name ? `Reply to ${item.replyTo.name}` : 'Write back to the phone'
+  noticeDetail.hidden = false
+  noticeSummary.hidden = true
+  notificationsList.hidden = true
+  notificationsEmpty.hidden = true
+  const first = canReply ? noticeReplyInput : noticeDetailBack
+  first.focus()
+}
+
+// quiet is for the times there is nothing to go back to: the drawer's notification is gone, or the
+// whole panel is closing. Then the list is put back for next time without asking the store again.
+function closeNotice(options) {
+  if (detailId === null) return
+  const quiet = Boolean(options && options.quiet)
+  detailId = null
+  noticeDetail.hidden = true
+  noticeSummary.hidden = false
+  notificationsList.hidden = false
+  if (quiet) return
+  refreshNotifications()
+  // The row that was open can be gone; focus must land on something the reader can use.
+  const first =
+    notificationsList.querySelector('.notice-open') || (!notificationsClear.disabled ? notificationsClear : statusClose)
+  if (first) first.focus()
+}
+
 async function refreshNotifications() {
   if (!api || typeof api.notificationsState !== 'function') return
   try {
-    renderNotifications(await api.notificationsState())
+    const state = await api.notificationsState()
+    const items = Array.isArray(state && state.items) ? state.items : []
+    // Read before the list is marked read below, so the marker survives the poll that clears it.
+    for (const item of items) if (!item.seen) newSinceOpen.add(item.id)
+    renderNotifications(state)
     if (statusVisible && typeof api.notificationsSeen === 'function') await api.notificationsSeen()
   } catch {
     // the list keeps what it last showed
@@ -534,7 +661,46 @@ async function refreshNotifications() {
 
 notificationsClear.addEventListener('click', async () => {
   if (api && typeof api.notificationsClear === 'function') await api.notificationsClear()
+  newSinceOpen = new Set()
   refreshNotifications()
+})
+
+noticeDetailBack.addEventListener('click', () => closeNotice())
+
+noticeDetailDismiss.addEventListener('click', async () => {
+  if (detailId === null) return
+  const id = detailId
+  closeNotice({ quiet: true })
+  if (api && typeof api.notificationsDismiss === 'function') await api.notificationsDismiss(id)
+  refreshNotifications()
+  const first = notificationsList.querySelector('.notice-open') || statusClose
+  if (first) first.focus()
+})
+
+noticeReply.addEventListener('submit', async (event) => {
+  event.preventDefault()
+  if (detailId === null) return
+  const text = noticeReplyInput.value.trim()
+  if (!text) {
+    noticeDetailNote.textContent = 'Type a reply first.'
+    return
+  }
+  noticeReplySend.disabled = true
+  noticeDetailNote.textContent = 'Sending…'
+  try {
+    const result =
+      api && typeof api.notificationsReply === 'function' ? await api.notificationsReply(detailId, text) : null
+    if (result && result.ok) {
+      noticeDetailNote.textContent = `Sent to ${result.name || 'the phone'}.`
+      noticeReplyInput.value = ''
+    } else {
+      noticeDetailNote.textContent = (result && result.reason) || 'The reply could not be sent.'
+    }
+  } catch {
+    noticeDetailNote.textContent = 'The reply could not be sent.'
+  } finally {
+    noticeReplySend.disabled = false
+  }
 })
 
 /* --------------------------------------------------------------- shared */
@@ -567,6 +733,11 @@ openSettings.addEventListener('click', () => {
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return
   event.preventDefault()
+  // A notification open in full closes back to the list before the panel itself goes.
+  if (panel === 'notifications' && detailId !== null) {
+    closeNotice()
+    return
+  }
   if (panel === 'wifi' && !wifiPassword.hidden) {
     closeWifiPassword()
     return
@@ -622,7 +793,14 @@ function refresh() {
 if (api && typeof api.onStatusVisible === 'function') {
   api.onStatusVisible((visible) => {
     statusVisible = Boolean(visible)
-    if (statusVisible) refresh()
+    // Each opening starts fresh: what was new last time was read then, the markers follow, and a
+    // drawer left open goes back to the list rather than reappearing over the next opening.
+    if (!statusVisible) {
+      newSinceOpen = new Set()
+      closeNotice({ quiet: true })
+      return
+    }
+    refresh()
   })
 }
 
@@ -632,7 +810,9 @@ if (panel === 'bluetooth') refreshBluetooth()
 if (panel === 'notifications') refreshNotifications()
 setInterval(refresh, panel === 'audio' ? 2000 : panel === 'notifications' ? 2500 : 5000)
 setTimeout(() => {
+  // The panel opens on its own first control, never on one of the two header keys: a press at once
+  // should reach the thing being read, not close the panel or leave it for Settings.
   const controls = focusable()
-  const first = controls.find((element) => element !== statusClose) || controls[0]
+  const first = controls.find((element) => element !== statusClose && element !== openSettings) || controls[0]
   if (first) first.focus()
 }, 60)

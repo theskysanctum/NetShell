@@ -35,6 +35,9 @@ public class NsWindows {
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
 
+    [DllImport("user32.dll", EntryPoint = "GetClassNameW", CharSet = CharSet.Unicode)]
+    private static extern int GetClassNameW(IntPtr hWnd, StringBuilder name, int maxCount);
+
     [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
     private static extern int GetWindowLongW(IntPtr hWnd, int index);
 
@@ -159,6 +162,9 @@ public class NsWindows {
 
     [DllImport("user32.dll")]
     private static extern void keybd_event(byte virtualKey, byte scanCode, uint flags, UIntPtr extraInfo);
+
+    [DllImport("user32.dll")]
+    private static extern uint MapVirtualKeyW(uint code, uint mapType);
 
     [DllImport("user32.dll")]
     private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool attach);
@@ -326,6 +332,49 @@ public class NsWindows {
         return true;
     }
 
+    // One plain function key (F2, F4) to whatever is in front: the panel's state rows, which hide
+    // themselves first so that window is the game. The scan code matters: SDL reads the key by its
+    // scan code, and a key sent with none is a key it never sees.
+    public static bool PressKey(byte key)
+    {
+        byte scan = (byte)MapVirtualKeyW(key, 0);
+        keybd_event(key, scan, 0, UIntPtr.Zero);
+        Thread.Sleep(14);
+        keybd_event(key, scan, 2, UIntPtr.Zero); // KEYEVENTF_KEYUP
+        return true;
+    }
+
+    // A media or volume key, sent the way the keyboard's own buttons send it: whatever is playing
+    // answers, so NetShell never has to know who that is.
+    public static bool MediaKey(byte key)
+    {
+        keybd_event(key, 0, 1, UIntPtr.Zero); // KEYEVENTF_EXTENDEDKEY
+        Thread.Sleep(12);
+        keybd_event(key, 0, 3, UIntPtr.Zero); // KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP
+        return true;
+    }
+
+    // Alt+F4 exactly as a keyboard sends it, and only to a window that is in front: Windows delivers
+    // keys to the foreground window's queue and nowhere else, so a window that already lost focus is
+    // reported instead of half-closed. Games that ignore WM_CLOSE in exclusive fullscreen still quit
+    // on this, because it is the combination they already answer.
+    public static bool AltF4(long handle)
+    {
+        IntPtr hWnd = new IntPtr(handle);
+        if (hWnd == IntPtr.Zero || GetForegroundWindow() != hWnd) return false;
+
+        const byte VK_MENU = 0x12;
+        const byte VK_F4 = 0x73;
+        keybd_event(VK_MENU, 0, 0, UIntPtr.Zero);
+        Thread.Sleep(12);
+        keybd_event(VK_F4, 0, 0, UIntPtr.Zero);
+        Thread.Sleep(12);
+        keybd_event(VK_F4, 0, 2, UIntPtr.Zero); // KEYEVENTF_KEYUP
+        Thread.Sleep(12);
+        keybd_event(VK_MENU, 0, 2, UIntPtr.Zero); // KEYEVENTF_KEYUP
+        return true;
+    }
+
     // Closing is asked for, not forced: the window gets WM_CLOSE and can still prompt to save.
     public static bool Close(long handle)
     {
@@ -425,17 +474,23 @@ $inStream = [Console]::OpenStandardInput()
 $reading = $null
 
 while ($true) {
-    if ($null -eq $reading) { $reading = $inStream.ReadAsync($buffer, 0, $buffer.Length) }
-    if (-not $reading.Wait(500)) {
-        if ($parentPid -gt 0 -and -not (Get-Process -Id $parentPid -ErrorAction SilentlyContinue)) { break }
+    # Everything already buffered is answered before more input is waited for. A burst of requests —
+    # the bar's poll, the window watch and a click arriving together — is one read, and answering
+    # only the first line of it left the rest sitting until the next command arrived, which put
+    # seconds between a click on the bar and the window it raised.
+    $breakAt = $pending.IndexOf("`n")
+    if ($breakAt -lt 0) {
+        if ($null -eq $reading) { $reading = $inStream.ReadAsync($buffer, 0, $buffer.Length) }
+        if (-not $reading.Wait(500)) {
+            if ($parentPid -gt 0 -and -not (Get-Process -Id $parentPid -ErrorAction SilentlyContinue)) { break }
+            continue
+        }
+        $count = $reading.Result
+        $reading = $null
+        if ($count -le 0) { break }
+        $pending += [System.Text.Encoding]::UTF8.GetString($buffer, 0, $count)
         continue
     }
-    $count = $reading.Result
-    $reading = $null
-    if ($count -le 0) { break }
-    $pending += [System.Text.Encoding]::UTF8.GetString($buffer, 0, $count)
-    $breakAt = $pending.IndexOf("`n")
-    if ($breakAt -lt 0) { continue }
     $line = $pending.Substring(0, $breakAt).Trim()
     $pending = $pending.Substring($breakAt + 1)
     if ($line -eq '') { continue }
@@ -479,6 +534,93 @@ while ($true) {
             shell   = [bool][NsWindows]::NoShellRunning()
         }
         $stdout.WriteLine(($payload | ConvertTo-Json -Compress -Depth 4))
+    }
+    elseif ($command -like 'media:*') {
+        # The keyboard's own keys, so the panel's Play/Pause, Next, Previous and volume rows act on
+        # whatever is playing rather than on a media player NetShell would have to know about.
+        $keys = @{
+            playpause = 0xB3
+            next      = 0xB0
+            prev      = 0xB1
+            mute      = 0xAD
+            volup     = 0xAF
+            voldown   = 0xAE
+        }
+        $name = $command.Substring(6)
+        $ok = $false
+        if ($keys.ContainsKey($name)) {
+            $ok = [NsWindows]::MediaKey([byte]$keys[$name])
+        }
+        $stdout.WriteLine((@{ type = 'ack'; id = $requestId; ok = $ok } | ConvertTo-Json -Compress))
+    }
+    elseif ($command -like 'exit:*') {
+        # Select+Start's way out of a game: Alt+F4 to the window in front, which is the request every
+        # emulator and game already answers. A window that is no longer in front is asked politely
+        # instead, since a keystroke aimed at the wrong window would close that one.
+        $handle = [int64]0
+        [void][int64]::TryParse($command.Substring(5), [ref]$handle)
+        $sent = $false
+        if ($handle -ne 0) {
+            # Hiding the panel hands the focus back to the game on most systems, but not always, and a
+            # keystroke only reaches the window that is in front: that window is put back in front
+            # first, and asked to close only once it is there.
+            if ([NsWindows]::ForegroundHandle() -ne $handle) {
+                [void][NsWindows]::Focus($handle)
+                Start-Sleep -Milliseconds 180
+            }
+            if ([NsWindows]::ForegroundHandle() -eq $handle) {
+                $sent = [NsWindows]::AltF4($handle)
+            }
+            else {
+                $sent = [NsWindows]::Close($handle)
+            }
+        }
+        $stdout.WriteLine((@{ type = 'ack'; id = $requestId; ok = $sent } | ConvertTo-Json -Compress))
+    }
+    elseif ($command -like 'key:*') {
+        # "key:<vk>:<handle>" - a function key for the game the panel was over, and only while that
+        # window is in front: a keystroke aimed at the wrong window would type into it instead.
+        $pieces = $command.Substring(4) -split ':'
+        $vk = 0
+        $handle = [int64]0
+        [void][int]::TryParse($pieces[0], [ref]$vk)
+        if ($pieces.Length -gt 1) { [void][int64]::TryParse($pieces[1], [ref]$handle) }
+        $ok = $false
+        if ($vk -gt 0 -and $handle -ne 0) {
+            # Same as the close request: the game is put back in front first, because a key only lands
+            # on the window that has the focus, and the panel has just given it up. A bare Alt tap
+            # before the handoff is what lets a background process ask for the focus at all.
+            if ([NsWindows]::ForegroundHandle() -ne $handle) {
+                [void][NsWindows]::PressKey(0x12)
+                [void][NsWindows]::Focus($handle)
+                Start-Sleep -Milliseconds 180
+            }
+            if ([NsWindows]::ForegroundHandle() -eq $handle) {
+                $ok = [NsWindows]::PressKey([byte]$vk)
+            }
+        }
+        $stdout.WriteLine((@{ type = 'ack'; id = $requestId; ok = $ok } | ConvertTo-Json -Compress))
+    }
+    elseif ($command -like 'end:*') {
+        # The last resort when a game answers Alt+F4 with a dialog of its own and will not go: the
+        # process behind that window is ended. This helper's own pid, the launcher's, and any other
+        # electron process are refused, so a wrong number cannot take NetShell down with it.
+        $target = 0
+        [void][int]::TryParse($command.Substring(4), [ref]$target)
+        $ok = $false
+        if ($target -gt 0 -and $target -ne $PID -and $target -ne $parentPid) {
+            $proc = Get-Process -Id $target -ErrorAction SilentlyContinue
+            if ($null -ne $proc -and $proc.ProcessName -ne 'electron') {
+                try {
+                    Stop-Process -Id $target -Force -ErrorAction Stop
+                    $ok = $true
+                }
+                catch {
+                    $ok = $false
+                }
+            }
+        }
+        $stdout.WriteLine((@{ type = 'ack'; id = $requestId; ok = $ok } | ConvertTo-Json -Compress))
     }
     elseif ($command -like 'focus:*') {
         $handle = [int64]0

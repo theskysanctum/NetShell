@@ -1,0 +1,181 @@
+/* The popup menu is its own small window, so the card fills it and the window itself is see-through:
+   the rounded corners come from the card, not from a shaped window.
+
+   Every length here is a baseline multiplied by --ui, the same television scale the bar and the
+   quick controls use (ui-scale.js): a 720p display and a 4K one get the same proportions, and the
+   launcher sizes this window by that same factor, so the card is never drawn larger or smaller than
+   the window it sits in. */
+
+:root {
+  /* What a page shows before ui-scale.js has had its say. */
+  --ui: 1;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font);
+  overflow: hidden;
+  user-select: none;
+  /* The card is a couch surface: the pad walks it, so the pointer is not drawn over it at all. A
+     mouse still clicks a row, but nothing here asks the player to aim. */
+  cursor: none;
+}
+
+/* The card is only as tall as its rows, and the launcher sizes the window to it, so the card is
+   centred here to sit still while that window grows or shrinks around it. */
+body {
+  display: flex;
+  align-items: center;
+}
+
+.card {
+  /* The breathing room around the card, which is also what its shadow is drawn in. The page tells the
+     launcher how tall it needs to be including this, so the two are kept in one place. */
+  --card-gap: calc(10px * var(--ui));
+
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  max-height: calc(100% - (var(--card-gap) * 2));
+  margin: var(--card-gap);
+  padding: calc(18px * var(--ui)) calc(18px * var(--ui)) calc(12px * var(--ui));
+  border: 1px solid var(--stroke, rgba(255, 255, 255, 0.14));
+  border-radius: calc(var(--radius-lg, 16px) * var(--ui));
+  /* The shell's own surface tokens, with the theme's colour breathed into the top corner the way the
+     close prompt does: black chrome, accent only where something is selected or named. */
+  background:
+    radial-gradient(320px 190px at 0% 0%, var(--accent-soft, transparent), transparent 72%),
+    var(--panel, rgba(10, 10, 14, 0.92));
+  box-shadow: var(--elev-3, 0 30px 70px rgba(0, 0, 0, 0.6)), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(18px);
+}
+
+.card-head h1 {
+  margin: 0;
+  font-size: calc(26px * var(--ui));
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.game {
+  margin: calc(6px * var(--ui)) 0 0;
+  font-size: calc(14px * var(--ui));
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rows {
+  list-style: none;
+  margin: calc(14px * var(--ui)) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(4px * var(--ui));
+  flex: 1;
+  min-height: 0;
+  /* A card taller than the screen scrolls its rows instead of hiding the last ones. Nothing in the
+     list is meant to be wider than the card, so anything that tries is clipped at the band rather
+     than pushing the card's right edge out of the window. */
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+/* A section heading is a row in the list, not a separate panel: it scrolls with the rows it labels
+   and keeps its place when the card is short enough to show everything. */
+.menu-section {
+  flex: 0 0 auto;
+  padding: calc(6px * var(--ui)) calc(16px * var(--ui)) 0;
+  color: rgba(255, 255, 255, 0.42);
+  font-size: calc(13px * var(--ui));
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.menu-section:first-child {
+  padding-top: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  /* Rows keep their own height so the list scrolls rather than squashing them. */
+  flex: 0 0 auto;
+  gap: calc(16px * var(--ui));
+  padding: calc(9px * var(--ui)) calc(16px * var(--ui));
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius, 14px) * var(--ui));
+  background: transparent;
+  font-size: calc(22px * var(--ui));
+  color: var(--text);
+  transition: background 90ms ease, border-color 90ms ease, padding 90ms ease;
+}
+
+.row .icon {
+  font-size: calc(28px * var(--ui));
+  color: rgba(255, 255, 255, 0.7);
+}
+
+/* The label takes the room left over and wraps into it: a long name must not hold the row wider
+   than the card, which would push its detail out and cut the row off at the right. */
+.row .label {
+  flex: 1;
+  min-width: 0;
+}
+
+.row .detail {
+  /* The value keeps its own width: it is short, and shrinking it would only clip it. */
+  flex: 0 0 auto;
+  font-size: calc(15px * var(--ui));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* The focused row is the one A acts on: the accent leads, the same as every other NetShell focus.
+   It steps right by its own padding rather than shifting: a moved row carries its right edge past
+   the scrolling band and is cut off there, which showed up as the card clipping on the right. */
+.row.focused {
+  padding-left: calc(18px * var(--ui));
+  background: var(--accent-soft, rgba(255, 255, 255, 0.14));
+  border-color: var(--accent-line, rgba(255, 255, 255, 0.7));
+}
+
+.row.focused .icon {
+  color: var(--accent, #ffffff);
+}
+
+.row.disabled {
+  opacity: 0.38;
+}
+
+.hints {
+  display: flex;
+  gap: calc(20px * var(--ui));
+  padding: calc(12px * var(--ui)) calc(6px * var(--ui)) calc(4px * var(--ui));
+  font-size: calc(13px * var(--ui));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.hints b {
+  color: var(--accent, #ffffff);
+  font-weight: 600;
+}

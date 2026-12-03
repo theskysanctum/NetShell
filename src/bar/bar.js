@@ -2,7 +2,6 @@
 
 const api = window.netshellBar
 const itemsEl = document.getElementById('items')
-const trayEl = document.getElementById('tray')
 const launcherButton = document.getElementById('launcher')
 const launcherGlyph = document.getElementById('launcher-glyph')
 const launcherImage = document.getElementById('launcher-image')
@@ -20,6 +19,15 @@ const notificationsBadge = document.getElementById('notifications-badge')
 const clockEl = document.getElementById('bar-clock')
 const navBack = document.getElementById('nav-back')
 const navForward = document.getElementById('nav-forward')
+
+// Start 7 draws the bar at a smaller height and sends the fraction it uses, so the page is scaled
+// by that same number: the strip stays compact and its buttons keep working where they are, and the
+// one fraction lives in the shell rather than being written out again here.
+if (api && typeof api.onCompact === 'function') {
+  api.onCompact((scale) => {
+    document.body.style.zoom = String(scale > 0 ? scale : 1)
+  })
+}
 
 let prefs = {}
 let volume = { level: 0, mute: false }
@@ -65,7 +73,6 @@ function applyNetwork(payload) {
     : wifi && wifi.available
       ? 'Wi-Fi: not connected — click for quick controls, right-click for options'
       : 'Wi-Fi: no adapter'
-  if (wifiButton.title !== wifiTitle) wifiButton.title = wifiTitle
   wifiButton.setAttribute('aria-label', wifiTitle)
   wifiButton.setAttribute('aria-pressed', String(wifiOn))
 
@@ -79,7 +86,6 @@ function applyNetwork(payload) {
       : bluetoothOn
         ? `Bluetooth: on${bluetoothCount ? ` · ${bluetoothCount} device${bluetoothCount === 1 ? '' : 's'}` : ''} — click for quick controls, right-click for options`
         : 'Bluetooth: off — click for quick controls, right-click for options'
-  if (bluetoothButton.title !== bluetoothTitle) bluetoothButton.title = bluetoothTitle
   bluetoothButton.setAttribute('aria-label', bluetoothTitle)
   bluetoothButton.setAttribute('aria-pressed', String(bluetoothOn))
 }
@@ -105,7 +111,6 @@ function renderVolume(error = '') {
     : muted
       ? 'Volume: muted — click for quick controls, scroll to adjust, right-click to unmute'
       : `Volume: ${Math.round(level * 100)}% — click for quick controls, scroll to adjust, right-click to mute`
-  if (volumeButton.title !== title) volumeButton.title = title
   if (volumeButton.getAttribute('aria-label') !== title) volumeButton.setAttribute('aria-label', title)
   volumeButton.setAttribute('aria-pressed', String(muted))
 }
@@ -169,7 +174,6 @@ function renderBattery(state = batteryState) {
     percent === null
       ? `Battery: ${state.ac ? 'on AC power' : 'charge unknown'} — click for power settings`
       : `Battery: ${percent}%${state.charging ? ', charging' : low ? ', low' : ''}${countdown || (state.ac ? ' — on AC power' : '')} — click for power settings`
-  if (batteryButton.title !== title) batteryButton.title = title
   batteryButton.setAttribute('aria-label', title)
   batteryButton.setAttribute('aria-pressed', String(Boolean(state.charging)))
 }
@@ -214,49 +218,6 @@ async function toggleMute() {
     await refreshVolume(true)
   } catch {
     await refreshVolume(true)
-  }
-}
-
-function renderTray(icons) {
-  const list = Array.isArray(icons) ? icons : []
-  trayEl.textContent = ''
-  trayEl.hidden = !list.length
-  for (const item of list) {
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.className = 'bar-tray-button'
-    button.title = item.title || 'Tray icon'
-    button.setAttribute('aria-label', item.title || 'Tray icon')
-    if (item.icon) {
-      const image = document.createElement('img')
-      image.className = 'bar-tray-icon'
-      image.alt = ''
-      image.src = item.icon
-      image.addEventListener('error', () => {
-        image.remove()
-        button.textContent = (item.title || '?').trim().charAt(0).toUpperCase() || '?'
-      })
-      button.append(image)
-    } else {
-      button.textContent = (item.title || '?').trim().charAt(0).toUpperCase() || '?'
-    }
-    button.addEventListener('click', () => {
-      if (api && typeof api.trayClick === 'function') api.trayClick(item.id, 'left')
-    })
-    button.addEventListener('contextmenu', (event) => {
-      event.preventDefault()
-      if (api && typeof api.trayClick === 'function') api.trayClick(item.id, 'right')
-    })
-    trayEl.append(button)
-  }
-}
-
-async function refreshTray() {
-  if (!api || typeof api.tray !== 'function') return
-  try {
-    renderTray(await api.tray())
-  } catch {
-    // the tray host may not be up yet
   }
 }
 
@@ -345,10 +306,7 @@ function applyNotifications(state) {
   notificationsBadge.hidden = unread === 0
   notificationsBadge.textContent = unread > 9 ? '9+' : String(unread)
   const label = unread ? `${unread} new notification${unread === 1 ? '' : 's'}` : 'Notifications'
-  if (notificationsButton.title !== label) {
-    notificationsButton.title = label
-    notificationsButton.setAttribute('aria-label', label)
-  }
+  notificationsButton.setAttribute('aria-label', label)
 }
 
 tickClock()
@@ -366,7 +324,6 @@ setInterval(() => {
 // single IOCTL, which is why it can be asked at all from a bar that is only visible some of the time.
 refreshBattery()
 setInterval(refreshBattery, 20000)
-refreshTray()
 
 // A program NetShell ships draws its Material glyph here too, with no picture or initial behind it:
 // the button and the program's tile then wear the same mark.
@@ -430,8 +387,6 @@ function updateEntry(entry, item) {
   const className = item.active ? 'bar-item active' : 'bar-item'
   if (entry.button.className !== className) entry.button.className = className
 
-  const hint = item.count > 1 ? `${item.title} · ${item.count} windows` : item.title
-  if (entry.button.title !== hint) entry.button.title = hint
   if (entry.label.textContent !== item.title) entry.label.textContent = item.title
 
   if (item.count > 1) {
@@ -491,7 +446,6 @@ function applyPrefs(next) {
 if (api) {
   if (api.prefs) api.prefs().then(applyPrefs).catch(() => applyPrefs({}))
   if (api.onPrefs) api.onPrefs(applyPrefs)
-  if (api.onTray) api.onTray(renderTray)
   if (api.onStatusActive) api.onStatusActive(applyStatusActive)
   if (api.onStatusPaused) api.onStatusPaused(applyStatusPaused)
   api.onWindows((payload) => {
