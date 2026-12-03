@@ -219,6 +219,8 @@ const emuBiosPath = document.getElementById('emu-bios-path')
 const emuBiosChange = document.getElementById('emu-bios-change')
 const emuNote = document.getElementById('emu-note')
 const emuPlatforms = document.getElementById('emu-platforms')
+const retroForm = document.getElementById('retro-form')
+const retroNote = document.getElementById('retro-note')
 const gamingPoolAdd = document.getElementById('gaming-pool-add')
 const gamingPathsNote = document.getElementById('gaming-paths-note')
 const startIconsEl = document.getElementById('start-icons')
@@ -2721,14 +2723,18 @@ const SECTIONS = {
   audio: { title: 'Audio', subtitle: 'Output, input, volume and mute.' },
       display: { title: 'Display', subtitle: 'The screen NetShell uses, plus monitors and the primary display.' },
   power: { title: 'Power', subtitle: 'Battery, power plans and shut down actions.' },
+  family: {
+    title: 'Family Management',
+    subtitle: 'The PIN, and the Adult section it unlocks.',
+  },
   emulation: {
     title: 'Emulation',
     subtitle: 'The library folders, its BIOS and which emulator each platform opens in.',
   },
   devices: { title: 'Devices', subtitle: 'The NetShell Connect phone app, and the phones paired with this computer.' },
   credentials: {
-    title: 'Credentials',
-    subtitle: 'The PIN that guards the Adult section, and the keys for the services NetShell talks to.',
+    title: 'API',
+    subtitle: 'The keys for the services NetShell talks to.',
   },
   advanced: {
     title: 'Advanced',
@@ -2793,19 +2799,17 @@ function showSection(name) {
     refreshDisplays()
   }
   if (name === 'power') refreshPower()
-  if (name === 'credentials') {
-    // The PIN and the service keys share the pane, so both are read when it opens.
-    refreshParental()
-    refreshApiKeys()
-  }
+  if (name === 'credentials') refreshApiKeys()
+  if (name === 'family') refreshParental()
   if (name === 'advanced') {
     refreshGamingPaths()
     refreshAutostart()
   }
   if (name === 'emulation') {
     // The folders are the same ones Advanced edits, so the same editor fills them here, together
-    // with the BIOS and the platforms' wiring.
+    // with the BIOS, the RetroAchievements pair and the platforms' wiring.
     refreshGamingPaths()
+    refreshApiKeys()
     refreshEmulationManage()
   }
   if (name === 'about') renderAbout()
@@ -4960,10 +4964,13 @@ apiForm.addEventListener('submit', async (event) => {
   event.preventDefault()
   if (!api || typeof api.setApiKeys !== 'function') return
   try {
+    // One object holds every service, and RetroAchievements is saved from the Emulation pane, so its
+    // pair is read back and carried over rather than dropped by this pane's save.
+    const keys = (await api.apiKeys()) || {}
     const result = await api.setApiKeys({
+      ...keys,
       igdb: { clientId: apiIgdbId.value, clientSecret: apiIgdbSecret.value },
       realdebrid: { token: apiRealDebridToken.value },
-      retroachievements: { username: apiRetroUsername.value, key: apiRetroKey.value },
       github: { token: apiGithubToken.value },
     })
     apiNote.textContent = result && result.ok ? 'Saved.' : (result && result.error) || 'Those keys could not be saved.'
@@ -4971,6 +4978,27 @@ apiForm.addEventListener('submit', async (event) => {
     apiNote.textContent = 'Those keys could not be saved.'
   }
   apiNote.hidden = false
+})
+
+// RetroAchievements' pair, saved from the Emulation pane. The store keeps one object for every
+// service, so the rest are read back first rather than saved as whatever the other pane last had.
+retroForm.addEventListener('submit', async (event) => {
+  event.preventDefault()
+  if (!api || typeof api.setApiKeys !== 'function') return
+  const note = (message) => {
+    retroNote.textContent = message
+    retroNote.hidden = false
+  }
+  try {
+    const keys = (await api.apiKeys()) || {}
+    const result = await api.setApiKeys({
+      ...keys,
+      retroachievements: { username: apiRetroUsername.value.trim(), key: apiRetroKey.value.trim() },
+    })
+    note(result && result.ok ? 'Saved.' : (result && result.error) || 'Those keys could not be saved.')
+  } catch {
+    note('Those keys could not be saved.')
+  }
 })
 
 // Parental controls are read from the main process whenever the pane opens: it says whether the
@@ -5187,7 +5215,7 @@ async function submitPin() {
   closePin(true)
   await refreshParentalGate()
   if (mode === 'unlock') {
-    if (settingsVisible && section === 'credentials') refreshParental()
+    if (settingsVisible && section === 'family') refreshParental()
     if (tab === 'gaming' || tab === 'web') applyFilter()
   }
 }
@@ -6168,7 +6196,7 @@ if (api && typeof api.onDisplayChanged === 'function') {
 if (api && typeof api.onParental === 'function') {
   api.onParental(() => {
     refreshParentalGate()
-    if (settingsVisible && section === 'credentials') refreshParental()
+    if (settingsVisible && section === 'family') refreshParental()
   })
 }
 

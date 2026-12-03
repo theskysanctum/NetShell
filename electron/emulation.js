@@ -331,7 +331,7 @@ function manage() {
     paths: { romsRoot: shared.romsRoot, pools: shared.pools, emulatorsRoot: shared.emulatorsRoot },
     biosRoot,
     biosExists,
-    // The RetroAchievements name is the shell's Credentials, not a second copy here.
+    // The RetroAchievements name lives in Settings' API section, not as a second copy here.
     achievementsUsername: currentSetup().achievements.username || '',
     detected: found.map((emulator) => ({ id: emulator.id, name: emulator.name, exePath: emulator.exePath })),
     platforms: library.platforms.map((platform) => {

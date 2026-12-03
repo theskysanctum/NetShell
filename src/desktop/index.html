@@ -431,8 +431,11 @@
         <button class="settings-tab" type="button" data-section="devices" aria-selected="false">
           <span class="icon" aria-hidden="true">smartphone</span>Devices
         </button>
+        <button class="settings-tab" type="button" data-section="family" aria-selected="false">
+          <span class="icon" aria-hidden="true">family_restroom</span>Family Management
+        </button>
         <button class="settings-tab" type="button" data-section="credentials" aria-selected="false">
-          <span class="icon" aria-hidden="true">key</span>Credentials
+          <span class="icon" aria-hidden="true">key</span>API
         </button>
         <button class="settings-tab" type="button" data-section="emulation" aria-selected="false">
           <span class="icon" aria-hidden="true">sports_esports</span>Emulation
@@ -1040,8 +1043,8 @@
             <form id="api-form" class="setting-field">
               <p class="setting-note">
                 Keys are kept in your NetShell profile, not in the app's folder, and every NetShell
-                program reads them from here: IGDB is used for box art, RetroAchievements for NetShell
-                Play's emulator wiring, and GitHub for NetShell Store's downloads.
+                program reads them from here: IGDB is used for box art and GitHub for NetShell Store's
+                downloads. RetroAchievements is under Emulation, with the emulators it sends to.
               </p>
 
               <fieldset class="api-service">
@@ -1077,26 +1080,6 @@
               </fieldset>
 
               <fieldset class="api-service">
-                <legend class="setting-title">RetroAchievements</legend>
-                <p class="setting-note">Your username and the web API key from your profile.</p>
-                <input
-                  id="api-retro-username"
-                  class="setting-input"
-                  type="text"
-                  placeholder="Username"
-                  autocomplete="off"
-                  spellcheck="false"
-                />
-                <input
-                  id="api-retro-key"
-                  class="setting-input"
-                  type="password"
-                  placeholder="Web API key"
-                  autocomplete="off"
-                />
-              </fieldset>
-
-              <fieldset class="api-service">
                 <legend class="setting-title">GitHub</legend>
                 <p class="setting-note">
                   Optional. A token only raises GitHub's anonymous rate limit, which NetShell Store's
@@ -1116,6 +1099,10 @@
                 <button class="setting-button primary" type="submit">Save keys</button>
               </div>
             </form>
+          </section>
+
+          <!-- The family side of the shell: the PIN and the Adult section it unlocks. -->
+          <section class="settings-pane" data-pane="family" hidden>
             <div class="setting-row">
               <div>
                 <h2>Adult section</h2>
@@ -1212,7 +1199,7 @@
               <span class="setting-label">BIOS folder</span>
               <p class="setting-note">
                 Where the emulators look for BIOS files. Set it once and every platform that needs one
-                finds it; the RetroAchievements name lives in Credentials.
+                finds it.
               </p>
               <p id="emu-bios-path" class="gaming-path">—</p>
               <div class="setting-actions">
@@ -1220,6 +1207,33 @@
               </div>
               <p id="emu-note" class="setting-note" hidden></p>
             </div>
+
+            <form id="retro-form" class="setting-field">
+              <span class="setting-label">RetroAchievements</span>
+              <p class="setting-note">
+                Your username and the web API key from your profile. The emulators send achievements
+                with them as games are played.
+              </p>
+              <input
+                id="api-retro-username"
+                class="setting-input"
+                type="text"
+                placeholder="Username"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <input
+                id="api-retro-key"
+                class="setting-input"
+                type="password"
+                placeholder="Web API key"
+                autocomplete="off"
+              />
+              <p id="retro-note" class="setting-note" hidden></p>
+              <div class="setting-actions">
+                <button class="setting-button primary" type="submit">Save</button>
+              </div>
+            </form>
 
             <div class="setting-field">
               <span class="setting-label">Platforms</span>
