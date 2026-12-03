@@ -33,8 +33,6 @@ const timers = new Map()
 const leaving = new Set()
 let nextId = 1
 let displayListeners = false
-// Play has the front: a card in its corner is the shell's again, so none is drawn while it does.
-let held = false
 // Newest first. A card leaving the screen takes its timer with it but not its entry here.
 let history = [] // { id, title, text, icon, at, action, seen }
 const listeners = []
@@ -103,7 +101,6 @@ function push() {
 }
 
 function open() {
-  if (held) return
   if (win && !win.isDestroyed()) {
     if (!win.isVisible()) win.showInactive()
     return
@@ -223,12 +220,6 @@ function show(input) {
     seen: false,
   })
   if (history.length > HISTORY_MAX) history.length = HISTORY_MAX
-  // Held back, the card is listed but not drawn: the list and the bar's badge are where it is read
-  // afterwards, and a notification is not worth losing because the television was in a game.
-  if (held) {
-    announce()
-    return id
-  }
   const duration = Number(source.duration)
   timers.set(id, setTimeout(() => remove(id), Number.isFinite(duration) && duration > 0 ? duration : VISIBLE_MS))
   open()
@@ -308,20 +299,8 @@ function clear() {
   if (win && !win.isDestroyed()) win.close()
 }
 
-/**
- * Whether notifications are held back. Play's shelf keeps the shell off itself, and a card is part of
- * the shell; anything on screen comes down at once. What arrives meanwhile is still listed, so the
- * notifications panel does not lose it.
- */
-function setHeld(on) {
-  const next = Boolean(on)
-  if (next === held) return
-  held = next
-  if (next) clear()
-}
-
 ipcMain.on('toast:action', (_event, id) => activate(Number(id)))
 
 ipcMain.on('toast:ready', () => push())
 
-module.exports = { show, clear, state, find, unread, seen, dismiss, activate, clearHistory, onChange, setHeld }
+module.exports = { show, clear, state, find, unread, seen, dismiss, activate, clearHistory, onChange }

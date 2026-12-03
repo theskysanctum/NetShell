@@ -102,20 +102,18 @@ let quitting = false
 let sessionEnding = false
 // Read from the saved preferences: whether the menus offer a way out of NetShell at all.
 let kioskMode = false
-// A pad owner reads the controller itself: NetShell Play, and every emulator NetShell knows how to
-// wire. While one is open the virtual pad is unplugged and the pointer mapping stands aside, so the
-// owner sees one real controller and answers to it instead of to a second, virtual one.
+// A pad owner reads the controller itself: every emulator NetShell knows how to wire. While one is
+// open the virtual pad is unplugged and the pointer mapping stands aside, so the owner sees one real
+// controller and answers to it instead of to a second, virtual one.
 const EMULATOR_EXES = new Set(
   wiring.EMULATORS.flatMap((emulator) =>
     (emulator.exeNames || []).map((name) => String(name).toLowerCase()),
   ),
 )
 
-// Play runs on Electron, so with a checkout beside the launcher its executable says nothing and
-// its window title does; the folder is the other way to know it, for a copy started from a path.
 /**
  * The window a game is in right now — an emulator or a guarded title that owns the pad and is in
- * front — or null. The popup menu offers to leave it; Play and NetShell are never that window.
+ * front — or null. The popup menu offers to leave it; NetShell is never that window.
  */
 async function gameInFront() {
   try {
@@ -123,9 +121,7 @@ async function gameInFront() {
     const front = String(fullscreen.foregroundWindow())
     const target = current.items.find(
       (item) =>
-        String(item.hwnd) === front &&
-        !isPlayWindow(item) &&
-        (isPadOwner(item) || padGuard.matches(item)),
+        String(item.hwnd) === front && (isPadOwner(item) || padGuard.matches(item)),
     )
     if (target === undefined || Number(target.pid) === process.pid) return null
     return target
@@ -134,48 +130,8 @@ async function gameInFront() {
   }
 }
 
-// Play is the one program that reads the feed rather than the pad, so its window is told apart: it
-// stands the virtual pad down like the others, but it must not switch its own navigation off.
-function isPlayWindow(item) {
-  if (String(item.exe || '').toLowerCase().includes('\\netshell-play\\')) return true
-  const program = netshellPrograms.matchWindow(item)
-  return Boolean(program && program.id === 'netshell-play')
-}
-
-// Whether Play has a window up at all: fullscreen over its shelf, or minimized while an emulator
-// holds the screen. Both count, because the shell never lays its bar or its launcher over either.
-let playUp = false
-
-async function playWindowUp() {
-  try {
-    const current = await windowList.windows()
-    return (current.items || []).some(isPlayWindow)
-  } catch {
-    // The helper is busy: what the last poll saw is the best answer there is.
-    return playUp
-  }
-}
-
-/**
- * Whether Play is the window in front right now. The guide popup is the shell's menu, and Play's
- * shelf keeps everything of the shell's off it, so the key is turned away while Play has the front.
- * An emulator Play started is the window in front instead, so the way out of a running game is
- * untouched.
- */
-async function playFrontmost() {
-  try {
-    const current = await windowList.windows()
-    const front = String(fullscreen.foregroundWindow())
-    return (current.items || []).some((item) => isPlayWindow(item) && String(item.hwnd) === front)
-  } catch {
-    return false
-  }
-}
-
 function isPadOwner(item) {
-  const exe = String(item.exe || '').toLowerCase()
-  if (EMULATOR_EXES.has(path.win32.basename(exe))) return true
-  return isPlayWindow(item)
+  return EMULATOR_EXES.has(path.win32.basename(String(item.exe || '').toLowerCase()))
 }
 
 // RetroArch reads NetShell's virtual Xbox pad — its config is wired to XInput, which sees nothing
@@ -353,9 +309,6 @@ function createOverlay() {
 }
 
 function showOverlay() {
-  // Not while Play has the screen: its own start menu is the way out, and nothing of the shell's
-  // belongs on the shelf.
-  if (playUp) return
   status.close()
   if (!overlayWin || overlayWin.isDestroyed()) createOverlay()
   const wasVisible = overlayWin.isVisible()
@@ -397,9 +350,6 @@ function showSettings(section, origin = 'launcher') {
 }
 
 async function openStatusPanel(kind) {
-  // Play's shelf keeps the shell off itself, the quick controls included. Asked fresh, so a press
-  // right after Play opens is not missed by the poll that keeps the bar down.
-  if (await playFrontmost()) return
   if (launcherOpen()) hideOverlay()
   status.toggle(String(kind))
 }
@@ -487,24 +437,12 @@ function toggleOverlay() {
     hideOverlay()
     return
   }
-  // Play is asked about afresh as well as from the poll: the Windows key, the tray icon and the
-  // controller's Start button all come through here, and none of them may open the launcher over a
-  // running frontend.
-  playWindowUp()
-    .then((up) => {
-      playUp = up
-      bar.setPlayHold(up)
-      if (up || launcherOpen()) return
-      showOverlay()
-    })
-    .catch(() => {})
+  showOverlay()
 }
 
 // The guide card is the pad's own menu over whatever is playing. On a desk there is no guide key,
 // so the tray and a shortcut open the same card, and the pad's guide button is handed this as well.
-// Not over Play, though — the card is the shell's, and Play's shelf has nothing of the shell's on it.
 async function guideCard() {
-  if (await playFrontmost()) return
   await menu.toggle()
 }
 
@@ -1492,8 +1430,6 @@ if (!app.requestSingleInstanceLock()) {
     // saved lights are written again once the game has had its say, and once more for a slow start.
     const LIGHTS_AGAIN_MS = [1500, 4000, 8000]
     let padOwnerQuiet = false
-    // Whether Play was the window in front on the last pass, so the hold below is told once.
-    let playControlsHeld = false
     // Whether the bridge's pad is currently out of the way for a game that reads the controller.
     let padBridgeOut = false
     let padFeedOwner = false
@@ -1509,48 +1445,26 @@ if (!app.requestSingleInstanceLock()) {
         let elsewhere = padFeedOwner
         try {
           const current = await windowList.windows()
-          // Play's window is what keeps the shell's bar down and its launcher shut (see toggleOverlay).
-          const playOpen = current.items.some(isPlayWindow)
-          if (playOpen !== playUp) {
-            playUp = playOpen
-            bar.setPlayHold(playOpen)
-            console.log(playOpen ? 'Play: bar and launcher held back' : 'Play: bar and launcher back')
-            if (playOpen && launcherOpen()) hideOverlay()
-          }
           // A guarded PC game is held by the windows its launch put up, not by its name.
           padGuard.observe(current.items)
           const owners = current.items.filter((item) => isPadOwner(item) || padGuard.matches(item))
           quiet = owners.length > 0
-          gameOpen = owners.some((item) => !isPlayWindow(item))
+          gameOpen = owners.length > 0
           // RetroArch is the one owner that plays from the bridge's pad, so its window must never
-          // take it away — not even when the frontend is still open beside it, which is exactly the
-          // moment a game starts from Play and would otherwise begin with no controller at all.
+          // take it away.
           bridgeOut = owners.length > 0 && !owners.some((item) => readsVirtualPad(item))
-          // Play's own window is the listener here, and an emulator left open behind the frontend is
-          // not reading the pad either: only an owner that is the window in front takes the samples
-          // away, which is the one case where the same stick would move two programs.
-          // NetShell's own windows — the guide panel, the keyboard, a toast — take that focus
-          // for a moment, and an owner behind one of them has not lost the front: without this the
-          // frontend behind the panel reads the panel's presses and launches a second game.
+          // An emulator left open behind another window is not reading the pad either: only an owner
+          // that is the window in front takes the samples away, which is the one case where the same
+          // stick would move two programs.
+          // NetShell's own windows — the guide panel, the keyboard, a toast — take that focus for a
+          // moment, and an owner behind one of them has not lost the front, so the launcher does not
+          // read a panel's presses and start a second game.
           const front = fullscreen.foregroundWindow()
           const frontItem = current.items.find((item) => String(item.hwnd) === String(front))
-          // With Play in front, the bar's quick controls and the notification cards are held back
-          // too: they are the shell's, and the shelf has nothing of the shell's on it.
-          const playFront = frontItem !== undefined && isPlayWindow(frontItem)
-          if (playFront !== playControlsHeld) {
-            playControlsHeld = playFront
-            status.setHeld(playFront)
-            toast.setHeld(playFront)
-            console.log(
-              playFront
-                ? 'Play: quick controls and notifications held back'
-                : 'Play: quick controls and notifications back',
-            )
-          }
           const frontIsNetShell =
             frontItem !== undefined && Number(frontItem.pid) === Number(process.pid)
           elsewhere = owners.some(
-            (item) => !isPlayWindow(item) && (String(item.hwnd) === String(front) || frontIsNetShell),
+            (item) => String(item.hwnd) === String(front) || frontIsNetShell,
           )
         } catch {
           // The helper is busy: hold the answer rather than flicker the pad back.

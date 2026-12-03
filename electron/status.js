@@ -17,8 +17,6 @@ const PAD_MS = 50
 
 let win = null
 let current = ''
-// Play has the front: the quick controls are the shell's, so they are held back while it does.
-let held = false
 let onChange = () => {}
 let lastButtons = []
 let displayListeners = false
@@ -123,7 +121,7 @@ function show(kind) {
 }
 
 function open(kind) {
-  if (held || !HEIGHTS[kind]) return
+  if (!HEIGHTS[kind]) return
   if (!win || win.isDestroyed()) create()
   if (current === kind && win.isVisible()) {
     win.focus()
@@ -148,18 +146,6 @@ function close() {
 function toggle(kind) {
   if (current === kind && isOpen()) close()
   else open(kind)
-}
-
-/**
- * Whether the quick controls are held back. Anything open comes down with the hold, and the
- * shortcut and the bar's own buttons go on working the moment it is released — the hold is a wall
- * in front of the window, not a second switch to keep track of.
- */
-function setHeld(on) {
-  const next = Boolean(on)
-  if (next === held) return
-  held = next
-  if (next) close()
 }
 
 function send(action) {
@@ -202,8 +188,7 @@ module.exports = {
   close,
   toggle,
   isOpen,
-  setHeld,
-  setOnChange: (callback) => {
+    setOnChange: (callback) => {
     onChange = typeof callback === 'function' ? callback : () => {}
   },
 }
