@@ -154,15 +154,19 @@ body {
   padding: 0 clamp(20px, 3vw, 56px) calc(var(--gap) * 1.8);
 }
 
+/* One tile to a row: the shelf reads down instead of across, and a row is the whole width, which is
+   what finally gives a name room to be read. */
 .grid {
-  grid-template-columns: repeat(auto-fill, minmax(clamp(170px, 13vw, 320px), 1fr));
-  gap: var(--gap);
-  grid-auto-rows: clamp(170px, 17vh, 280px);
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--gap) * 0.35);
+  grid-auto-rows: auto;
 }
 
 .tile {
   gap: calc(var(--gap) * 1.2);
-  padding: var(--gap) calc(var(--gap) * 0.7);
+  /* The sweep's band takes the outermost 8px of a tile, so the words and the icon are held inside
+     it rather than running up against the edge the ring turns in. */
+  padding: max(16px, var(--gap)) max(16px, calc(var(--gap) * 0.7));
   border-radius: var(--radius);
 }
 
@@ -183,36 +187,91 @@ body {
   /* Small rail tiles keep a plate that hugs their one-line label. */
   box-sizing: border-box;
   max-width: 100%;
-  max-height: 3.2em;
   padding: 2px calc(var(--gap) * 0.7) 4px;
   border-radius: calc(var(--radius) * 0.55);
   background: #000;
   font-size: var(--text-sm);
   line-height: 1.25;
-  -webkit-line-clamp: 2;
+  white-space: nowrap;
 }
 
-/* A grid tile is a poster: the icon sits in the space above, and the name is a caption band across
-   the tile's full width, shaded black at low alpha so the backdrop still shows through it. The tile
-   gives up its padding and becomes two rows so the band reaches the tile's side and bottom edges. */
+/* A row of the list: the icon at the start, the name filling what is left, and the cost mark and
+   the pads at the end. The sweep's 8px band is still the tile's edge, so a row keeps its padding
+   clear of it. */
 .grid .tile {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 1fr auto;
-  justify-items: center;
-  gap: 0;
-  padding: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: calc(var(--gap) * 0.9);
+  min-height: clamp(58px, 7vh, 88px);
+  padding: 10px 16px;
   overflow: hidden;
+  text-align: left;
+}
+
+.grid .tile-icon {
+  width: clamp(38px, calc(24px * var(--ui) + 14px), 56px);
+  height: clamp(38px, calc(24px * var(--ui) + 14px), 56px);
+}
+
+/* A row's icon is smaller than a poster's was, so what is drawn inside it is measured from the box
+   instead of from the layout's own idea of a glyph: the plate's glyph, the letter of a tile with no
+   icon and a game's box art all scale into the square rather than spilling out of it. */
+.grid .tile-icon .globe .icon {
+  font-size: clamp(18px, calc(14px * var(--ui) + 8px), 30px);
+}
+
+.grid .tile-initial {
+  font-size: clamp(14px, calc(10px * var(--ui) + 5px), 24px);
+  line-height: 1;
+}
+
+.grid .tile-icon .tile-art {
+  width: 100%;
+  height: 100%;
 }
 
 .grid .tile-name {
-  justify-self: stretch;
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
   max-width: 100%;
-  padding: calc(var(--gap) * 1.4) calc(var(--gap) * 0.7) calc(var(--gap) * 0.9);
-  border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.35) 45%, rgba(0, 0, 0, 0.78) 100%);
-  text-align: center;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+
+/* The cost mark ends the row, after the name, rather than sitting in a corner over the icon. */
+.grid .tile-tier {
+  position: static;
+  order: 1;
+  margin-left: auto;
+}
+
+/* The pads have the row's end to themselves. */
+.grid .tile-edit,
+.grid .tile-remove {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.grid .tile-edit {
+  right: 34px;
+  left: auto;
+}
+
+.grid .tile-remove {
+  right: 10px;
+}
+
+/* Where a search result came from reads at the row's end too, instead of over the name. */
+.grid .tile-source {
+  top: 50%;
+  right: 12px;
+  left: auto;
+  transform: translateY(-50%);
 }
 
 .empty {

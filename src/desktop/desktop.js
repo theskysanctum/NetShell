@@ -1133,6 +1133,7 @@ function renderSearch(query) {
   for (const row of rows) fragment.append(searchTile(row))
   searchGrid.append(fragment)
   searchGrid.hidden = false
+  scheduleFitNames()
 }
 
 function findRecentItem(entry) {
@@ -1247,6 +1248,46 @@ function tileShell(item, label) {
   sonar.setAttribute('aria-hidden', 'true')
   tile.append(sonar)
   return tile
+}
+
+// Every name on a tile is one line, and one too long for the width its tile gives it is shrunk until
+// the words reach that width; only at the floor does the ellipsis cut them. The width the words take
+// at the tile's own size is the whole measurement: the size that makes them fit is that width's
+// proportion of the room they have, so each name is read once and written once. A range is measured
+// rather than scrollWidth, because a centred label spills onto both of its sides and scrollWidth
+// only counts the right-hand one.
+function fitSize(name) {
+  const style = getComputedStyle(name)
+  const base = parseFloat(style.fontSize)
+  if (!(base > 0)) return 0
+  const room = name.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+  if (!(room > 0)) return 0
+  const range = document.createRange()
+  range.selectNodeContents(name)
+  const words = range.getBoundingClientRect().width
+  if (words <= room) return 0
+  const floor = Math.max(10, base * 0.35)
+  // A hair under the proportion: a size that lands exactly on the width can round over it.
+  return Math.max(floor, base * (room / words) * 0.99)
+}
+
+// Names are refitted after every render, every resize and the webfonts arriving, and the fit is two
+// passes: every name is measured at the size its tile gives it, and only then are any of them
+// resized, so the page is laid out for the measurements rather than once per name.
+let fitNamesFrame = 0
+function fitNames() {
+  fitNamesFrame = 0
+  const names = [...document.querySelectorAll('.tile-name')]
+  // Only what a previous fit shrank has to go back to its own size before it can be measured again.
+  for (const name of names) if (name.style.fontSize) name.style.fontSize = ''
+  const sizes = names.map(fitSize)
+  for (let index = 0; index < names.length; index += 1) {
+    if (sizes[index]) names[index].style.fontSize = `${sizes[index].toFixed(2)}px`
+  }
+}
+function scheduleFitNames() {
+  if (fitNamesFrame) return
+  fitNamesFrame = requestAnimationFrame(fitNames)
 }
 
 function tileRemove(item, onRemove) {
@@ -1562,6 +1603,7 @@ function render() {
   appendTiles(programsVisible, programsEl, appTile)
   // The grid keeps clear of the rail: it sits in the right margin, outside the scrolling area.
   document.body.classList.toggle('has-programs', !programsEl.hidden)
+  scheduleFitNames()
 }
 
 // A tile with no icon of its own wears the name's first letter, the way a launcher that is not
@@ -1819,7 +1861,13 @@ window.addEventListener('resize', () => {
   syncSortCue(webSortListEl)
   syncSortCue(gameCategoriesEl)
   syncSortCue(appCategoriesEl)
+  // The tiles have changed width, so the names are measured against the width they have now.
+  scheduleFitNames()
 })
+
+// A webfont is wider or narrower than the fallback it replaced, so the names are fitted again once
+// the theme's fonts have landed.
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleFitNames)
 
 // How many sites each sort of the pressed kind holds, whatever they cost: the count is what pressing
 // the sort would show before a cost narrows it again.
