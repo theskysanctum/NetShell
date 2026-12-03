@@ -1,3 +1,6 @@
+/* The keys are drawn in the shell's own theme: theme.css holds the fonts, the greys and the accent
+   defaults, and theme.js turns the saved prefs into the palette, the secondary, the dim and the font.
+   The only thing this page brings is --ui, the window's own scale. */
 html,
 body {
   height: 100%;

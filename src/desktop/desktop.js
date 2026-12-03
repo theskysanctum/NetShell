@@ -1239,6 +1239,13 @@ function tileShell(item, label) {
   tile.type = 'button'
   tile.className = 'tile'
   tile.setAttribute('role', 'option')
+  // The focus ring's sweep: one layer inside the tile's edge, so it is the compositor that turns it
+  // and never the page that repaints it. It sits under the tile's content, which is what covers its
+  // middle.
+  const sonar = document.createElement('span')
+  sonar.className = 'tile-sonar'
+  sonar.setAttribute('aria-hidden', 'true')
+  tile.append(sonar)
   return tile
 }
 

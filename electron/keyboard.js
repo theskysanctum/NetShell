@@ -104,7 +104,9 @@ function create() {
   })
   // A controller drives it; a click would land in whatever is underneath, not on a key.
   runtime.win.setIgnoreMouseEvents(true)
-  runtime.win.loadFile(path.join(__dirname, '..', 'src', 'keyboard', 'index.html'))
+  // The grid is the core's, shared with Play and any later program; this window and its typing are
+  // NetShell's door into it.
+  runtime.win.loadFile(path.join(__dirname, '..', 'vendor', 'netshell-core', 'src', 'keyboard', 'index.html'))
   runtime.win.on('closed', () => {
     runtime.win = null
     runtime.open = false

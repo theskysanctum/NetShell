@@ -486,7 +486,7 @@ electron/pointer.js   the controller-driven pointer, clicks, scroll and shortcut
 electron/keyboard.js  the on-screen keyboard window, its controller loop and its typing
 electron/keyboard-preload.js  the keyboard page's small typing API
 electron/sendinput.js the one SendInput wrapper: pointer movement, keys, Unicode text
-src/keyboard          the on-screen keyboard page (NetShell's PS3-style layout)
+vendor/netshell-core/src/keyboard  the on-screen keyboard page, shared with Play and later programs
 electron/taskbar.js   hides Windows' bar while NetShell runs
 electron/winkey.js    keeps the Windows key for NetShell
 electron/gamepad.js   SDL3 controller reading and the ViGEmBus virtual Xbox pad

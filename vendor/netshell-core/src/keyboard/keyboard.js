@@ -1,12 +1,17 @@
 'use strict'
 
-// The on-screen keyboard page: it draws NetShell's key grid, keeps the selection, shift, caps and
-// modifier state, and hands every key to the main process to be typed into the focused window. All
-// navigation arrives as actions from electron/keyboard.js, since the window itself never has focus.
+// The on-screen key grid: it draws the keys, keeps the selection, shift, caps and modifier state,
+// and hands every key to the host to be typed into the focused window. All navigation arrives as
+// actions from the host's keyboard window — NetShell's electron/keyboard.js, Play's keyboard.js — since
+// the window itself never takes focus.
+//
+// The grid is drawn in the shell's own theme, which sits beside it in the core (../theme): the host
+// passes the prefs it saved through window.keyboard.prefs — palette, secondary, dim and font — and the
+// theme module applies them, so the grid looks the same in either program.
 //
 // Two layouts share the one window: the full keyboard, and a digits-only pad for a PIN field. The
-// main process says which before each open, so the pad is never the full grid with the letters
-// simply unreachable.
+// host says which before each open, so the pad is never the full grid with the letters simply
+// unreachable.
 
 const api = window.keyboard
 const beforeEl = document.getElementById('before')
@@ -303,10 +308,22 @@ const ACTIONS = {
   reset,
 }
 
-// The selected key and the panel edge use the same accent as the launcher.
+// The grid is drawn in the shell's own theme — palette, secondary, dim and font — so the host passes
+// the prefs it saved and the theme module beside this page applies them exactly as every shell page
+// does. The page's own width is the scale the host sized the window to.
 function applyPrefs(prefs) {
   if (typeof window.applyNetShellTheme === 'function') window.applyNetShellTheme(prefs || {})
+  applyScale()
 }
+
+function applyScale() {
+  // The host sizes the window to the display's scale, so the page's own width is that scale: every
+  // key is drawn in multiples of --ui and keeps its proportions on a 4K television.
+  const scale = Math.max(1, Math.min(2.4, innerWidth / 880))
+  document.documentElement.style.setProperty('--ui', scale.toFixed(3))
+}
+
+window.addEventListener('resize', applyScale, { passive: true })
 
 if (api) {
   if (api.prefs) api.prefs().then(applyPrefs).catch(() => applyPrefs({}))
@@ -336,4 +353,5 @@ if (api) {
 
 buildRows()
 applyHint()
+applyScale()
 render()
