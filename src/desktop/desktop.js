@@ -176,6 +176,7 @@ const triggerModeRight = document.getElementById('trigger-mode-right')
 const triggerStrengthRight = document.getElementById('trigger-strength-right')
 const triggerStrengthRightValue = document.getElementById('trigger-strength-right-value')
 const uiFontSelect = document.getElementById('ui-font')
+const uiMenuStyle = document.getElementById('ui-menu-style')
 // Theme → Theme colour: one hundred and twenty-eight swatches, each one colour blended through three
 // tones of itself.
 const paletteSwatches = document.getElementById('palette-swatches')
@@ -1277,6 +1278,8 @@ function fitSize(name) {
 let fitNamesFrame = 0
 function fitNames() {
   fitNamesFrame = 0
+  // A poster's caption wraps to two lines under its icon, so there is nothing to shrink to fit.
+  if (document.body.classList.contains('menu-grid')) return
   const names = [...document.querySelectorAll('.tile-name')]
   // Only what a previous fit shrank has to go back to its own size before it can be measured again.
   for (const name of names) if (name.style.fontSize) name.style.fontSize = ''
@@ -2548,6 +2551,7 @@ const DEFAULT_PREFS = {
   kiosk: false,
   sounds: true,
   uiFont: 'gaming',
+  menuStyle: 'list',
   palette: '',
   accent: '#38bdf8',
   secondary: '',
@@ -2903,8 +2907,21 @@ function applyTheme() {
   if (typeof window.applyNetShellTheme === 'function') window.applyNetShellTheme(prefs)
 }
 
+// The launcher's shelf is either a list with a row to every tile or a grid of posters, several to a
+// row: the sheet draws the one the setting names. A poster's caption wraps to two lines, so its name
+// is not shrunk to one; the list fits every name to its row again.
+function applyMenuStyle() {
+  const grid = prefs.menuStyle === 'grid'
+  document.body.classList.toggle('menu-grid', grid)
+  document.body.classList.toggle('menu-list', !grid)
+  for (const name of document.querySelectorAll('.tile-name')) name.style.fontSize = ''
+  scheduleFitNames()
+}
+
 function renderTheme() {
+  applyMenuStyle()
   uiFontSelect.value = prefs.uiFont || 'gaming'
+  if (uiMenuStyle) uiMenuStyle.value = prefs.menuStyle === 'grid' ? 'grid' : 'list'
   // A saved palette is the theme; older settings only have the accent, and that is what they picked.
   const chosen = String(prefs.palette || prefs.accent || '').toLowerCase()
   if (paletteSwatches) {
@@ -4709,6 +4726,12 @@ backdropImageClear.addEventListener('click', () => {
 })
 
 uiFontSelect.addEventListener('change', () => savePrefs({ uiFont: uiFontSelect.value }))
+
+if (uiMenuStyle) {
+  uiMenuStyle.addEventListener('change', () =>
+    savePrefs({ menuStyle: uiMenuStyle.value === 'grid' ? 'grid' : 'list' }),
+  )
+}
 
 startImageBrowse.addEventListener('click', async () => {
   if (!api || typeof api.pickStartIcon !== 'function') return

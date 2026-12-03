@@ -67,19 +67,20 @@ body {
 }
 
 /* Recently opened reads as a short row of cards above the grid rather than a line of tags: the
-   icon carries the app and the name is set at body size. */
+   icon carries the app and the name is set at body size, bigger still so the row reads from
+   across the room. */
 .recent-chip {
-  gap: calc(var(--gap) * 0.6);
-  max-width: 360px;
-  padding: calc(var(--gap) * 0.4) calc(var(--gap) * 0.9) calc(var(--gap) * 0.4)
-    calc(var(--gap) * 0.5);
+  gap: calc(var(--gap) * 0.7);
+  max-width: 460px;
+  padding: calc(var(--gap) * 0.55) calc(var(--gap) * 1.15) calc(var(--gap) * 0.55)
+    calc(var(--gap) * 0.6);
   font-size: var(--text-sm);
 }
 
 .recent-chip img,
 .recent-chip .recent-initial {
-  width: calc(var(--icon) * 1.6);
-  height: calc(var(--icon) * 1.6);
+  width: calc(var(--icon) * 2.2);
+  height: calc(var(--icon) * 2.2);
 }
 
 .power-button,
@@ -156,17 +157,31 @@ body {
 
 /* One tile to a row: the shelf reads down instead of across, and a row is the whole width, which is
    what finally gives a name room to be read. */
-.grid {
+body.menu-list .grid {
   grid-template-columns: minmax(0, 1fr);
   gap: calc(var(--gap) * 0.35);
   grid-auto-rows: auto;
 }
 
-.tile {
+/* The shelf's other shape: posters several to a row, the icon in the space above and the name in a
+   caption band across the tile's foot. */
+body.menu-grid .grid {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(170px, 13vw, 320px), 1fr));
+  gap: var(--gap);
+  grid-auto-rows: clamp(170px, 17vh, 280px);
+}
+
+body.menu-list .tile {
   gap: calc(var(--gap) * 1.2);
   /* The sweep's band takes the outermost 8px of a tile, so the words and the icon are held inside
      it rather than running up against the edge the ring turns in. */
   padding: max(16px, var(--gap)) max(16px, calc(var(--gap) * 0.7));
+  border-radius: var(--radius);
+}
+
+body.menu-grid .tile {
+  gap: calc(var(--gap) * 1.2);
+  padding: var(--gap) calc(var(--gap) * 0.7);
   border-radius: var(--radius);
 }
 
@@ -195,10 +210,40 @@ body {
   white-space: nowrap;
 }
 
+/* A poster: the icon in the space above, the name in a caption band across the tile's foot. The
+   tile gives up its padding and becomes two rows so the band reaches its side and bottom edges. */
+body.menu-grid .grid .tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+body.menu-grid .grid .tile-name {
+  /* A caption wraps to two lines rather than being shrunk to one: the words are a caption, not a
+     row's end. */
+  display: -webkit-box;
+  justify-self: stretch;
+  width: 100%;
+  max-width: 100%;
+  max-height: 2.6em;
+  padding: calc(var(--gap) * 1.4) calc(var(--gap) * 0.7) calc(var(--gap) * 0.9);
+  border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.35) 45%, rgba(0, 0, 0, 0.78) 100%);
+  overflow-wrap: anywhere;
+  text-align: center;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 /* A row of the list: the icon at the start, the name filling what is left, and the cost mark and
    the pads at the end. The sweep's 8px band is still the tile's edge, so a row keeps its padding
    clear of it. */
-.grid .tile {
+body.menu-list .grid .tile {
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -210,7 +255,7 @@ body {
   text-align: left;
 }
 
-.grid .tile-icon {
+body.menu-list .grid .tile-icon {
   width: clamp(38px, calc(24px * var(--ui) + 14px), 56px);
   height: clamp(38px, calc(24px * var(--ui) + 14px), 56px);
 }
@@ -218,21 +263,26 @@ body {
 /* A row's icon is smaller than a poster's was, so what is drawn inside it is measured from the box
    instead of from the layout's own idea of a glyph: the plate's glyph, the letter of a tile with no
    icon and a game's box art all scale into the square rather than spilling out of it. */
-.grid .tile-icon .globe .icon {
+body.menu-list .grid .tile-icon .globe .icon {
   font-size: clamp(18px, calc(14px * var(--ui) + 8px), 30px);
 }
 
-.grid .tile-initial {
+/* A poster's plate fills its square, so its glyph is drawn at the plate's own size. */
+body.menu-grid .tile-icon .globe .icon {
+  font-size: var(--text-2xl);
+}
+
+body.menu-list .grid .tile-initial {
   font-size: clamp(14px, calc(10px * var(--ui) + 5px), 24px);
   line-height: 1;
 }
 
-.grid .tile-icon .tile-art {
+body.menu-list .grid .tile-icon .tile-art {
   width: 100%;
   height: 100%;
 }
 
-.grid .tile-name {
+body.menu-list .grid .tile-name {
   flex: 1 1 auto;
   min-width: 0;
   width: auto;
@@ -244,30 +294,47 @@ body {
 }
 
 /* The cost mark ends the row, after the name, rather than sitting in a corner over the icon. */
-.grid .tile-tier {
+body.menu-list .grid .tile-tier {
   position: static;
   order: 1;
   margin-left: auto;
 }
 
 /* The pads have the row's end to themselves. */
-.grid .tile-edit,
-.grid .tile-remove {
+body.menu-list .grid .tile-edit,
+body.menu-list .grid .tile-remove {
   top: 50%;
   transform: translateY(-50%);
 }
 
-.grid .tile-edit {
+body.menu-list .grid .tile-edit {
   right: 34px;
   left: auto;
 }
 
-.grid .tile-remove {
+body.menu-list .grid .tile-remove {
   right: 10px;
 }
 
+/* On a poster the pads sit over the icon's corners again, at the couch's touch size. */
+body.menu-grid .tile-edit,
+body.menu-grid .tile-remove {
+  top: calc(var(--gap) * 0.3);
+  width: var(--touch);
+  height: var(--touch);
+  border-radius: calc(var(--radius) - 4px);
+}
+
+body.menu-grid .tile-edit {
+  left: calc(var(--gap) * 0.3);
+}
+
+body.menu-grid .tile-remove {
+  right: calc(var(--gap) * 0.3);
+}
+
 /* Where a search result came from reads at the row's end too, instead of over the name. */
-.grid .tile-source {
+body.menu-list .grid .tile-source {
   top: 50%;
   right: 12px;
   left: auto;
