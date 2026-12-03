@@ -5846,6 +5846,12 @@ if (api && typeof api.onShown === 'function') {
       document.body.classList.remove('booting', 'closing')
       // Every open starts on Games, wherever the launcher was left.
       switchTab('gaming')
+      // The Start 7 menu's first screen is its five kinds: it comes back there, rather than open in
+      // the pane the game was started from.
+      if (prefs.menuStyle === 'menu') {
+        menuKind = ''
+        renderMenu()
+      }
       loadInfo()
       loadGames()
       loadRecents()
