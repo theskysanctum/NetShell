@@ -65,6 +65,8 @@ contextBridge.exposeInMainWorld('netshell', {
   displays: () => ipcRenderer.invoke('shell:displays'),
   onDisplayChanged: (callback) => ipcRenderer.on('shell:display-changed', () => callback()),
   checkUpdate: () => ipcRenderer.invoke('shell:check-update'),
+  installUpdate: () => ipcRenderer.invoke('shell:install-update'),
+  onUpdateStatus: (callback) => ipcRenderer.on('shell:update-status', (_event, message) => callback(message)),
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', url || ''),
   exportProfile: () => ipcRenderer.invoke('shell:export-profile'),
   importProfile: () => ipcRenderer.invoke('shell:import-profile'),

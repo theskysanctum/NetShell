@@ -295,6 +295,7 @@ const profileNote = document.getElementById('profile-note')
 const aboutBuild = document.getElementById('about-build')
 const updateCheck = document.getElementById('update-check')
 const updateOpen = document.getElementById('update-open')
+const updatePage = document.getElementById('update-page')
 const updateNote = document.getElementById('update-note')
 const logsOpen = document.getElementById('logs-open')
 const diagnosticsCopy = document.getElementById('diagnostics-copy')
@@ -3997,14 +3998,16 @@ async function refreshAutostart() {
   autostartToggle.dataset.enabled = state && state.enabled ? '1' : '0'
 }
 
-// The release page is the only thing this asks for: installing is still a deliberate click in the
-// browser, and the launcher never downloads or runs an installer by itself.
+// A newer build is installed from here: the launcher downloads that release's installer, closes
+// itself, and the setup starts the new copy when it is done (see electron/update.js). The release
+// page stays one button away for a PC where the install itself fails.
 async function checkForUpdates() {
   if (!updateCheck || !api || typeof api.checkUpdate !== 'function') return
   updateCheck.disabled = true
   updateCheck.textContent = 'Checking…'
   updateNote.textContent = 'Asking GitHub for the newest build…'
   updateOpen.hidden = true
+  updatePage.hidden = true
   let result
   try {
     result = await api.checkUpdate()
@@ -4018,9 +4021,12 @@ async function checkForUpdates() {
     return
   }
   if (result.newer && result.latest && result.latest.url) {
-    updateNote.textContent = `${result.latest.name} is newer than this build. The download page opens in the browser; NetShell does not install it for you.`
-    updateOpen.hidden = false
-    updateOpen.dataset.url = result.latest.url
+    updateNote.textContent = result.latest.setup
+      ? `${result.latest.name} is newer than this build. Installing it closes NetShell and starts it again when the setup is done.`
+      : `${result.latest.name} is newer than this build, but that release carries no installer.`
+    updateOpen.hidden = !result.latest.setup
+    updatePage.hidden = false
+    updatePage.dataset.url = result.latest.url
     return
   }
   updateNote.textContent = 'This is the newest build on the release page.'
@@ -6369,9 +6375,47 @@ profileImport.addEventListener('click', async () => {
 })
 
 updateCheck.addEventListener('click', () => checkForUpdates())
-updateOpen.addEventListener('click', () => {
-  if (api && typeof api.openExternal === 'function' && updateOpen.dataset.url) {
-    api.openExternal(updateOpen.dataset.url)
+// The note follows the download as it runs, so a 130 MB installer does not look like a click that
+// did nothing.
+if (api && typeof api.onUpdateStatus === 'function') {
+  api.onUpdateStatus((message) => {
+    if (!message) return
+    if (message.phase === 'download') {
+      const mb = (bytes) => (Number(bytes || 0) / (1024 * 1024)).toFixed(1)
+      updateNote.textContent = Number(message.total)
+        ? `Downloading ${message.name || 'the installer'} — ${mb(message.received)} of ${mb(message.total)} MB…`
+        : `Downloading ${message.name || 'the installer'}…`
+      return
+    }
+    if (message.phase === 'install') updateNote.textContent = 'Downloaded. Closing NetShell to install…'
+  })
+}
+
+updateOpen.addEventListener('click', async () => {
+  if (!api || typeof api.installUpdate !== 'function') return
+  updateOpen.disabled = true
+  updateCheck.disabled = true
+  updateNote.textContent = 'Starting the download…'
+  let result
+  try {
+    result = await api.installUpdate()
+  } catch {
+    result = { ok: false, error: 'The update could not be installed.' }
+  }
+  updateOpen.disabled = false
+  updateCheck.disabled = false
+  if (!result || result.ok === false) {
+    updateNote.textContent = (result && result.error) || 'The update could not be installed.'
+    return
+  }
+  updateOpen.hidden = true
+  updatePage.hidden = true
+  updateNote.textContent = 'Installing. NetShell closes now and comes back when the setup is done.'
+})
+
+updatePage.addEventListener('click', () => {
+  if (api && typeof api.openExternal === 'function' && updatePage.dataset.url) {
+    api.openExternal(updatePage.dataset.url)
   }
 })
 

@@ -24,6 +24,7 @@ const buildInfo = require('./build-info')
 const log = require('./log')
 const recents = require('./recents')
 const screenChoice = require('./screen-choice')
+const update = require('./update')
 const { readJson, writeJson } = require('./store-file')
 
 log.install()
@@ -832,37 +833,6 @@ async function importProfile() {
   return { ok: true, restarting: true }
 }
 
-// The release workflow publishes one build-N release per commit. The update check only needs the
-// newest of those, and a development checkout has no number to compare, so it simply offers the page.
-async function checkUpdate() {
-  const current = buildInfo.info()
-  try {
-    const response = await fetch('https://api.github.com/repos/theskysanctum/NetShell/releases?per_page=10', {
-      headers: { 'User-Agent': 'NetShell-launcher', Accept: 'application/vnd.github+json' },
-      signal: AbortSignal.timeout(10000),
-    })
-    if (!response.ok) return { ok: false, error: `GitHub answered ${response.status}.` }
-    const releases = await response.json()
-    const latest = (Array.isArray(releases) ? releases : []).find((release) => /^build-\d+/.test(String(release.tag_name))) || null
-    if (!latest) return { ok: false, error: 'No NetShell build release was found.' }
-    const number = Number((String(latest.tag_name).match(/\d+/) || [0])[0]) || 0
-    return {
-      ok: true,
-      current,
-      latest: {
-        tag: String(latest.tag_name),
-        name: String(latest.name || latest.tag_name),
-        url: String(latest.html_url || ''),
-        number,
-        publishedAt: String(latest.published_at || ''),
-      },
-      newer: number > current.number,
-    }
-  } catch (error) {
-    return { ok: false, error: String((error && error.message) || error) }
-  }
-}
-
 async function diagnostics() {
   const prefs = await preferences.get().catch(() => ({}))
   const cursorState = cursor.status()
@@ -983,7 +953,20 @@ function registerIpc() {
   ipcMain.handle('shell:parental-unlock', (_event, pin) => parental.unlock(String(pin || '')))
   ipcMain.handle('shell:parental-check', (_event, pin) => parental.check(String(pin || '')))
   ipcMain.handle('shell:parental-lock', () => parental.lock())
-  ipcMain.handle('shell:check-update', () => checkUpdate())
+  ipcMain.handle('shell:check-update', () => update.check())
+  // Installing an update ends this process: the helper waits for it to go, then runs the setup and
+  // starts the new copy. Kiosk mode does not hold the launcher open here — an install replaces the
+  // files the launcher runs from, which is what the installer's own --quit handshake is for.
+  ipcMain.handle('shell:install-update', async () => {
+    const result = await update.install((message) => {
+      if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:update-status', message)
+    })
+    if (result.ok) {
+      quitRequested = true
+      setTimeout(() => app.quit(), 600)
+    }
+    return result
+  })
   ipcMain.handle('shell:open-external', (_event, url) => {
     const target = String(url || '')
     if (!/^https?:\/\//i.test(target)) return { ok: false, error: 'That is not a web address.' }

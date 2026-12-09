@@ -429,8 +429,9 @@ brightness slider; **Power** shows the battery, the power plans and the power ac
 is NetShell Connect — the phone app's download, this computer's pairing code and paired phones, and
 the clipboard sent to one; **Credentials** is every API key the family uses (below) and the parental
 PIN; **Advanced** is the games folder, the emulators folder, the drive pools, *Start with Windows*,
-and profile export/import; **About** shows the version, the build number, an update check, the log
-folder and a diagnostics copy. The sheet opens on its section list; choosing a section with A or a
+and profile export/import; **About** shows the version, the build number, an update check that can
+install the newer build for you (NetShell closes and the setup starts it again), the log folder and
+a diagnostics copy. The sheet opens on its section list; choosing a section with A or a
 click moves focus to that section's controls on the right, and Back returns to the list. Back from
 the list closes the sheet, as does hiding the launcher, and the tray's *Settings…* item opens it
 directly. Audio, Wi-Fi and Bluetooth opened from the bar close the launcher when Back is pressed

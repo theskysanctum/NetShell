@@ -187,17 +187,26 @@ begin
   Result := (Length(Head) >= 2) and (Head[1] = 'M') and (Head[2] = 'Z');
 end;
 
+{ The extras are for a fresh PC, and a launcher updating itself runs this setup with /SILENT and no
+  pages: it is already set up, so Ninite and RecompLauncher are never fetched or run again by an
+  update. Their downloads happen only in the wizard, and this keeps their run entries quiet even if
+  one of the files is left in the temp folder. }
+function ExtrasAllowed: Boolean;
+begin
+  Result := not WizardSilent;
+end;
+
 { Is there a Ninite installer to run? The download can be skipped or can fail, and then the
   essentials simply do not install. }
 function NiniteDownloaded: Boolean;
 begin
-  Result := LooksLikeProgram(ExtrasFile('{#NiniteExe}'));
+  Result := ExtrasAllowed and LooksLikeProgram(ExtrasFile('{#NiniteExe}'));
 end;
 
 { The same for RecompLauncher's setup, which gives the Games tab's RecompLauncher tile its program. }
 function RecompDownloaded: Boolean;
 begin
-  Result := LooksLikeProgram(ExtrasFile('{#RecompExe}'));
+  Result := ExtrasAllowed and LooksLikeProgram(ExtrasFile('{#RecompExe}'));
 end;
 
 { A download that came back as a page instead of a program is thrown away, so the run entry below
