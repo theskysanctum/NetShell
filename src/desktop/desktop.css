@@ -1220,9 +1220,13 @@ body.has-app-categories .home {
   display: none;
 }
 
-/* Apps / Web tabs beside the search box. */
+/* Apps / Web tabs beside the search box. A narrow window has no room for one row of six tabs, so
+   they wrap onto a second row: a wrapped tab is still reachable, where an overflowing one was cut
+   off the edge and left the page wider than the window. */
 .tabs {
   display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: 2px;
   padding: 3px;
   background: var(--backdrop-panel);

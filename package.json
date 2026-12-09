@@ -7,7 +7,7 @@
   "scripts": {
     "start": "electron .",
     "dev": "electron . --windowed",
-    "test": "node --test test",
+    "test": "node --test \"test/**/*.test.js\"",
     "fmhy": "node scripts/fmhy-harvest.js",
     "index": "node scripts/index-harvest.js",
     "megathread": "node scripts/megathread-harvest.js",
