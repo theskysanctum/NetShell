@@ -358,10 +358,14 @@ async function update(id, input = {}) {
 
 async function remove(id) {
   const current = await getStore()
-  const remaining = current.entries.filter((entry) => entry.id !== String(id || ''))
-  if (remaining.length === current.entries.length) return { ok: false, error: 'That game is not here.' }
-  current.entries = remaining
+  const entry = current.entries.find((item) => item.id === String(id || ''))
+  if (!entry) return { ok: false, error: 'That game is not here.' }
+  current.entries = current.entries.filter((item) => item !== entry)
   await saveStore()
+  // A deleted game cannot run from here again, so the guard it asked for goes with it, the same way
+  // the off switch lets it go: the ask written down would otherwise hold the pad away from a program
+  // that is no longer in the list, and a copy of it still open would keep the pad until it closed.
+  if (entry.kind === 'pc' && entry.padGuard !== false) await padGuard.forget(entry.target)
   return { ok: true, ...(await list()) }
 }
 
