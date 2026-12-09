@@ -418,6 +418,9 @@ let xratedVisible = false
 // The chip being on the tab is not the same as the shelf being open: a session unlock, entered at
 // the chip, lasts thirty minutes and is what actually shows the tiles.
 let xratedUnlocked = false
+// The gate the site and game lists were read under. Both are built without the Adult entries while
+// it is shut, so a list can only be trusted for the state it was fetched in.
+let listsGate = false
 let recentsList = []
 let displayChoices = []
 let aboutInfo = null
@@ -5227,6 +5230,16 @@ async function refreshParental() {
   renderParental()
 }
 
+// The two lists the gate sorts — the sites on Entertainment and the games on Games — read again for
+// the gate as it is now. `open` is that state, written down so the next pass of the gate knows which
+// state the lists it holds were built under.
+async function reloadGatedLists(open) {
+  await loadSites()
+  await loadGames()
+  loadMyGames()
+  listsGate = Boolean(open)
+}
+
 // The Games tab's Adult chip follows the saved state, not the click: it is there only while a PIN is
 // set and the switch off, and a chip that is gone cannot leave its tiles on screen.
 async function refreshParentalGate() {
@@ -5241,12 +5254,19 @@ async function refreshParentalGate() {
   // Thirty minutes of access, entered at the chip. A PIN that is set is not the same as a shelf that is
   // open: the chip can be on the strip while the tiles behind it stay away.
   xratedUnlocked = Boolean(xratedVisible && state && state.unlocked)
+  // The lists are what the gate opens and closes, so a gate that changed anywhere — the PIN card
+  // here, a save in Settings, another window, the session running out while the launcher was away —
+  // reads them again before the shelf it changed is drawn. Without this the first unlock handed to
+  // the launcher by the main process left the Adult shelf standing over the locked list: the tab
+  // was open and its tiles were not.
+  if (xratedUnlocked !== listsGate) await reloadGatedLists(xratedUnlocked)
   // Adult is a tab of its own in every launcher style now, so the kind chips below keep it out and
   // the tab takes their place while a PIN is set.
   if (xratedChip) xratedChip.hidden = true
   if (tabAdult) tabAdult.hidden = !xratedVisible
-  // A launcher left on the Adult tab when the gate closes goes back to Entertainment.
-  if (tab === 'adult') switchTab('web')
+  // A launcher left on the Adult tab when the gate closes goes back to Entertainment. A gate that
+  // has only just opened leaves the tab where it is: the shelf it stands on is the one it waited for.
+  if (tab === 'adult' && (!xratedVisible || !xratedUnlocked)) switchTab('web')
   if (!xratedVisible || !xratedUnlocked) {
     if (gameFilter === 'xrated') {
       gameFilter = 'store'
@@ -5414,15 +5434,15 @@ async function submitPin() {
     // The adult entries were left out of both lists while the gate was shut — the games, and on the
     // Entertainment tab the sites as well. Both are read again before the prompt closes, so the chip
     // that asked finds a grid with tiles in it rather than one that fills in a moment later.
-    await loadSites()
-    await loadGames()
-    loadMyGames()
+    await reloadGatedLists(true)
   }
   closePin(true)
   await refreshParentalGate()
   if (mode === 'unlock') {
     if (settingsVisible && section === 'family') refreshParental()
-    if (tab === 'gaming' || tab === 'web') applyFilter()
+    // Every tab can be the one behind the prompt — Adult above all, whose whole shelf the gate is —
+    // so the grid under it is drawn again whichever tab that was.
+    applyFilter()
   }
 }
 

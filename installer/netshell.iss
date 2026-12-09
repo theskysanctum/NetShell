@@ -61,6 +61,17 @@ Source: "..\vendor\*"; DestDir: "{app}\vendor"; Flags: ignoreversion recursesubd
 ; Runtime dependencies and the Electron runtime the launcher and its programs both run on.
 Source: "..\node_modules\*"; DestDir: "{app}\node_modules"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+; The helpers the launcher starts while it runs. electron\windows.js, winkey.js and desktop-click.js
+; find them through app.getAppPath(), which is this folder, so the window list, the Windows-key hook
+; and the desktop right-click hook are dead in an install that leaves the folder out. Only the .ps1
+; files ship: the harvest and build scripts beside them are for a working machine and never run from
+; an install, so a new helper is picked up here without naming it.
+Source: "..\scripts\*.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
+
+; NetShell Connect on its own, run with node when the shell is not up. It loads the server from
+; electron\netshell-connect.js, so it sits at the top of the app folder beside package.json.
+Source: "..\netshell-connect.js"; DestDir: "{app}"; Flags: ignoreversion
+
 ; The programs that live beside the launcher, each its own app folder started with that runtime.
 ; A program's own node_modules is left out: it holds a copy of Electron that this installer already
 ; ships at the top level, which is what those programs find when they start. createallsubdirs is not
@@ -93,18 +104,56 @@ Filename: "{app}\{#ElectronExe}"; Parameters: "."; WorkingDir: "{app}"; Descript
 var
   ExtrasPage: TDownloadWizardPage;
 
+{ Is a launcher from this folder still running? The question is asked by the process's own path, not
+  by its image name: every Electron app shares electron.exe, and only the copy in this app folder
+  holds the files this setup is about to replace. A PowerShell that cannot answer says no, so an
+  install on a
+  machine where the query fails goes ahead the way it did before rather than being blocked. }
+function LauncherRunning: Boolean;
+var
+  ResultCode: Integer;
+  Params: String;
+begin
+  Result := False;
+  Params := '-NoProfile -WindowStyle Hidden -Command "if (Get-Process -Name electron -ErrorAction'
+    + ' SilentlyContinue | Where-Object { $_.Path -eq ''' + ExpandConstant('{app}\{#ElectronExe}')
+    + ''' }) { exit 1 } else { exit 0 }"';
+  if not Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    Exit;
+  Result := ResultCode = 1;
+end;
+
 { A running launcher holds the Electron files this setup is about to replace. Starting the installed
   copy with --quit reaches the running instance through Electron's single-instance channel and asks
-  it to stop cleanly, which also puts Windows' taskbar back. The second process exits on its own if
-  no launcher was running. }
+  it to stop cleanly, which also puts Windows' taskbar back. That second process exits as soon as it
+  has passed the request on — the launcher itself spends a moment stopping its helpers and handing
+  the taskbar back — so Setup then waits for the launcher to really go instead of trusting the
+  forwarding process and overwriting files the launcher still has open. The wait is bounded: a
+  launcher that will not stop is said so here, before anything is replaced, rather than half way
+  through a copy. }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ResultCode: Integer;
+  Waited: Integer;
+  PollMs: Integer;
+  WaitMs: Integer;
 begin
   Result := '';
-  if FileExists(ExpandConstant('{app}\{#ElectronExe}')) then
-    Exec(ExpandConstant('{app}\{#ElectronExe}'), '. --quit', ExpandConstant('{app}'), SW_HIDE,
-      ewWaitUntilTerminated, ResultCode);
+  if not FileExists(ExpandConstant('{app}\{#ElectronExe}')) then
+    Exit;
+  Exec(ExpandConstant('{app}\{#ElectronExe}'), '. --quit', ExpandConstant('{app}'), SW_HIDE,
+    ewWaitUntilTerminated, ResultCode);
+  PollMs := 250;
+  WaitMs := 30000;
+  Waited := 0;
+  while LauncherRunning and (Waited < WaitMs) do
+  begin
+    Sleep(PollMs);
+    Waited := Waited + PollMs;
+  end;
+  if LauncherRunning then
+    Result := 'NetShell did not close, so its files cannot be replaced yet. Close NetShell and run'
+      + ' this installer again.';
 end;
 
 procedure InitializeWizard;

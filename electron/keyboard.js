@@ -44,10 +44,20 @@ const runtime = {
   navAt: 0,
   nintendo: null, // whether the hint labels need Nintendo's swapped face buttons
   mode: 'text', // 'text' for the full grid, 'pin' for the digits-only pad
+  // Whether a game or emulator has the pad in front. It comes from the main process's watcher, which
+  // is the only place that reads the window list; the keyboard is nothing for a game to answer.
+  padOwner: false,
 }
 
 function isOpen() {
   return runtime.open
+}
+
+// A pad owner in front — Play, an emulator, a guarded game — keeps the stick click: L3 is a button the
+// game reads too, and a keyboard over it would be the one thing it cannot answer. The suspend flag is
+// not the same test: RetroArch plays through the bridge's pad, so it never suspends it.
+function setPadOwner(value) {
+  runtime.padOwner = Boolean(value)
 }
 
 function sendAction(action) {
@@ -209,8 +219,10 @@ function poll() {
     // uses the stick click, and the press is read on its edge so holding it cannot reopen the
     // keyboard the moment it is closed. A pad owner in front — Play, an emulator, a guarded game —
     // is the exception: there the stick click belongs to whatever is playing, and a keyboard over
-    // the game would be the one thing it cannot answer.
-    if (!gamepad.status().suspended && pressed(BUTTON.L3)) open()
+    // the game would be the one thing it cannot answer. Both answers have to be away: the suspend
+    // flag covers the owner that left the bridge's pad alone, and the owner flag covers the one that
+    // plays through it, which is every emulator including RetroArch.
+    if (!runtime.padOwner && !gamepad.status().suspended && pressed(BUTTON.L3)) open()
     runtime.lastButtons = buttons
     return
   }
@@ -277,4 +289,4 @@ function stop() {
   runtime.win = null
 }
 
-module.exports = { start, stop, open, toggle, isOpen, relayout: relayoutKeyboard }
+module.exports = { start, stop, open, toggle, isOpen, setPadOwner, relayout: relayoutKeyboard }

@@ -8,8 +8,46 @@ const { screen, BrowserWindow } = require('electron')
 
 let chosen = ''
 
+// The launcher is the window showing the launcher page. The bar, the panels and the cards place
+// themselves from their own frames on the next show, so a display change only has to carry this one.
+const LAUNCHER_PAGE = 'desktop/index.html'
+
+function launcherWindows() {
+  return BrowserWindow.getAllWindows().filter((win) => {
+    if (win.isDestroyed()) return false
+    return String(win.webContents.getURL() || '').includes(LAUNCHER_PAGE)
+  })
+}
+
+// A display change carries the launcher to the chosen screen. Full screen, that is the whole display
+// and the shell places it itself on the next layout; windowed, the window keeps the size it was given
+// and moves to the same distance from the new working area's corner, trimmed to fit where it lands.
+// Without this the windowed launcher stayed on the screen it was opened on, because the full-screen
+// placement is skipped in that mode and nothing else moved it.
+function carryLauncher() {
+  const area = workArea()
+  for (const win of launcherWindows()) {
+    const bounds = win.getBounds()
+    const from = screen.getDisplayMatching(bounds)
+    // A launcher exactly filling its display is the full-screen one: layout() has just re-placed it.
+    // Tested for equality rather than "at least", because a window carried from a larger screen can
+    // be bigger than the one it is on and still be a windowed one.
+    const fills = Math.abs(bounds.width - from.bounds.width) <= 2 && Math.abs(bounds.height - from.bounds.height) <= 2
+    if (fills) continue
+    const width = Math.min(bounds.width, area.width)
+    const height = Math.min(bounds.height, area.height)
+    // The gap it had from the old working area's corner, kept where it still fits.
+    const left = Math.max(0, Math.min(bounds.x - from.workArea.x, area.width - width))
+    const top = Math.max(0, Math.min(bounds.y - from.workArea.y, area.height - height))
+    win.setBounds({ x: area.x + left, y: area.y + top, width, height })
+  }
+}
+
 function set(id) {
-  chosen = String(id || '')
+  const next = String(id || '')
+  const moved = next !== chosen
+  chosen = next
+  if (moved) carryLauncher()
 }
 
 function displays() {

@@ -344,10 +344,12 @@ async function update(id, input = {}) {
   }
 
   await saveStore()
-  // Switched off here, so the guard goes with it: the saved entry its last launch wrote down is
-  // dropped, and a copy of the game that is still running lets go of the pad at the next look — a
-  // restart must not keep the pad away for a game that no longer asks for it.
-  if (entry.kind === 'pc' && wasGuarded && entry.padGuard === false) {
+  // The guard holds a game by the executable its target resolves to, so the target it was last armed
+  // with is let go whenever it stops being the one that is guarded: the switch was turned off here,
+  // or the target behind the same game was pointed somewhere else. Nothing else would release the
+  // one before it — a copy still running would keep the pad away, or a restart would hold a program
+  // that no longer asks — so the old ask goes as well as the new one.
+  if (entry.kind === 'pc' && wasGuarded && (entry.padGuard === false || guardedTarget !== entry.target)) {
     await padGuard.forget(entry.target)
     if (guardedTarget !== entry.target) await padGuard.forget(guardedTarget)
   }

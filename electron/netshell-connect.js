@@ -670,6 +670,9 @@ class Peer {
     this.socket = socket
     this.buffer = Buffer.alloc(0)
     this.fragments = null
+    // How many bytes the fragments held so far add up to: a message can be split into any number
+    // of frames, so the cap is on the whole of it, not on one frame.
+    this.fragmentBytes = 0
     this.device = null
     // The mouse buttons this phone is holding down right now, so they can be let go for it.
     this.held = new Set()
@@ -720,13 +723,28 @@ class Peer {
       }
       if (opcode === 0x0a) continue
       if (opcode === 0x1) {
+        // A new message replaces anything half-read: its frames can no longer complete.
+        this.fragments = null
+        this.fragmentBytes = 0
         if (fin) this.message(payload.toString('utf8'))
-        else this.fragments = [payload]
+        else {
+          this.fragments = [payload]
+          this.fragmentBytes = payload.length
+        }
       } else if (opcode === 0x0 && this.fragments) {
         this.fragments.push(payload)
+        this.fragmentBytes += payload.length
+        // Every frame is capped above, but nothing stopped a phone from sending the rest of a
+        // message forever: the frames are held until the last one, so their total is what must be
+        // capped or the memory they take has no limit.
+        if (this.fragmentBytes > MAX_TEXT) {
+          this.drop()
+          return
+        }
         if (fin) {
           const text = Buffer.concat(this.fragments).toString('utf8')
           this.fragments = null
+          this.fragmentBytes = 0
           this.message(text)
         }
       }
@@ -760,6 +778,9 @@ class Peer {
   }
 
   drop() {
+    // A half-read message goes with the peer: nothing else will ever complete it.
+    this.fragments = null
+    this.fragmentBytes = 0
     if (!this.socket.destroyed) this.socket.destroy()
     if (!peers.delete(this)) return
     releaseButtons(this)
@@ -1022,7 +1043,17 @@ function serve(request, response) {
     serveApp(response)
     return
   }
-  const name = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.replace(/^\/+/, ''))
+  // The path comes from the network, and an escape that is not a character — /%E0%A4%A, say — makes
+  // decodeURIComponent throw. That throw reached the uncaught-exception handler and ended the whole
+  // shell, so a bad address is answered like any other bad request instead.
+  let name
+  try {
+    name = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.replace(/^\/+/, ''))
+  } catch {
+    response.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' })
+    response.end('Bad request')
+    return
+  }
   const file = path.join(WEB_ROOT, name)
   const type = TYPES[path.extname(file).toLowerCase()]
   if (!type || path.relative(WEB_ROOT, file).startsWith('..')) {

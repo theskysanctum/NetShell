@@ -102,6 +102,11 @@ let quitting = false
 let sessionEnding = false
 // Read from the saved preferences: whether the menus offer a way out of NetShell at all.
 let kioskMode = false
+// A quit asked for by the installer's handshake (--quit) is not the user's Exit item. An upgrade or a
+// reinstall has to replace these files whether or not kiosk mode is holding the shell up, so this flag
+// lets that one request past the refusal in before-quit. Nothing else sets it: the Exit item and every
+// other way out still meet kiosk mode's hold.
+let quitRequested = false
 // A pad owner reads the controller itself: every emulator NetShell knows how to wire. While one is
 // open the virtual pad is unplugged and the pointer mapping stands aside, so the owner sees one real
 // controller and answers to it instead of to a second, virtual one.
@@ -1242,6 +1247,9 @@ if (!app.requestSingleInstanceLock()) {
   // asks the running copy to stand down before its files are replaced.
   app.on('second-instance', (_event, argv) => {
     if (Array.isArray(argv) && argv.includes('--quit')) {
+      // Set before the quit rather than by it: before-quit reads the flag, and kiosk mode would
+      // otherwise hold the launcher open under an installer that is waiting to replace its files.
+      quitRequested = true
       app.quit()
       return
     }
@@ -1251,6 +1259,9 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     log.init()
     if (QUIT_REQUESTED) {
+      // This copy was started by the installer to stand down, and there may be no other copy to hand
+      // the message to: it quits itself, past kiosk mode's hold, the same way the handshake does.
+      quitRequested = true
       app.quit()
       return
     }
@@ -1437,6 +1448,9 @@ if (!app.requestSingleInstanceLock()) {
     // Whether the bridge's pad is currently out of the way for a game that reads the controller.
     let padBridgeOut = false
     let padFeedOwner = false
+    // Whether a window that owns the pad — Play, an emulator or a guarded game — has the front, which
+    // is the answer the on-screen keyboard's L3 toggle refuses to open over.
+    let padOwnerFront = false
     let padOwnerWatching = false
     const watchPadOwners = async () => {
       if (padOwnerWatching) return
@@ -1447,6 +1461,7 @@ if (!app.requestSingleInstanceLock()) {
         let gameOpen = false
         let bridgeOut = false
         let elsewhere = padFeedOwner
+        let owned = padOwnerFront
         try {
           const current = await windowList.windows()
           // A guarded PC game is held by the windows its launch put up, not by its name.
@@ -1470,12 +1485,26 @@ if (!app.requestSingleInstanceLock()) {
           elsewhere = owners.some(
             (item) => String(item.hwnd) === String(front) || frontIsNetShell,
           )
+          // An owner behind one of NetShell's own panels has not lost the front, but the keyboard is
+          // not for it either: only the owner that really is in front keeps the stick click.
+          owned = owners.some((item) => String(item.hwnd) === String(front))
         } catch {
-          // The helper is busy: hold the answer rather than flicker the pad back.
+          // The helper is busy: hold the answer rather than flicker the pad back. Every one of them is
+          // held, not only the quiet flag — a pass that read the error as "no owner" would drop the
+          // suspension and put the virtual pad back into a game that is still open, which is the one
+          // thing the bridge must never do. The pads come back a pass later, when the helper answers.
           quiet = padOwnerQuiet
+          gameOpen = padOwnerQuiet
+          bridgeOut = padBridgeOut
+          elsewhere = padFeedOwner
         }
+        padOwnerFront = owned
         padFeedOwner = elsewhere
         padFeed.setPadOwner(elsewhere)
+        // The keyboard holds L3 for the owner in front, and it cannot tell an emulator from the
+        // launcher by the suspend flag: RetroArch plays through the bridge's own pad, so it never
+        // suspends. It is told the same answer the feed is, on every pass.
+        keyboard.setPadOwner(padOwnerFront)
         const opened = quiet !== padOwnerQuiet
         if (opened) padOwnerQuiet = quiet
         if (bridgeOut !== padBridgeOut) {
@@ -1541,8 +1570,10 @@ if (!app.requestSingleInstanceLock()) {
     // Kiosk mode holds against every way out, not just NetShell's own Exit: Alt+F4 on the last
     // window, a window closed from the taskbar, or an app.quit from anywhere else lands here. Only
     // the Settings switch clears the flag; a Windows logoff or shutdown sets sessionEnding first, so
-    // it still goes through and the cleanup below still runs.
-    if (kioskMode && !sessionEnding) {
+    // it still goes through and the cleanup below still runs. The installer's handshake is the other
+    // exception: quitRequested says the files are about to be replaced, and a shell that refused to
+    // go would leave the setup waiting forever.
+    if (kioskMode && !sessionEnding && !quitRequested) {
       event.preventDefault()
       return
     }
