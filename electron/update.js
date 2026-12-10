@@ -128,17 +128,52 @@ function launchTarget() {
 // The helper waits for this launcher to end before it opens the setup, runs it with its wizard off,
 // and starts the new copy. When the setup does not go through — the permission prompt was answered
 // with No, it failed, or the new copy is not where it should be — the copy that was here starts
-// again instead, so the PC is never left with no launcher. It is started detached so it outlives the
-// process that starts it; hidden, because all it has to show is the setup's own progress and the
-// permission prompt.
+// again instead, so the PC is never left with no launcher. It is hidden, because all it has to show
+// is the setup's own progress and the permission prompt, and it keeps running after this launcher
+// closes.
 const HELPER = `param([int]$LauncherPid, [string]$Setup, [string]$Launch, [string]$Folder, [string]$Previous, [string]$PreviousFolder)
+
+# Every step goes into a small log beside the setup, so an update that does not finish can be read
+# afterwards instead of guessed at.
+$Log = Join-Path (Split-Path -Parent $Setup) 'update.log'
+function Say([string]$Line) {
+  try { Add-Content -LiteralPath $Log -Value ("{0} {1}" -f (Get-Date -Format 'HH:mm:ss'), $Line) } catch {}
+}
+
+# Both copies are started the same way, so one function does it for either of them.
+function StartCopy([string]$File, [string]$Work) {
+  if (-not $File -or -not (Test-Path -LiteralPath $File)) {
+    Say ("there is no copy to start at '{0}'" -f $File)
+    return $false
+  }
+  Say ("starting '{0}'" -f $File)
+  try {
+    Start-Process -FilePath $File -ArgumentList '.' -WorkingDirectory $Work -ErrorAction Stop
+  } catch {
+    Say ("it did not start: {0}" -f $_.Exception.Message)
+    return $false
+  }
+  return $true
+}
+
+# How many launcher processes are up: the copy that was started and the parts it starts itself.
+function Running {
+  return (Get-CimInstance Win32_Process -Filter "Name='electron.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -like '*NetShell*' } | Measure-Object).Count
+}
 
 # The launcher has to be gone before its files are replaced. This waits for the copy this was started
 # from to end, and gives up after a minute rather than waiting on a process that never closes.
+Say ("helper started, waiting for launcher {0}" -f $LauncherPid)
 $deadline = (Get-Date).AddSeconds(60)
 while ((Get-Date) -lt $deadline) {
   if (-not (Get-Process -Id $LauncherPid -ErrorAction SilentlyContinue)) { break }
   Start-Sleep -Milliseconds 200
+}
+if (Get-Process -Id $LauncherPid -ErrorAction SilentlyContinue) {
+  Say 'the launcher is still open after a minute, so the setup has to close it'
+} else {
+  Say 'the launcher is gone'
 }
 
 # /SILENT keeps the wizard off the screen. /CLOSEAPPLICATIONS lets the setup close a launcher that is
@@ -148,23 +183,35 @@ while ((Get-Date) -lt $deadline) {
 # /SUPPRESSMSGBOXES keeps a message the setup would put up from waiting for an answer nobody can see:
 # a setup that cannot go on then ends with an error code instead of hanging, and the copy that was
 # running starts again below.
+Say 'running the setup'
 $installed = $false
 try {
   $result = Start-Process -FilePath $Setup -ArgumentList '/SILENT', '/SUPPRESSMSGBOXES', '/CLOSEAPPLICATIONS', '/NORESTART' -Verb RunAs -PassThru -Wait -ErrorAction Stop
-  $installed = ($null -ne $result) -and ($result.ExitCode -eq 0)
+  if ($null -ne $result) {
+    Say ("the setup ended with code {0}" -f $result.ExitCode)
+    $installed = ($result.ExitCode -eq 0)
+  } else {
+    Say 'the setup gave no answer'
+  }
 } catch {
-  $installed = $false
+  Say ("the setup did not start: {0}" -f $_.Exception.Message)
 }
 
 Start-Sleep -Milliseconds 500
 
-# The new copy when the install went through, and otherwise the copy that was running before it, so
-# NetShell always comes back and the update can be tried again from its About pane.
-if ($installed -and $Launch -and (Test-Path -LiteralPath $Launch)) {
-  Start-Process -FilePath $Launch -ArgumentList '.' -WorkingDirectory $Folder
-} elseif ($Previous -and (Test-Path -LiteralPath $Previous)) {
-  Start-Process -FilePath $Previous -ArgumentList '.' -WorkingDirectory $PreviousFolder
+# NetShell must never be left closed. The new copy is started when the install went through, and it
+# has to stay up; otherwise the copy that was here starts again, so the update can be tried again
+# from its About pane.
+$started = $false
+if ($installed) { $started = StartCopy $Launch $Folder }
+if ($started) {
+  Start-Sleep -Seconds 5
+  $up = Running
+  Say ("launcher processes after the start: {0}" -f $up)
+  $started = $up -gt 0
 }
+if (-not $started) { [void](StartCopy $Previous $PreviousFolder) }
+Say 'the helper is done'
 `
 
 async function writeHelper() {
@@ -176,39 +223,42 @@ async function writeHelper() {
 }
 
 // The helper has to be running before this launcher closes: it waits for that close, so a helper that
-// never started would leave nothing to install the update and nothing on the screen. Windows tells
-// this as 'spawn' when the helper is up and 'error' when PowerShell is not there to start it, so the
-// answer waits for one of the two.
+// never started would leave nothing to install the update and nothing on the screen. Windows ties a
+// process to the launcher's job and ends it when the launcher goes, so the helper is handed to the
+// shell with cmd's start instead: it is not this process's child, and it is still there afterwards.
+// The helper writes a line as soon as it runs, so the log says whether it really started.
 function startHelper(file, setup, target) {
+  const command = [
+    'powershell.exe',
+    '-NoProfile',
+    '-NonInteractive',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-WindowStyle',
+    'Hidden',
+    '-File',
+    file,
+    '-LauncherPid',
+    String(process.pid),
+    '-Setup',
+    setup,
+    '-Launch',
+    target.exe,
+    '-Folder',
+    target.dir,
+    '-Previous',
+    target.previous.exe,
+    '-PreviousFolder',
+    target.previous.dir,
+  ]
   return new Promise((resolve) => {
     let child
     try {
-      child = spawn(
-        'powershell.exe',
-        [
-          '-NoProfile',
-          '-NonInteractive',
-          '-ExecutionPolicy',
-          'Bypass',
-          '-WindowStyle',
-          'Hidden',
-          '-File',
-          file,
-          '-LauncherPid',
-          String(process.pid),
-          '-Setup',
-          setup,
-          '-Launch',
-          target.exe,
-          '-Folder',
-          target.dir,
-          '-Previous',
-          target.previous.exe,
-          '-PreviousFolder',
-          target.previous.dir,
-        ],
-        { detached: true, stdio: 'ignore', windowsHide: true },
-      )
+      child = spawn('cmd.exe', ['/c', 'start', '', ...command], {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true,
+      })
     } catch (error) {
       resolve({ ok: false, error: String((error && error.message) || error) })
       return
@@ -219,6 +269,20 @@ function startHelper(file, setup, target) {
       resolve({ ok: true })
     })
   })
+}
+
+// The first line the helper writes is the proof that it is up. Without it the launcher stays open.
+async function helperIsUp(logFile) {
+  for (let i = 0; i < 40; i++) {
+    try {
+      const text = await fsp.readFile(logFile, 'utf8')
+      if (/helper started/.test(text)) return true
+    } catch {
+      // not there yet
+    }
+    await new Promise((done) => setTimeout(done, 200))
+  }
+  return false
 }
 
 /**
@@ -240,9 +304,14 @@ async function install(onStatus = () => {}) {
     const helper = await writeHelper()
     const target = launchTarget()
     onStatus({ phase: 'install', name: found.latest.setup.name })
+    const logFile = path.join(setupFolder(), 'update.log')
+    await fsp.rm(logFile, { force: true })
     const started = await startHelper(helper, setup, target)
     if (!started.ok) {
       return { ok: false, error: `The update helper did not start, so NetShell stays open. ${started.error}` }
+    }
+    if (!(await helperIsUp(logFile))) {
+      return { ok: false, error: 'The update helper did not stay up, so NetShell stays open.' }
     }
     return { ok: true, setup, install: found.latest.number }
   } catch (error) {
