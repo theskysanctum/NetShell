@@ -222,12 +222,13 @@ async function writeHelper() {
   return file
 }
 
-// The helper has to be running before this launcher closes: it waits for that close, so a helper that
-// never started would leave nothing to install the update and nothing on the screen. Windows ties a
-// process to the launcher's job and ends it when the launcher goes, so the helper is handed to the
-// shell with cmd's start instead: it is not this process's child, and it is still there afterwards.
-// The helper writes a line as soon as it runs, so the log says whether it really started.
-function startHelper(file, setup, target) {
+// cmd's start puts a console window on the screen for a console program, because Windows Terminal
+// takes over every new console and -WindowStyle Hidden does not stop it. wscript is a windowed
+// program and has no console: its Run with 0 opens PowerShell with no window at all, and the helper
+// keeps running after both this launcher and wscript are gone.
+function writeHiddenLauncher(file, setup, target) {
+  const folder = setupFolder()
+  const vbs = path.join(folder, 'install-hidden.vbs')
   const command = [
     'powershell.exe',
     '-NoProfile',
@@ -251,10 +252,27 @@ function startHelper(file, setup, target) {
     '-PreviousFolder',
     target.previous.dir,
   ]
+  const line = command.map((part) => `"${part}"`).join(' ')
+  const body = [
+    'Dim sh',
+    'Set sh = CreateObject("WScript.Shell")',
+    `sh.Run "${line.replace(/"/g, '""')}", 0, False`,
+    '',
+  ].join('\r\n')
+  return fsp.writeFile(vbs, body, 'utf8').then(() => vbs)
+}
+
+// The helper has to be running before this launcher closes: it waits for that close, so a helper that
+// never started would leave nothing to install the update and nothing on the screen. Windows ties a
+// process to the launcher's job and ends it when the launcher goes, so the helper is handed to the
+// shell with cmd's start instead: it is not this process's child, and it is still there afterwards.
+// cmd starts wscript, which starts the helper with no window (see writeHiddenLauncher). The helper
+// writes a line as soon as it runs, so the log says whether it really started.
+function startHelper(hidden) {
   return new Promise((resolve) => {
     let child
     try {
-      child = spawn('cmd.exe', ['/c', 'start', '', ...command], {
+      child = spawn('cmd.exe', ['/c', 'start', '', 'wscript.exe', hidden], {
         detached: true,
         stdio: 'ignore',
         windowsHide: true,
@@ -306,7 +324,8 @@ async function install(onStatus = () => {}) {
     onStatus({ phase: 'install', name: found.latest.setup.name })
     const logFile = path.join(setupFolder(), 'update.log')
     await fsp.rm(logFile, { force: true })
-    const started = await startHelper(helper, setup, target)
+    const hidden = await writeHiddenLauncher(helper, setup, target)
+    const started = await startHelper(hidden)
     if (!started.ok) {
       return { ok: false, error: `The update helper did not start, so NetShell stays open. ${started.error}` }
     }
