@@ -4,6 +4,7 @@
 // enumerates real top-level windows and focuses them on request.
 // One request line in, one JSON line out.
 
+const fs = require('node:fs')
 const path = require('node:path')
 const { spawn } = require('node:child_process')
 const { app } = require('electron')
@@ -91,6 +92,14 @@ function onStdout(chunk) {
 function startChild() {
   if (child || stopped || unavailable) return
   const script = path.join(app.getAppPath(), 'scripts', 'windows.ps1')
+  // An install that left the helper scripts out can never run this one. Saying so once beats a
+  // PowerShell every second and a half that only exits with "the argument does not exist".
+  if (!fs.existsSync(script)) {
+    unavailable = true
+    console.warn(`Windows list: ${script} is missing, so NetShell cannot list or focus windows`)
+    failPending(new Error('window helper missing'))
+    return
+  }
   const proc = spawn(
     'powershell.exe',
     // The helper's last argument is this app's pid: it puts the pointer back if the app vanishes.
@@ -102,6 +111,18 @@ function startChild() {
   proc.stderr.setEncoding('utf8')
   proc.stdout.on('data', onStdout)
   proc.stderr.on('data', () => {})
+  // A helper that has gone leaves the pipe closed, and the next write raises EPIPE as an event on
+  // the stream, not as a throw. An 'error' event with no handler is a main-process exception, which
+  // Windows shows as a JavaScript error dialog over the launcher. Here it means this helper is
+  // gone, so it is ended and the exit path below starts another one.
+  proc.stdin.on('error', () => {
+    failPending(new Error('window helper pipe closed'))
+    try {
+      proc.kill()
+    } catch {
+      // already gone
+    }
+  })
   proc.on('error', () => {
     unavailable = true
     child = null

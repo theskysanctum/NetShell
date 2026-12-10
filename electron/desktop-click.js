@@ -1,5 +1,6 @@
 'use strict'
 
+const fs = require('node:fs')
 const path = require('node:path')
 const { spawn } = require('node:child_process')
 const { app } = require('electron')
@@ -9,10 +10,18 @@ const { app } = require('electron')
 // window hidden, so the desktop does not offer one at all.
 let child = null
 let stopped = false
+let unavailable = false
 
 function startChild() {
-  if (child || stopped) return
+  if (child || stopped || unavailable) return
   const script = path.join(app.getAppPath(), 'scripts', 'desktop-click.ps1')
+  // An install that left the helper scripts out can never run this one, so say so once instead of
+  // starting a PowerShell every second and a half for nothing.
+  if (!fs.existsSync(script)) {
+    unavailable = true
+    console.warn(`Desktop: ${script} is missing, so right clicks on the desktop are not dropped`)
+    return
+  }
   const proc = spawn(
     'powershell.exe',
     ['-NoProfile', '-NonInteractive', '-NoLogo', '-ExecutionPolicy', 'Bypass', '-File', script],
@@ -28,13 +37,17 @@ function startChild() {
     }
   })
   proc.stderr.on('data', () => {})
+  // The pipe breaks when the hook process is gone, and a write to it then raises EPIPE as an
+  // event; unhandled, that stops the launcher with a JavaScript error dialog.
+  proc.stdin.on('error', () => {})
   proc.on('error', () => {
     child = null
   })
   proc.on('exit', () => {
     if (child === proc) child = null
-    // A hook goes away with its process; bring it back unless NetShell is shutting down.
-    if (!stopped) setTimeout(startChild, 1500)
+    // A hook goes away with its process; bring it back unless NetShell is shutting down, or unless
+    // there is no script to start.
+    if (!stopped && !unavailable) setTimeout(startChild, 1500)
   })
 }
 
