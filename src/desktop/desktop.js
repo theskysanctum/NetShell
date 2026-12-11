@@ -1625,7 +1625,8 @@ function recentIcon(item) {
 
 function renderRecent() {
   if (!recentEl) return
-  const show = !settingsVisible && !input.value.trim()
+  // The Retro view is the emulation library and nothing else, so the recent row is not drawn there.
+  const show = !settingsVisible && !input.value.trim() && !retroView()
   const entries = recentsList.filter((entry) => !entry.adult || xratedUnlocked)
   recentEl.hidden = !show || entries.length === 0
   recentGrid.textContent = ''
@@ -3463,6 +3464,9 @@ function applyMenuStyle() {
   document.body.classList.toggle('menu-list', !menu && !grid && !consoleUi && !retroUi)
   tabApps.hidden = consoleUi
   tabShop.hidden = consoleUi
+  // The recent row belongs to the other views; a change of view while the launcher is open takes it
+  // away or brings it back without waiting for a redraw.
+  renderRecent()
   for (const name of document.querySelectorAll('.tile-name')) name.style.fontSize = ''
   // The menu opens on its first screen of kinds; the other shelves have no first screen.
   if (menu) menuKind = ''
