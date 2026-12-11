@@ -624,6 +624,12 @@ function connectedPad(appDataDir) {
 // notifications, no way into the menu from a stray shoulder press — and the Guide button back to
 // NetShell's card to quit, since a pad in a living room has no Escape key. RetroArch writes its
 // config on exit, so this file has to be the one it is told about, never the one it saves to.
+//
+// The port 1 block below has been broken and repaired four times, always by a tidying change: an
+// index turned back to 0, the binds dropped, autodetection left on. It is load bearing, not a
+// leftover. Do not re-order it, do not set the index from the XInput slot (the slot is not the
+// index), and do not let autodetection back on. test/retroarch-kiosk.test.js fails if any of that
+// happens, and says which line broke.
 const RETROARCH_KIOSK_FILE = 'netshell-retroarch.cfg'
 const RETROARCH_KIOSK = [
   '# Written by NetShell and loaded with --appendconfig, so RetroArch\'s own retroarch.cfg is left',
@@ -665,12 +671,14 @@ const RETROARCH_KIOSK = [
   'desktop_menu_enable = "false"',
   'input_overlay_enable = "false"',
   '',
-  '# Port 1 is the bridge\'s Xbox pad, and its buttons are bound here instead of being left to',
-  '# RetroArch\'s autoconfig: a profile is applied to a pad as RetroArch finds it at startup, and the',
-  '# virtual pad can be plugged in after that, which leaves port 1 detecting a pad with no binds.',
-  '# The numbers are RetroArch\'s own Xbox 360 profile in autoconfig/xinput, so the pad in XInput',
-  '# slot 0 plays exactly as a real Xbox pad does.',
-  'input_player1_joypad_index = "0"',
+  '# Port 1 is the bridge\'s pad, and this block is what puts it there. RetroArch hands port 1 to the',
+  '# first pad it lists, which is the real controller; the bridge\'s pad is plugged in later and is',
+  '# listed second, so port 1 asks for index 1. Autodetection stays off, or it takes port 1 back and',
+  '# these numbers land on the controller. The numbers are RetroArch\'s own Xbox 360 profile in',
+  '# autoconfig/xinput. With no controller connected the bridge\'s pad is listed first and index 1',
+  '# finds nothing, which is the one case this cannot cover.',
+  'input_autodetect_enable = "false"',
+  'input_player1_joypad_index = "1"',
   'input_player1_a_btn = "1"',
   'input_player1_b_btn = "0"',
   'input_player1_x_btn = "3"',
