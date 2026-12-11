@@ -145,6 +145,16 @@ contextBridge.exposeInMainWorld('netshell', {
   // The header's Kodi button: Kodi is not one of our programs, so it is started from wherever it
   // was installed rather than from a tile.
   launchKodi: () => ipcRenderer.invoke('shell:launch-kodi'),
+  // The header's Files key: NetShell's own file manager, not a Windows window.
+  openFiles: () => ipcRenderer.invoke('shell:open-files'),
+  filesPlaces: () => ipcRenderer.invoke('files:places'),
+  filesList: (folder) => ipcRenderer.invoke('files:list', folder || ''),
+  filesOpen: (target) => ipcRenderer.invoke('files:open', target || ''),
+  filesCopy: (target) => ipcRenderer.invoke('files:copy', target || ''),
+  filesPaste: (folder) => ipcRenderer.invoke('files:paste', folder || ''),
+  filesRename: (target, name) => ipcRenderer.invoke('files:rename', target || '', name || ''),
+  filesDelete: (target) => ipcRenderer.invoke('files:delete', target || ''),
+  filesClose: () => ipcRenderer.invoke('files:close'),
   gaming: () => ipcRenderer.invoke('shell:gaming'),
   launchGame: (id) => ipcRenderer.invoke('shell:launch-game', id),
   gamingPaths: () => ipcRenderer.invoke('gaming:paths'),

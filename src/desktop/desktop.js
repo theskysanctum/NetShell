@@ -116,6 +116,7 @@ const retroDetailsEl = document.getElementById('retro-details')
 const adultFilterButtons = Array.from(document.querySelectorAll('#adult-filters .game-filter'))
 const settingsButton = document.getElementById('settings-button')
 const kodiButton = document.getElementById('kodi-button')
+const explorerButton = document.getElementById('explorer-button')
 const settingsView = document.getElementById('settings')
 const settingsBack = document.getElementById('settings-back')
 const settingsNav = settingsView.querySelector('.settings-nav')
@@ -5377,6 +5378,13 @@ kodiButton.addEventListener('click', async () => {
   if (!api || typeof api.launchKodi !== 'function') return
   const result = await api.launchKodi()
   showGamesNote(result && result.ok ? '' : (result && result.error) || 'Kodi could not start.')
+})
+// The button opens NetShell's own file manager, which is a window of its own.
+explorerButton.addEventListener('click', async () => {
+  if (!api || typeof api.openFiles !== 'function') return
+  const result = await api.openFiles()
+  if (result && result.ok) return
+  showGamesNote((result && result.error) || 'Files could not open.')
 })
 settingsBack.addEventListener('click', () => settingsBackStep())
 

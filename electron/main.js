@@ -56,6 +56,7 @@ const pointer = require('./pointer')
 const preferences = require('./settings')
 const programs = require('./programs')
 const emulation = require('./emulation')
+const files = require('./files')
 const launching = require('./launch-maximized')
 const parental = require('./parental')
 const netshellConnect = require('./netshell-connect')
@@ -285,6 +286,60 @@ function layout() {
 // NetShell is a tray app that keeps a launcher in front on request. The launcher is a
 // fullscreen window, so while it is open it covers the desktop icons and whatever was
 // behind it; picking a tile or toggling it puts it away again and your app comes back.
+// The launcher's own file manager: a window of its own over the display, opened from the header's
+// Files key. It is made once and kept, so the folder it was left in is the folder it comes back in.
+let filesWin = null
+
+function createFilesWindow() {
+  filesWin = new BrowserWindow({
+    ...overlayBounds(),
+    show: false,
+    frame: false,
+    // A thick frame leaves an invisible resize border a few pixels outside the bounds, which would
+    // reach over the bar's edge.
+    thickFrame: false,
+    skipTaskbar: true,
+    // Like the launcher: the desktop shows through the theme's scrim, and the page draws the picture
+    // and the blur the settings may add.
+    transparent: true,
+    backgroundColor: '#00000000',
+    alwaysOnTop: !WINDOWED,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    title: 'Files',
+    webPreferences: {
+      preload,
+      contextIsolation: true,
+      nodeIntegration: false,
+      // The page is loaded while the window is still hidden, so the first open has its list ready.
+      backgroundThrottling: false,
+    },
+  })
+  logRenderer(filesWin, 'files')
+  filesWin.loadFile(page('files', 'index.html'))
+  filesWin.on('closed', () => {
+    filesWin = null
+  })
+}
+
+function showFiles() {
+  hideOverlay()
+  if (!filesWin || filesWin.isDestroyed()) {
+    createFilesWindow()
+    // Shown once its first frame is there, so no empty window flashes up.
+    filesWin.once('ready-to-show', () => {
+      if (!filesWin || filesWin.isDestroyed()) return
+      filesWin.show()
+      filesWin.focus()
+    })
+    return
+  }
+  filesWin.show()
+  filesWin.focus()
+}
+
 function createOverlay() {
   overlayWin = new BrowserWindow({
     ...overlayBounds(),
@@ -462,9 +517,9 @@ async function showStatusMenu(kind, point, event) {
 }
 
 function hideOverlay() {
-  // The Adult shelf is a session: putting the launcher away, or opening something from it, locks
-  // the section again. Leaving it open across launches would make the PIN a one-time switch.
-  parental.lock()
+  // The Adult shelf is a session of its own length: it stays open for the thirty minutes the PIN
+  // gives it, and putting the launcher away does not end that early, since the launcher is put away
+  // for a moment every time something is opened or a pane is shown.
   settingsShown = false
   pinShown = false
   if (!overlayWin || overlayWin.isDestroyed() || !overlayWin.isVisible()) return
@@ -1206,6 +1261,36 @@ function registerIpc() {
     const result = kodi.launch()
     if (result && result.ok) hideOverlay()
     return result
+  })
+  // The header's Files key: NetShell's own file manager. It opens no Windows window, so no
+  // pad-driven XInput window comes with it.
+  ipcMain.handle('shell:open-files', () => {
+    showFiles()
+    return { ok: true }
+  })
+  // The Files window itself: This PC, one folder, and one file opened in its own app.
+  ipcMain.handle('files:places', () => files.places())
+  ipcMain.handle('files:list', (_event, folder) => files.list(String(folder || '')))
+  // The app a file opens in comes up behind this window while it is in front, so the window is put
+  // away first. It is left in memory on the folder it was showing, ready for the next press of the
+  // Files key; a file nothing can open brings it back, so its note can be read.
+  ipcMain.handle('files:open', async (_event, target) => {
+    const win = filesWin
+    if (win && !win.isDestroyed()) win.hide()
+    const result = await files.open(String(target || ''))
+    if (!result.ok && win && !win.isDestroyed()) {
+      win.show()
+      win.focus()
+    }
+    return result
+  })
+  ipcMain.handle('files:copy', (_event, target) => files.copy(String(target || '')))
+  ipcMain.handle('files:paste', (_event, folder) => files.paste(String(folder || '')))
+  ipcMain.handle('files:rename', (_event, target, name) => files.rename(String(target || ''), String(name || '')))
+  ipcMain.handle('files:delete', (_event, target) => files.remove(String(target || '')))
+  ipcMain.handle('files:close', () => {
+    if (filesWin && !filesWin.isDestroyed()) filesWin.close()
+    return { ok: true }
   })
   // The Emulation top level's library: every platform folder with something playable in it, and the
   // emulator each one opens in (see emulation.js).

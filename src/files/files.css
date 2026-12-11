@@ -1,0 +1,324 @@
+/* The Files window is a dark panel over the whole display: one row of keys at the top, then two
+   panes side by side. Every row is tall enough for a pointer driven by a pad to land on it. */
+
+:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+  color: var(--text, #ffffff);
+  font-family: var(--font, 'Inter', 'Roboto', system-ui, sans-serif);
+  user-select: none;
+  overflow: hidden;
+}
+
+/* The same backdrop as the launcher: the theme's black scrim over the desktop, with the picture and
+   the blur the settings may add under it. The window is transparent, so the desktop still shows
+   through the scrim exactly as it does behind the launcher. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(rgba(0, 0, 0, var(--scrim, 0.9)), rgba(0, 0, 0, var(--scrim, 0.9))),
+    var(--backdrop-image, none) center / cover no-repeat;
+  filter: blur(var(--backdrop-blur, 0px));
+  pointer-events: none;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+}
+
+.actions-gap {
+  flex: 1;
+}
+
+.key {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  cursor: default;
+}
+
+.key .icon {
+  font-size: 27px;
+}
+
+.key:hover {
+  background: var(--accent-soft, rgba(255, 255, 255, 0.08));
+  color: var(--accent, #ffffff);
+}
+
+/* A key that cannot do anything to what is chosen is drawn faint rather than taken away, so the row
+   of keys does not move under the pointer. */
+.key[disabled] {
+  opacity: 0.3;
+}
+
+.key[disabled]:hover {
+  background: transparent;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.panes {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  /* A surface of its own: the panes run from the row of keys to the bottom edge of the screen, so
+     the window reads as one panel rather than as rows floating on the desktop. */
+  border-top: 1px solid var(--stroke-soft, rgba(255, 255, 255, 0.06));
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  border-left: 1px solid var(--stroke-soft, rgba(255, 255, 255, 0.06));
+}
+
+.pane:first-child {
+  border-left: 0;
+}
+
+/* The pane the keys work on wears the accent along its top edge. */
+.pane.active .pane-bar {
+  box-shadow: inset 0 2px 0 var(--accent, #4cc2ff);
+}
+
+.pane-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--stroke-soft, rgba(255, 255, 255, 0.06));
+}
+
+.crumb {
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 40px;
+  color: rgba(255, 255, 255, 0.9);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px 12px;
+  overflow-y: auto;
+}
+
+.list::-webkit-scrollbar {
+  width: 10px;
+}
+
+.list::-webkit-scrollbar-thumb {
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.row:hover {
+  background: var(--accent-soft, rgba(255, 255, 255, 0.06));
+}
+
+.row.chosen {
+  border-color: var(--accent, #4cc2ff);
+  background: var(--accent-soft, rgba(255, 255, 255, 0.1));
+}
+
+.row-icon {
+  font-size: 26px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.row-name {
+  overflow: hidden;
+  font-size: 19px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-meta {
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.68);
+  white-space: nowrap;
+}
+
+.pane-note {
+  margin: 0;
+  padding: 10px 14px 12px;
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.pane-note[hidden] {
+  display: none;
+}
+
+/* The right-click menu: a small dark card at the pointer, its entries as tall as a list row so the
+   pad's pointer can reach them. */
+.menu {
+  position: fixed;
+  z-index: 5;
+  display: flex;
+  min-width: 280px;
+  flex-direction: column;
+  padding: 8px;
+  border: 1px solid var(--stroke, rgba(255, 255, 255, 0.14));
+  border-radius: 10px;
+  background: var(--panel, rgba(20, 20, 24, 0.98));
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.menu[hidden] {
+  display: none;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 18px;
+  text-align: left;
+  cursor: default;
+}
+
+.menu-item .icon {
+  font-size: 25px;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.menu-item:hover:not([disabled]) {
+  background: var(--accent-soft, rgba(255, 255, 255, 0.1));
+}
+
+.menu-item[disabled] {
+  opacity: 0.35;
+}
+
+/* The dialog sits over both panes, dark and wide enough for a long name. */
+.dialog {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.dialog[hidden] {
+  display: none;
+}
+
+.dialog-card {
+  width: min(560px, 80vw);
+  padding: 20px 22px 18px;
+  border: 1px solid var(--stroke, rgba(255, 255, 255, 0.12));
+  border-radius: 14px;
+  background: var(--panel, rgba(18, 18, 22, 0.98));
+}
+
+.dialog-title {
+  margin: 0 0 8px;
+  font-size: 21px;
+}
+
+.dialog-text {
+  margin: 0 0 16px;
+  font-size: 17px;
+  color: rgba(255, 255, 255, 0.7);
+  overflow-wrap: anywhere;
+}
+
+.dialog-input {
+  width: 100%;
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--stroke, rgba(255, 255, 255, 0.16));
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.5);
+  color: inherit;
+  font: inherit;
+  font-size: 18px;
+}
+
+.dialog-input:focus {
+  border-color: var(--accent, #4cc2ff);
+  outline: none;
+}
+
+.dialog-keys {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.dialog-key {
+  padding: 12px 22px;
+  border: 1px solid var(--stroke, rgba(255, 255, 255, 0.16));
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 17px;
+  cursor: default;
+}
+
+.dialog-key:hover {
+  background: var(--accent-soft, rgba(255, 255, 255, 0.08));
+}
+
+.dialog-key.primary {
+  border-color: var(--accent, #4cc2ff);
+  color: var(--accent, #4cc2ff);
+}
