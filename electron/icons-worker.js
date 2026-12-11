@@ -171,6 +171,21 @@ function ask(urls) {
   work().catch(() => {})
 }
 
+// Icons the launcher has evened out to one size. They are written through here, since this process is
+// the cache's only writer; nothing is said back about them, because the picture has not changed.
+async function store(entries) {
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    const origin = String((entry && entry[0]) || '')
+    const icon = typeof (entry && entry[1]) === 'string' ? entry[1] : ''
+    const at = Number.isFinite(Number(entry && entry[2])) ? Number(entry[2]) : Date.now()
+    if (!origin) continue
+    // An empty icon is written too: it records that the mark was dropped, not that it was never asked for.
+    if (icon && !icon.startsWith('data:image/')) continue
+    cache.set(origin, { icon, at })
+  }
+  saveLater()
+}
+
 async function save() {
   if (saveTimer) {
     clearTimeout(saveTimer)
@@ -238,6 +253,7 @@ process.stdin.on('data', (chunk) => {
       continue
     }
     if (message && message.op === 'fetch') ask(message.urls)
+    else if (message && message.op === 'store') store(message.icons)
     else if (message && message.op === 'stop') finish()
   }
 })

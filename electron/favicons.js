@@ -2,7 +2,7 @@
 
 const path = require('node:path')
 const { spawn } = require('node:child_process')
-const { app } = require('electron')
+const { app, nativeImage } = require('electron')
 
 // A website's own icon, kept as a data URL so it can be drawn inside NetShell (whose pages may not
 // load remote images) and shown on the bar without a round trip each time.
@@ -20,6 +20,15 @@ const START_TIMEOUT_MS = 5000
 // Cache keys are origins ("https://example.com"), so two schemes or ports never collide.
 const cache = new Map() // origin -> { icon: data URL or '', at: ms }, mirrored from the worker
 const listeners = new Set()
+// Every icon is drawn in the same square, so every icon is kept at the same size: 32 pixels, the size
+// a tile draws. A 180-pixel touch icon, an .ico holding four images and a 16-pixel favicon then take
+// the same room in the cache, in this process and in the page.
+const ICON_SIZE = 32
+// A resized icon goes back to the worker, which is the cache file's only writer. They are sent a few
+// at a time, so a start with a full cache does not push the whole thing down the pipe at once.
+const storeQueue = []
+let storeTimer = null
+let resizedAny = false
 let worker = null
 let loading = null
 let output = ''
@@ -65,8 +74,143 @@ function take(entry) {
   const origin = String(entry[0] || '')
   const value = entry[1] || {}
   if (!origin) return
-  const icon = typeof value.icon === 'string' && value.icon.startsWith('data:image/') ? value.icon : ''
-  cache.set(origin, { icon, at: Number(value.at) || 0 })
+  const raw = typeof value.icon === 'string' && value.icon.startsWith('data:image/') ? value.icon : ''
+  const icon = shrink(raw)
+  const at = Number(value.at) || 0
+  cache.set(origin, { icon, at })
+  if (icon !== raw) queueStore(origin, icon, at)
+}
+
+// One size for every icon. A vector is left alone (it is small and stays sharp), and one that is
+// already inside the square is left alone too, so the second start reads the cache without doing
+// anything to it. The smaller of the two is kept: a re-encode that came out bigger is no saving.
+// A frame stored as a bitmap: a header, then rows of 32-bit colour, bottom row first, with the alpha
+// in the fourth byte. Skia wants its colours premultiplied, so a transparent pixel carries none.
+function bitmapFrame(buffer, offset, width, height) {
+  const headerSize = buffer.readUInt32LE(offset)
+  if (headerSize < 40) return null
+  const headerWidth = Math.abs(buffer.readInt32LE(offset + 4))
+  const stored = buffer.readInt32LE(offset + 8)
+  const topDown = stored < 0
+  const headerHeight = Math.floor(Math.abs(stored) / 2)
+  const wide = headerWidth || width
+  const tall = headerHeight || height
+  const stride = wide * 4
+  const start = offset + headerSize
+  if (!wide || !tall || start + stride * tall > buffer.length) return null
+  const out = Buffer.alloc(stride * tall)
+  for (let row = 0; row < tall; row += 1) {
+    const from = start + (topDown ? row : tall - 1 - row) * stride
+    const to = row * stride
+    for (let x = 0; x < wide; x += 1) {
+      const blue = buffer[from + x * 4]
+      const green = buffer[from + x * 4 + 1]
+      const red = buffer[from + x * 4 + 2]
+      const alpha = buffer[from + x * 4 + 3]
+      out[to + x * 4] = Math.round((blue * alpha) / 255)
+      out[to + x * 4 + 1] = Math.round((green * alpha) / 255)
+      out[to + x * 4 + 2] = Math.round((red * alpha) / 255)
+      out[to + x * 4 + 3] = alpha
+    }
+  }
+  return nativeImage.createFromBitmap(out, { width: wide, height: tall })
+}
+
+// A .ico is a small container of pictures, one per size, and Chromium will not open one from a data
+// URL. The largest frame it can open is used: a PNG frame as it is, a 32-bit bitmap frame unpacked
+// here. That is the picture a tile would have shown anyway, at the size the site meant for a screen.
+function icoFrame(icon) {
+  const comma = icon.indexOf(',')
+  if (comma < 0) return null
+  let buffer
+  try {
+    buffer = Buffer.from(icon.slice(comma + 1), 'base64')
+  } catch {
+    return null
+  }
+  if (buffer.length < 22 || buffer.readUInt16LE(0) !== 0 || buffer.readUInt16LE(2) !== 1) return null
+  const count = buffer.readUInt16LE(4)
+  let best = null
+  for (let index = 0; index < count; index += 1) {
+    const at = 6 + index * 16
+    if (at + 16 > buffer.length) break
+    const width = buffer[at] || 256
+    const height = buffer[at + 1] || 256
+    const size = buffer.readUInt32LE(at + 8)
+    const offset = buffer.readUInt32LE(at + 12)
+    if (!size || offset + size > buffer.length) continue
+    if (best && width * height <= best.width * best.height) continue
+    const data = buffer.subarray(offset, offset + size)
+    if (data.length > 9 && data[0] === 0x89 && data[1] === 0x50) {
+      best = { width, height, image: nativeImage.createFromBuffer(data) }
+      continue
+    }
+    // A frame stored as a bitmap, which has to be unpacked here.
+    if (size >= 40 && buffer.readUInt16LE(offset + 14) === 32) {
+      const image = bitmapFrame(buffer, offset, width, height)
+      if (image && !image.isEmpty()) best = { width, height, image }
+    }
+  }
+  return best ? best.image : null
+}
+
+// A mark with nothing in it is no mark at all. Some sites answer with an empty vector or a one-pixel
+// picture; drawn in a tile, that is a hole. An empty icon makes the tile show the site's letter, which
+// is what the tile does when no icon was ever found.
+function blank(icon) {
+  if (icon.startsWith('data:image/svg')) {
+    const body = icon.slice(icon.indexOf(',') + 1)
+    if (body.length > 400) return false
+    return !/<(path|circle|rect|polygon|polyline|line|ellipse|text|image|use)\b/i.test(body)
+  }
+  return false
+}
+
+function shrink(icon) {
+  if (!icon || !icon.startsWith('data:image/')) return icon
+  if (blank(icon)) return ''
+  if (icon.startsWith('data:image/svg')) return icon
+  try {
+    let image = nativeImage.createFromDataURL(icon)
+    if (image.isEmpty()) image = icoFrame(icon)
+    // A short icon that will not open is one of the empty answers some sites send: it draws nothing.
+    if (!image || image.isEmpty()) return icon.length <= 400 ? '' : icon
+    const size = image.getSize()
+    if (size.width < 4 || size.height < 4) return ''
+    if (size.width <= ICON_SIZE && size.height <= ICON_SIZE) return icon
+    // Height first, so a wide logo keeps its shape, then a very wide one is brought back in.
+    let resized = image.resize({ height: ICON_SIZE, quality: 'best' })
+    if (resized.getSize().width > ICON_SIZE * 2) resized = image.resize({ width: ICON_SIZE * 2, quality: 'best' })
+    const png = resized.toDataURL()
+    return png.length < icon.length ? png : icon
+  } catch {
+    return icon
+  }
+}
+
+function queueStore(origin, icon, at) {
+  if (!origin) return
+  resizedAny = true
+  storeQueue.push([origin, icon || '', Number.isFinite(Number(at)) ? Number(at) : Date.now()])
+  if (storeTimer) return
+  storeTimer = setTimeout(flushStore, 1000)
+  storeTimer.unref?.()
+}
+
+function flushStore() {
+  storeTimer = null
+  if (!storeQueue.length) return
+  const icons = storeQueue.splice(0, 400)
+  send({ op: 'store', icons })
+  if (storeQueue.length) {
+    storeTimer = setTimeout(flushStore, 200)
+    storeTimer.unref?.()
+  } else if (resizedAny) {
+    // The page was handed the icons as they were, so it is told once, after the resizing has settled,
+    // to take the resized ones. One word for the whole cache, not one per icon.
+    resizedAny = false
+    notify('')
+  }
 }
 
 function handle(line, ready) {
@@ -87,9 +231,12 @@ function handle(line, ready) {
   }
   if (message.ev !== 'icon' || !message.origin) return
   const origin = String(message.origin)
-  const icon = typeof message.icon === 'string' ? message.icon : ''
+  const raw = typeof message.icon === 'string' ? message.icon : ''
+  const icon = shrink(raw)
+  const at = Number(message.at) || Date.now()
   const previous = (cache.get(origin) || {}).icon || ''
-  cache.set(origin, { icon, at: Number(message.at) || Date.now() })
+  cache.set(origin, { icon, at })
+  if (icon !== raw) queueStore(origin, icon, at)
   if (icon && icon !== previous) notify(origin)
 }
 
