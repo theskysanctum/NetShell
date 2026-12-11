@@ -4,6 +4,8 @@ const api = window.netshell
 const input = document.getElementById('search')
 const gridEl = document.getElementById('grid')
 const homeEl = document.querySelector('.home')
+const homeTitleSection = document.getElementById('home-title-section')
+const homeTitleShelf = document.getElementById('home-title-shelf')
 const gridRuleEl = document.getElementById('grid-rule')
 const webGamesGrid = document.getElementById('web-games-grid')
 const webGridRuleEl = document.getElementById('web-grid-rule')
@@ -5323,6 +5325,16 @@ function syncAddLabel() {
 // The tabs' buttons say which tab is drawn, however it was chosen: a click of their own, the menu's
 // kind, or the gate putting the launcher back. The lists are grouped by the same state, so the buttons
 // are written where the lists are drawn instead of only where they are clicked.
+// The console view's heading names the tile the pointer or the pad is on, beside the section. The
+// plates on that screen are squares with no names of their own, so the heading is where a name is read.
+function setHomeTitleTile(tile) {
+  if (!homeTitleShelf) return
+  const name = tile && tile.querySelector ? tile.querySelector('.tile-name') : null
+  const text = name ? name.textContent.trim().replace(/\s+/g, ' ') : ''
+  homeTitleShelf.textContent = text
+  homeTitleShelf.hidden = !text
+}
+
 function renderTabs() {
   tabApps.setAttribute('aria-selected', String(tab === 'apps'))
   tabWeb.setAttribute('aria-selected', String(tab === 'web'))
@@ -5336,6 +5348,9 @@ function renderTabs() {
     (button) => button.getAttribute('aria-selected') === 'true',
   )
   if (homeEl && active) homeEl.dataset.section = active.textContent.trim()
+  // The console view's heading names the section here; the tile under the pointer or the pad is named
+  // beside it by setHomeTitleTile.
+  if (homeTitleSection) homeTitleSection.textContent = active ? active.textContent.trim() : ''
 }
 
 function switchTab(next) {
@@ -5345,6 +5360,8 @@ function switchTab(next) {
   // The Retro view has no other sections to open: the library is the whole of that screen.
   if (retroView() && next !== 'emulation') return
   if (tab === next) return
+  // A tile's name belongs to the shelf it was on, so the heading drops it with the section.
+  setHomeTitleTile(null)
   // The Adult shelf is open only while it is on screen: stepping off it locks it again.
   if (tab === 'adult' && xratedUnlocked && api && typeof api.lockParental === 'function') {
     xratedUnlocked = false
@@ -6371,6 +6388,16 @@ if (api && typeof api.onHidden === 'function') {
     closeSettings()
   })
 }
+
+// The tile under the pointer, or the one the pad stands on, is the one the console heading names.
+document.addEventListener('pointerover', (event) => {
+  const tile = event.target && event.target.closest ? event.target.closest('.tile') : null
+  if (tile) setHomeTitleTile(tile)
+})
+document.addEventListener('focusin', (event) => {
+  const tile = event.target && event.target.closest ? event.target.closest('.tile') : null
+  if (tile) setHomeTitleTile(tile)
+})
 
 // --- Devices: NetShell Connect, the phone app this computer serves on the network --------------------
 

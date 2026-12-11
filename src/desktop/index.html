@@ -338,6 +338,13 @@
     </header>
 
     <main class="home">
+      <!-- The console view's heading: the section's name with the chip that is open beside it. The
+           plates on that screen are squares with no names of their own, so this line says which shelf
+           is showing. Every other view hides it. -->
+      <h2 id="home-title" class="home-title" aria-hidden="true">
+        <span id="home-title-section" class="home-title-section"></span>
+        <span id="home-title-shelf" class="home-title-shelf"></span>
+      </h2>
       <section id="recent" class="recent" hidden>
         <div class="recent-head">
           <span class="recent-title">Recent</span>

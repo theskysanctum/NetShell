@@ -1591,10 +1591,21 @@ body.menu-console .tab[aria-selected='true'] {
   box-shadow: inset 0 -2px 0 var(--accent);
 }
 
-body.menu-console .home::before {
-  content: attr(data-section);
-  display: block;
+/* The console view's heading: the section's name, with the chip that is open beside it in the accent.
+   The plates on this screen are squares with no names of their own, so this line is what says which
+   shelf is showing. Every other view hides the heading. */
+.home-title {
+  display: none;
+}
+
+body.menu-console .home-title {
+  display: flex;
   flex: none;
+  align-items: baseline;
+  /* The name stands over the block of plates: the block is centred in the same space, so the two
+     share a middle. */
+  justify-content: center;
+  gap: clamp(10px, 1.2vw, 22px);
   margin: 0 0 calc(var(--gap) * 0.35);
   color: #ffffff;
   font-size: clamp(26px, 3.2vw, 58px);
@@ -1604,6 +1615,13 @@ body.menu-console .home::before {
   text-shadow: 0 0 34px var(--accent-soft);
 }
 
+body.menu-console .home-title-shelf {
+  color: var(--accent);
+  font-size: clamp(15px, 1.8vw, 32px);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 /* The shelves keep the height for their rows: the home screen does not scroll down a page, each row
    scrolls sideways and the shelves stack only as far as the screen holds them. */
 body.menu-console .home {
@@ -1611,6 +1629,10 @@ body.menu-console .home {
   flex-direction: column;
   gap: calc(var(--gap) * 0.5);
   padding: 0 clamp(24px, 3vw, 64px) clamp(16px, 2.6vh, 32px);
+  /* The name and the shelves stand in the middle of the screen: the line of plates is the screen's
+     one row, and it reads better centred than pinned to the top. safe keeps the top reachable when
+     the shelves are taller than the screen. */
+  justify-content: safe center;
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -1624,22 +1646,25 @@ body.menu-console .home::-webkit-scrollbar {
 body.menu-console.has-web-sorts .home,
 body.menu-console.has-game-categories .home,
 body.menu-console.has-app-categories .home {
+  /* The same room is kept on the right, so the line of plates is centred on the screen and not on the
+     space left of the sorts strip. */
   padding-left: calc(clamp(24px, 3vw, 64px) + var(--xrated-width) + 24px);
+  padding-right: calc(clamp(24px, 3vw, 64px) + var(--xrated-width) + 24px);
 }
 
-/* One row per shelf: every tile of one list stands in a single line, a poster wide and a row tall,
-   and the line runs off the right edge. The raised tile's own room is the row's padding, so the
-   lift is not cut by the row's edge. */
+/* One row per shelf: every entry of one list stands in a single line as a square plate, and the line
+   runs off the right edge. The raised tile's own room is the row's padding, so the lift is not cut by
+   the row's edge. */
 body.menu-console .grid {
-  grid-template-columns: none;
-  grid-auto-flow: column;
-  grid-auto-columns: clamp(180px, 15vw, 330px);
-  grid-auto-rows: clamp(200px, 30vh, 360px);
+  /* Six plates across and four down: a shelf fills the screen in rows instead of running along one
+     line. A wall of more than twenty-four plates goes on down the page, so the home screen scrolls. */
+  grid-template-columns: repeat(6, clamp(104px, 7vw, 140px));
+  grid-auto-flow: row;
+  grid-auto-rows: clamp(104px, 7vw, 140px);
   gap: clamp(8px, 0.8vw, 16px);
-  align-content: stretch;
+  align-content: start;
+  justify-content: center;
   padding: 12px 2px;
-  overflow-x: auto;
-  overflow-y: hidden;
   scrollbar-width: none;
 }
 
@@ -1647,9 +1672,9 @@ body.menu-console .grid::-webkit-scrollbar {
   height: 0;
 }
 
-/* A poster: the icon in the space above and the name in a caption band across the tile's foot. The
-   column is a flex column rather than a grid, so the pads and the sweep, which are pinned to the
-   tile's corners, take no room from the icon. */
+/* A plate: the icon alone, square and centred. An entry on this screen is its icon, so no name is
+   drawn under it. The column is a flex column rather than a grid, so the pads and the sweep, which
+   are pinned to the tile's corners, take no room from the icon. */
 body.menu-console .grid .tile {
   display: flex;
   flex-direction: column;
@@ -1663,8 +1688,8 @@ body.menu-console .grid .tile {
 }
 
 body.menu-console .grid .tile-icon {
-  width: clamp(80px, 7vw, 150px);
-  height: clamp(80px, 7vw, 150px);
+  width: clamp(80px, 5.6vw, 112px);
+  height: clamp(80px, 5.6vw, 112px);
 }
 
 /* The pads and the tier mark are always pinned to a corner, so they take no height from the column
@@ -1688,23 +1713,10 @@ body.menu-console .grid .tile-icon .tile-logo {
   object-fit: cover;
 }
 
+/* The name is not drawn on this screen: the icon says what the entry is, and the plate stays square.
+   The element is still there for the search and the screen's own reading of the shelf. */
 body.menu-console .grid .tile-name {
-  display: -webkit-box;
-  align-self: stretch;
-  flex: 0 0 auto;
-  width: 100%;
-  max-width: 100%;
-  max-height: none;
-  padding: calc(var(--gap) * 1.3) calc(var(--gap) * 0.7) calc(var(--gap) * 0.8);
-  border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.4) 45%, rgba(0, 0, 0, 0.85) 100%);
-  font-size: calc(var(--text-sm) * 0.85);
-  line-height: 1.2;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  text-align: center;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  display: none;
 }
 
 /* The tile the pad stands on, or the pointer rests on, grows out of its row; the sweep round the
