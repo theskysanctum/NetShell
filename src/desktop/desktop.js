@@ -6332,8 +6332,16 @@ if (api && typeof api.onShown === 'function') {
     cancelAnimationFrame(motionFrame)
     motionFrame = requestAnimationFrame(() => {
       document.body.classList.remove('booting', 'closing')
-      // Every open starts on Games, wherever the launcher was left.
-      switchTab('gaming')
+      // The gate is read before the landing tab is picked, because the shelf that was open when the
+      // launcher was put away has locked itself since. A locked Adult shelf is not a place to land:
+      // the launcher opens on Entertainment instead, and nothing asks for the PIN by itself. Every
+      // other open starts on Games, wherever the launcher was left.
+      const wasAdult = tab === 'adult'
+      refreshParentalGate()
+        .catch(() => {})
+        .finally(() => {
+          switchTab(wasAdult && !xratedUnlocked ? 'web' : 'gaming')
+        })
       // The Start 7 menu's first screen is its five kinds: it comes back there, rather than open in
       // the pane the game was started from.
       if (prefs.menuStyle === 'menu') {
@@ -6343,9 +6351,6 @@ if (api && typeof api.onShown === 'function') {
       loadInfo()
       loadGames()
       loadRecents()
-      // The Adult shelf locks itself while the launcher is away; the chip and the tiles follow the
-      // state the main process has now.
-      refreshParentalGate()
     })
   })
 }
@@ -6358,7 +6363,14 @@ if (api && typeof api.onClosing === 'function') {
 if (api && typeof api.onOpenSettings === 'function') {
   api.onOpenSettings((name, origin) => openSettings(SECTIONS[name] ? name : undefined, origin || 'tray'))
 }
-if (api && typeof api.onHidden === 'function') api.onHidden(() => closeSettings())
+// Hiding the launcher closes what was open over it, the PIN card among them: a card left standing
+// is a question the next open would be asking before anyone pressed anything.
+if (api && typeof api.onHidden === 'function') {
+  api.onHidden(() => {
+    if (pinDialog && !pinDialog.hidden) closePin(false)
+    closeSettings()
+  })
+}
 
 // --- Devices: NetShell Connect, the phone app this computer serves on the network --------------------
 
