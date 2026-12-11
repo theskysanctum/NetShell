@@ -202,8 +202,8 @@ function overlayBounds() {
 }
 
 // The menu view is the Windows 7 Start menu's own panel: a narrow rectangle taller than it is wide,
-// standing at the bottom left above the bar. Its height is 570px at 96 DPI, scaled with the room it
-// has, and its width keeps the rail's five plates on one row.
+// standing at the bottom left with its foot on the bar. Its height is 570px at 96 DPI, scaled with
+// the room it has, and its width keeps the rail's five plates on one row.
 function menuBounds() {
   const area = screenChoice.bounds()
   const strip = bar.height()
@@ -211,7 +211,7 @@ function menuBounds() {
   const width = Math.round(height * (460 / 570))
   return {
     x: area.x + ui.px(12),
-    y: area.y + area.height - strip - ui.px(6) - height,
+    y: area.y + area.height - strip - height,
     width,
     height,
   }
@@ -517,9 +517,9 @@ async function showStatusMenu(kind, point, event) {
 }
 
 function hideOverlay() {
-  // The Adult shelf is a session of its own length: it stays open for the thirty minutes the PIN
-  // gives it, and putting the launcher away does not end that early, since the launcher is put away
-  // for a moment every time something is opened or a pane is shown.
+  // The Adult shelf is open only while the launcher is in use: the PIN opens it, and putting the
+  // launcher away locks it again, so it cannot be left open for whoever comes next.
+  parental.lock()
   settingsShown = false
   pinShown = false
   if (!overlayWin || overlayWin.isDestroyed() || !overlayWin.isVisible()) return

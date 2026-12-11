@@ -420,7 +420,7 @@ let webAppsCategory = 'work'
 // the switch in Settings is off.
 let xratedVisible = false
 // The chip being on the tab is not the same as the shelf being open: a session unlock, entered at
-// the chip, lasts thirty minutes and is what actually shows the tiles.
+// the chip, lasts while the launcher is in use and is what actually shows the tiles.
 let xratedUnlocked = false
 // The gate the site and game lists were read under. Both are built without the Adult entries while
 // it is shut, so a list can only be trusted for the state it was fetched in.
@@ -3620,13 +3620,13 @@ function setMenuFilter(kind, value) {
 }
 
 // Adult is a kind of the menu, so opening it asks what the launcher's chip asks: the PIN once, and
-// the shelf it opens stays open for the thirty minutes the chip gives.
+// the shelf it opens stays open while the launcher is in use.
 async function unlockAdult() {
   if (!xratedVisible) return false
   if (xratedUnlocked) return true
   return askPin({
     title: 'Unlock Adult',
-    note: 'Enter the parental PIN — A opens the keypad. The shelf opens for thirty minutes, then locks itself again.',
+    note: 'Enter the parental PIN — Confirm opens the keypad. The shelf then opens and instantly locks itself upon unfocus.',
   })
 }
 
@@ -5345,6 +5345,11 @@ function switchTab(next) {
   // The Retro view has no other sections to open: the library is the whole of that screen.
   if (retroView() && next !== 'emulation') return
   if (tab === next) return
+  // The Adult shelf is open only while it is on screen: stepping off it locks it again.
+  if (tab === 'adult' && xratedUnlocked && api && typeof api.lockParental === 'function') {
+    xratedUnlocked = false
+    api.lockParental()
+  }
   tab = next
   renderTabs()
   input.placeholder =
@@ -5580,7 +5585,7 @@ async function applyParental(input) {
 }
 
 // The one PIN prompt, used by the Adult chips and by kiosk mode. `mode: 'check'` checks the digits
-// without opening the shelf; the default unlocks it for thirty minutes and reloads the games, because
+// without opening the shelf; the default opens the shelf and reloads the games, because
 // the adult entries were left out of the list while it was locked.
 function askPin({ title = 'Enter PIN', note = '', mode = 'unlock' }) {
   if (!pinDialog) return Promise.resolve(false)
@@ -6132,7 +6137,7 @@ for (const button of gameFilterButtons) {
       if (!xratedUnlocked) {
         const ok = await askPin({
           title: 'Unlock Adult',
-          note: 'Enter the parental PIN — A opens the keypad. The shelf opens for thirty minutes, then locks itself again.',
+          note: 'Enter the parental PIN — Confirm opens the keypad. The shelf then opens and instantly locks itself upon unfocus.',
         })
         if (!ok) return
       }
@@ -6170,7 +6175,7 @@ for (const button of webKindButtons) {
       if (!xratedUnlocked) {
         const ok = await askPin({
           title: 'Unlock Adult',
-          note: 'Enter the parental PIN — A opens the keypad. The shelf opens for thirty minutes, then locks itself again.',
+          note: 'Enter the parental PIN — Confirm opens the keypad. The shelf then opens and instantly locks itself upon unfocus.',
         })
         if (!ok) return
       }
@@ -6338,8 +6343,8 @@ if (api && typeof api.onShown === 'function') {
       loadInfo()
       loadGames()
       loadRecents()
-      // The thirty-minute Adult session may have run out while the launcher was away; the chip and
-      // the tiles follow the state the main process has now.
+      // The Adult shelf locks itself while the launcher is away; the chip and the tiles follow the
+      // state the main process has now.
       refreshParentalGate()
     })
   })

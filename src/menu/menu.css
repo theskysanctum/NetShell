@@ -139,6 +139,35 @@ body {
   min-width: 0;
 }
 
+/* The view picker: the view drawn sits between two arrows, and left and right on the pad (or a click
+   on an arrow) moves to the next one. It replaces a switch of its own for each view. */
+.picker {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: calc(8px * var(--ui));
+}
+
+.picker .step {
+  padding: 0 calc(4px * var(--ui));
+  border-radius: calc(8px * var(--ui));
+  font-size: calc(26px * var(--ui));
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.row.focused .picker .step {
+  color: var(--accent, #ffffff);
+}
+
+.picker .value {
+  min-width: calc(10ch);
+  text-align: center;
+  font-size: calc(15px * var(--ui));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+}
+
 .row .detail {
   /* The value keeps its own width: it is short, and shrinking it would only clip it. */
   flex: 0 0 auto;

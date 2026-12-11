@@ -5,16 +5,15 @@
 // while the PIN stays in use. Only a salted scrypt hash is written, so the file cannot be read to
 // learn the PIN, and changing the PIN, moving the switch or removing the PIN all need it.
 //
-// The section is a session, not a setting: entering the PIN unlocks it for thirty minutes, and hiding
-// the launcher or changing any of these settings locks it again. That is the difference between a
-// switch a child can leave on and a PIN that actually guards the shelf.
+// The section is a session, not a setting: the PIN opens it, and putting the launcher away, leaving the
+// section or changing any of these settings locks it again. That is the difference between a switch a
+// child can leave on and a PIN that actually guards the shelf.
 
 const path = require('node:path')
 const { app } = require('electron')
 const { readJson, writeJson } = require('./store-file')
 const pinHash = require('./pin-hash')
 
-const UNLOCK_MS = 30 * 60 * 1000
 const FREE_TRIES = 5
 const BLOCK_MS = 30 * 1000
 const BLOCK_MAX_MS = 5 * 60 * 1000
@@ -24,8 +23,9 @@ const EMPTY = { pinSet: false, salt: '', hash: '', hidden: false, attempts: 0, b
 let cache = null
 // Saves are serialized, so two quick clicks cannot both start from the same older state.
 let writeQueue = Promise.resolve()
-let unlockedUntil = 0
-let unlockTimer = null
+// The shelf is open while the launcher is in use. Putting the launcher away or leaving the section
+// closes it again, so the next person to walk up finds it locked.
+let open = false
 const listeners = new Set()
 
 function filePath() {
@@ -82,33 +82,19 @@ function emit() {
   }
 }
 
-function clearTimer() {
-  if (!unlockTimer) return
-  clearTimeout(unlockTimer)
-  unlockTimer = null
-}
-
 function isUnlocked() {
-  return unlockedUntil > Date.now()
+  return open
 }
 
 function lock() {
-  const was = isUnlocked()
-  unlockedUntil = 0
-  clearTimer()
+  const was = open
+  open = false
   if (was) emit()
   return { unlocked: false }
 }
 
 function unlockForWindow() {
-  unlockedUntil = Date.now() + UNLOCK_MS
-  clearTimer()
-  unlockTimer = setTimeout(() => {
-    unlockTimer = null
-    unlockedUntil = 0
-    emit()
-  }, UNLOCK_MS)
-  unlockTimer.unref?.()
+  open = true
   emit()
 }
 
@@ -156,12 +142,12 @@ async function state() {
   return { pinSet: saved.pinSet, hidden: saved.hidden, unlocked: isUnlocked() }
 }
 
-/** Unlocks the Adult section for thirty minutes after a correct PIN. */
+/** Opens the Adult section after a correct PIN, for as long as the launcher is in use. */
 async function unlock(pin) {
   const checked = await attempt(pin)
   if (!checked.ok) return checked
   unlockForWindow()
-  return { ok: true, state: await state(), minutes: Math.round(UNLOCK_MS / 60000) }
+  return { ok: true, state: await state() }
 }
 
 /** Checks a PIN without opening the Adult section, for the kiosk switch. */
@@ -203,7 +189,7 @@ async function save(input = {}) {
   return { ok: true, state: await state() }
 }
 
-/** A listener for the lock state, so an open launcher can redraw when the thirty minutes run out. */
+/** A listener for the lock state, so an open launcher can redraw when the shelf locks itself. */
 function onChange(listener) {
   if (typeof listener !== 'function') return () => {}
   listeners.add(listener)

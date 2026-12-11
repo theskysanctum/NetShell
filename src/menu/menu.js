@@ -94,7 +94,28 @@ function render() {
     row.append(label)
 
     details[index] = null
-    if (item.detail) {
+    if (item.picker) {
+      // One row in place of a switch per view: the arrows either side are what pick one.
+      const picker = document.createElement('span')
+      picker.className = 'picker'
+      const arrow = (direction) => {
+        const step = document.createElement('span')
+        step.className = 'icon step'
+        step.setAttribute('aria-hidden', 'true')
+        step.textContent = direction < 0 ? 'chevron_left' : 'chevron_right'
+        step.addEventListener('click', (event) => {
+          event.stopPropagation()
+          stepStyle(direction)
+        })
+        return step
+      }
+      const value = document.createElement('span')
+      value.className = 'value'
+      value.textContent = item.detail || ''
+      picker.append(arrow(-1), value, arrow(1))
+      row.append(picker)
+      details[index] = value
+    } else if (item.detail) {
       const detail = document.createElement('span')
       detail.className = 'detail'
       detail.textContent = item.detail
@@ -124,6 +145,11 @@ function updateDetails(next) {
     const row = canvas[index]
     if (!row) return
     let detail = details[index]
+    // A picker's value is always there, between its arrows: only its words change.
+    if (item.picker) {
+      if (detail) detail.textContent = item.detail || ''
+      return
+    }
     if (!item.detail) {
       if (detail) {
         detail.remove()
@@ -152,7 +178,8 @@ function sameRows(next) {
         row.section === item.section &&
         row.label === item.label &&
         row.icon === item.icon &&
-        row.enabled === item.enabled,
+        row.enabled === item.enabled &&
+        Boolean(row.picker) === Boolean(item.picker),
     )
   })
 }
@@ -160,6 +187,18 @@ function sameRows(next) {
 function paintFocus() {
   for (const row of canvas) row.classList.toggle('focused', Number(row.dataset.index) === focus)
   reveal()
+}
+
+// The view picker's value is between two arrows: stepping it asks the launcher for the next view in
+// its order, or the one before. A click on an arrow, the pad's left and right, and the arrow keys all
+// come here.
+async function stepStyle(delta) {
+  try {
+    await api.menuAction(delta > 0 ? 'view-next' : 'view-prev')
+    await refresh()
+  } catch {
+    // a step that failed leaves the row on the view that is drawn
+  }
 }
 
 function move(delta) {
@@ -214,8 +253,14 @@ async function refresh() {
   }
 }
 
+// The arrows on the view row change it, so left and right are its when it is the row in focus; on any
+// other row they still walk the card.
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+  const focused = items[focus]
+  if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && focused && focused.picker) {
+    stepStyle(event.key === 'ArrowRight' ? 1 : -1)
+    event.preventDefault()
+  } else if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
     move(1)
     event.preventDefault()
   } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
@@ -234,6 +279,7 @@ if (api && typeof api.onMenuNav === 'function') {
   api.onMenuNav((event) => {
     if (!event) return
     if (event.type === 'move') move(event.delta > 0 ? 1 : -1)
+    else if (event.type === 'side') stepStyle(event.delta > 0 ? 1 : -1)
     else if (event.type === 'confirm') act()
   })
 }

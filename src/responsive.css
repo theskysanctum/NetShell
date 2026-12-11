@@ -1775,13 +1775,9 @@ body {
    down the left as a rail and the games of the pressed one fill the rest of the screen as posters,
    so the rail is the only way the screen moves. */
 
-/* The views that fill the display have no bar along their bottom edge, so none of them keeps a strip
-   clear for it. Only the start menu's panel stands above the bar and needs that strip. */
-body.menu-grid,
-body.menu-list,
-body.menu-retro {
-  --bar-height: 0px;
-}
+/* Every view keeps its bottom edge on the bar: the launcher's content, its backdrop and the bar strip
+   meet at the bar's top edge, so the taskbar is never covered by the launcher and nothing is drawn
+   under it. --bar-height comes from the launcher in every style. */
 
 body.menu-retro {
   overflow: hidden;

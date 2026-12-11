@@ -78,7 +78,7 @@ starts hidden; the tray icon or the shortcut brings it up.
 | Switch windows | Click a button on NetShell's bar at the bottom |
 | Search everything | Type once the launcher is up — programs, sites and games all match, whichever tab is showing |
 | Recent things | The **Recent** row above the grid, newest first; **Clear** empties it |
-| Unlock the Adult shelf | Press its chip and enter the PIN (A opens the keypad, digits only); it stays open for thirty minutes, then locks itself |
+| Unlock the Adult shelf | Press its chip and enter the PIN (A opens the keypad, digits only); it stays open while the launcher is in use, and locks itself when that launcher is put away or the section is left |
 | Move between tiles | `←` `→` `↑` `↓` (follows the grid columns) |
 | Clear the search | `Esc` (a second `Esc` hides the launcher) |
 | Put the launcher away | `Esc`, `Alt` + `F4`, or the tray icon |
@@ -200,9 +200,9 @@ names and addresses never reach the page, and their icons are not fetched.
 
 Settings → **Credentials** sets a 4–8 digit PIN. With one set, the Adult chips stay on the Games
 and Entertainment strips but their tiles are away until the PIN is entered at the chip — on a
-controller, A on the prompt opens a digits-only keypad, and A on a key types it. The unlock
-is a thirty-minute session, not a setting: hiding the launcher, opening something from it, changing the
-PIN or turning the Adult switch off locks it again. While it is locked, Adult sites and games are
+controller, A on the prompt opens a digits-only keypad, and A on a key types it. The unlock is a
+session, not a setting: putting the launcher away, stepping off the Adult tab, changing the PIN or
+turning the Adult switch off locks it again. While it is locked, Adult sites and games are
 also left out of search and the Recent row, so a search cannot be a way round the shelf. Five wrong
 tries are free; after that the wait doubles from 30 seconds up to five minutes and is remembered
 across restarts. The kiosk switch is behind the same PIN when one is set, since it is the control
