@@ -311,6 +311,14 @@ const profileExport = document.getElementById('profile-export')
 const profileImport = document.getElementById('profile-import')
 const profileNote = document.getElementById('profile-note')
 const aboutBuild = document.getElementById('about-build')
+const aboutRamUsed = document.getElementById('about-ram-used')
+const aboutRamFree = document.getElementById('about-ram-free')
+const aboutRamTotal = document.getElementById('about-ram-total')
+const aboutVramUsed = document.getElementById('about-vram-used')
+const aboutVramPc = document.getElementById('about-vram-pc')
+const aboutGpu = document.getElementById('about-gpu')
+const aboutWindows = document.getElementById('about-windows')
+const aboutUptime = document.getElementById('about-uptime')
 const updateCheck = document.getElementById('update-check')
 const updateOpen = document.getElementById('update-open')
 const updatePage = document.getElementById('update-page')
@@ -3177,7 +3185,12 @@ function showSection(name) {
     refreshApiKeys()
     refreshEmulationManage()
   }
-  if (name === 'about') renderAbout()
+  if (name === 'about') {
+    renderAbout()
+    startAboutStats()
+  } else {
+    stopAboutStats()
+  }
 }
 
 // The keys live in the profile (api-keys.js); the fields are the only way in or out.
@@ -3423,6 +3436,7 @@ function openSettings(name, origin = 'launcher') {
 function closeSettings() {
   if (!settingsVisible) return
   if (pinDialog && !pinDialog.hidden) closePin(false)
+  stopAboutStats()
   settingsVisible = false
   settingsStage = 'nav'
   if (padFocus) padFocus.classList.remove('pad-focus')
@@ -4191,6 +4205,73 @@ function renderAbout() {
   }
   const commit = build.commit ? ` · ${String(build.commit).slice(0, 7)}` : ''
   aboutBuild.textContent = `Build ${build.build}${commit}`
+}
+
+// The About pane's numbers. Bytes are shown in the unit a person reads at that size, and anything the
+// PC will not answer stays a dash rather than a zero, which would be a lie about what is used.
+function formatBytes(bytes) {
+  const value = Number(bytes)
+  if (!Number.isFinite(value) || value <= 0) return '—'
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  let size = value
+  let unit = 0
+  while (size >= 1024 && unit < units.length - 1) {
+    size /= 1024
+    unit += 1
+  }
+  return `${unit === 0 || size >= 100 ? Math.round(size) : size.toFixed(1)} ${units[unit]}`
+}
+
+function formatUptime(seconds) {
+  const value = Number(seconds)
+  if (!Number.isFinite(value) || value < 0) return '—'
+  const minutes = Math.floor(value / 60)
+  if (minutes < 1) return `${Math.round(value)} s`
+  if (minutes < 60) return `${minutes} min`
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
+}
+
+function renderAboutStats(stats) {
+  if (!aboutRamUsed) return
+  const memory = (stats && stats.memory) || {}
+  const processes = Number(memory.processes) || 0
+  aboutRamUsed.textContent = memory.used
+    ? `${formatBytes(memory.used)}${processes ? ` in ${processes} processes` : ''}`
+    : '—'
+  aboutRamFree.textContent = formatBytes(memory.free)
+  aboutRamTotal.textContent = formatBytes(memory.total)
+  const gpu = stats && stats.gpu
+  aboutVramUsed.textContent = gpu && gpu.own ? formatBytes(gpu.own) : '—'
+  aboutVramPc.textContent = gpu && gpu.all ? formatBytes(gpu.all) : '—'
+  aboutGpu.textContent = gpu && gpu.name ? `${gpu.name}${gpu.driver ? ` · driver ${gpu.driver}` : ''}` : '—'
+  aboutWindows.textContent = stats && stats.windows ? `Windows ${stats.windows}` : '—'
+  aboutUptime.textContent = stats ? formatUptime(stats.uptime) : '—'
+}
+
+// Read while the pane is open, once every three seconds: the numbers are worth watching, and nothing
+// is asked for a pane nobody is looking at.
+let aboutStatsTimer = 0
+
+async function refreshAboutStats() {
+  if (!api || typeof api.aboutStats !== 'function') return
+  if (document.hidden) return
+  try {
+    renderAboutStats(await api.aboutStats())
+  } catch {
+    // A read that fails leaves the last numbers in place.
+  }
+}
+
+function startAboutStats() {
+  stopAboutStats()
+  refreshAboutStats()
+  aboutStatsTimer = setInterval(refreshAboutStats, 3000)
+}
+
+function stopAboutStats() {
+  if (!aboutStatsTimer) return
+  clearInterval(aboutStatsTimer)
+  aboutStatsTimer = 0
 }
 
 async function refreshDisplays() {

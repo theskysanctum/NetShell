@@ -32,6 +32,7 @@ log.install()
 const appList = require('./apps')
 const bar = require('./bar')
 const status = require('./status')
+const systemStats = require('./system-stats')
 const confirm = require('./confirm')
 const desktopClick = require('./desktop-click')
 const controller = require('./controller')
@@ -1140,6 +1141,8 @@ function registerIpc() {
   ipcMain.handle('shell:power-status', () => power.status(true))
   ipcMain.handle('shell:power-plan', (_event, id) => power.setPlan(String(id || '')))
   ipcMain.handle('shell:controller', () => gamepad.status())
+  // The About pane asks for these while it is open, so nothing is polled for a pane nobody is on.
+  ipcMain.handle('shell:about-stats', () => systemStats.read())
   ipcMain.handle('shell:info', () => ({
     version: app.getVersion(),
     electron: process.versions.electron,

@@ -116,6 +116,8 @@ contextBridge.exposeInMainWorld('netshell', {
   // One emulated game's file, as the Retro view's details column reads it.
   emulationDetails: (filePath) => ipcRenderer.invoke('shell:emulation-details', filePath),
   info: () => ipcRenderer.invoke('shell:info'),
+  // The About pane's memory, graphics card and uptime rows.
+  aboutStats: () => ipcRenderer.invoke('shell:about-stats'),
   // The tray's Settings item and the bar's status buttons ask the page to show the menu, and
   // hiding the launcher closes it.
   onOpenSettings: (callback) =>

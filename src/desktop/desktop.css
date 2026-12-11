@@ -2057,6 +2057,30 @@ body.settings-open .programs {
   margin: 0;
 }
 
+/* The About pane's numbers: the label on the left, the value on the right, and the website that is
+   still to come in the quieter colour, so it does not read as a fact about the PC. */
+/* The PC's labels are longer than the shortcut keys, so they get a wider gap: a value pressed against
+   its label reads as one long sentence instead of two columns. */
+/* Named with the element and both classes so the shortcut list's own gap, set later for the keys,
+   cannot pull the PC's values back against their labels. */
+dl.shortcut-list.about-stats {
+  column-gap: 40px;
+}
+
+.about-stats dt {
+  white-space: normal;
+}
+
+.about-stats dd {
+  color: #e8e8e8;
+  overflow-wrap: anywhere;
+}
+
+.about-stats dd.about-coming {
+  color: var(--muted);
+  font-style: italic;
+}
+
 /* A search result says where it came from, since one grid now mixes all three tabs. */
 .tile-source {
   position: absolute;
