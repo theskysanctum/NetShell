@@ -41,11 +41,6 @@ const ROWS = [
   { id: 'exit-game', section: 'Game', label: 'Exit game', icon: 'power_settings_new', needsGame: true },
   { id: 'save-state', section: 'Game', label: 'Save state', icon: 'save', needsRetroarch: true },
   { id: 'load-state', section: 'Game', label: 'Load state', icon: 'restore', needsRetroarch: true },
-  // The launcher's view is chosen here, not in Settings: the panel is the one place a pad reaches
-  // without leaving what is playing. One row rather than a switch each: the view being drawn is the
-  // value in the middle, and left and right step through the rest. Every view but Desktop is driven
-  // with a controller, so without one the row cannot leave Desktop.
-  { id: 'view', section: 'View', label: 'View', icon: 'grid_view', picker: true },
   { id: 'media-playpause', section: 'Media', label: 'Play / Pause', icon: 'pause' },
   { id: 'media-next', section: 'Media', label: 'Next track', icon: 'skip_next' },
   { id: 'media-prev', section: 'Media', label: 'Previous track', icon: 'skip_previous' },
@@ -58,11 +53,6 @@ const ROWS = [
   { id: 'volume-mute', section: 'System', label: 'Mute', icon: 'volume_off' },
   { id: 'restart', section: 'System', label: 'Restart NetShell', icon: 'restart_alt' },
 ]
-
-// The views the one row steps through, and how each is named on it: the console screen first, then
-// the desktop. These two are the launcher's only views.
-const STYLES = ['consoleui', 'menu']
-const STYLE_LABELS = { consoleui: 'Console', menu: 'Desktop' }
 
 // What each row asks the Windows helper for: the keyboard's own media and volume keys, so whatever is
 // playing answers them and NetShell never has to know who that is.
@@ -89,9 +79,6 @@ let deps = {
   bringFront: () => false,
   setPanelOpen: () => {},
   readPad: null,
-  // The view the launcher is drawing, and the way to pick another one.
-  style: () => '',
-  setStyle: async () => ({ ok: false }),
   turnOffController: async () => ({ ok: false }),
 }
 let pageHeight = 0
@@ -100,7 +87,7 @@ let gameWindow = null
 // emulator the panel can save and load for, since its network commands are the only ones wired here.
 let retroarchGame = null
 let held = { direction: '', since: 0, last: 0 }
-// Left and right are held apart from up and down: they step the view picker, not the rows.
+// Left and right are held apart from up and down only so each has its own repeat clock.
 let heldSide = { direction: '', since: 0, last: 0 }
 let pressed = { confirm: false, back: false }
 
@@ -255,8 +242,6 @@ function retroarchTarget(game) {
 }
 
 function stateEnabled(row, pad) {
-  // The picker is always reachable: it says which view is drawn, and without a pad it stays on
-  // Desktop rather than turning a row grey on a desk.
   // A cable keeps a pad powered whatever the radio does, so only a wireless one can be turned off.
   if (row.needsWireless) return pad.attached && pad.transport === 'Bluetooth'
   if (row.needsGame) return gameWindow !== null
@@ -269,21 +254,17 @@ async function state() {
   const pointerOn = await pointerEnabled()
   const level = audio.level(0)
   const volume = level && level.ok ? (level.mute ? 'Muted' : `${Math.round(level.level * 100)}%`) : ''
-  const style = deps.style()
   const pad = gamepad.status()
   return {
     game: gameWindow === null ? '' : String(gameWindow.title || ''),
     items: ROWS.map((row) => {
       const enabled = stateEnabled(row, pad)
-      // A view says which one is drawn, or why it cannot be picked. Every other row reports its own
-      // value, and the most are blank.
-      const detail = row.picker
-        ? STYLE_LABELS[style] || STYLE_LABELS.menu
-        : row.needsWireless
-          ? enabled
-            ? ''
-            : 'Wireless only'
-          : row.id === 'pointer'
+      // A row reports its own value, and most are blank.
+      const detail = row.needsWireless
+        ? enabled
+          ? ''
+          : 'Wireless only'
+        : row.id === 'pointer'
           ? (pointerOn ? 'On' : 'Off')
           : row.id.startsWith('volume-')
             ? volume
@@ -295,7 +276,6 @@ async function state() {
         icon: row.icon,
         detail,
         enabled,
-        picker: Boolean(row.picker),
       }
     }),
   }
@@ -384,18 +364,18 @@ function poll() {
     push(win, 'menu:nav', { type: 'move', delta: direction === 'up' ? -1 : 1 })
   }
 
-  // Sideways is the view picker's own movement: the rows are walked up and down, so left and right
-  // belong to the one row that has a value between two arrows.
+  // Sideways walks the rows as well: the card has no picker now, so a direction that did nothing
+  // would be a dead control on the pad.
   const x = Number(axes[0] || 0) / 32767
   let side = ''
   if (down(BUTTON.LEFT) || x < -DIRECTION_DEADZONE) side = 'left'
   else if (down(BUTTON.RIGHT) || x > DIRECTION_DEADZONE) side = 'right'
   if (side !== heldSide.direction) {
     heldSide = { direction: side, since: now, last: now }
-    if (side) push(win, 'menu:nav', { type: 'side', delta: side === 'left' ? -1 : 1 })
+    if (side) push(win, 'menu:nav', { type: 'move', delta: side === 'left' ? -1 : 1 })
   } else if (side && now - heldSide.since >= FIRST_REPEAT_MS && now - heldSide.last >= REPEAT_MS) {
     heldSide.last = now
-    push(win, 'menu:nav', { type: 'side', delta: side === 'left' ? -1 : 1 })
+    push(win, 'menu:nav', { type: 'move', delta: side === 'left' ? -1 : 1 })
   }
 
   const confirm = down(BUTTON.A)
@@ -458,25 +438,6 @@ async function toggle() {
 
 async function run(id) {
   if (id === 'resume') return close()
-
-  // A on the picker changes nothing: the arrows either side of its value are what pick a view.
-  if (id === 'view') return refresh()
-
-  if (id === 'view-next' || id === 'view-prev') {
-    const at = Math.max(0, STYLES.indexOf(deps.style()))
-    const step = id === 'view-next' ? 1 : -1
-    const style = STYLES[(at + step + STYLES.length) % STYLES.length]
-    if (style !== 'menu' && !gamepad.status().attached) {
-      toast.show({
-        title: 'Controller needed',
-        text: 'Only Desktop works without a controller. Plug one in to use the other view.',
-        icon: 'sports_esports',
-      })
-      return refresh()
-    }
-    await deps.setStyle(style)
-    return refresh()
-  }
 
   if (id === 'restart') {
     // The card is hidden first, so a game behind it gets the foreground back while the shell goes

@@ -292,6 +292,7 @@ const powerActions = document.getElementById('power-actions')
 const kioskToggle = document.getElementById('kiosk-toggle')
 const kioskNote = document.getElementById('kiosk-note')
 const soundsToggle = document.getElementById('sounds-toggle')
+const gameViewToggle = document.getElementById('game-view-toggle')
 const netshellDisplay = document.getElementById('netshell-display')
 const pointerSize = document.getElementById('pointer-size')
 const pointerMotion = document.getElementById('pointer-motion')
@@ -361,6 +362,11 @@ function renderSounds() {
   soundsToggle.textContent = prefs.sounds ? 'Turn sounds off' : 'Turn on sounds'
 }
 
+function renderGameView() {
+  if (!gameViewToggle) return
+  gameViewToggle.textContent = prefs.gameView ? 'Turn Game View off' : 'Turn Game View on'
+}
+
 // Both places that draw the actions come from the same list, so both are rebuilt together.
 function refreshPowerActions() {
   buildPowerMenu()
@@ -395,6 +401,12 @@ kioskToggle.addEventListener('click', async () => {
 
 soundsToggle.addEventListener('click', async () => {
   await savePrefs({ sounds: !prefs.sounds })
+})
+
+// Game View hands the launcher's view to the controller. The launcher asks the shell for its view on
+// the next preferences broadcast, so turning it off or on moves it straight away.
+gameViewToggle.addEventListener('click', async () => {
+  await savePrefs({ gameView: !prefs.gameView })
 })
 
 let sites = []
@@ -3104,6 +3116,7 @@ let settingsStage = 'nav'
 const DEFAULT_PREFS = {
   kiosk: false,
   sounds: true,
+  gameView: true,
   uiFont: 'gaming',
   menuStyle: 'menu',
   palette: '',
@@ -3825,6 +3838,7 @@ async function savePrefs(patch) {
   renderTheme()
   renderKiosk()
   renderSounds()
+  renderGameView()
   if (!api) return
   try {
     // The store clamps to the same ranges these controls allow, so its reply is not written back
@@ -3968,6 +3982,7 @@ async function loadPrefs() {
   renderTheme()
   renderKiosk()
   renderSounds()
+  renderGameView()
   // The menu was drawn from the defaults before the saved preferences arrived, so kiosk mode only
   // takes Exit NetShell away here.
   refreshPowerActions()

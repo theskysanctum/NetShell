@@ -287,7 +287,6 @@ if (api && typeof api.onMenuNav === 'function') {
   api.onMenuNav((event) => {
     if (!event) return
     if (event.type === 'move') move(event.delta > 0 ? 1 : -1)
-    else if (event.type === 'side') stepStyle(event.delta > 0 ? 1 : -1)
     else if (event.type === 'confirm') act()
   })
 }

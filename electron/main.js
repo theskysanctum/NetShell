@@ -104,6 +104,8 @@ let quitting = false
 let sessionEnding = false
 // Read from the saved preferences: whether the menus offer a way out of NetShell at all.
 let kioskMode = false
+// Read from the saved preferences: whether the controller picks the launcher's view.
+let gameView = true
 // A quit asked for by the installer's handshake (--quit) is not the user's Exit item. An upgrade or a
 // reinstall has to replace these files whether or not kiosk mode is holding the shell up, so this flag
 // lets that one request past the refusal in before-quit. Nothing else sets it: the Exit item and every
@@ -155,10 +157,6 @@ let settingsShown = false
 // The launcher's own style is its setting's: the list and the grid fill the display, and the menu
 // is the Windows 7 Start menu's panel above the bar. The style decides the window's bounds.
 let overlayStyle = 'menu'
-// The style saved in the settings, before a controller has a say. Only Desktop works without one — the
-// other view is driven with a pad — so the drawn style is the saved one when a pad is here, and the
-// desktop panel when it is not.
-let preferredStyle = 'menu'
 // The PIN card takes the pad too, and it is opened from the Adult chip as well as the sheet.
 let pinShown = false
 // A hide waits for the launcher's 260ms slide-out before the window actually goes away.
@@ -217,32 +215,18 @@ function menuBounds() {
   }
 }
 
-// The saved view, as one of the two the launcher can draw. Any other value falls back to Desktop.
-function normaliseStyle(savedStyle) {
-  return ['menu', 'consoleui'].includes(savedStyle) ? savedStyle : 'menu'
+// What the launcher draws. With Game View on, the controller decides: a pad brings the console
+// screen, and no pad brings the desktop. With it off the launcher stays on the desktop, whatever is
+// plugged in.
+function styleChoice() {
+  if (!gameView) return 'menu'
+  return gamepad.status().attached ? 'consoleui' : 'menu'
 }
 
-// What the launcher draws: the saved view when a controller can drive it, and Desktop when not.
-function styleChoice(savedStyle) {
-  const wanted = normaliseStyle(savedStyle)
-  if (wanted !== 'menu' && !gamepad.status().attached) return 'menu'
-  return wanted
-}
-
-// The pause card's choice of view. It is saved as picked, and drawn when a controller can use it, so
-// the view comes back when a pad is plugged in again.
-async function setMenuStyle(style) {
-  const saved = await preferences.set({ menuStyle: String(style || '') })
-  preferredStyle = normaliseStyle(saved.menuStyle)
-  // syncStyle tells every window what is drawn, when the answer changes.
-  syncStyle()
-  return saved
-}
-
-// The controller decides which of the saved styles can be drawn, so the launcher is placed again
-// whenever that answer changes: a pad plugged in brings the chosen view back.
+// The controller decides which view can be drawn, so the launcher is placed again whenever that
+// answer changes: a pad plugged in brings the console screen.
 function syncStyle() {
-  const next = styleChoice(preferredStyle)
+  const next = styleChoice()
   if (next === overlayStyle) return
   overlayStyle = next
   layout()
@@ -830,7 +814,7 @@ function systemAction(action) {
 function broadcastPrefs(saved) {
   // A window is told the view that is drawn, not the one in the file: without a controller only the
   // Start menu's panel can be used.
-  const shown = saved ? { ...saved, menuStyle: styleChoice(saved.menuStyle) } : saved
+  const shown = saved ? { ...saved, menuStyle: styleChoice() } : saved
   for (const win of BrowserWindow.getAllWindows()) {
     if (!win.isDestroyed()) win.webContents.send('shell:prefs-changed', shown)
   }
@@ -1013,18 +997,18 @@ function registerIpc() {
   ipcMain.handle('shell:link-ping', () => netshellConnect.ping())
   ipcMain.handle('shell:prefs', async () => {
     const saved = await preferences.get()
-    return { ...saved, menuStyle: styleChoice(saved.menuStyle) }
+    return { ...saved, menuStyle: styleChoice() }
   })
   ipcMain.handle('shell:set-prefs', async (_event, input) => {
     const before = await preferences.get()
     const saved = await preferences.set(input || {})
     kioskMode = Boolean(saved.kiosk)
+    gameView = Boolean(saved.gameView)
     applyTrayMenu()
     broadcastPrefs(saved)
     // The menu is the Start menu's panel and every other style fills the display, so a change
     // re-places the launcher instead of waiting for the next time it opens.
-    preferredStyle = normaliseStyle(saved.menuStyle)
-    // The bar's strip, the launches and the watch all follow the style that was chosen.
+    // The bar's strip, the launches and the watch all follow the style that is drawn.
     syncStyle()
     // Which display the shell lives on can change without a restart; every other window places
     // itself from the same choice on its next show.
@@ -1386,8 +1370,8 @@ if (!app.requestSingleInstanceLock()) {
     // rather than appearing on the primary screen for a frame and then moving.
     const startupPrefs = await preferences.get().catch(() => ({ ...preferences.DEFAULTS }))
     kioskMode = Boolean(startupPrefs.kiosk)
-    preferredStyle = normaliseStyle(startupPrefs.menuStyle)
-    overlayStyle = styleChoice(preferredStyle)
+    gameView = Boolean(startupPrefs.gameView)
+    overlayStyle = styleChoice()
     // The style was chosen before this run began, so the bar is born on the strip it asks for and
     // Start 7's windows behave from the first launch.
     applyStyle(overlayStyle)
@@ -1575,8 +1559,7 @@ if (!app.requestSingleInstanceLock()) {
       bringFront: (hwnd) => foreground.bring(hwnd),
       setPanelOpen: (open) => padFeed.setPanelOpen(open),
       // The view the launcher is drawing, and the way the card picks another one.
-      style: () => overlayStyle,
-      setStyle: (style) => setMenuStyle(style),
+
       turnOffController: powerOffPad,
     })
     // While a pad owner has a window open — NetShell Play, an emulator, or a PC game that asked for

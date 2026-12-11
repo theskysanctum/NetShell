@@ -12,6 +12,9 @@ const DEFAULTS = {
   // The launcher's view: the menu is the Windows 7 Start menu's own panel, and consoleui is the
   // console home screen, one row of large posters per shelf.
   menuStyle: 'menu',
+  // Game View hands the view to the controller: a pad draws the console screen, and no pad draws the
+  // desktop. Off keeps the desktop, whatever is plugged in.
+  gameView: true,
   // Kiosk mode leaves NetShell with no way out of its own menus: the power menu drops Exit NetShell
   // and the quit action refuses. Everything else stays usable, and Settings can turn it back off.
   kiosk: false,
@@ -91,6 +94,7 @@ function clean(input) {
     kiosk: Boolean(input && input.kiosk),
     // Absent means on: a profile saved before there were sounds should still get them.
     sounds: typeof (input && input.sounds) === 'boolean' ? input.sounds : DEFAULTS.sounds,
+    gameView: typeof (input && input.gameView) === 'boolean' ? input.gameView : DEFAULTS.gameView,
     uiFont: UI_FONTS.has(uiFont) ? uiFont : DEFAULTS.uiFont,
     menuStyle: MENU_STYLES.has(menuStyle) ? menuStyle : DEFAULTS.menuStyle,
     palette: /^#[0-9a-f]{6}$/.test(palette) ? palette : '',
