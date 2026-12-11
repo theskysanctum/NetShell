@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="HTML5">
+  <path d="M 44 44 L 468 44 L 430 424 L 256 468 L 82 424 Z" fill="#e34f26" />
+  <text
+    x="256"
+    y="360"
+    fill="#ffffff"
+    font-family="Arial, Helvetica, sans-serif"
+    font-size="300"
+    font-weight="700"
+    text-anchor="middle"
+  >5</text>
+</svg>

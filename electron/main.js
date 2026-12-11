@@ -154,11 +154,11 @@ let shellActive = false
 let settingsShown = false
 // The launcher's own style is its setting's: the list and the grid fill the display, and the menu
 // is the Windows 7 Start menu's panel above the bar. The style decides the window's bounds.
-let overlayStyle = 'list'
-// The style saved in the settings, before a controller has a say. Only Start 7 works without one — the
-// other views are driven with a pad — so the drawn style is the saved one when a pad is here, and the
-// Start menu's panel when it is not.
-let preferredStyle = 'list'
+let overlayStyle = 'menu'
+// The style saved in the settings, before a controller has a say. Only Desktop works without one — the
+// other view is driven with a pad — so the drawn style is the saved one when a pad is here, and the
+// desktop panel when it is not.
+let preferredStyle = 'menu'
 // The PIN card takes the pad too, and it is opened from the Adult chip as well as the sheet.
 let pinShown = false
 // A hide waits for the launcher's 260ms slide-out before the window actually goes away.
@@ -217,12 +217,12 @@ function menuBounds() {
   }
 }
 
-// The saved view, as one of the five the launcher can draw. Any other value falls back to the list.
+// The saved view, as one of the two the launcher can draw. Any other value falls back to Desktop.
 function normaliseStyle(savedStyle) {
-  return ['menu', 'grid', 'list', 'consoleui', 'retro'].includes(savedStyle) ? savedStyle : 'list'
+  return ['menu', 'consoleui'].includes(savedStyle) ? savedStyle : 'menu'
 }
 
-// What the launcher draws: the saved view when a controller can drive it, and Start 7 when not.
+// What the launcher draws: the saved view when a controller can drive it, and Desktop when not.
 function styleChoice(savedStyle) {
   const wanted = normaliseStyle(savedStyle)
   if (wanted !== 'menu' && !gamepad.status().attached) return 'menu'
@@ -255,12 +255,12 @@ function syncStyle() {
     .catch(() => {})
 }
 
-// The chosen style decides the bar's strip and what a window does with it. Start 7 is the Windows 7
+// The chosen style decides the bar's strip and what a window does with it. Desktop is the Windows 7
 // menu: the bar draws at its shorter height and holds that strip in place, so the panel always has a
 // taskbar under it; what is clicked opens as Windows would, and a window restored by hand is left
-// where it was. The list and the grid keep the full strip, bring what they start up full screen, and
-// put a window restored by hand back up. Every place that knows the style goes through here, so the
-// bar, the launches and the watch cannot drift apart.
+// where it was. The console view keeps the full strip, brings what it starts up full screen, and puts
+// a window restored by hand back up. Every place that knows the style goes through here, so the bar,
+// the launches and the watch cannot drift apart.
 function applyStyle(style) {
   const menu = style === 'menu'
   bar.setCompact(menu)
@@ -1295,7 +1295,7 @@ function registerIpc() {
   // The Emulation top level's library: every platform folder with something playable in it, and the
   // emulator each one opens in (see emulation.js).
   ipcMain.handle('shell:emulation', () => emulation.scan())
-  // The Retro view's details column: the facts about one ROM's file, read when it is shown.
+  // The library's details column: the facts about one ROM's file, read when it is shown.
   ipcMain.handle('shell:emulation-details', (_event, filePath) => emulation.details(String(filePath || '')))
   // The Emulation section of Settings: the folders and BIOS the library reads, the emulators found
   // on this machine, and which one each platform opens in.

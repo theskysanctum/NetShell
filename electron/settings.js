@@ -9,11 +9,9 @@ const { readJson, writeJson } = require('./store-file')
 // custom image. They are saved next to the other NetShell stores.
 const DEFAULTS = {
   uiFont: 'gaming',
-  // The launcher's shelf: the list gives every tile a row of its own, the grid lays them out as
-  // posters several to a row, the menu is the Windows 7 Start menu's own panel, consoleui is the
-  // console home screen, one row of large posters per shelf, and retro is the emulation library
-  // alone: the platforms down the left and that platform's games beside them.
-  menuStyle: 'list',
+  // The launcher's view: the menu is the Windows 7 Start menu's own panel, and consoleui is the
+  // console home screen, one row of large posters per shelf.
+  menuStyle: 'menu',
   // Kiosk mode leaves NetShell with no way out of its own menus: the power menu drops Exit NetShell
   // and the quit action refuses. Everything else stays usable, and Settings can turn it back off.
   kiosk: false,
@@ -48,7 +46,7 @@ const DEFAULTS = {
 // NetShell's UiFontChoice: Gaming = Exo 2, Default = Roboto, plus Rajdhani and Orbitron.
 // Existing 'default' and 'custom' values become the gaming default when read.
 const UI_FONTS = new Set(['gaming', 'roboto', 'rajdhani', 'orbitron'])
-const MENU_STYLES = new Set(['list', 'grid', 'menu', 'consoleui', 'retro'])
+const MENU_STYLES = new Set(['menu', 'consoleui'])
 // NetShell's curated gallery: Apps, Grid and Dashboard (e5c3, e9b0, e871).
 const START_ICONS = new Set(['apps', 'grid_view', 'dashboard'])
 const MAX_ICON_CHARS = 400000

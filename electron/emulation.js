@@ -455,7 +455,7 @@ function scan() {
 }
 
 /**
- * One ROM file's own facts, for the Retro view's details column: its size and when it changed last.
+ * One ROM file's own facts, for the library's details column: its size and when it changed last.
  * A file that has gone since the library was read answers with nothing rather than an error.
  */
 function details(filePath) {

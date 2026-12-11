@@ -27,12 +27,20 @@
       </div>
 
       <div class="tab-stack">
+        <!-- The console view's heading: the section's name at the top of the page, where the tab chips
+             would be. The plates on that screen are squares with no names of their own, so this line
+             says which shelf is showing. Every other view hides it and keeps its tab chips. -->
+        <h2 id="home-title" class="home-title" aria-hidden="true">
+          <span id="home-title-section" class="home-title-section"></span>
+        </h2>
         <div class="tabs" role="tablist" aria-label="Launcher tabs">
         <button id="tab-apps" class="tab" type="button" role="tab" aria-selected="false">Applications</button>
         <button id="tab-gaming" class="tab" type="button" role="tab" aria-selected="true">Games</button>
         <button id="tab-web" class="tab" type="button" role="tab" aria-selected="false">Entertainment</button>
         <button id="tab-shop" class="tab" type="button" role="tab" aria-selected="false">Shopping</button>
-        <button id="tab-emulation" class="tab" type="button" role="tab" aria-selected="false">Emulation</button>
+        <!-- The Titles shelf is drawn as a section of its own, but it belongs to Games: the heading over
+             the list names the section it came from, not the shelf. -->
+        <button id="tab-emulation" class="tab" type="button" role="tab" aria-selected="false" hidden>Games</button>
         <button id="tab-adult" class="tab" type="button" role="tab" aria-selected="false" hidden>Adult</button>
         </div>
 
@@ -40,8 +48,9 @@
              whichever tab is showing, however many chips it has. -->
         <div id="game-filters" class="game-filters" role="group" aria-label="Game kinds" hidden>
           <button class="game-filter" type="button" data-filter="store" aria-pressed="true">Stores</button>
-          <button class="game-filter" type="button" data-filter="standalone" aria-pressed="false">Standalone</button>
-          <button class="game-filter" type="button" data-filter="web" aria-pressed="false">Web</button>
+          <!-- Titles is the one shelf for the games on this PC: the standalone ones and the whole
+               emulated library, drawn as a list with the platforms down the left. -->
+          <button class="game-filter" type="button" data-filter="titles" aria-pressed="false">Titles</button>
           <button class="game-filter" type="button" data-filter="xrated" aria-pressed="false" hidden>Adult</button>
         </div>
         <div id="apps-filters" class="game-filters" role="group" aria-label="Application kinds" hidden>
@@ -67,8 +76,9 @@
           <button class="game-filter" type="button" data-adult="standalone" aria-pressed="false">Standalone</button>
           <button class="game-filter" type="button" data-adult="stores" aria-pressed="false">Stores</button>
         </div>
-        <!-- The Emulation shelf is the library: one chip per platform folder, then that platform's games. -->
-        <div id="emulation-filters" class="game-filters" role="group" aria-label="Platforms" hidden></div>
+        <!-- The console view names the plate under the pointer or the pad here, under the chips it
+             belongs to. Every other view hides it. -->
+        <p id="home-title-tile" class="home-title-tile"></p>
       </div>
 
       <div class="settings-wrap">
@@ -338,28 +348,16 @@
     </header>
 
     <main class="home">
-      <!-- The console view's heading: the section's name with the chip that is open beside it. The
-           plates on that screen are squares with no names of their own, so this line says which shelf
-           is showing. Every other view hides it. -->
-      <h2 id="home-title" class="home-title" aria-hidden="true">
-        <span id="home-title-section" class="home-title-section"></span>
-        <span id="home-title-shelf" class="home-title-shelf"></span>
-      </h2>
-      <section id="recent" class="recent" hidden>
-        <div class="recent-head">
-          <span class="recent-title">Recent</span>
-          <button id="recent-clear" class="recent-clear" type="button">Clear</button>
-        </div>
-        <div id="recent-grid" class="recent-grid" role="listbox" aria-label="Recently opened"></div>
-      </section>
       <div id="search-grid" class="grid search-grid" role="listbox" aria-label="Search results" hidden></div>
       <div id="game-categories" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="Game categories" hidden></div>
       <div id="app-categories" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="Application categories" hidden></div>
+      <!-- The Emulation shelf is the library: one chip per platform folder down the left, then that
+           platform's games beside them. -->
+      <div id="emulation-filters" class="xrated-types platform-strip" role="tablist" aria-orientation="vertical" aria-label="Platforms" hidden></div>
       <!-- The Entertainment grid's left column: the cost tabs on every chip, with that chip's sorts
            in a drop-down under them — the FMHY sections on Video, Music and Books, the Adult ones on
            that chip — so both narrow the one grid. -->
       <div id="web-sorts" class="web-sorts" hidden>
-        <div id="web-tiers" class="xrated-types web-tiers" role="tablist" aria-orientation="vertical" aria-label="Site cost" hidden></div>
         <div id="web-category" class="web-category" hidden>
           <button id="web-category-button" class="web-category-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="web-category-menu" aria-label="Sorts">
             <span id="web-category-label" class="web-category-label">Services</span>
@@ -383,8 +381,8 @@
       </p>
     </main>
 
-    <!-- The Retro view's third column: the game the pointer or the pad is on, its cover in IGDB's
-         shape and what the library knows about its file. It is only drawn in that view. -->
+    <!-- The library's third column: the game the pointer or the pad is on, its cover in IGDB's shape
+         and what the library knows about its file. It is only drawn on the library's shelves. -->
     <aside id="retro-details" class="retro-details" aria-live="polite" hidden></aside>
 
     <!-- The Windows 7 menu: its first screen is the four kinds, and choosing one opens the two
@@ -397,7 +395,6 @@
         <button class="menu-kind" type="button" data-kind="gaming">Games</button>
         <button class="menu-kind" type="button" data-kind="web">Entertainment</button>
         <button class="menu-kind" type="button" data-kind="shopping">Shopping</button>
-        <button class="menu-kind" type="button" data-kind="emulation">Emulation</button>
         <button class="menu-kind" type="button" data-kind="adult" hidden>Adult</button>
       </div>
       <div id="menu-panes" class="menu-panes" hidden>
@@ -409,10 +406,6 @@
           <select id="menu-kind-select" class="menu-select"></select>
           <label class="menu-label" for="menu-category-select">Category</label>
           <select id="menu-category-select" class="menu-select"></select>
-          <div id="menu-prices" class="menu-prices" hidden>
-            <label class="menu-label" for="menu-price-select">Price</label>
-            <select id="menu-price-select" class="menu-select"></select>
-          </div>
           <div id="menu-sorts" class="menu-sorts" hidden>
             <label class="menu-label" for="menu-sort-select">Sort</label>
             <select id="menu-sort-select" class="menu-select"></select>
