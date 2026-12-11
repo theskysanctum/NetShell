@@ -240,7 +240,9 @@ async function showPlaces(pane) {
   pane.folder = ''
   pane.parent = ''
   pane.places = true
-  pane.crumb.textContent = 'This PC'
+  // This PC is named by the key beside the arrows, so the path line stays empty there instead of
+  // saying it twice.
+  pane.crumb.textContent = ''
   pane.entries = [...places.folders, ...places.drives]
   draw(pane)
 }
