@@ -154,6 +154,10 @@ let settingsShown = false
 // The launcher's own style is its setting's: the list and the grid fill the display, and the menu
 // is the Windows 7 Start menu's panel above the bar. The style decides the window's bounds.
 let overlayStyle = 'list'
+// The style saved in the settings, before a controller has a say. Only Start 7 works without one — the
+// other views are driven with a pad — so the drawn style is the saved one when a pad is here, and the
+// Start menu's panel when it is not.
+let preferredStyle = 'list'
 // The PIN card takes the pad too, and it is opened from the Adult chip as well as the sheet.
 let pinShown = false
 // A hide waits for the launcher's 260ms slide-out before the window actually goes away.
@@ -210,6 +214,44 @@ function menuBounds() {
     width,
     height,
   }
+}
+
+// The saved view, as one of the five the launcher can draw. Any other value falls back to the list.
+function normaliseStyle(savedStyle) {
+  return ['menu', 'grid', 'list', 'consoleui', 'retro'].includes(savedStyle) ? savedStyle : 'list'
+}
+
+// What the launcher draws: the saved view when a controller can drive it, and Start 7 when not.
+function styleChoice(savedStyle) {
+  const wanted = normaliseStyle(savedStyle)
+  if (wanted !== 'menu' && !gamepad.status().attached) return 'menu'
+  return wanted
+}
+
+// The pause card's choice of view. It is saved as picked, and drawn when a controller can use it, so
+// the view comes back when a pad is plugged in again.
+async function setMenuStyle(style) {
+  const saved = await preferences.set({ menuStyle: String(style || '') })
+  preferredStyle = normaliseStyle(saved.menuStyle)
+  // syncStyle tells every window what is drawn, when the answer changes.
+  syncStyle()
+  return saved
+}
+
+// The controller decides which of the saved styles can be drawn, so the launcher is placed again
+// whenever that answer changes: a pad plugged in brings the chosen view back.
+function syncStyle() {
+  const next = styleChoice(preferredStyle)
+  if (next === overlayStyle) return
+  overlayStyle = next
+  layout()
+  applyStyle(next)
+  // The launcher's page draws the view it is told about, and the pad can change that answer after the
+  // page has read its settings: it is told again here.
+  preferences
+    .get()
+    .then((saved) => broadcastPrefs(saved))
+    .catch(() => {})
 }
 
 // The chosen style decides the bar's strip and what a window does with it. Start 7 is the Windows 7
@@ -289,8 +331,8 @@ function createOverlay() {
   // hidden or closed, the bar is told the state that is true afterwards, and it cannot be left
   // thinking the grid is still up.
   const syncLauncher = () => {
-    // The style decides the bar's strip and what a window does; it is applied again here so the bar
-    // cannot be left on a strip that a change missed.
+    // Applied before the launcher's own show, so the bar's strip and what a window does are right
+    // when the view appears.
     applyStyle(overlayStyle)
     bar.setLauncherOpen(launcherOpen())
   }
@@ -325,6 +367,8 @@ function showOverlay() {
     clearTimeout(hideTimer)
     hideTimer = null
   }
+  // A pad plugged in or taken out since the last open changes which view can be drawn.
+  syncStyle()
   // The work area may have changed while the launcher was away.
   layout()
   overlayWin.show()
@@ -728,9 +772,12 @@ function systemAction(action) {
 
 // The accent lives in one store but is drawn by several windows: the launcher, the bar and the
 // keyboard. A change is sent to all of them so nothing is left on the previous accent.
-function broadcastPrefs(prefs) {
+function broadcastPrefs(saved) {
+  // A window is told the view that is drawn, not the one in the file: without a controller only the
+  // Start menu's panel can be used.
+  const shown = saved ? { ...saved, menuStyle: styleChoice(saved.menuStyle) } : saved
   for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) win.webContents.send('shell:prefs-changed', prefs)
+    if (!win.isDestroyed()) win.webContents.send('shell:prefs-changed', shown)
   }
 }
 
@@ -909,7 +956,10 @@ function registerIpc() {
     netshellConnect.sendClipboard(typeof text === 'string' ? text : ''),
   )
   ipcMain.handle('shell:link-ping', () => netshellConnect.ping())
-  ipcMain.handle('shell:prefs', () => preferences.get())
+  ipcMain.handle('shell:prefs', async () => {
+    const saved = await preferences.get()
+    return { ...saved, menuStyle: styleChoice(saved.menuStyle) }
+  })
   ipcMain.handle('shell:set-prefs', async (_event, input) => {
     const before = await preferences.get()
     const saved = await preferences.set(input || {})
@@ -918,13 +968,9 @@ function registerIpc() {
     broadcastPrefs(saved)
     // The menu is the Start menu's panel and every other style fills the display, so a change
     // re-places the launcher instead of waiting for the next time it opens.
-    const nextStyle = saved.menuStyle === 'menu' ? 'menu' : 'list'
-    if (nextStyle !== overlayStyle) {
-      overlayStyle = nextStyle
-      layout()
-      // The bar's strip, the launches and the watch all follow the style that was chosen.
-      applyStyle(nextStyle)
-    }
+    preferredStyle = normaliseStyle(saved.menuStyle)
+    // The bar's strip, the launches and the watch all follow the style that was chosen.
+    syncStyle()
     // Which display the shell lives on can change without a restart; every other window places
     // itself from the same choice on its next show.
     if (String(before.displayId || '') !== String(saved.displayId || '')) {
@@ -1164,6 +1210,8 @@ function registerIpc() {
   // The Emulation top level's library: every platform folder with something playable in it, and the
   // emulator each one opens in (see emulation.js).
   ipcMain.handle('shell:emulation', () => emulation.scan())
+  // The Retro view's details column: the facts about one ROM's file, read when it is shown.
+  ipcMain.handle('shell:emulation-details', (_event, filePath) => emulation.details(String(filePath || '')))
   // The Emulation section of Settings: the folders and BIOS the library reads, the emulators found
   // on this machine, and which one each platform opens in.
   ipcMain.handle('shell:emulation-manage', () => emulation.manage())
@@ -1253,7 +1301,8 @@ if (!app.requestSingleInstanceLock()) {
     // rather than appearing on the primary screen for a frame and then moving.
     const startupPrefs = await preferences.get().catch(() => ({ ...preferences.DEFAULTS }))
     kioskMode = Boolean(startupPrefs.kiosk)
-    overlayStyle = startupPrefs.menuStyle === 'menu' ? 'menu' : 'list'
+    preferredStyle = normaliseStyle(startupPrefs.menuStyle)
+    overlayStyle = styleChoice(preferredStyle)
     // The style was chosen before this run began, so the bar is born on the strip it asks for and
     // Start 7's windows behave from the first launch.
     applyStyle(overlayStyle)
@@ -1269,8 +1318,12 @@ if (!app.requestSingleInstanceLock()) {
         showOverlay()
         // Windows can settle the display back one mode at a time after the game's process ends, so the
         // bar is placed once more when that has caught up: it sits on the bottom edge, not where the
-        // game's fullscreen mode left it.
-        setTimeout(() => bar.layout(), 600)
+        // game's fullscreen mode left it. The emulator's own mode change is what makes Windows forget
+        // the launcher's cursor, so the pointer files are handed back then as well.
+        setTimeout(() => {
+          bar.layout()
+          cursor.reapply().catch(() => {})
+        }, 600)
       },
     })
     screenChoice.set(startupPrefs.displayId)
@@ -1335,6 +1388,8 @@ if (!app.requestSingleInstanceLock()) {
     // Each pad brings its own saved light profile. The global values remain the fallback for a
     // controller that has not been configured yet.
     gamepad.onController((key) => {
+      // A pad that has just been picked makes the views that need one usable again.
+      syncStyle()
       leds
         .get(key)
         .then((setting) => {
@@ -1402,6 +1457,23 @@ if (!app.requestSingleInstanceLock()) {
       onGuide: guideCard,
     })
     console.log('Controller Start button ready')
+    // Windows has no call that disconnects a paired Bluetooth device, but it can switch its radio off
+    // and on again: a wireless pad loses the link in the gap and powers itself down, while every other
+    // Bluetooth device reconnects on its own and the pad stays paired for its next PS button press.
+    const powerOffPad = async () => {
+      const off = await bluetooth.setRadio(false)
+      if (!off.ok) return { ok: false, error: String(off.error || 'Bluetooth would not switch off.') }
+      // Long enough for the pad to see the link go and turn itself off, rather than sit waiting for
+      // the radio to come back.
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      let on = await bluetooth.setRadio(true)
+      if (!on.ok) {
+        // The radio manager refuses a switch made too soon after the last one.
+        await new Promise((resolve) => setTimeout(resolve, 800))
+        on = await bluetooth.setRadio(true)
+      }
+      return on.ok ? { ok: true } : { ok: false, error: String(on.error || 'Bluetooth did not come back on.') }
+    }
     // The popup menu the guide opens. It leaves a game through the window helper, after hiding,
     // so Alt+F4 lands on the game rather than on the panel.
     menu.init({
@@ -1417,6 +1489,10 @@ if (!app.requestSingleInstanceLock()) {
       // running state, so the handoff in both directions is the same call.
       bringFront: (hwnd) => foreground.bring(hwnd),
       setPanelOpen: (open) => padFeed.setPanelOpen(open),
+      // The view the launcher is drawing, and the way the card picks another one.
+      style: () => overlayStyle,
+      setStyle: (style) => setMenuStyle(style),
+      turnOffController: powerOffPad,
     })
     // While a pad owner has a window open — NetShell Play, an emulator, or a PC game that asked for
     // the guard — the virtual pad stays unplugged and the pointer stands aside, wherever the focus

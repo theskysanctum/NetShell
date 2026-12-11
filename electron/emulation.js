@@ -455,6 +455,28 @@ function scan() {
 }
 
 /**
+ * One ROM file's own facts, for the Retro view's details column: its size and when it changed last.
+ * A file that has gone since the library was read answers with nothing rather than an error.
+ */
+function details(filePath) {
+  const file = String(filePath || '')
+  if (!file) return null
+  try {
+    const stat = fs.statSync(file)
+    if (!stat.isFile()) return null
+    return {
+      path: file,
+      file: path.basename(file),
+      folder: path.dirname(file),
+      size: stat.size,
+      changed: stat.mtimeMs,
+    }
+  } catch {
+    return null
+  }
+}
+
+/**
  * Starts one ROM with the emulator its platform resolves to; the core owns the check and spawn. A
  * platform whose core has never been fetched gets it here, before the emulator is started, so a
  * fresh machine plays on the first press instead of asking which emulator to use.
@@ -478,6 +500,10 @@ async function launch(slug, romPath) {
     }
     if (failures.length > 0) throw new Error(failures[failures.length - 1])
   }
+  // RetroArch's port 1 binds live in the kiosk file the launch hands it, so the bridge's pad plays
+  // even when the emulator found that pad after its own autoconfig pass had already run.
+  const retroArch = found.find((emulator) => emulator.id === 'retroarch') || null
+  if (retroArch !== null) core.wiring.writeRetroArchKiosk(retroArch)
   const result = core.library.launch({
     romsRoot: rootFor(romPath),
     slug,
@@ -530,4 +556,4 @@ function endSession() {
   return true
 }
 
-module.exports = { scan, launch, setSessionHooks, endSession, alive, manage, wire, setBios, chooseBios }
+module.exports = { scan, details, launch, setSessionHooks, endSession, alive, manage, wire, setBios, chooseBios }

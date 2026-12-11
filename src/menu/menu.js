@@ -15,8 +15,7 @@ let canvas = []
 // The value span of each row, kept beside the row it belongs to so a new volume level is written into
 // the row that is already on screen rather than into a rebuilt one.
 let details = []
-// The height last asked of the launcher: the card only resizes when its rows need a different one.
-let requested = 0
+
 
 function enabledIndexes() {
   return items.reduce((list, item, index) => (item.enabled ? [...list, index] : list), [])
@@ -49,8 +48,10 @@ function fitToContent() {
   const margins = (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0)
   const chrome = card.offsetHeight - rowsEl.offsetHeight
   const wanted = Math.ceil(chrome + rowsHeight + margins)
-  if (Math.abs(wanted - requested) < 2) return
-  requested = wanted
+  // Measured against the window the rows are drawn in, not against the last request: a card that
+  // opened before its rows settled, or came up at the screen's cap, asks again until the two agree.
+  // The launcher places the window and skips a frame it already has, so asking costs nothing.
+  if (Math.abs(wanted - window.innerHeight) < 2) return
   api.menuResize(wanted)
 }
 
@@ -197,6 +198,9 @@ function apply(state) {
   if (same) {
     updateDetails(items)
     paintFocus()
+    // The card is opened again on the rows it had before: it still measures them, so a window that
+    // was placed before the rows settled comes up at the height they need.
+    fitToContent()
     return
   }
   render()
@@ -235,6 +239,8 @@ if (api && typeof api.onMenuNav === 'function') {
 }
 
 if (api && typeof api.onMenuState === 'function') api.onMenuState((state) => apply(state))
+// On screen, the rows are measured for real: the card asks for the height they need.
+if (api && typeof api.onMenuShown === 'function') api.onMenuShown(() => requestAnimationFrame(fitToContent))
 if (api && typeof api.menuState === 'function') refresh()
 
 // The card wears the shell's theme like every other window: the accent on its focused row, the font

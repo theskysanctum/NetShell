@@ -371,6 +371,10 @@
       </p>
     </main>
 
+    <!-- The Retro view's third column: the game the pointer or the pad is on, its cover in IGDB's
+         shape and what the library knows about its file. It is only drawn in that view. -->
+    <aside id="retro-details" class="retro-details" aria-live="polite" hidden></aside>
+
     <!-- The Windows 7 menu: its first screen is the four kinds, and choosing one opens the two
          panes — Kind, Category and (where the kind has them) Sort on the left, the entries on the
          right. Adult has a level of its own: the launcher's adult sites and adult games both come
@@ -720,20 +724,6 @@
 
           <section class="settings-pane" data-pane="theme" hidden>
             <div class="setting-field">
-              <label class="setting-label" for="ui-menu-style">Menu style</label>
-              <select id="ui-menu-style" class="setting-select">
-                <option value="list">List — a row for every tile</option>
-                <option value="grid">Grid — tiles as posters</option>
-                <option value="menu">Menu — a Windows 7 Start menu</option>
-              </select>
-              <p class="setting-note">
-                Grid lays the launcher's tiles out as posters, several to a row, with the name in a
-                caption band across the tile's foot. The list gives every tile a row of its own.
-                Menu is the Windows 7 Start menu: a narrow panel that opens on Applications, Games
-                and Entertainment, with the rail on top and Settings, Kodi, Add and Power below.
-              </p>
-            </div>
-            <div class="setting-field">
               <label class="setting-label" for="ui-font">Font</label>
               <select id="ui-font" class="setting-select">
                 <option value="gaming">Exo 2</option>
@@ -1049,57 +1039,57 @@
           <section class="settings-pane" data-pane="credentials" hidden>
             <form id="api-form" class="setting-field">
               <p class="setting-note">
-                Keys are kept in your NetShell profile, not in the app's folder, and every NetShell
-                program reads them from here: IGDB is used for box art and GitHub for NetShell Store's
-                downloads. RetroAchievements is under Emulation, with the emulators it sends to.
+                Keys live in your NetShell profile, not the app's folder. RetroAchievements is under
+                Emulation.
               </p>
 
-              <fieldset class="api-service">
-                <legend class="setting-title">IGDB</legend>
-                <p class="setting-note">A Twitch application's Client ID and secret, for box art.</p>
-                <input
-                  id="api-igdb-id"
-                  class="setting-input"
-                  type="text"
-                  placeholder="Client ID"
-                  autocomplete="off"
-                  spellcheck="false"
-                />
-                <input
-                  id="api-igdb-secret"
-                  class="setting-input"
-                  type="password"
-                  placeholder="Client secret"
-                  autocomplete="off"
-                />
-              </fieldset>
+              <div class="api-services">
+                <fieldset class="api-service">
+                  <legend class="setting-title">IGDB</legend>
+                  <p class="setting-note">A Twitch application's Client ID and secret, for box art.</p>
+                  <input
+                    id="api-igdb-id"
+                    class="setting-input"
+                    type="text"
+                    placeholder="Client ID"
+                    autocomplete="off"
+                    spellcheck="false"
+                  />
+                  <input
+                    id="api-igdb-secret"
+                    class="setting-input"
+                    type="password"
+                    placeholder="Client secret"
+                    autocomplete="off"
+                  />
+                </fieldset>
 
-              <fieldset class="api-service">
-                <legend class="setting-title">Real-Debrid</legend>
-                <p class="setting-note">The API token from your Real-Debrid account page.</p>
-                <input
-                  id="api-real-debrid-token"
-                  class="setting-input"
-                  type="password"
-                  placeholder="API token"
-                  autocomplete="off"
-                />
-              </fieldset>
+                <fieldset class="api-service">
+                  <legend class="setting-title">Real-Debrid</legend>
+                  <p class="setting-note">The API token from your account page.</p>
+                  <input
+                    id="api-real-debrid-token"
+                    class="setting-input"
+                    type="password"
+                    placeholder="API token"
+                    autocomplete="off"
+                  />
+                </fieldset>
 
-              <fieldset class="api-service">
-                <legend class="setting-title">GitHub</legend>
-                <p class="setting-note">
-                  Optional. A token only raises GitHub's anonymous rate limit, which NetShell Store's
-                  program downloads use.
-                </p>
-                <input
-                  id="api-github-token"
-                  class="setting-input"
-                  type="password"
-                  placeholder="Token"
-                  autocomplete="off"
-                />
-              </fieldset>
+                <fieldset class="api-service">
+                  <legend class="setting-title">GitHub</legend>
+                  <p class="setting-note">
+                    Optional. A token raises GitHub's rate limit for Store downloads.
+                  </p>
+                  <input
+                    id="api-github-token"
+                    class="setting-input"
+                    type="password"
+                    placeholder="Token"
+                    autocomplete="off"
+                  />
+                </fieldset>
+              </div>
 
               <p id="api-note" class="setting-note" hidden></p>
               <div class="setting-actions">

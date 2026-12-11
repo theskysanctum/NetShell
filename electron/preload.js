@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('netshell', {
   menuResize: (height) => ipcRenderer.invoke('menu:resize', height),
   menuClose: () => ipcRenderer.invoke('menu:close'),
   onMenuState: (callback) => ipcRenderer.on('menu:state', (_event, state) => callback(state)),
+  // The card is on screen, so it can measure its rows and ask for the height they need.
+  onMenuShown: (callback) => ipcRenderer.on('menu:shown', () => callback()),
   onMenuNav: (callback) => ipcRenderer.on('menu:nav', (_event, event) => callback(event)),
   launch: (id) => ipcRenderer.invoke('shell:launch', id),
   addSite: (input) => ipcRenderer.invoke('shell:add-site', input),
@@ -107,6 +109,8 @@ contextBridge.exposeInMainWorld('netshell', {
   powerStatus: () => ipcRenderer.invoke('shell:power-status'),
   setPowerPlan: (id) => ipcRenderer.invoke('shell:power-plan', id),
   controller: () => ipcRenderer.invoke('shell:controller'),
+  // One emulated game's file, as the Retro view's details column reads it.
+  emulationDetails: (filePath) => ipcRenderer.invoke('shell:emulation-details', filePath),
   info: () => ipcRenderer.invoke('shell:info'),
   // The tray's Settings item and the bar's status buttons ask the page to show the menu, and
   // hiding the launcher closes it.

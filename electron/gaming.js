@@ -2,7 +2,7 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
-const { app } = require('electron')
+const { app, shell } = require('electron')
 
 const apps = require('./apps')
 const favicons = require('./favicons')
@@ -16,6 +16,13 @@ const WEB_GAMES_FMHY = require('./webgames-sites')
 const PROGRAM_FILES = process.env.ProgramFiles || 'C:\\Program Files'
 const PROGRAM_FILES_X86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)'
 const LOCAL_APPDATA = process.env.LOCALAPPDATA || ''
+const APPDATA = process.env.APPDATA || ''
+const PROGRAM_DATA = process.env.ProgramData || 'C:\\ProgramData'
+// A launcher installed somewhere the catalog does not know still leaves a Start Menu shortcut here.
+const START_MENU = [
+  APPDATA && path.join(APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+  path.join(PROGRAM_DATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+].filter(Boolean)
 
 // The Gaming tab's launchers are a fixed set, in this order: every one here is always on the tab,
 // whether or not it is installed. One whose executable is found at a usual install place, or in the
@@ -125,7 +132,13 @@ const CATALOG = [
     id: 'flashpoint',
     name: 'Flashpoint',
     names: ['flashpoint', 'flashpoint archive', 'flashpoint infinity'],
+    // The Infinity installer puts the launcher in a Launcher folder; older copies sit at the root,
+    // so both are looked for, Launcher first.
     paths: [
+      LOCAL_APPDATA && path.join(LOCAL_APPDATA, 'Flashpoint', 'Launcher', 'Flashpoint.exe'),
+      LOCAL_APPDATA && path.join(LOCAL_APPDATA, 'Programs', 'Flashpoint', 'Launcher', 'Flashpoint.exe'),
+      path.join('C:\\', 'Flashpoint', 'Launcher', 'Flashpoint.exe'),
+      path.join(PROGRAM_FILES, 'Flashpoint', 'Launcher', 'Flashpoint.exe'),
       LOCAL_APPDATA && path.join(LOCAL_APPDATA, 'Flashpoint', 'Flashpoint.exe'),
       LOCAL_APPDATA && path.join(LOCAL_APPDATA, 'Programs', 'Flashpoint', 'Flashpoint.exe'),
       path.join('C:\\', 'Flashpoint', 'Flashpoint.exe'),
@@ -170,7 +183,7 @@ const CATALOG = [
   { id: 'nekonyan', name: 'NekoNyan', names: ['nekonyan'], paths: [], url: 'https://nekonyansoft.com/', category: 'stores', adult: true },
   { id: 'shiravune', name: 'Shiravune', names: ['shiravune'], paths: [], url: 'https://shiravune.com/', category: 'stores', adult: true },
   // The Japanese doujin shops: doujin games, CG collections and sound works, new and second hand.
-  { id: 'fanza', name: 'FANZA', names: ['fanza', 'dmm'], paths: [], url: 'https://www.dmm.co.jp/digital/pcgame/', category: 'stores', adult: true },
+  { id: 'fanza', name: 'FANZA', names: ['fanza', 'dmm', 'dmm game player'], paths: [], url: 'https://www.dmm.co.jp/digital/pcgame/', category: 'stores', adult: true },
   { id: 'getchu', name: 'Getchu', names: ['getchu'], paths: [], url: 'https://www.getchu.com/', category: 'stores', adult: true },
   { id: 'melonbooks', name: 'Melonbooks', names: ['melonbooks'], paths: [], url: 'https://www.melonbooks.co.jp/', category: 'stores', adult: true },
   { id: 'toranoana', name: 'Toranoana', names: ['toranoana'], paths: [], url: 'https://www.toranoana.jp/', category: 'stores', adult: true },
@@ -418,6 +431,50 @@ function exists(target) {
   }
 }
 
+// The store tile's client is looked for in the catalog's usual places first, then in the Apps tab, and
+// last in the Start Menu: a launcher installed anywhere else still leaves a shortcut there that
+// carries its own name. This is what keeps a store tile from opening its website over an app that is
+// already on this PC.
+let shortcuts = null
+
+function startMenuShortcuts() {
+  if (shortcuts) return shortcuts
+  shortcuts = []
+  const walk = (dir, depth) => {
+    if (depth > 4) return
+    let items = []
+    try {
+      items = fs.readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const item of items) {
+      const full = path.join(dir, item.name)
+      if (item.isDirectory()) {
+        walk(full, depth + 1)
+        continue
+      }
+      if (path.extname(item.name).toLowerCase() !== '.lnk') continue
+      let target = full
+      try {
+        // The executable behind the shortcut, so the tile wears its icon and starts it directly.
+        const link = shell.readShortcutLink(full)
+        if (link && link.target && exists(link.target)) target = link.target
+      } catch {
+        // a shortcut that cannot be read is still startable as it stands
+      }
+      shortcuts.push({ name: path.basename(item.name, path.extname(item.name)).trim().toLowerCase(), target })
+    }
+  }
+  for (const dir of START_MENU) walk(dir, 0)
+  return shortcuts
+}
+
+function shortcutFor(entry) {
+  const found = startMenuShortcuts().find((shortcut) => entry.names.includes(shortcut.name))
+  return found ? found.target : ''
+}
+
 // The Apps entry for this launcher, when the user added it: it says where the thing lives and
 // carries the icon its tile shows.
 function inApps(entry, list) {
@@ -499,7 +556,7 @@ async function list() {
   for (const entry of CATALOG) {
     if (xratedGone && entry.adult) continue
     const added = inApps(entry, apps)
-    const target = added ? added.target : entry.paths.map(expand).find(exists) || ''
+    const target = added ? added.target : entry.paths.map(expand).find(exists) || shortcutFor(entry) || ''
     const bundled = bundledLogo(entry.id)
     // Nothing to read an icon from until the launcher is there; then its shop's icon, then its
     // initial, stands in.

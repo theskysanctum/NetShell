@@ -2383,6 +2383,31 @@ kbd {
   font-size: 11.5px;
 }
 
+/* Settings → API: the keys pane is one screen. The service cards sit side by side and wrap as the
+   sheet narrows, and the pane's own card is dropped so the space is spent on the keys rather than
+   on padding round padding. */
+#api-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+#api-form > .setting-note,
+#api-form > .setting-actions {
+  margin: 0;
+}
+
+.api-services {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+}
+
 /* Settings → API: one block per service, alphabetically. */
 .api-service {
   display: flex;

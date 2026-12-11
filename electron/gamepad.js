@@ -1033,6 +1033,12 @@ function status() {
     guid: runtime.guid || '',
     transport: runtime.gamepad ? (runtime.wired ? 'USB' : 'Bluetooth') : '',
     nintendo: runtime.nintendo,
+    // Whether the pad the launcher holds is still open to it: an emulator that takes the controller
+    // for itself leaves this false while its window is in front.
+    connected: runtime.gamepad ? Boolean(runtime.api.SDL_GetGamepadConnectionState(runtime.gamepad)) : false,
+    // A controller is plugged in and open here. The bridge's own pad is a different question: it is
+    // taken away while an emulator reads the controller itself, so it cannot say whether one is here.
+    attached: Boolean(runtime.gamepad),
     failure: runtime.failure,
   }
 }

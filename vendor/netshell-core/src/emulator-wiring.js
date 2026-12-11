@@ -547,12 +547,7 @@ function wireBios(emulator, options = {}) {
       ensureDirectory(path.join(emulator.installDir, 'cores'))
       return [
         configFile.setFlatValue(path.join(emulator.installDir, 'retroarch.cfg'), 'system_directory', biosRoot),
-        // Written every pass, so an old copy cannot outlive the settings it was written for.
-        ...writeOnce(
-          path.join(emulator.installDir, RETROARCH_KIOSK_FILE),
-          RETROARCH_KIOSK,
-          (existing) => existing === RETROARCH_KIOSK,
-        ),
+        ...writeRetroArchKiosk(emulator),
       ]
     }
 
@@ -670,6 +665,37 @@ const RETROARCH_KIOSK = [
   'desktop_menu_enable = "false"',
   'input_overlay_enable = "false"',
   '',
+  '# Port 1 is the bridge\'s Xbox pad, and its buttons are bound here instead of being left to',
+  '# RetroArch\'s autoconfig: a profile is applied to a pad as RetroArch finds it at startup, and the',
+  '# virtual pad can be plugged in after that, which leaves port 1 detecting a pad with no binds.',
+  '# The numbers are RetroArch\'s own Xbox 360 profile in autoconfig/xinput, so the pad in XInput',
+  '# slot 0 plays exactly as a real Xbox pad does.',
+  'input_player1_joypad_index = "0"',
+  'input_player1_a_btn = "1"',
+  'input_player1_b_btn = "0"',
+  'input_player1_x_btn = "3"',
+  'input_player1_y_btn = "2"',
+  'input_player1_l_btn = "4"',
+  'input_player1_r_btn = "5"',
+  'input_player1_l2_axis = "+4"',
+  'input_player1_r2_axis = "+5"',
+  'input_player1_l3_btn = "8"',
+  'input_player1_r3_btn = "9"',
+  'input_player1_start_btn = "6"',
+  'input_player1_select_btn = "7"',
+  'input_player1_up_btn = "h0up"',
+  'input_player1_down_btn = "h0down"',
+  'input_player1_left_btn = "h0left"',
+  'input_player1_right_btn = "h0right"',
+  'input_player1_l_x_plus_axis = "+0"',
+  'input_player1_l_x_minus_axis = "-0"',
+  'input_player1_l_y_plus_axis = "-1"',
+  'input_player1_l_y_minus_axis = "+1"',
+  'input_player1_r_x_plus_axis = "+2"',
+  'input_player1_r_x_minus_axis = "-2"',
+  'input_player1_r_y_plus_axis = "-3"',
+  'input_player1_r_y_minus_axis = "+3"',
+  '',
   '# Saving and loading are the launcher panel\'s rows: it hides, then sends one of these two keys to the',
   '# game itself. No pad button is bound to either, so a resting thumb cannot overwrite a save, and a',
   '# keyboard keeps F2 and F4 for anyone at a desk.',
@@ -715,6 +741,20 @@ const RETROARCH_KIOSK = [
   'input_exit_emulator_mbtn = "nul"',
   '',
 ].join('\n')
+
+/**
+ * The kiosk file beside a RetroArch exe, written every pass so an old copy cannot outlive the
+ * settings it was written for - including the port 1 binds, which a launch rewrites before it
+ * starts the emulator.
+ */
+function writeRetroArchKiosk(emulator) {
+  if (!emulator || emulator.id !== 'retroarch' || !emulator.installDir) return []
+  return writeOnce(
+    path.join(emulator.installDir, RETROARCH_KIOSK_FILE),
+    RETROARCH_KIOSK,
+    (existing) => existing === RETROARCH_KIOSK,
+  )
+}
 
 /**
  * A flat "key = value" setting is moved only while it holds one of the values being corrected:
@@ -911,6 +951,7 @@ module.exports = {
   wireBios,
   wireInput,
   RETROARCH_KIOSK_FILE,
+  writeRetroArchKiosk,
   connectedPad,
   applyAchievements,
   wireAll,

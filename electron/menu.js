@@ -41,10 +41,21 @@ const ROWS = [
   { id: 'exit-game', section: 'Game', label: 'Exit game', icon: 'power_settings_new', needsGame: true },
   { id: 'save-state', section: 'Game', label: 'Save state', icon: 'save', needsRetroarch: true },
   { id: 'load-state', section: 'Game', label: 'Load state', icon: 'restore', needsRetroarch: true },
+  // The launcher's view is chosen here, not in Settings: the panel is the one place a pad reaches
+  // without leaving what is playing. Every view but Start 7 is driven with a controller, so only
+  // Start 7 can be picked when none is connected.
+  { id: 'view-menu', section: 'View', label: 'Start 7', icon: 'menu', style: 'menu' },
+  { id: 'view-grid', section: 'View', label: 'Grid', icon: 'grid_view', style: 'grid' },
+  { id: 'view-list', section: 'View', label: 'List', icon: 'view_list', style: 'list' },
+  { id: 'view-consoleui', section: 'View', label: 'Console', icon: 'computer', style: 'consoleui' },
+  { id: 'view-retro', section: 'View', label: 'Retro', icon: 'sports_esports', style: 'retro' },
   { id: 'media-playpause', section: 'Media', label: 'Play / Pause', icon: 'pause' },
   { id: 'media-next', section: 'Media', label: 'Next track', icon: 'skip_next' },
   { id: 'media-prev', section: 'Media', label: 'Previous track', icon: 'skip_previous' },
   { id: 'pointer', section: 'System', label: 'Controller pointer', icon: 'sports_esports' },
+  // A wireless pad is switched off by dropping the Bluetooth radio for a moment: Windows has no call
+  // that disconnects a paired device, and unpairing one would cost the pairing.
+  { id: 'controller-off', section: 'System', label: 'Turn off controller', icon: 'power_settings_new', needsWireless: true },
   { id: 'volume-up', section: 'System', label: 'Volume up', icon: 'volume_up' },
   { id: 'volume-down', section: 'System', label: 'Volume down', icon: 'volume_down' },
   { id: 'volume-mute', section: 'System', label: 'Mute', icon: 'volume_off' },
@@ -76,7 +87,12 @@ let deps = {
   bringFront: () => false,
   setPanelOpen: () => {},
   readPad: null,
+  // The view the launcher is drawing, and the way to pick another one.
+  style: () => '',
+  setStyle: async () => ({ ok: false }),
+  turnOffController: async () => ({ ok: false }),
 }
+let pageHeight = 0
 let gameWindow = null
 // Where the running RetroArch keeps its states, when the game in front is RetroArch at all: the only
 // emulator the panel can save and load for, since its network commands are the only ones wired here.
@@ -118,6 +134,12 @@ function create() {
     },
   })
   win.loadFile(deps.page)
+  // The first open can come before the page has finished loading, and the state pushed at that moment
+  // is lost with it: the rows are handed over again once the page is there, and it measures them.
+  win.webContents.on('did-finish-load', () => {
+    if (!isOpen()) return
+    refresh()
+  })
   // Above everything, including a fullscreen game: the card is the only thing the player should see.
   win.setAlwaysOnTop(true, 'screen-saver')
   return win
@@ -178,7 +200,11 @@ function bounds(height = 0) {
 }
 
 function place(height = 0) {
-  const frame = bounds(height)
+  // The height the page last asked for, kept here as well: a later open places the window before the
+  // page has measured its rows again, and it must not fall back to the default height meanwhile — the
+  // card then came up short and its last rows were behind the bottom of the window.
+  pageHeight = Math.round(Number(height) || pageHeight)
+  const frame = bounds(pageHeight)
   const now = win.getBounds()
   // A setBounds that asks for what the window already has still re-lays out a transparent window,
   // and past the surface it was drawn on that shows as the card twitching. Only a real change is
@@ -224,7 +250,10 @@ function retroarchTarget(game) {
   return { installDir: path.dirname(exe), core: words.length > 1 ? words[1] : '' }
 }
 
-function stateEnabled(row) {
+function stateEnabled(row, pad) {
+  if (row.style) return row.style === 'menu' || Boolean(pad.attached)
+  // A cable keeps a pad powered whatever the radio does, so only a wireless one can be turned off.
+  if (row.needsWireless) return pad.attached && pad.transport === 'Bluetooth'
   if (row.needsGame) return gameWindow !== null
   if (row.needsRetroarch) return retroarchGame !== null
   return true
@@ -235,21 +264,31 @@ async function state() {
   const pointerOn = await pointerEnabled()
   const level = audio.level(0)
   const volume = level && level.ok ? (level.mute ? 'Muted' : `${Math.round(level.level * 100)}%`) : ''
+  const style = deps.style()
+  const pad = gamepad.status()
   return {
     game: gameWindow === null ? '' : String(gameWindow.title || ''),
-    items: ROWS.map((row) => ({
-      id: row.id,
-      section: row.section,
-      label: row.label,
-      icon: row.icon,
-      detail:
-        row.id === 'pointer'
+    items: ROWS.map((row) => {
+      const enabled = stateEnabled(row, pad)
+      // A view says which one is drawn, or why it cannot be picked. Every other row reports its own
+      // value, and the most are blank.
+      const detail = row.style
+        ? row.style === style
+          ? 'On'
+          : enabled
+            ? ''
+            : 'Controller only'
+        : row.needsWireless
+          ? enabled
+            ? ''
+            : 'Wireless only'
+          : row.id === 'pointer'
           ? (pointerOn ? 'On' : 'Off')
           : row.id.startsWith('volume-')
             ? volume
-            : '',
-      enabled: stateEnabled(row),
-    })),
+            : ''
+      return { id: row.id, section: row.section, label: row.label, icon: row.icon, detail, enabled }
+    }),
   }
 }
 
@@ -356,6 +395,9 @@ async function open() {
   window.show()
   window.focus()
   settleFrame()
+  // The rows are measured again now the card is on screen: opened before its page had drawn them, it
+  // would otherwise keep the height the window came up at.
+  push(window, 'menu:shown')
   // `focus()` is a request, and once the game owns the foreground Windows refuses it from a
   // background process: the card was shown with the game still in front, so it sat behind a
   // fullscreen picture and looked like it never came up. The launcher puts its own window there for
@@ -391,6 +433,21 @@ async function toggle() {
 
 async function run(id) {
   if (id === 'resume') return close()
+
+  if (id.startsWith('view-')) {
+    // The row's id carries the view it picks: view-list is the list.
+    const style = id.slice('view-'.length)
+    if (style !== 'menu' && !gamepad.status().attached) {
+      toast.show({
+        title: 'Controller needed',
+        text: 'Only Start 7 works without a controller. Plug one in to use the other views.',
+        icon: 'sports_esports',
+      })
+      return refresh()
+    }
+    await deps.setStyle(style)
+    return refresh()
+  }
 
   if (id === 'restart') {
     // The card is hidden first, so a game behind it gets the foreground back while the shell goes
@@ -471,6 +528,22 @@ async function run(id) {
     return { ok: result.ok, open: false }
   }
 
+  if (id === 'controller-off') {
+    const pad = gamepad.status()
+    if (!pad.attached || pad.transport !== 'Bluetooth') return refresh()
+    // Hidden first, so the card is not left up with no pad to walk it.
+    close()
+    const result = await deps.turnOffController()
+    toast.show({
+      title: 'Controller',
+      text: result.ok
+        ? 'The pad is off. Press its PS button to turn it on again.'
+        : String(result.error || 'The pad did not turn off.'),
+      icon: 'power_settings_new',
+    })
+    return { ok: Boolean(result.ok), open: false }
+  }
+
   if (id === 'pointer') {
     try {
       const current = await pointer.get()
@@ -513,7 +586,9 @@ function init(options = {}) {
 
 function relayout() {
   if (!isOpen()) return
-  place(win.getBounds().height)
+  // The remembered page height, not the window's: the window may be the screen's cap rather than the
+  // height the rows asked for.
+  place()
   settleFrame()
 }
 

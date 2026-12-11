@@ -123,6 +123,23 @@ function cleanArt(art) {
   return { title: String(art.title || ''), year: String(art.year || ''), image: art.image }
 }
 
+/**
+ * A name that carries no words: just a DLsite work id such as RJ150726. Such a tile reads as a code,
+ * so the work's own title replaces it.
+ */
+// DLsite works are adult, so its source belongs to the Adult section: a game is only read by a work
+// id while that section is open. Shut, a normal game keeps its own name and IGDB's art.
+async function adultSectionOpen() {
+  const state = await parental.state().catch(() => null)
+  return Boolean(state && state.pinSet && !state.hidden && state.unlocked)
+}
+
+function namesOnlyWorkId(name) {
+  const text = String(name || '').trim()
+  const id = core.metadata.dlsiteWorkId(text)
+  return id.length > 0 && text.replace(/\s+/g, '').toUpperCase() === id
+}
+
 function cleanEntry(entry) {
   return {
     id: entry.id,
@@ -171,13 +188,16 @@ async function artFor(entry) {
   const platform = entry.kind === 'rom' ? core.platforms.find(entry.platform) : undefined
   if (entry.kind === 'rom' && platform === null) return null
   try {
-    return cleanArt(
-      await core.metadata.lookup({
-        game: { id: entry.target, file: path.basename(entry.target), title: entry.name },
-        platform,
-        igdb: igdbCredentials(),
-      }),
-    )
+    const found = await core.metadata.lookup({
+      game: { id: entry.target, file: path.basename(entry.target), title: entry.name },
+      platform,
+      igdb: igdbCredentials(),
+      // A DLsite work id is only read inside the Adult section.
+      dlsite: await adultSectionOpen(),
+    })
+    const art = cleanArt(found)
+    // The source is not part of the tile, but a DLsite answer also renames the game (storeArt).
+    return art === null ? null : { ...art, source: found.source }
   } catch {
     return null
   }
@@ -407,7 +427,9 @@ async function storeArt(entry) {
   const current = await getStore()
   const stored = current.entries.find((item) => item.id === entry.id)
   if (!stored || stored.art) return false
-  stored.art = art
+  stored.art = cleanArt(art)
+  // A game named only by its DLsite work id shows that code on its tile; the work's title reads.
+  if (art.source === 'dlsite' && namesOnlyWorkId(stored.name) && hasText(art.title)) stored.name = art.title.trim()
   await saveStore()
   return true
 }
@@ -463,6 +485,8 @@ async function scrape(id, query = '') {
       name: String(query || '').trim() || entry.name,
       platform,
       igdb: igdbCredentials(),
+      // The scrape reads a work id only while the Adult section is open, as the automatic lookup does.
+      dlsite: await adultSectionOpen(),
     })
     return { ok: true, candidates }
   } catch (error) {
@@ -488,6 +512,9 @@ async function applyArt(id, candidate = {}) {
   if (art === null) return { ok: false, error: 'That cover could not be read.' }
 
   entry.art = art
+  if (candidate.source === 'dlsite' && namesOnlyWorkId(entry.name) && hasText(candidate.title)) {
+    entry.name = String(candidate.title).trim()
+  }
   await saveStore()
   return { ok: true, ...(await list()) }
 }

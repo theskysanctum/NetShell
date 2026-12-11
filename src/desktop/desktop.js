@@ -3,6 +3,7 @@
 const api = window.netshell
 const input = document.getElementById('search')
 const gridEl = document.getElementById('grid')
+const homeEl = document.querySelector('.home')
 const gridRuleEl = document.getElementById('grid-rule')
 const webGamesGrid = document.getElementById('web-games-grid')
 const webGridRuleEl = document.getElementById('web-grid-rule')
@@ -110,6 +111,8 @@ const tabEmulation = document.getElementById('tab-emulation')
 const adultFiltersEl = document.getElementById('adult-filters')
 const shopFiltersEl = document.getElementById('shop-filters')
 const emulationFiltersEl = document.getElementById('emulation-filters')
+// The Retro view's third column: the cover and the file facts of the game that is in focus.
+const retroDetailsEl = document.getElementById('retro-details')
 const adultFilterButtons = Array.from(document.querySelectorAll('#adult-filters .game-filter'))
 const settingsButton = document.getElementById('settings-button')
 const kodiButton = document.getElementById('kodi-button')
@@ -183,7 +186,6 @@ const triggerModeRight = document.getElementById('trigger-mode-right')
 const triggerStrengthRight = document.getElementById('trigger-strength-right')
 const triggerStrengthRightValue = document.getElementById('trigger-strength-right-value')
 const uiFontSelect = document.getElementById('ui-font')
-const uiMenuStyle = document.getElementById('ui-menu-style')
 const menuEl = document.getElementById('menu')
 const menuStartEl = document.getElementById('menu-start')
 const menuPanesEl = document.getElementById('menu-panes')
@@ -583,6 +585,9 @@ function renderEmulationChips() {
       chip.addEventListener('click', () => {
         emulation.slug = platform.slug
         applyFilter()
+        // A platform opens on its first game, not wherever the last one was left: 500 games scrolled
+        // down to is the middle of a list nobody asked for.
+        if (homeEl) homeEl.scrollTop = 0
       })
       emulationFiltersEl.append(chip)
     }
@@ -592,6 +597,137 @@ function renderEmulationChips() {
   for (const chip of emulationFiltersEl.querySelectorAll('.game-filter')) {
     chip.setAttribute('aria-pressed', String(Boolean(pressed) && chip.dataset.emulation === pressed.slug))
   }
+}
+
+// A file's size in the words a person reads: one number and its unit, never a count of bytes.
+function fileSize(bytes) {
+  const size = Number(bytes)
+  if (!Number.isFinite(size) || size <= 0) return '—'
+  if (size < 1024) return `${Math.round(size)} B`
+  const kilobytes = size / 1024
+  if (kilobytes < 1024) return `${Math.round(kilobytes)} KB`
+  return `${(kilobytes / 1024).toFixed(1)} MB`
+}
+
+function retroFact(label, value) {
+  const row = document.createElement('div')
+  const term = document.createElement('dt')
+  term.textContent = label
+  const detail = document.createElement('dd')
+  detail.textContent = value
+  row.append(term, detail)
+  return row
+}
+
+// What the details column is showing, so a hover that lands on the tile it already shows costs
+// nothing, and an answer about the file arrives only for the game still in the column.
+let detailsKey = ''
+
+function hideDetails() {
+  if (!retroDetailsEl) return
+  retroDetailsEl.hidden = true
+  retroDetailsEl.textContent = ''
+  detailsKey = ''
+  document.body.classList.remove('has-details')
+}
+
+// The details column: the cover in IGDB's shape, the name, the platform, and the game's own facts —
+// the file on this PC with its folder, size and date, or the address a web game opens.
+function renderDetails(tile) {
+  if (!retroDetailsEl) return
+  const filePath = tile ? String(tile.dataset.path || '') : ''
+  const address = tile ? String(tile.dataset.url || '') : ''
+  const key = filePath || address
+  if (!key) {
+    hideDetails()
+    return
+  }
+  document.body.classList.add('has-details')
+  retroDetailsEl.hidden = false
+  if (key === detailsKey) return
+  detailsKey = key
+
+  const cover = document.createElement('div')
+  cover.className = 'retro-cover'
+  const art = String(tile.dataset.art || '')
+  if (art) {
+    const image = document.createElement('img')
+    image.alt = ''
+    image.decoding = 'async'
+    image.src = art
+    cover.append(image)
+  } else {
+    // No cover yet: the name's first letter stands in for it, drawn at the plate's own size.
+    cover.append(nameInitial(String(tile.dataset.name || '?')))
+  }
+
+  const title = document.createElement('p')
+  title.className = 'retro-title'
+  title.textContent = String(tile.dataset.name || '')
+
+  const platform = document.createElement('p')
+  platform.className = 'retro-platform'
+  platform.textContent = platformLabel(String(tile.dataset.slug || ''))
+
+  const facts = document.createElement('dl')
+  facts.className = 'retro-facts'
+  if (address && !filePath) {
+    facts.append(retroFact('Address', address))
+  } else {
+    facts.append(
+      retroFact('File', String(tile.dataset.name || '')),
+      retroFact('Folder', filePath.replace(/[\\/][^\\/]*$/, '')),
+      retroFact('Size', '—'),
+      retroFact('Changed', '—'),
+    )
+  }
+
+  retroDetailsEl.replaceChildren(cover, title, platform, facts)
+
+  if (!filePath || !api || typeof api.emulationDetails !== 'function') return
+  const wanted = filePath
+  api
+    .emulationDetails(filePath)
+    .then((info) => {
+      if (!info || detailsKey !== wanted) return
+      facts.replaceChildren(
+        retroFact('File', info.file || String(tile.dataset.name || '')),
+        retroFact('Folder', info.folder || ''),
+        retroFact('Size', fileSize(info.size)),
+        retroFact('Changed', info.changed ? new Date(info.changed).toLocaleDateString() : '—'),
+      )
+    })
+    .catch(() => {
+      // The facts the tile already carries stay when the disk has nothing to add.
+    })
+}
+
+// Whether the column is drawn at all: the Retro view always has it, and the Grid and List draw it
+// beside the shelves whose tiles carry their own facts — the emulated library and the games added by
+// hand, the adult games among them.
+function detailsAllowed() {
+  return retroView() || prefs.menuStyle === 'grid' || prefs.menuStyle === 'list'
+}
+
+// The game the column shows: the first one under the shelf on screen. A shelf of launchers and shops
+// has no tiles with facts, so the column is not drawn there.
+function syncDetailsColumn() {
+  if (!retroDetailsEl) return
+  if (!detailsAllowed()) {
+    hideDetails()
+    return
+  }
+  for (const shelf of [defaultGridEl, webGamesGrid, gridEl]) {
+    if (!shelf || shelf.hidden) continue
+    const tile = Array.from(shelf.querySelectorAll('.tile')).find(
+      (item) => item.dataset && (item.dataset.path || item.dataset.url),
+    )
+    if (tile) {
+      renderDetails(tile)
+      return
+    }
+  }
+  hideDetails()
 }
 
 async function loadEmulation() {
@@ -617,9 +753,16 @@ async function loadEmulation() {
 // way — a poster like a site's, so the same grid lays it out. A click starts it.
 function emulationTile(game) {
   const tile = tileShell(game, `${game.name} — ${platformLabel(game.slug)}`)
+  // The Retro view's details column reads these rather than looking the game up again.
+  tile.dataset.name = game.name
+  tile.dataset.slug = game.slug
+  tile.dataset.path = game.path
+  tile.dataset.art = game.art || ''
   const artWrap = document.createElement('span')
   artWrap.className = 'globe'
   if (game.art) {
+    // A cover is drawn in IGDB's shape, three wide by four tall, rather than in a site's square.
+    tile.classList.add('tile-cover')
     const image = document.createElement('img')
     image.className = 'tile-logo'
     image.alt = ''
@@ -1331,7 +1474,18 @@ function iconNode(site) {
 
 function tileFor(item) {
   if (tab === 'emulation') return emulationTile(item)
-  if (tab === 'web') return siteTile(item)
+  // Shopping draws the Entertainment shelf's kind of tile: a shop is a website with an address. It
+  // fell through to the program tile before, so a press asked the program list to start a shop.
+  if (tab === 'web' || tab === 'shop') return siteTile(item)
+  // Adult is one tab holding two shelves, and each draws its own tab's tiles: the sites open a web
+  // app, the games start the way the Games tab's do. Without this the tab fell through to the program
+  // tile, and a press asked the program list to start a game, which answered "Program not found".
+  if (tab === 'adult') {
+    if (menuAdult === 'sites') return siteTile(item)
+    if (item.kind === 'web') return item.builtin ? webGameTile(item) : myGameTile(item)
+    if (item.kind === 'pc' || item.kind === 'rom') return myGameTile(item)
+    return gameTile(item)
+  }
   // A web application is a tile with an address, so it opens the same way a website does.
   if (tab === 'apps' && item.url) return siteTile(item)
   if (tab === 'gaming') {
@@ -1956,6 +2110,8 @@ function render() {
   // The grid keeps clear of the rail: it sits in the right margin, outside the scrolling area.
   document.body.classList.toggle('has-programs', !programsEl.hidden)
   scheduleFitNames()
+  // The column follows what the shelf on screen holds, whichever tab or style drew it.
+  syncDetailsColumn()
 }
 
 // A tile with no icon of its own wears the name's first letter, the way a launcher that is not
@@ -2038,11 +2194,19 @@ async function launchMyGame(game) {
 function myGameTile(game) {
   const detail = game.kind === 'rom' ? platformLabel(game.platform) : game.kind === 'web' ? game.url : game.target
   const tile = tileShell(game, `${game.name} — ${detail}`)
+  // The details column reads these rather than looking the game up again.
+  tile.dataset.name = game.name
+  tile.dataset.slug = game.kind === 'rom' ? String(game.platform || '') : ''
+  tile.dataset.path = game.kind === 'web' ? '' : String(game.target || '')
+  tile.dataset.url = game.kind === 'web' ? String(game.url || game.target || '') : ''
+  tile.dataset.art = (game.art && game.art.image) || ''
 
   const iconWrap = document.createElement('span')
   iconWrap.className = 'tile-icon'
   if (game.art && game.art.image) {
-    // The box art IGDB found, so one game looks the same wherever it is listed.
+    // The box art IGDB found, so one game looks the same wherever it is listed. It is drawn in the
+    // shape a cover has, three wide by four tall.
+    tile.classList.add('tile-cover')
     const cover = document.createElement('img')
     cover.className = 'tile-art'
     cover.alt = ''
@@ -3271,18 +3435,47 @@ function applyTheme() {
 // The launcher's shelf is a list with a row to every tile, a grid of posters several to a row, or the
 // Windows 7 Start menu's panel: the sheet draws the one the setting names. A poster's caption wraps
 // to two lines, so its name is not shrunk to one; the list and the menu fit every name to its row.
+// The console home screen is the console's own shelves: games, media, the emulation library and the
+// adult section. Applications and Shopping are the desktop's, so its tab row leaves them out; they
+// come back with the other three styles, which also keeps them on the page for the keyboard.
+const CONSOLE_HIDDEN_TABS = ['apps', 'shop']
+
+function consoleView() {
+  return prefs.menuStyle === 'consoleui'
+}
+
+// The Retro view is NetShell Play's own screen: the emulation library and nothing else, with the
+// platforms down the left beside the games of the pressed one. Every other section is out of reach
+// there, so the rail is the only way the screen moves.
+function retroView() {
+  return prefs.menuStyle === 'retro'
+}
+
 function applyMenuStyle() {
   const menu = prefs.menuStyle === 'menu'
   const grid = prefs.menuStyle === 'grid'
+  const consoleUi = prefs.menuStyle === 'consoleui'
+  const retroUi = prefs.menuStyle === 'retro'
   document.body.classList.toggle('menu-menu', menu)
   document.body.classList.toggle('menu-grid', grid)
-  document.body.classList.toggle('menu-list', !menu && !grid)
+  document.body.classList.toggle('menu-console', consoleUi)
+  document.body.classList.toggle('menu-retro', retroUi)
+  document.body.classList.toggle('menu-list', !menu && !grid && !consoleUi && !retroUi)
+  tabApps.hidden = consoleUi
+  tabShop.hidden = consoleUi
   for (const name of document.querySelectorAll('.tile-name')) name.style.fontSize = ''
   // The menu opens on its first screen of kinds; the other shelves have no first screen.
   if (menu) menuKind = ''
   menuEl.hidden = !menu
   scheduleFitNames()
   if (loaded) applyFilter()
+  // The section that was open may be one this view does not draw, so the console screen opens on
+  // Games instead of on an empty shelf with no tab lit.
+  if (consoleUi && CONSOLE_HIDDEN_TABS.includes(tab)) switchTab('gaming')
+  // The Retro view draws one section only, so it always opens on the library.
+  if (retroUi) switchTab('emulation')
+  // The details column is drawn by the Retro view, the Grid and the List; the other styles hide it.
+  syncDetailsColumn()
 }
 
 // The kinds the menu opens on are the launcher's tabs, with Adult raised above them: everything
@@ -3545,9 +3738,6 @@ function renderMenu() {
 function renderTheme() {
   applyMenuStyle()
   uiFontSelect.value = prefs.uiFont || 'gaming'
-  // The sheet shows the style that was picked, the Start menu included, not just the two shelves:
-  // dropping it back to List made the Menu choice look like it had never taken.
-  if (uiMenuStyle) uiMenuStyle.value = prefs.menuStyle === 'grid' || prefs.menuStyle === 'menu' ? prefs.menuStyle : 'list'
   // A saved palette is the theme; older settings only have the accent, and that is what they picked.
   const chosen = String(prefs.palette || prefs.accent || '').toLowerCase()
   if (paletteSwatches) {
@@ -5135,9 +5325,20 @@ function renderTabs() {
   tabGaming.setAttribute('aria-selected', String(tab === 'gaming'))
   tabEmulation.setAttribute('aria-selected', String(tab === 'emulation'))
   tabAdult.setAttribute('aria-selected', String(tab === 'adult'))
+  // The console view names the section over its rows, so the sheet's heading is the pressed tab's
+  // own word rather than a second table of names to keep in step.
+  const active = [tabApps, tabGaming, tabWeb, tabShop, tabEmulation, tabAdult].find(
+    (button) => button.getAttribute('aria-selected') === 'true',
+  )
+  if (homeEl && active) homeEl.dataset.section = active.textContent.trim()
 }
 
 function switchTab(next) {
+  // A hidden section cannot be opened: its button is off the console's tab row, and a shortcut or a
+  // shoulder press must not land on it either.
+  if (consoleView() && CONSOLE_HIDDEN_TABS.includes(next)) return
+  // The Retro view has no other sections to open: the library is the whole of that screen.
+  if (retroView() && next !== 'emulation') return
   if (tab === next) return
   tab = next
   renderTabs()
@@ -5566,12 +5767,6 @@ menuSortSelect.addEventListener('change', () => {
   applyFilter()
 })
 
-if (uiMenuStyle) {
-  uiMenuStyle.addEventListener('change', () => {
-    const value = uiMenuStyle.value === 'grid' ? 'grid' : uiMenuStyle.value === 'menu' ? 'menu' : 'list'
-    savePrefs({ menuStyle: value })
-  })
-}
 
 startImageBrowse.addEventListener('click', async () => {
   if (!api || typeof api.pickStartIcon !== 'function') return
@@ -6015,13 +6210,19 @@ for (const button of adultFilterButtons) {
 }
 
 // A controller's shoulders step along the same strip, left to right as the tabs are drawn:
-// Applications, Games, Entertainment, wrapping at either end. L1 arrives as 'left', R1 as 'right'.
-  const TAB_ORDER = ['apps', 'gaming', 'web', 'shop']
+// Applications, Games, Entertainment, Shopping and Emulation, wrapping at either end. L1 arrives as
+// 'left', R1 as 'right'. Emulation was missing from this list, so R1 from Shopping landed on Adult.
+const TAB_ORDER = ['apps', 'gaming', 'web', 'shop', 'emulation']
 function stepTab(step) {
   // The settings sheet covers the tabs, so a shoulder press there belongs to whatever it has open.
   if (settingsVisible) return
-  // Adult joins the strip while the PIN is set; stepping onto it asks the PIN like a click does.
-  const order = tabAdult.hidden ? TAB_ORDER : [...TAB_ORDER, 'adult']
+  // Adult joins the strip while the PIN is set; stepping onto it asks the PIN like a click does. The
+  // sections the console view leaves off its tab row are stepped over there.
+  const drawn = TAB_ORDER.filter(
+    (name) =>
+      !(consoleView() && CONSOLE_HIDDEN_TABS.includes(name)) && !(retroView() && name !== 'emulation'),
+  )
+  const order = tabAdult.hidden || retroView() ? drawn : [...drawn, 'adult']
   const index = order.indexOf(tab)
   const next = order[(index + step + order.length) % order.length]
   if (next === 'adult' && !xratedUnlocked) {
@@ -6046,14 +6247,35 @@ const KIND_ROWS = {
   shop: shopChipButtons,
   adult: adultFilterButtons,
 }
+// The Emulation chips are one per platform in the library, drawn when the tab is opened, so they are
+// read from the strip rather than kept in the table above.
+function kindChips() {
+  if (tab === 'emulation') {
+    return emulationFiltersEl ? Array.from(emulationFiltersEl.querySelectorAll('.game-filter')) : []
+  }
+  return KIND_ROWS[tab] || []
+}
 function stepKind(step) {
   if (settingsVisible) return
-  const chips = (KIND_ROWS[tab] || []).filter((chip) => !chip.hidden)
+  const chips = kindChips().filter((chip) => !chip.hidden)
   if (!chips.length) return
   const pressed = chips.findIndex((chip) => chip.getAttribute('aria-pressed') === 'true')
   const index = pressed < 0 ? 0 : (pressed + step + chips.length) % chips.length
   chips[index].click()
 }
+// The Retro view's details column follows the game the pointer rests on or the pad stands on. Both
+// move the focus, so one pass over the two events covers them.
+for (const shelf of [defaultGridEl, gridEl]) {
+  if (!shelf) continue
+  const showDetails = (event) => {
+    if (!detailsAllowed()) return
+    const tile = event.target && event.target.closest ? event.target.closest('.tile') : null
+    if (tile && shelf.contains(tile)) renderDetails(tile)
+  }
+  shelf.addEventListener('mouseover', showDetails)
+  shelf.addEventListener('focusin', showDetails)
+}
+
 if (api && typeof api.onKindStep === 'function') {
   api.onKindStep((direction) => stepKind(direction === 'left' ? -1 : 1))
 }
@@ -6075,6 +6297,16 @@ if (api && typeof api.onSites === 'function') api.onSites((payload) => mergeIcon
 if (api && typeof api.onGameIcons === 'function') api.onGameIcons((payload) => mergeGameIcons(payload))
 // A cover looked up in the background after a game was added.
 if (api && typeof api.onGames === 'function') api.onGames((payload) => setMyGames(payload))
+// The pause card picks the view, and it can do that while the launcher is open behind it. The style
+// that comes back is the one being drawn, so the page swaps to it instead of waiting to be reloaded.
+if (api && typeof api.onPrefs === 'function') {
+  api.onPrefs((saved) => {
+    if (!saved || !saved.menuStyle || saved.menuStyle === prefs.menuStyle) return
+    prefs = { ...prefs, menuStyle: saved.menuStyle }
+    applyMenuStyle()
+  })
+}
+
 let motionFrame = 0
 if (api && typeof api.onShown === 'function') {
   api.onShown(() => {
