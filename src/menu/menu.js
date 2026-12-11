@@ -55,9 +55,17 @@ function fitToContent() {
   api.menuResize(wanted)
 }
 
+// A focused row is kept wholly inside the band, with a little air above and below it. A row left half
+// above the band's edge had its highlight cut off flat at the top, which read as a broken row.
 function reveal() {
   const row = canvas[focus]
-  if (row) row.scrollIntoView({ block: 'nearest' })
+  if (!row) return
+  const scale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1
+  const air = Math.round(6 * scale)
+  const band = rowsEl.getBoundingClientRect()
+  const box = row.getBoundingClientRect()
+  if (box.top < band.top + air) rowsEl.scrollTop -= band.top + air - box.top
+  else if (box.bottom > band.bottom - air) rowsEl.scrollTop += box.bottom - (band.bottom - air)
 }
 
 function render() {
@@ -285,8 +293,18 @@ if (api && typeof api.onMenuNav === 'function') {
 }
 
 if (api && typeof api.onMenuState === 'function') api.onMenuState((state) => apply(state))
-// On screen, the rows are measured for real: the card asks for the height they need.
-if (api && typeof api.onMenuShown === 'function') api.onMenuShown(() => requestAnimationFrame(fitToContent))
+// On screen, the rows are measured for real: the card asks for the height they need. The launcher
+// resizes the window just after that, which changes the band's height, so the row in focus is put
+// back inside it once more when the resize has landed.
+if (api && typeof api.onMenuShown === 'function') {
+  api.onMenuShown(() => {
+    requestAnimationFrame(() => {
+      fitToContent()
+      reveal()
+    })
+    setTimeout(reveal, 140)
+  })
+}
 if (api && typeof api.menuState === 'function') refresh()
 
 // The card wears the shell's theme like every other window: the accent on its focused row, the font
