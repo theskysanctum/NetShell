@@ -666,105 +666,17 @@ body.has-emulation-platforms .home {
   transform: translateY(0);
 }
 
-/* NetShell's selection cue: a sweep of the accent that turns inside the tile's edge. It is drawn in
-   three layers, so a press costs the compositor nothing but a transform:
-     .tile          the unclipped outer wrapper — the drop shadow is its own and is never sliced
-     .tile-sonar    the ring container — overflow hidden, so the sweep can only reach its edge
-     ::before       the sweep — one static conic gradient of the accent, turned by transform alone
-     ::after        the interior — opaque, inset by the ring's thickness, so the sweep is never
-                    seen behind the tile's content
-   Nothing animates a gradient's angle, a custom property or the shadow: the sweep is rasterised once
-   and then only its layer is rotated, so a frame of it is a compositor transform and no repaint. */
-.tile-sonar {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  overflow: hidden;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 160ms ease;
-}
-
-.tile-sonar::before {
-  content: '';
-  /* A centred square a little over twice the tile's width. A rectangle that is merely oversized runs
-     out at the corners as it turns — its shortest side stops reaching them — which is what made the
-     band pinch there; a square this size covers the tile's corners at every angle. */
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 220%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%) rotate(0deg);
-  background: conic-gradient(
-    from 0deg,
-    color-mix(in srgb, var(--accent) 80%, transparent),
-    transparent 42%
-  );
-  animation: tile-sonar 2.4s linear infinite;
-  animation-play-state: paused;
-  will-change: transform;
-}
-
-@keyframes tile-sonar {
-  from {
-    transform: translate(-50%, -50%) rotate(0deg);
-  }
-  to {
-    transform: translate(-50%, -50%) rotate(360deg);
-  }
-}
-
-.tile-sonar::after {
-  content: '';
-  /* The ring's thickness, exactly: 8px of the sweep shows all the way round the edge, and the
-     opaque inside is what keeps it out of the tile's face. It is the tile's own fill over an opaque
-     base, so the plate still reads and the sweep never glows through it. */
-  position: absolute;
-  inset: 8px;
-  border-radius: calc(var(--radius) - 8px);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012)),
-    #070709;
-}
-
-/* The hovered plate, the same one the tile used to fade in: it changes in one paint, not over a
-   transition, so nothing on the tile animates but the lift and the sweep. */
-.tile:hover > .tile-sonar::after {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.02)),
-    #0d0d11;
-}
-
-/* The tile's own children sit above the sweep: the ring is a cue round the edge, not a lid over
-   the icon and the name. */
-.tile > :not(.tile-sonar) {
-  position: relative;
-}
-
-/* The pointer's hover and the pad's focus both light the ring; the inside stays black chrome. */
-.tile:hover > .tile-sonar,
-.tile:focus-visible > .tile-sonar {
+/* A tile wears the shell's one highlight, the solid ring theme.css draws round every control. It is
+   the whole cue: no sweep, no glow and no turn behind it. */
+.tile:hover::after,
+.tile:focus::after,
+.tile:focus-within::after {
   opacity: 1;
 }
 
-.tile:hover > .tile-sonar::before,
-.tile:focus-visible > .tile-sonar::before {
-  animation-play-state: running;
-}
-
-/* The sweep is the tile's focus highlight, so the shell's static outline is not drawn round it as
-   well: one cue, not two. */
+/* The ring is the tile's whole cue, so the shell's focus outline is not drawn round it as well. */
 .tile:focus-visible {
   outline: none;
-}
-
-/* A controller never hovers, so a tile the pad has landed on keeps the ring visible even when the
-   page asked for less motion: it is the cue, not decoration. */
-@media (prefers-reduced-motion: reduce) {
-  .tile-sonar::before {
-    animation: none;
-  }
 }
 
 /* A gaming tile whose launcher is not on this PC yet: still on the tab, just dimmed. */
@@ -1941,21 +1853,14 @@ body.settings-open .programs {
   box-shadow: inset 0 0 0 2px var(--swatch), 0 16px 28px -12px var(--swatch);
 }
 
-/* The picked swatch wears a ring that turns in its own colour, the same motion the tiles use. */
+/* The picked swatch wears the shell's ring in its own colour, still: no turn, no glow. */
 .palette-swatch[aria-pressed='true']::after {
   content: '';
   position: absolute;
   inset: -3px;
   padding: 2px;
   border-radius: 13px;
-  background: conic-gradient(
-    from 0deg,
-    transparent 0deg,
-    var(--swatch) 70deg,
-    transparent 150deg,
-    var(--swatch) 250deg,
-    transparent 330deg
-  );
+  background: var(--swatch);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -2366,7 +2271,7 @@ kbd {
 
 /* The Emulation shelf's platforms: a carousel down the left, in the place the sorts strips take on
    the other sections. Three cards show at a time, each card the platform's own artwork, and the list
-   rolls as the pointer walks it. */
+   rolls to the card that takes focus. */
 body.has-emulation-platforms {
   /* A platform's artwork needs more room than a sorts pill, so the library's column is wider. */
   --xrated-width: calc(var(--icon) * 11);

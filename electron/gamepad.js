@@ -482,6 +482,22 @@ function learnOwnPad(ids, now) {
   }
 }
 
+// The place NetShell's own virtual pad takes in SDL's list, which is the index RetroArch has to ask
+// for to get it: RetroArch numbers the pads it finds in the order they are plugged in, and the
+// virtual pad is plugged in after every controller that was already there, so its place is the
+// count of controllers plus one - whatever and however many of them are connected. Counting the
+// pad's place, not the pads, is what keeps a second controller or a later-plugged one from moving
+// the number off the pad.
+function ownPadIndex() {
+  if (!runtime.started || !runtime.api) return 0
+  const ids = gamepadIds()
+  const at = ids.findIndex((id) => runtime.ours.has(id))
+  if (at >= 0) return at
+  // The pad has not been picked out of the list yet, and it is the last one because it was plugged
+  // in after whatever was already there.
+  return Math.max(0, ids.length - 1)
+}
+
 function hidApi() {
   if (runtime.hid) return runtime.hid
   const hid = koffi.load(path.join(VENDOR, 'hidapi.dll'))
@@ -1078,4 +1094,5 @@ module.exports = {
   toReport,
   read,
   buildDualsenseReport,
+  ownPadIndex,
 }

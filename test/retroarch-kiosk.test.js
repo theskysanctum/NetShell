@@ -8,10 +8,10 @@ const test = require('node:test')
 
 const wiring = require('../vendor/netshell-core/src/emulator-wiring')
 
-// Port 1 has to ask for the bridge's pad, and the numbers have to be the Xbox 360 profile's. The
-// pad has stopped working four times when one of these lines moved, so the block is pinned here.
+// Port 1 has to ask for the bridge's pad, and the numbers have to be the Xbox 360 profile's. The pad
+// has stopped working four times when one of these lines moved, so the block is pinned here. The
+// index is not one of these lines: it is the pad's place in the list, which the launch counts.
 const PORT_1 = [
-  'input_player1_joypad_index = "1"',
   'input_player1_a_btn = "1"',
   'input_player1_b_btn = "0"',
   'input_player1_x_btn = "3"',
@@ -38,12 +38,16 @@ const PORT_1 = [
   'input_player1_r_y_minus_axis = "+3"',
 ]
 
+async function kioskIn(dir, padIndex) {
+  await wiring.writeRetroArchKiosk({ id: 'retroarch', installDir: dir }, padIndex)
+  const text = await fs.readFile(path.join(dir, wiring.RETROARCH_KIOSK_FILE), 'utf8')
+  return text.split('\n')
+}
+
 test('the RetroArch kiosk puts the bridge pad in port 1 and keeps autodetection off', async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'netshell-kiosk-'))
   try {
-    await wiring.writeRetroArchKiosk({ id: 'retroarch', installDir: dir })
-    const text = await fs.readFile(path.join(dir, wiring.RETROARCH_KIOSK_FILE), 'utf8')
-    const lines = text.split('\n')
+    const lines = await kioskIn(dir, 1)
 
     assert.ok(
       lines.includes('input_autodetect_enable = "false"'),
@@ -58,6 +62,27 @@ test('the RetroArch kiosk puts the bridge pad in port 1 and keeps autodetection 
     for (const line of PORT_1) {
       assert.ok(lines.includes(line), `port 1 keeps its Xbox 360 bind: ${line}`)
     }
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('the port 1 index follows the pad count instead of staying fixed', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'netshell-kiosk-'))
+  try {
+    // One controller is connected: the bridge's pad is plugged in after it, so it is second.
+    assert.ok((await kioskIn(dir, 1)).includes('input_player1_joypad_index = "1"'))
+
+    // A second controller is connected: the same pad is now third, and the kiosk has to say so.
+    const lines = await kioskIn(dir, 2)
+    assert.ok(
+      lines.includes('input_player1_joypad_index = "2"'),
+      'a second controller pushes the bridge pad one place down the list',
+    )
+    assert.ok(
+      !lines.includes('input_player1_joypad_index = "1"'),
+      'the index is rewritten, not left behind from the last launch',
+    )
   } finally {
     await fs.rm(dir, { recursive: true, force: true })
   }

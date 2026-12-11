@@ -1169,12 +1169,6 @@ body.menu-menu .menu {
   outline-offset: -1px;
 }
 
-/* The entries are tiles too, but this view is a list, not the launcher's plate: the sweep that
-   turns round a launcher tile has no place here. */
-body.menu-menu .tile-sonar {
-  display: none;
-}
-
 body.menu-menu .menu[hidden],
 body.menu-menu .menu-start[hidden],
 body.menu-menu .menu-panes[hidden] {

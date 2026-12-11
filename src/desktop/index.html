@@ -36,12 +36,12 @@
         <div class="tabs" role="tablist" aria-label="Launcher tabs">
         <button id="tab-apps" class="tab" type="button" role="tab" aria-selected="false">Applications</button>
         <button id="tab-gaming" class="tab" type="button" role="tab" aria-selected="true">Games</button>
-        <button id="tab-web" class="tab" type="button" role="tab" aria-selected="false">Entertainment</button>
+        <button id="tab-web" class="tab" type="button" role="tab" aria-selected="false">Hubs</button>
+        <button id="tab-media" class="tab" type="button" role="tab" aria-selected="false">Media</button>
         <button id="tab-shop" class="tab" type="button" role="tab" aria-selected="false">Shopping</button>
         <!-- The Titles shelf is drawn as a section of its own, but it belongs to Games: the heading over
              the list names the section it came from, not the shelf. -->
         <button id="tab-emulation" class="tab" type="button" role="tab" aria-selected="false" hidden>Games</button>
-        <button id="tab-adult" class="tab" type="button" role="tab" aria-selected="false" hidden>Adult</button>
         </div>
 
         <!-- The kind chips sit under the tabs they belong to, so the row starts at the same edge
@@ -57,7 +57,7 @@
           <button class="game-filter" type="button" data-apps="native" aria-pressed="true">Native</button>
           <button class="game-filter" type="button" data-apps="web" aria-pressed="false">Web</button>
         </div>
-        <div id="web-filters" class="game-filters" role="group" aria-label="Entertainment kinds" hidden>
+        <div id="web-filters" class="game-filters" role="group" aria-label="Service kinds" hidden>
           <button class="game-filter" type="button" data-kind="video" aria-pressed="true">Video</button>
           <button class="game-filter" type="button" data-kind="music" aria-pressed="false">Music</button>
           <button class="game-filter" type="button" data-kind="social" aria-pressed="false">Social</button>
@@ -70,12 +70,6 @@
         <div id="shop-filters" class="game-filters" role="group" aria-label="Shopping kinds" hidden></div>
         <!-- Adult is a tab of its own in Grid and List too, so its two shelves are named here the
              way the Menu's Adult kind names them. -->
-        <div id="adult-filters" class="game-filters" role="group" aria-label="Adult shelves" hidden>
-          <button class="game-filter" type="button" data-adult="sites" aria-pressed="true">Entertainment</button>
-          <button class="game-filter" type="button" data-adult="games" aria-pressed="false">Games</button>
-          <button class="game-filter" type="button" data-adult="standalone" aria-pressed="false">Standalone</button>
-          <button class="game-filter" type="button" data-adult="stores" aria-pressed="false">Stores</button>
-        </div>
         <!-- The console view names the plate under the pointer or the pad here, under the chips it
              belongs to. Every other view hides it. -->
         <p id="home-title-tile" class="home-title-tile"></p>
@@ -354,13 +348,13 @@
       <!-- The Emulation shelf is the library: one chip per platform folder down the left, then that
            platform's games beside them. -->
       <div id="emulation-filters" class="xrated-types platform-strip" role="tablist" aria-orientation="vertical" aria-label="Platforms" hidden></div>
-      <!-- The Entertainment grid's left column: the cost tabs on every chip, with that chip's sorts
+      <!-- The Hubs grid's left column: the cost tabs on every chip, with that chip's sorts
            in a drop-down under them — the FMHY sections on Video, Music and Books, the Adult ones on
            that chip — so both narrow the one grid. -->
       <div id="web-sorts" class="web-sorts" hidden>
         <div id="web-category" class="web-category" hidden>
           <button id="web-category-button" class="web-category-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="web-category-menu" aria-label="Sorts">
-            <span id="web-category-label" class="web-category-label">Services</span>
+            <span id="web-category-label" class="web-category-label">Hubs</span>
             <span class="web-category-caret" aria-hidden="true">▾</span>
           </button>
           <div id="web-category-menu" class="web-category-menu" hidden>
@@ -368,6 +362,7 @@
           </div>
         </div>
       </div>
+      <div id="media-grid" class="grid media-grid" role="listbox" aria-label="Films" hidden></div>
       <div id="default-grid" class="grid" role="listbox" hidden></div>
       <div id="web-grid-rule" class="grid-rule" role="separator" aria-orientation="horizontal" hidden></div>
       <div id="web-games-grid" class="grid" role="listbox" aria-label="Web games" hidden></div>
@@ -393,9 +388,9 @@
       <div id="menu-start" class="menu-start" role="listbox" aria-label="Menu">
         <button class="menu-kind" type="button" data-kind="apps">Applications</button>
         <button class="menu-kind" type="button" data-kind="gaming">Games</button>
-        <button class="menu-kind" type="button" data-kind="web">Entertainment</button>
+        <button class="menu-kind" type="button" data-kind="web">Hubs</button>
+        <button class="menu-kind" type="button" data-kind="media">Media</button>
         <button class="menu-kind" type="button" data-kind="shopping">Shopping</button>
-        <button class="menu-kind" type="button" data-kind="adult" hidden>Adult</button>
       </div>
       <div id="menu-panes" class="menu-panes" hidden>
         <div class="menu-side">
@@ -1094,7 +1089,93 @@
                     autocomplete="off"
                   />
                 </fieldset>
+
+                <fieldset class="api-service">
+                  <legend class="setting-title">TMDB</legend>
+                  <p class="setting-note">
+                    The Movie Database, for films, series and anime by name. Free account, then
+                    Settings → API for the key. The read access token is optional.
+                  </p>
+                  <input
+                    id="api-tmdb-key"
+                    class="setting-input"
+                    type="password"
+                    placeholder="API key"
+                    autocomplete="off"
+                  />
+                  <input
+                    id="api-tmdb-token"
+                    class="setting-input"
+                    type="password"
+                    placeholder="Read access token (optional)"
+                    autocomplete="off"
+                  />
+                </fieldset>
+
+                <fieldset class="api-service">
+                  <legend class="setting-title">TheTVDB</legend>
+                  <p class="setting-note">
+                    Free account, then Dashboard → API keys for the key. NetShell logs in with it to
+                    read series, seasons and episodes.
+                  </p>
+                  <input
+                    id="api-tvdb-key"
+                    class="setting-input"
+                    type="password"
+                    placeholder="API key"
+                    autocomplete="off"
+                  />
+                </fieldset>
+
+                <fieldset class="api-service">
+                  <legend class="setting-title">AniList</legend>
+                  <p class="setting-note">
+                    Anime and hentai by name. The public list needs no key. A token lets it show the
+                    adult titles as well.
+                  </p>
+                  <input
+                    id="api-anilist-token"
+                    class="setting-input"
+                    type="password"
+                    placeholder="Token (optional)"
+                    autocomplete="off"
+                  />
+                </fieldset>
+
+                <fieldset class="api-service">
+                  <legend class="setting-title">StashDB</legend>
+                  <p class="setting-note">
+                    A community database of adult scenes. The API key is on your StashDB user page;
+                    NetShell reads https://stashdb.org/graphql with it.
+                  </p>
+                  <input
+                    id="api-stashdb-key"
+                    class="setting-input"
+                    type="password"
+                    placeholder="API key"
+                    autocomplete="off"
+                  />
+                </fieldset>
+
+                <fieldset class="api-service">
+                  <legend class="setting-title">ThePornDB</legend>
+                  <p class="setting-note">
+                    Adult scenes, films, JAV and performers. Register, then make a token with read
+                    permission at theporndb.net/user/api-tokens.
+                  </p>
+                  <input
+                    id="api-theporndb-token"
+                    class="setting-input"
+                    type="password"
+                    placeholder="API token"
+                    autocomplete="off"
+                  />
+                </fieldset>
               </div>
+
+              <p class="setting-note">
+                MyAnimeList (through Jikan) and Kitsu need no key: NetShell reads them as they are.
+              </p>
 
               <p id="api-note" class="setting-note" hidden></p>
               <div class="setting-actions">
@@ -1109,10 +1190,10 @@
               <div>
                 <h2>Adult section</h2>
                 <p>
-                  The switch shows the Adult section of the Games tab — Nutaku, Kagura Games,
-                  DLsite, JAST USA and MangaGamer. It is only there at all once a PIN has been set;
-                  switch it off and the section goes away again. The PIN is kept as a hash, never as
-                  the digits themselves.
+                  The switch shows the Adult chip on the Games and Hubs tabs — Nutaku, Kagura
+                  Games, DLsite, JAST USA and MangaGamer on Games, and the adult sites on Hubs.
+                  It is only there at all once a PIN has been set; switch it off and the chip goes
+                  away again. The PIN is kept as a hash, never as the digits themselves.
                 </p>
                 <p class="setting-note">Show the Adult section</p>
               </div>
@@ -1270,6 +1351,19 @@
                 <button id="game-view-toggle" class="setting-button" type="button">
                   Turn Game View off
                 </button>
+              </div>
+            </div>
+
+            <div class="setting-field">
+              <span class="setting-label">Media folders</span>
+              <p class="setting-note">
+                The folders the Media Center reads. A film in one of them, or in a folder up to three
+                deep inside one, appears on the Media tab and plays in NetShell's own player.
+              </p>
+              <ul id="media-folders" class="emu-platform-list"></ul>
+              <div class="setting-actions">
+                <button id="media-add-folder" class="setting-button" type="button">Add a folder</button>
+                <button id="media-rescan" class="setting-button" type="button">Read them again</button>
               </div>
             </div>
 

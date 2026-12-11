@@ -47,6 +47,9 @@ const gamepad = require('./gamepad')
 const padFeed = require('./pad-feed')
 const padGuard = require('./pad-guard')
 const keyboard = require('./keyboard')
+const launcherPlace = require('./launcher-place')
+const media = require('./media')
+const player = require('./player')
 const leds = require('./leds')
 const triggers = require('./triggers')
 const wifi = require('./wifi')
@@ -971,6 +974,21 @@ function registerIpc() {
     if (result && result.ok) hideOverlay()
     return result
   })
+  // The Media Center: the folders the user picked, the films found in them, and the player that
+  // draws one.
+  ipcMain.handle('shell:media', () => media.read())
+  ipcMain.handle('shell:media-rescan', () => media.rescan())
+  ipcMain.handle('shell:media-add', async (event) => {
+    const picked = await media.pick(BrowserWindow.fromWebContents(event.sender) || undefined)
+    return picked.length > 0 ? media.add(picked) : media.read()
+  })
+  ipcMain.handle('shell:media-remove', (_event, folder) => media.remove(String(folder || '')))
+  ipcMain.handle('shell:media-play', (_event, file) => {
+    const result = player.open(String(file || ''))
+    // The film is the thing to look at now, so the launcher gets out of the way.
+    if (result && result.ok) hideOverlay()
+    return result
+  })
   ipcMain.handle('shell:add-site', (_event, input) => appList.addSite(input || {}))
   ipcMain.handle('shell:edit-site', (_event, id, input) => appList.editSite(String(id), input || {}))
   ipcMain.handle('shell:remove-site', (_event, id) => appList.removeSite(String(id)))
@@ -1038,6 +1056,10 @@ function registerIpc() {
   ipcMain.handle('shell:recents', () => recents.list())
   ipcMain.handle('shell:recent-add', (_event, entry) => recents.add(entry || {}))
   ipcMain.handle('shell:recents-clear', () => recents.clear())
+  // Where the launcher was left: read when it loads, written as it redraws, so a restart comes back
+  // to the same tab and chip.
+  ipcMain.handle('shell:launcher-place', () => launcherPlace.get())
+  ipcMain.handle('shell:set-launcher-place', (_event, input) => launcherPlace.set(input || {}))
   ipcMain.handle('shell:autostart', () => autostart.state())
   ipcMain.handle('shell:set-autostart', (_event, enabled) => autostart.set(Boolean(enabled)))
   ipcMain.handle('shell:displays', () => screenChoice.choices())
@@ -1678,6 +1700,8 @@ if (!app.requestSingleInstanceLock()) {
     // launcher stays up with it: that is how its search box and its forms get typed into.
     keyboard.start()
     console.log('On-screen keyboard ready')
+    player.start()
+    console.log('Media player ready')
     if (!globalShortcut.register(TOGGLE_SHORTCUT, toggleOverlay)) {
       console.warn(`Could not register ${TOGGLE_SHORTCUT}; use the tray icon instead.`)
     }

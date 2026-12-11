@@ -221,7 +221,7 @@ input {
   .site-danger, .settings-button, .settings-tab, .settings-back, .start-icon, .setting-button,
   .scrape-candidate, .network-connect, .icon-button, .status-button, .button, .nav-switch,
   .launcher-button, .bar-item, .bar-status-button, .tab, .game-back, .game-filter,
-  .tile-edit, .tile-remove
+  .tile, .tile-edit, .tile-remove
 )::after {
   content: '';
   position: absolute;
@@ -243,14 +243,14 @@ input {
   .site-danger, .settings-button, .settings-tab, .settings-back, .start-icon, .setting-button,
   .scrape-candidate, .network-connect, .icon-button, .status-button, .button, .nav-switch,
   .launcher-button, .bar-item, .bar-status-button, .tab, .game-back, .game-filter,
-  .tile-edit, .tile-remove
+  .tile, .tile-edit, .tile-remove
 ):hover:not(:disabled)::after,
 :is(
   .power-button, .power-item, .rom-platform, .add-button, .add-item, .site-secondary, .site-cancel,
   .site-danger, .settings-button, .settings-tab, .settings-back, .start-icon, .setting-button,
   .scrape-candidate, .network-connect, .icon-button, .status-button, .button, .nav-switch,
   .launcher-button, .bar-item, .bar-status-button, .tab, .game-back, .game-filter,
-  .tile-edit, .tile-remove
+  .tile, .tile-edit, .tile-remove
 ):focus-visible::after {
   opacity: 1;
 }

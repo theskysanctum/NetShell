@@ -625,13 +625,19 @@ function connectedPad(appDataDir) {
 // NetShell's card to quit, since a pad in a living room has no Escape key. RetroArch writes its
 // config on exit, so this file has to be the one it is told about, never the one it saves to.
 //
-// The port 1 block below has been broken and repaired four times, always by a tidying change: an
-// index turned back to 0, the binds dropped, autodetection left on. It is load bearing, not a
-// leftover. Do not re-order it, do not set the index from the XInput slot (the slot is not the
-// index), and do not let autodetection back on. test/retroarch-kiosk.test.js fails if any of that
+// The port 1 block below has been broken and repaired four times, always by a tidying change: a
+// fixed index, the binds dropped, autodetection left on. It is load bearing, not a leftover. Do not
+// re-order it, do not write a fixed index into it (the index is the bridge pad's place in the list
+// RetroArch sees, which electron/gamepad.js counts at launch; the XInput slot is a different
+// number), and do not let autodetection back on. test/retroarch-kiosk.test.js fails if any of that
 // happens, and says which line broke.
 const RETROARCH_KIOSK_FILE = 'netshell-retroarch.cfg'
-const RETROARCH_KIOSK = [
+// The kiosk text, with port 1 asking for the pad at `padIndex`. The caller works the index out from
+// the pads NetShell can see at that moment; it is never an XInput slot number, which is a different
+// count from the one RetroArch uses.
+function retroArchKiosk(padIndex) {
+  const index = Number.isInteger(padIndex) && padIndex >= 0 ? padIndex : 1
+  return [
   '# Written by NetShell and loaded with --appendconfig, so RetroArch\'s own retroarch.cfg is left',
   '# alone. NetShell rewrites this file whenever it changes, so edits here are temporary.',
   '',
@@ -672,13 +678,13 @@ const RETROARCH_KIOSK = [
   'input_overlay_enable = "false"',
   '',
   '# Port 1 is the bridge\'s pad, and this block is what puts it there. RetroArch hands port 1 to the',
-  '# first pad it lists, which is the real controller; the bridge\'s pad is plugged in later and is',
-  '# listed second, so port 1 asks for index 1. Autodetection stays off, or it takes port 1 back and',
-  '# these numbers land on the controller. The numbers are RetroArch\'s own Xbox 360 profile in',
-  '# autoconfig/xinput. With no controller connected the bridge\'s pad is listed first and index 1',
-  '# finds nothing, which is the one case this cannot cover.',
+  '# pad at the index asked for, and it numbers pads in the order they are plugged in: the bridge\'s',
+  '# pad comes after every controller that was already connected, so the launch asks for its place',
+  '# in that list, not for XInput slot 0. Autodetection stays off, or it takes port 1 back and these',
+  '# numbers land on a controller. The numbers are RetroArch\'s own Xbox 360 profile in',
+  '# autoconfig/xinput; they match the bridge\'s pad, never the controller.',
   'input_autodetect_enable = "false"',
-  'input_player1_joypad_index = "1"',
+  `input_player1_joypad_index = "${index}"`,
   'input_player1_a_btn = "1"',
   'input_player1_b_btn = "0"',
   'input_player1_x_btn = "3"',
@@ -748,19 +754,22 @@ const RETROARCH_KIOSK = [
   'input_exit_emulator_btn = "nul"',
   'input_exit_emulator_mbtn = "nul"',
   '',
-].join('\n')
+  ].join('\n')
+}
 
 /**
  * The kiosk file beside a RetroArch exe, written every pass so an old copy cannot outlive the
- * settings it was written for - including the port 1 binds, which a launch rewrites before it
- * starts the emulator.
+ * settings it was written for - including the port 1 index, which a launch works out from the pads
+ * NetShell can see and rewrites before it starts the emulator. One controller is the case left out
+ * of the argument; a caller that has counted them passes the count.
  */
-function writeRetroArchKiosk(emulator) {
+function writeRetroArchKiosk(emulator, padIndex) {
   if (!emulator || emulator.id !== 'retroarch' || !emulator.installDir) return []
+  const text = retroArchKiosk(padIndex)
   return writeOnce(
     path.join(emulator.installDir, RETROARCH_KIOSK_FILE),
-    RETROARCH_KIOSK,
-    (existing) => existing === RETROARCH_KIOSK,
+    text,
+    (existing) => existing === text,
   )
 }
 

@@ -18,6 +18,7 @@ const { app } = require('electron')
 const { pathToFileURL } = require('node:url')
 
 const core = require('../vendor/netshell-core')
+const gamepad = require('./gamepad')
 const paths = require('./gaming-paths')
 const retroCores = require('./core-download')
 // Batocera's own table, copied out of its es_systems.yml: one entry per platform, in Batocera's
@@ -501,9 +502,11 @@ async function launch(slug, romPath) {
     if (failures.length > 0) throw new Error(failures[failures.length - 1])
   }
   // RetroArch's port 1 binds live in the kiosk file the launch hands it, so the bridge's pad plays
-  // even when the emulator found that pad after its own autoconfig pass had already run.
+  // even when the emulator found that pad after its own autoconfig pass had already run. The index
+  // it asks for is that pad's place among the pads RetroArch will list: one controller puts it
+  // second, two put it third. NetShell counts them here, just before the emulator starts.
   const retroArch = found.find((emulator) => emulator.id === 'retroarch') || null
-  if (retroArch !== null) core.wiring.writeRetroArchKiosk(retroArch)
+  if (retroArch !== null) core.wiring.writeRetroArchKiosk(retroArch, gamepad.ownPadIndex())
   const result = core.library.launch({
     romsRoot: rootFor(romPath),
     slug,
