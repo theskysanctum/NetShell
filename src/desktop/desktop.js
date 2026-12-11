@@ -6318,18 +6318,37 @@ function slideName(name, on) {
   slideFrame = requestAnimationFrame(step)
 }
 
-function rowNameOf(target) {
+function rowOf(target) {
   if (!document.body.classList.contains('has-emulation-platforms')) return null
-  const row = target && target.closest ? target.closest('.grid .tile, .menu-entries .tile') : null
+  return target && target.closest ? target.closest('.grid .tile, .menu-entries .tile') : null
+}
+
+function rowNameOf(target) {
+  const row = rowOf(target)
   return row ? row.querySelector('.tile-name') : null
+}
+
+// A move from one part of a row to another is still the same row: the slide carries on until the
+// pointer leaves the row itself, so a pass over the name and then the pads does not start it again.
+function sameRow(event, row) {
+  const from = event.relatedTarget && event.relatedTarget.closest ? event.relatedTarget : null
+  return Boolean(from) && rowOf(from) === row
 }
 
 // The shelves the names slide on: the launcher's own grids, and the Desktop pane's list of rows.
 for (const shelf of [defaultGridEl, gridEl, menuEntriesEl]) {
   if (!shelf) continue
-  shelf.addEventListener('mouseover', (event) => slideName(rowNameOf(event.target), true))
+  shelf.addEventListener('mouseover', (event) => {
+    const row = rowOf(event.target)
+    if (!row || sameRow(event, row)) return
+    slideName(rowNameOf(event.target), true)
+  })
+  shelf.addEventListener('mouseout', (event) => {
+    const row = rowOf(event.target)
+    if (!row || sameRow(event, row)) return
+    slideName(rowNameOf(event.target), false)
+  })
   shelf.addEventListener('focusin', (event) => slideName(rowNameOf(event.target), true))
-  shelf.addEventListener('mouseout', (event) => slideName(rowNameOf(event.target), false))
   shelf.addEventListener('focusout', (event) => slideName(rowNameOf(event.target), false))
 }
 
