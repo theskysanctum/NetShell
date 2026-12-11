@@ -6471,6 +6471,9 @@ loadGames()
 syncAddLabel()
 refreshParentalGate()
 if (api && typeof api.onSites === 'function') api.onSites((payload) => mergeIcons(payload))
+// A newer FMHY harvest arrived while the launcher is up: the Hubs shelves are read again from the
+// main process, so a site that left the wiki leaves the tab and the sorts follow it.
+if (api && typeof api.onSitesReload === 'function') api.onSitesReload(() => loadSites())
 if (api && typeof api.onGameIcons === 'function') api.onGameIcons((payload) => mergeGameIcons(payload))
 // A cover looked up in the background after a game was added.
 if (api && typeof api.onGames === 'function') api.onGames((payload) => setMyGames(payload))

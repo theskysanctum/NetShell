@@ -22,6 +22,7 @@ const apiKeys = require('./api-keys')
 const autostart = require('./autostart')
 const buildInfo = require('./build-info')
 const log = require('./log')
+const fmhyLive = require('./fmhy-live')
 const recents = require('./recents')
 const screenChoice = require('./screen-choice')
 const update = require('./update')
@@ -938,6 +939,7 @@ async function diagnostics() {
     `Pointer mapping: ${pointerState.running ? 'running' : 'off'}${pointerState.failure ? ` (${pointerState.failure})` : ''}`,
     `Controller: ${controller.controller || 'none'} · bridge ${controller.suspended ? 'suspended' : controller.pad ? 'ready' : 'off'}`,
     `Bar: ${bar.running() ? 'running' : 'off'} · keyboard: ${keyboard.isOpen() ? 'open' : 'closed'}`,
+    `Hubs: ${fmhyLive.stamp() ? `${fmhyLive.stamp().count} sites from FMHY, fetched ${fmhyLive.stamp().at}` : 'the harvest checked into the repo'}`,
     `Kiosk: ${prefs.kiosk ? 'on' : 'off'} · sounds: ${prefs.sounds === false ? 'off' : 'on'}`,
     '',
     'Recent log:',
@@ -951,6 +953,11 @@ function registerIpc() {
   // Site icons are fetched in the background; the launcher is told when one turns up.
   appList.onIcons((payload) => {
     if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('sites:changed', payload)
+  })
+  // A newer FMHY harvest replaces the Hubs rows while the launcher is up, so the page reads the list
+  // again from the same call it started with.
+  appList.onSitesReload((payload) => {
+    if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('sites:reloaded', payload)
   })
   // A web game's icon fetched after the Games tab was drawn is sent the same way, so its tile
   // fills in while the tab stays open.
@@ -1690,6 +1697,21 @@ if (!app.requestSingleInstanceLock()) {
         if (result && !result.ok) {
           console.warn(`Pointer dot off: ${result.error || 'the window helper would not take it'}`)
         }
+      })
+      .catch(() => {})
+    // The Hubs shelves are NetShell's own copy of FMHY. It is read when the copy in the store is a day
+    // old, behind the launcher rather than in front of it: a read that fails, or that comes back short,
+    // changes nothing and the harvest checked into the repo keeps drawing the tab.
+    fmhyLive
+      .refreshIfStale()
+      .then(async (result) => {
+        if (!result || !result.ok) {
+          console.warn(`Hubs: FMHY could not be read: ${(result && result.error) || 'no answer'}`)
+          return
+        }
+        if (!result.changed) return
+        console.log(`Hubs: ${result.count} sites from FMHY, fetched just now`)
+        await appList.reloadSites()
       })
       .catch(() => {})
     console.log(`NetShell ready${WINDOWED ? ' (windowed mode)' : ''}`)

@@ -13,6 +13,8 @@ const { readJson, writeJson } = require('./store-file')
 const XRATED_SITES = require('./xrated-sites')
 const SHOPPING_SITES = require('./shopping-sites')
 const FMHY = require('./fmhy-sites')
+const fmhyLive = require('./fmhy-live')
+const { hostOf } = require('./fmhy-source')
 const INDEX_SITES = require('./index-sites')
 const MEGATHREAD_SITES = require('./megathread-sites')
 // An older harvest exported the rows on their own, without the sections' labels. The launcher has to
@@ -310,9 +312,23 @@ const DEFAULT_WEB_APPS = [
 // each one is. They are never part of the site store, so they cannot be edited or removed.
 const DEFAULT_WEBSITES = [...CORE_WEBSITES, ...SHOPPING_SITES, ...XRATED_SITES]
 
+// The Hubs shelves: the harvest checked into the repo, or the newer one NetShell fetched for itself
+// (electron/fmhy-live.js). A live row for a host the launcher already ships by hand is left out, so
+// the same site is never drawn twice; the hand-picked rows stay, since they carry the mark and the
+// tier someone chose for them.
+function defaultWebsites() {
+  const live = fmhyLive.sites()
+  if (!live || !live.length) return DEFAULT_WEBSITES
+  const picked = DEFAULT_WEBSITES.filter((entry) => !String(entry.id).startsWith('fmhy-'))
+  const shipped = new Set(picked.map((entry) => hostOf(entry.url)))
+  return [...picked, ...live.filter((row) => !shipped.has(hostOf(row.url)))]
+}
+
 // Everything NetShell ships as a tile, whichever tab it lives on: the Entertainment sites and the web
 // applications. Addresses are matched against all of them, so none can be added twice or edited away.
-const BUILTINS = [...DEFAULT_WEBSITES, ...DEFAULT_WEB_APPS]
+function builtins() {
+  return [...defaultWebsites(), ...DEFAULT_WEB_APPS]
+}
 
 function builtInId(entry) {
   return `builtin:${entry.id}`
@@ -334,7 +350,7 @@ function sameUrl(a, b) {
 }
 
 function isDefaultUrl(url) {
-  return BUILTINS.some((entry) => sameUrl(entry.url, url))
+  return builtins().some((entry) => sameUrl(entry.url, url))
 }
 
 // A custom icon is kept as the same data URL the tile already uses. Larger pictures are rejected
@@ -532,6 +548,8 @@ function refreshIcons(urls) {
 }
 
 async function build() {
+  // The list NetShell fetched for itself, if there is one, before the shelves are put together.
+  await fmhyLive.load()
   const current = await getStore()
   // Every site gets its own icon, kept as a data URL: the launcher draws it on the tile and the
   // bar draws it on the site's window button instead of the browser's icon. This list is never held
@@ -541,7 +559,7 @@ async function build() {
   // drawn, and their addresses never reach the page.
   const open = await xratedOpen()
   const allowed = (entry) => open || cleanKind(entry.kind) !== 'xrated'
-  const defaults = DEFAULT_WEBSITES.filter(allowed).map((entry) => ({
+  const defaults = defaultWebsites().filter(allowed).map((entry) => ({
     id: builtInId(entry),
     name: entry.name,
     url: entry.url,
@@ -589,10 +607,19 @@ async function build() {
   const added = listed(current.entries.filter((entry) => entry.section !== 'apps'))
   // Behind the list, a few at a time: there are over a hundred shipped sites now, and asking for
   // every icon at once floods the network and rewrites the icon cache that many times in a row.
-  refreshIcons([...BUILTINS, ...current.entries].map((entry) => entry.url))
+  refreshIcons([...builtins(), ...current.entries].map((entry) => entry.url))
   // The sections the harvest found travel with the sites, labels and all: the page builds its sorts from
   // them rather than keeping a second copy of the section names.
-  return { sites: [...defaults, ...added, ...webApps], defaults, added, webApps, gate: open, sorts: FMHY_SORTS, built: Date.now() }
+  // A newer list from the wiki brings its own section names, so the sorts travel with it.
+  return {
+    sites: [...defaults, ...added, ...webApps],
+    defaults,
+    added,
+    webApps,
+    gate: open,
+    sorts: fmhyLive.sorts() || FMHY_SORTS,
+    built: Date.now(),
+  }
 }
 
 // Icons arrive after the list has been handed over; whoever is showing the sites is told when one
@@ -601,6 +628,27 @@ const iconListeners = new Set()
 
 function onIcons(callback) {
   iconListeners.add(callback)
+}
+
+// The Hubs rows can change without a restart (see electron/fmhy-live.js): the list is built again and
+// handed over, so the page draws the shelves the launcher actually has.
+const siteListeners = new Set()
+
+function onSitesReload(callback) {
+  siteListeners.add(callback)
+}
+
+async function reloadSites() {
+  cache = null
+  const payload = await getSites()
+  for (const callback of siteListeners) {
+    try {
+      callback(payload)
+    } catch {
+      // a listener that throws must not stop the others
+    }
+  }
+  return payload
 }
 
 favicons.onChange(async () => {
@@ -630,7 +678,7 @@ async function getSites() {
 
 async function launch(id) {
   const current = await getStore()
-  const builtIn = BUILTINS.find((item) => builtInId(item) === id)
+  const builtIn = builtins().find((item) => builtInId(item) === id)
   const entry = builtIn || current.entries.find((item) => item.id === id)
   if (!entry) return { ok: false, error: 'Website not found' }
   return launchUrl(entry.url)
@@ -696,7 +744,7 @@ async function addSite(input) {
 }
 
 async function editSite(id, input) {
-  if (BUILTINS.some((entry) => builtInId(entry) === id)) {
+  if (builtins().some((entry) => builtInId(entry) === id)) {
     return { ok: false, error: 'Default websites are permanent.' }
   }
   const current = await getStore()
@@ -745,7 +793,7 @@ async function editSite(id, input) {
 }
 
 async function removeSite(id) {
-  if (BUILTINS.some((entry) => builtInId(entry) === id)) {
+  if (builtins().some((entry) => builtInId(entry) === id)) {
     return { ok: false, error: 'Default websites are permanent.' }
   }
   const current = await getStore()
@@ -759,6 +807,8 @@ async function removeSite(id) {
 module.exports = {
   getSites,
   onIcons,
+  onSitesReload,
+  reloadSites,
   launch,
   launchUrl,
   addSite,
