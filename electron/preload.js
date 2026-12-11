@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld('netshell', {
   onGameIcons: (callback) => ipcRenderer.on('gaming:icons', (_event, payload) => callback(payload)),
   // The launcher tells the page each time it opens, so the lists it shows can be brought up to date.
   onShown: (callback) => ipcRenderer.on('shell:shown', () => callback()),
+  // The on-screen keyboard came up or went away: the launcher's global search follows it.
+  onKeyboard: (callback) => ipcRenderer.on('shell:keyboard', (_event, open) => callback(Boolean(open))),
   // The launcher is about to slide away; the page plays the same exit NetShell uses.
   onClosing: (callback) => ipcRenderer.on('shell:closing', () => callback()),
   // The popup menu is its own window: it reads the rows to draw, asks for the focused one to be run,

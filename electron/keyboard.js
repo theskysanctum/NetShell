@@ -24,10 +24,34 @@ const NAV_FIRST_MS = 400 // a held D-pad direction waits this long before repeat
 const NAV_REPEAT_MS = 120
 const MOVE_DEADZONE = 0.2
 const MOVE_PER_TICK = 14 // the right stick's window movement, px per tick at full deflection
-const WIDTH = 880
-const HEIGHT = 520
+// The window is the panel's own size at scale 1: the message line, the six key rows and the hint
+// line, with a few pixels of slack. The page scales itself from the window's width, so a smaller
+// display shrinks the whole grid into the window instead of clipping it.
+const WIDTH = 872
+const HEIGHT = 470
 
-const BUTTON = { A: 0, B: 1, X: 2, Y: 3, BACK: 4, L3: 7, R3: 8, UP: 11, DOWN: 12, LEFT: 13, RIGHT: 14 }
+const BUTTON = {
+  A: 0,
+  B: 1,
+  X: 2,
+  Y: 3,
+  BACK: 4,
+  L3: 7,
+  R3: 8,
+  L1: 9,
+  R1: 10,
+  UP: 11,
+  DOWN: 12,
+  LEFT: 13,
+  RIGHT: 14,
+}
+// SDL reports the two triggers as axes, not buttons: left is axis 4, right is axis 5, and each runs
+// from 0 to 32767. Half travel counts as pressed, so a light pull is enough.
+const TRIGGER_AXIS = { L2: 4, R2: 5 }
+const TRIGGER_ON = 16384
+const ZOOM_STEP = 0.1
+const ZOOM_MIN = 0.6
+const ZOOM_MAX = 2
 const DIRECTIONS = [
   [BUTTON.UP, 'up'],
   [BUTTON.DOWN, 'down'],
@@ -44,6 +68,9 @@ const runtime = {
   navAt: 0,
   nintendo: null, // whether the hint labels need Nintendo's swapped face buttons
   mode: 'text', // 'text' for the full grid, 'pin' for the digits-only pad
+  zoom: 1, // the size the player last set with L2 and R2, kept from one open to the next
+  l2: false, // the triggers are read on their edge, so a held one zooms once
+  r2: false,
   // Whether a game or emulator has the pad in front. It comes from the main process's watcher, which
   // is the only place that reads the window list; the keyboard is nothing for a game to answer.
   padOwner: false,
@@ -51,6 +78,15 @@ const runtime = {
 
 function isOpen() {
   return runtime.open
+}
+
+// Every other window hears the keyboard come and go: the launcher draws its global search while the
+// keyboard is up, and puts it away when it closes.
+function announce() {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (win === runtime.win || win.isDestroyed()) continue
+    win.webContents.send('shell:keyboard', runtime.open)
+  }
 }
 
 // A pad owner in front — Play, an emulator, a guarded game — keeps the stick click: L3 is a button the
@@ -75,8 +111,8 @@ function sendMode() {
 function frame() {
   const { scale, area } = ui.metrics()
   const margin = Math.round(24 * scale)
-  const width = Math.max(320, Math.min(Math.round(WIDTH * scale), area.width - margin * 2))
-  const height = Math.max(260, Math.min(Math.round(HEIGHT * scale), area.height - margin * 2))
+  const width = Math.max(320, Math.min(Math.round(WIDTH * scale * runtime.zoom), area.width - margin * 2))
+  const height = Math.max(260, Math.min(Math.round(HEIGHT * scale * runtime.zoom), area.height - margin * 2))
   return {
     x: Math.round(area.x + Math.max(0, (area.width - width) / 2)),
     y: Math.round(area.y + Math.max(0, (area.height - height) / 2)),
@@ -120,6 +156,7 @@ function create() {
   runtime.win.on('closed', () => {
     runtime.win = null
     runtime.open = false
+    announce()
   })
 }
 
@@ -138,12 +175,17 @@ function open(mode) {
   if (!runtime.win) create()
   runtime.mode = wanted
   runtime.open = true
+  announce()
   runtime.nav = null
   runtime.nintendo = null
   // Opening from a press (A in Settings) must not type that press: whatever is down now is the
   // baseline the first poll compares against.
   const opening = gamepad.read()
   runtime.lastButtons = (opening && opening.buttons) || []
+  // A trigger held while the keyboard opens is the baseline too, not a zoom.
+  const openingAxes = (opening && opening.axes) || []
+  runtime.l2 = Number(openingAxes[TRIGGER_AXIS.L2] || 0) > TRIGGER_ON
+  runtime.r2 = Number(openingAxes[TRIGGER_AXIS.R2] || 0) > TRIGGER_ON
   // Nothing is put away here: the keyboard never takes focus itself, so the window that was in
   // front — the launcher and the field in it as much as any app — keeps the keyboard and is what the
   // keys are typed into.
@@ -168,11 +210,22 @@ function close() {
   runtime.open = false
   runtime.nav = null
   if (runtime.win && !runtime.win.isDestroyed()) runtime.win.hide()
+  announce()
 }
 
 function toggle() {
   if (runtime.open) close()
   else open()
+}
+
+// L2 and R2 make the whole keyboard smaller or larger, a step at a time, and the page scales its
+// keys from the window's width, so the grid grows with it instead of leaving empty space.
+function zoomBy(delta) {
+  const next = Math.round((runtime.zoom + delta) * 10) / 10
+  const clamped = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, next))
+  if (clamped === runtime.zoom) return
+  runtime.zoom = clamped
+  relayoutKeyboard()
 }
 
 // The right stick drags the window, with a radial deadzone so a resting stick leaves it alone.
@@ -195,11 +248,15 @@ function moveWindow(axes) {
 
   const bounds = runtime.win.getBounds()
   const area = screenChoice.workArea()
+  const target = frame()
+  // The size comes from the frame, never from the window's own bounds. On a scaled display Windows
+  // rounds the width and height up by a pixel on every move, so a window pushed against the edge grew
+  // a little each time — and the page scaled its keys up with it.
   runtime.win.setBounds({
     x: Math.max(area.x, Math.min(area.x + area.width - bounds.width, bounds.x + dx)),
     y: Math.max(area.y, Math.min(area.y + area.height - bounds.height, bounds.y + dy)),
-    width: bounds.width,
-    height: bounds.height,
+    width: target.width,
+    height: target.height,
   })
 }
 
@@ -245,6 +302,16 @@ function poll() {
   if (pressed(BUTTON.X)) sendAction('backspace')
   if (pressed(BUTTON.Y)) sendAction('space')
   if (pressed(BUTTON.R3)) sendAction('shift')
+  // The shoulders work the prediction list: L1 walks down it, R1 takes the marked word.
+  if (pressed(BUTTON.L1)) sendAction('nextWord')
+  if (pressed(BUTTON.R1)) sendAction('predict')
+  const axes = (sample && sample.axes) || []
+  const l2 = Number(axes[TRIGGER_AXIS.L2] || 0) > TRIGGER_ON
+  const r2 = Number(axes[TRIGGER_AXIS.R2] || 0) > TRIGGER_ON
+  if (l2 && !runtime.l2) zoomBy(-ZOOM_STEP)
+  if (r2 && !runtime.r2) zoomBy(ZOOM_STEP)
+  runtime.l2 = l2
+  runtime.r2 = r2
   if (pressed(BUTTON.B)) close()
   // The stick click is the toggle it already is from the other side: a second press puts the
   // keyboard away instead of doing nothing. The press that opened it was seeded as the baseline, so

@@ -1022,8 +1022,17 @@ body.closing.menu-menu::after {
 }
 
 body.menu-menu .home,
-body.menu-menu .search,
 body.menu-menu .tab-stack {
+  display: none;
+}
+
+/* The global search stands in the panel's place on this view: the header holds the well and the
+   results take the room the kinds and their rows had. */
+body.menu-menu.search-open .home {
+  display: block;
+}
+
+body.menu-menu.search-open #menu {
   display: none;
 }
 
@@ -1286,8 +1295,17 @@ body.menu-menu .menu-body {
   overflow-y: auto;
 }
 
-body.menu-menu .menu-entries {
+body.menu-menu :is(.menu-entries, .search-grid) {
   padding: 0 calc(var(--gap) * 0.2);
+}
+
+/* The global search draws the same rows as the panel's own list, so a result is read the way the
+   shelf it came from is read in this view. */
+body.menu-menu.searching .search-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: calc(var(--gap) * 0.35);
 }
 
 /* The hairline the grid draws between its shelves, and the words it puts over an empty one. */
@@ -1305,7 +1323,7 @@ body.menu-menu .menu-empty {
 }
 
 /* An entry is a row: the icon, then the name, at the panel's own size. */
-body.menu-menu .menu-entries .tile {
+body.menu-menu :is(.menu-entries, .search-grid) .tile {
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -1323,9 +1341,9 @@ body.menu-menu .menu-entries .tile {
   box-shadow: none;
 }
 
-body.menu-menu .menu-entries .tile:hover,
-body.menu-menu .menu-entries .tile:focus-visible,
-body.menu-menu .menu-entries .tile.pad-focus {
+body.menu-menu :is(.menu-entries, .search-grid) .tile:hover,
+body.menu-menu :is(.menu-entries, .search-grid) .tile:focus-visible,
+body.menu-menu :is(.menu-entries, .search-grid) .tile.pad-focus {
   border-color: var(--accent-line);
   background: rgba(255, 255, 255, 0.07);
   /* The row is a list line, not a launcher plate: it does not lift under the pointer. */
@@ -1333,20 +1351,31 @@ body.menu-menu .menu-entries .tile.pad-focus {
   outline: none;
 }
 
-body.menu-menu .menu-entries .tile-icon {
+body.menu-menu :is(.menu-entries, .search-grid) .tile-icon {
   width: calc(var(--icon) * 0.9);
   height: calc(var(--icon) * 0.9);
 }
 
 /* An entry's plate is small, so its letter is too; a poster's letter would spill out of it. */
-body.menu-menu .menu-entries .tile-initial {
+body.menu-menu :is(.menu-entries, .search-grid) .tile-initial {
   font-size: calc(var(--text-xs) * 0.6);
   line-height: 1;
 }
 
-body.menu-menu .menu-entries .tile-name {
+body.menu-menu :is(.menu-entries, .search-grid) .tile-name {
   font-size: calc(var(--text-xs) * 0.75);
   line-height: 1.2;
+}
+
+/* A result's shelf takes the row's end, where the panel puts a plate's cost mark. */
+body.menu-menu.searching .search-grid .tile-source {
+  position: static;
+  margin-left: auto;
+  transform: none;
+  max-width: 42%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 body.menu-menu .menu-entries .tile-tier {
@@ -1365,9 +1394,9 @@ body.menu-console {
   overflow: hidden;
 }
 
-/* The search well leaves the screen the way Grid and List keep it off theirs: it is still the field
-   the keyboard types into, so typing narrows the rows. */
-body.menu-console .search {
+/* The search well leaves the screen until the keyboard brings the global search up: it is still the
+   field the keyboard types into, so typing narrows the rows. */
+body.menu-console:not(.search-open) .search {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1572,6 +1601,59 @@ body.menu-console .grid .tile-icon .tile-logo {
    The element is still there for the search and the screen's own reading of the shelf. */
 body.menu-console .grid .tile-name {
   display: none;
+}
+
+/* A search result is read as a name in every view: the global search mixes every shelf, so a plate with
+   only its first letter says nothing about which game or site it is. The results are one line each,
+   with the shelf they came from at the line's end. */
+body.menu-console.searching #search-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 8px clamp(0px, 1vw, 12px);
+}
+
+body.menu-console.searching #search-grid .tile {
+  flex: 0 0 auto;
+  height: auto;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: clamp(38px, 4.4vh, 52px);
+  padding: 6px 16px;
+  border-radius: calc(var(--radius) * 0.7);
+}
+
+body.menu-console.searching #search-grid .tile .globe,
+body.menu-console.searching #search-grid .tile .tile-icon {
+  display: none;
+}
+
+body.menu-console.searching #search-grid .tile-name {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  color: var(--ink, #ededed);
+  font-size: clamp(13px, 1.15vw, 17px);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.menu-console.searching #search-grid .tile-source {
+  position: static;
+  flex: none;
+  padding: 0;
+  background: none;
+  /* The badge's own centring would pull the label back over the name.
+   */
+  transform: none;
+  font-size: calc(var(--text-xs) * 0.72);
 }
 
 /* The library is a list, not a wall of plates: one game a line, and the column on the right holds

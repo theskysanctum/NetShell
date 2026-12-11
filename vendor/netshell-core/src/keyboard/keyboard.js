@@ -18,6 +18,8 @@ const beforeEl = document.getElementById('before')
 const afterEl = document.getElementById('after')
 const rowsEl = document.getElementById('rows')
 const hintEl = document.getElementById('hint')
+const predictionsEl = document.getElementById('predictions')
+const predictionEl = document.getElementById('prediction')
 
 const VK = {
   TAB: 0x09,
@@ -34,68 +36,101 @@ const VK = {
 }
 
 const SHIFT_TAP_MS = 350 // a second tap inside this window locks (caps lock)
-const NORMAL_HINT = 'D-pad move · R-stick move window · A type · X backspace · Y space · R3 shift · B close'
-const NINTENDO_HINT = 'D-pad move · R-stick move window · B type · Y backspace · X space · R3 shift · A close'
-const PIN_HINT = 'D-pad move · A type · X backspace · B close'
-const PIN_NINTENDO_HINT = 'D-pad move · B type · Y backspace · A close'
+const NORMAL_HINT =
+  'D-pad move · R-stick move window · L2/R2 size · A type · X backspace · Y space · L1/R1 words · R3 shift · B close'
+const NINTENDO_HINT =
+  'D-pad move · R-stick move window · L2/R2 size · B type · Y backspace · X space · L1/R1 words · R3 shift · A close'
+const PIN_HINT = 'D-pad move · L2/R2 size · A type · X backspace · B close'
+const PIN_NINTENDO_HINT = 'D-pad move · L2/R2 size · B type · Y backspace · A close'
+
+// The dictionary sits beside this page in words.js: the 20,000 most common English words, in the
+// order they are used. The short list below is only a fallback for a host that ships the grid without
+// that file.
+const FALLBACK_WORDS = (
+  'a about above after again against all almost along already also always am an and another any anyone ' +
+  'anything are around as ask at away back bad be because been before being below best better between ' +
+  'big both bring but buy by call came can cannot car care carry change check child children city close ' +
+  'come could country course cut day did different do does done dont down draw drive each early easy eat ' +
+  'end enough even ever every everyone everything example eye face family far fast father feel few find ' +
+  'fine fire first five follow food for found four free friend from full game games gave get give go good ' +
+  'got great green group grow had half hand happy hard has have he head hear heart help her here high him ' +
+  'his hold home hope hot hour house how however idea if important in inside into is it its job just keep ' +
+  'key kind know land large last late later learn leave left less let letter life light like line list ' +
+  'little live long look lose lot love low made main make man many may maybe me mean men might mind minute ' +
+  'miss money more morning most mother move much music must my name near need never new next nice night ' +
+  'no none nor not nothing now number of off often oh old on once one only open or other our out over own ' +
+  'page paper part pass past pay people perhaps person phone pick place plan play please point put question ' +
+  'quick quite rain read ready real really red remember rest right room run said same saw say school see ' +
+  'seem seen send set seven she short should show side since six small so some someone something sometimes ' +
+  'son soon sorry sound start state stay still stop story such sure take talk tell ten than thank thanks ' +
+  'that the their them then there these they thing think this those though three through time to today ' +
+  'together too took top town try turn two under until up upon us use very wait walk want was watch water ' +
+  'way we week well went were what when where which while white who whole why will win window wish with ' +
+  'without woman women word work world would write wrong year yes yesterday yet you young your ' +
+  'account address answer app back button cancel change channel confirm connect console controller ' +
+  'delete display download email enter error exit file folder hello help home install keyboard launch ' +
+  'library login logout menu message movie music name netflix network next night note okay online open ' +
+  'password pause photo picture play please power previous profile queue record remove rename repeat ' +
+  'resume save search select settings setup sign skip song start stop store stream switch title update ' +
+  'user video volume welcome wifi youtube'
+).split(' ')
+
+const WORDS =
+  Array.isArray(window.KEYBOARD_WORDS) && window.KEYBOARD_WORDS.length ? window.KEYBOARD_WORDS : FALLBACK_WORDS
+const MAX_SUGGESTIONS = 6
+// The words common enough to count as whole on their own. A rare entry such as "hel" is in the
+// dictionary too, but nobody typing it means the word: they mean "help".
+const COMMON_WORDS = new Set(WORDS.slice(0, 3000))
 
 function charKey(char, shifted) {
   return { label: char, shift: shifted || '', action: 'char', char }
 }
 
-// NetShell's layout, row for row: symbol row on its own, then numbers, qwerty, home, letters, and
-// the modifiers + space + Left/Right. The indents keep the stagger of a real keyboard.
+// The console keyboard's layout, row for row: the number line, qwerty, home, letters, then the
+// command line with Shift, Backspace, Space and Line Break, and the bottom line with the arrows and
+// the keys that change what the grid types. The symbol page keeps the same two command lines, so a
+// hand on the pad never has to learn a second shape.
+const COMMAND_ROW = [
+  { label: 'Shift', action: 'shift', compact: '⇧' },
+  { label: 'Bksp', action: 'backspace', compact: '⌫' },
+  { label: 'Space', action: 'space', wide: true },
+  { label: 'Line Break', action: 'key', vk: VK.ENTER, line: true, compact: '⏎' },
+]
+
+// The bottom line holds ten keys, so they are cut to the width of a letter key and the page key takes
+// the room its word needs.
+function bottomRow(pageLabel) {
+  return [
+    { label: '←', action: 'key', vk: VK.LEFT, narrow: true },
+    { label: '↑', action: 'key', vk: VK.UP, narrow: true },
+    { label: '↓', action: 'key', vk: VK.DOWN, narrow: true },
+    { label: '→', action: 'key', vk: VK.RIGHT, narrow: true },
+    { label: pageLabel, action: 'page', mid: true },
+    { label: 'Tab', action: 'key', vk: VK.TAB, narrow: true },
+    { label: 'Ctrl', action: 'modifier', vk: VK.CTRL, narrow: true },
+    { label: 'Alt', action: 'modifier', vk: VK.ALT, narrow: true },
+    { label: 'Win', action: 'modifier', vk: VK.WIN, narrow: true, compact: '⊞' },
+    { label: 'Done', action: 'done', narrow: true, compact: 'OK' },
+  ]
+}
+
 const TEXT_LAYOUT = [
-  { indent: 0, keys: '~!@#$%^&*()_+'.split('').map((char) => charKey(char)) },
-  {
-    indent: 0,
-    keys: [
-      charKey('`'),
-      ...'1234567890-='.split('').map((char) => charKey(char)),
-      { label: 'Bksp', action: 'backspace', compact: '⌫' },
-    ],
-  },
-  {
-    indent: 0,
-    keys: [
-      { label: 'Tab', action: 'key', vk: VK.TAB },
-      ...'qwertyuiop'.split('').map((char) => charKey(char)),
-      charKey('[', '{'),
-      charKey(']', '}'),
-      charKey('\\', '|'),
-    ],
-  },
-  {
-    indent: 0,
-    keys: [
-      { label: 'Shift', action: 'shift', compact: '⇧' },
-      ...'asdfghjkl'.split('').map((char) => charKey(char)),
-      charKey(';', ':'),
-      charKey("'", '"'),
-      { label: 'Enter', action: 'key', vk: VK.ENTER, compact: '⏎' },
-    ],
-  },
-  {
-    indent: 40,
-    keys: [
-      ...'zxcvbnm'.split('').map((char) => charKey(char)),
-      charKey(',', '<'),
-      charKey('.', '>'),
-      charKey('/', '?'),
-    ],
-  },
-  {
-    indent: 120,
-    keys: [
-      { label: 'Ctrl', action: 'modifier', vk: VK.CTRL },
-      { label: 'Alt', action: 'modifier', vk: VK.ALT },
-      { label: 'Win', action: 'modifier', vk: VK.WIN, compact: '⊞' },
-      { label: 'Space', action: 'space', wide: true },
-      { label: 'Left', action: 'key', vk: VK.LEFT, compact: '←' },
-      { label: 'Right', action: 'key', vk: VK.RIGHT, compact: '→' },
-      { label: 'Done', action: 'done', compact: 'OK' },
-    ],
-  },
+  { indent: 0, keys: '1234567890'.split('').map((char) => charKey(char)) },
+  { indent: 0, keys: 'qwertyuiop'.split('').map((char) => charKey(char)) },
+  { indent: 0, keys: 'asdfghjkl'.split('').map((char) => charKey(char)) },
+  { indent: 0, keys: 'zxcvbnm'.split('').map((char) => charKey(char)) },
+  { indent: 0, keys: COMMAND_ROW },
+  { indent: 0, keys: bottomRow('Symbols') },
+]
+
+// The symbol page: the same grid, holding the marks the letter page has no room for.
+const SYMBOL_LAYOUT = [
+  { indent: 0, keys: '!@#$%^&*()'.split('').map((char) => charKey(char)) },
+  { indent: 0, keys: ['-', '_', '=', '+', '[', ']', '{', '}', '\\', '|'].map((char) => charKey(char)) },
+  { indent: 0, keys: [';', ':', "'", '"', ',', '.', '<', '>', '/', '?'].map((char) => charKey(char)) },
+  { indent: 0, keys: ['`', '~', '^', '&', '*', '(', ')'].map((char) => charKey(char)) },
+  { indent: 0, keys: COMMAND_ROW },
+  { indent: 0, keys: bottomRow('Letters') },
 ]
 
 // The PIN pad: digits only, three a row, with backspace on the left of the bottom row and Enter on
@@ -124,6 +159,9 @@ let shift = false
 let caps = false
 let lastShiftAt = 0
 let nintendo = false
+let pick = 0 // which suggestion R1 would take
+let lastWord = '' // the word the pick belongs to, so a new word starts at the top of the list
+let focus = 'grid' // 'grid' for the keys, 'predictions' once the D-pad has walked into the list
 const modifiers = new Set()
 const keyEls = []
 
@@ -142,7 +180,13 @@ function buildRows() {
     const elements = []
     for (const key of row.keys) {
       const el = document.createElement('span')
-      el.className = key.wide ? 'key action wide' : key.action !== 'char' ? 'key action' : 'key'
+      const classes = ['key']
+      if (key.action !== 'char') classes.push('action')
+      if (key.wide) classes.push('wide')
+      if (key.line) classes.push('line')
+      if (key.narrow) classes.push('narrow')
+      if (key.mid) classes.push('mid')
+      el.className = classes.join(' ')
       const label = document.createElement('span')
       label.className = 'label'
       label.textContent = key.label
@@ -190,11 +234,86 @@ function render() {
   })
   beforeEl.textContent = text.slice(0, cursor)
   afterEl.textContent = text.slice(cursor)
+  // The right column shows the key under the selection at a size that reads across a room, and the
+  // word being typed beside it — or the word it is about to become.
+  renderPredictions()
 }
 
-function insert(char) {
-  text = text.slice(0, cursor) + char + text.slice(cursor)
-  cursor += 1
+// The big box lists the words the typed letters could become, most used first, with the one R1 would
+// take marked. The bar under it shows the word as it stands.
+function renderPredictions() {
+  const word = currentWord()
+  if (word !== lastWord) {
+    lastWord = word
+    pick = 0
+  }
+  const list = suggestions()
+  if (pick >= list.length) pick = 0
+  // An empty list cannot hold the D-pad: the keys take it back.
+  if (!list.length) focus = 'grid'
+  predictionsEl.classList.toggle('focused', focus === 'predictions')
+  predictionsEl.textContent = ''
+  for (let index = 0; index < list.length; index += 1) {
+    const item = document.createElement('span')
+    item.className = index === pick ? 'prediction-item selected' : 'prediction-item'
+    item.textContent = cased(list[index], word)
+    predictionsEl.append(item)
+  }
+  predictionEl.textContent = word
+}
+
+// The word the cursor is in, from the letters just before it.
+function currentWord() {
+  const match = /([A-Za-z']+)$/.exec(text.slice(0, cursor))
+  return match ? match[1] : ''
+}
+
+// The words that start with what has been typed, most used first. A word already typed whole is not
+// half of a longer one, so "the" offers nothing instead of turning into "them".
+function suggestions() {
+  const word = currentWord()
+  if (!word) return []
+  const lower = word.toLowerCase()
+  if (COMMON_WORDS.has(lower)) return []
+  const out = []
+  for (const candidate of WORDS) {
+    if (candidate.length <= word.length || !candidate.startsWith(lower)) continue
+    out.push(candidate)
+    if (out.length === MAX_SUGGESTIONS) break
+  }
+  return out
+}
+
+// The player's own capital is kept: "Hel" offers "Hello", not "hello".
+function cased(candidate, typed) {
+  if (!typed) return candidate
+  return typed[0] === typed[0].toUpperCase() ? candidate[0].toUpperCase() + candidate.slice(1) : candidate
+}
+
+// R1 takes the marked word: only the letters still missing are typed, so the word lands whole.
+function acceptPrediction() {
+  const next = suggestions()[pick]
+  if (!next) return
+  const rest = cased(next, currentWord()).slice(currentWord().length)
+  if (!rest) return
+  api.type(rest)
+  insert(rest)
+  focus = 'grid'
+  render()
+}
+
+// L1 walks down the list, so a word other than the first is one press away.
+function nextWord() {
+  const list = suggestions()
+  if (list.length < 2) return
+  pick = (pick + 1) % list.length
+  render()
+}
+
+// One character, or the rest of a predicted word: the cursor moves past whatever was added.
+function insert(value) {
+  text = text.slice(0, cursor) + value + text.slice(cursor)
+  cursor += value.length
 }
 
 function toggleShift() {
@@ -263,6 +382,9 @@ function press(key) {
     case 'shift':
       toggleShift()
       break
+    case 'page':
+      setLayout(layout === TEXT_LAYOUT ? SYMBOL_LAYOUT : TEXT_LAYOUT)
+      break
     case 'done':
       api.close()
       break
@@ -272,7 +394,38 @@ function press(key) {
   render()
 }
 
+// A new grid keeps the selection where it was, pulled back inside the rows the new page has.
+function setLayout(next) {
+  layout = next
+  buildRows()
+  selectedRow = Math.min(selectedRow, layout.length - 1)
+  selectedCol = Math.min(selectedCol, layout[selectedRow].keys.length - 1)
+  render()
+}
+
+// The D-pad walks the keys, and a press of right on the last key of a row carries on into the
+// prediction list: up and down pick a word there, left comes back to the keys, and A takes the word.
 function move(rowDelta, colDelta) {
+  if (focus === 'predictions') {
+    if (colDelta < 0) {
+      focus = 'grid'
+      selectedCol = layout[selectedRow].keys.length - 1
+      render()
+      return
+    }
+    const list = suggestions()
+    if (rowDelta && list.length) {
+      pick = Math.max(0, Math.min(list.length - 1, pick + rowDelta))
+      render()
+    }
+    return
+  }
+  if (colDelta > 0 && selectedCol >= layout[selectedRow].keys.length - 1 && suggestions().length) {
+    focus = 'predictions'
+    pick = 0
+    render()
+    return
+  }
   const nextRow = Math.min(layout.length - 1, Math.max(0, selectedRow + rowDelta))
   selectedRow = nextRow
   selectedCol = Math.min(layout[nextRow].keys.length - 1, Math.max(0, selectedCol + colDelta))
@@ -289,6 +442,9 @@ function reset() {
   lastShiftAt = 0
   selectedRow = 0
   selectedCol = 0
+  pick = 0
+  lastWord = ''
+  focus = 'grid'
   modifiers.clear()
   render()
 }
@@ -298,13 +454,15 @@ const ACTIONS = {
   down: () => move(1, 0),
   left: () => move(0, -1),
   right: () => move(0, 1),
-  accept: () => press(layout[selectedRow].keys[selectedCol]),
+  accept: () => (focus === 'predictions' ? acceptPrediction() : press(layout[selectedRow].keys[selectedCol])),
   backspace: () => press({ action: 'backspace' }),
   space: () => press({ action: 'space' }),
   shift: () => {
     toggleShift()
     render()
   },
+  predict: acceptPrediction,
+  nextWord,
   reset,
 }
 
@@ -318,8 +476,9 @@ function applyPrefs(prefs) {
 
 function applyScale() {
   // The host sizes the window to the display's scale, so the page's own width is that scale: every
-  // key is drawn in multiples of --ui and keeps its proportions on a 4K television.
-  const scale = Math.max(1, Math.min(2.4, innerWidth / 880))
+  // key is drawn in multiples of --ui and keeps its proportions on a 4K television. 872 is the
+  // window's width at scale 1, which is the panel's own width plus a few pixels of slack.
+  const scale = Math.max(0.36, Math.min(2.4, innerWidth / 872))
   document.documentElement.style.setProperty('--ui', scale.toFixed(3))
 }
 
@@ -339,8 +498,8 @@ if (api) {
       const next = value === 'pin' ? 'pin' : 'text'
       if (next === mode) return
       mode = next
-      layout = mode === 'pin' ? PIN_LAYOUT : TEXT_LAYOUT
-      buildRows()
+      document.body.classList.toggle('pin', mode === 'pin')
+      setLayout(mode === 'pin' ? PIN_LAYOUT : TEXT_LAYOUT)
       reset()
       applyHint()
     })

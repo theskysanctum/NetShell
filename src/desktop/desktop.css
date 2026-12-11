@@ -101,6 +101,12 @@ body.closing::before {
   margin-top: 6px;
 }
 
+/* The well is the keyboard's: it is drawn only while the global search is up, in every view, and is
+   hidden the rest of the time. */
+body:not(.search-open) .search {
+  display: none;
+}
+
 /* The search box is a lit well in the chrome: a hairline, a shallow inner gradient, and the
    accent's outline only while it holds the keyboard. */
 .search {

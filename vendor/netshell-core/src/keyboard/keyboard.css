@@ -11,6 +11,7 @@ body {
 
 body {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   font-family: var(--font);
@@ -20,10 +21,14 @@ body {
   cursor: default;
 }
 
-/* The rounded panel from NetShell's keyboard: half transparent, so whatever is being typed into
-   still reads behind it, with the accent as a hairline and a faint wash in the top corner. */
+/* The console keyboard: the message line and the key grid on the left, the preview column on the
+   right. Half transparent, so whatever is being typed into still reads behind it, with the accent
+   as a hairline and a faint wash in the top corner. */
 .panel {
-  padding: 13px 15px 10px;
+  display: flex;
+  align-items: stretch;
+  gap: calc(12px * var(--ui, 1));
+  padding: calc(12px * var(--ui, 1)) calc(14px * var(--ui, 1)) calc(10px * var(--ui, 1));
   background:
     radial-gradient(360px 180px at 12% -20%, var(--accent-soft, transparent), transparent 72%),
     rgba(2, 2, 4, 0.5);
@@ -33,17 +38,38 @@ body {
   backdrop-filter: blur(2px);
 }
 
-/* The text typed so far, with a blinking caret where the next key lands. */
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: calc(8px * var(--ui, 1));
+}
+
+/* The message line: the words typed so far, under the small label the console puts over it. */
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: calc(4px * var(--ui, 1));
+}
+
+.message-label {
+  padding-left: calc(2px * var(--ui, 1));
+  color: var(--muted);
+  font-size: calc(10.5px * var(--ui, 1));
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  opacity: 0.75;
+  text-transform: uppercase;
+}
+
 .preview {
   display: flex;
   align-items: center;
-  min-height: 36px;
-  margin-bottom: 11px;
-  padding: 6px 10px;
+  min-height: calc(34px * var(--ui, 1));
+  padding: calc(6px * var(--ui, 1)) calc(10px * var(--ui, 1));
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: var(--radius-sm, 9px);
-  font-size: 17px;
+  font-size: calc(17px * var(--ui, 1));
   line-height: 1;
   white-space: pre;
   overflow: hidden;
@@ -52,7 +78,7 @@ body {
 .caret {
   flex: none;
   width: 2px;
-  height: 19px;
+  height: calc(19px * var(--ui, 1));
   margin: 0 1px;
   background: var(--accent);
   /* NetShell's caret fades out and back over one second, not a hard on/off blink. */
@@ -94,16 +120,15 @@ body {
   display: flex;
 }
 
-/* A smaller keycap than the arcade panels get, but on the same display scale as everything else: the
-   window is WIDTH x HEIGHT times --ui, and so are the keys, the row indents and the type inside it,
-   so the grid keeps its proportions on a 4K television instead of shrinking into the middle. The
-   caps keep their own dark fill, because the panel behind them is half transparent and a bright
-   wallpaper would otherwise wash out the labels. */
+/* A keycap on the console's own display scale: the window is WIDTH x HEIGHT times --ui, and so are
+   the keys, the row indents and the type inside them, so the grid keeps its proportions on a 4K
+   television instead of shrinking into the middle. The caps keep their own dark fill, because the
+   panel behind them is half transparent and a bright wallpaper would otherwise wash out the labels. */
 .panel .key {
   width: calc(54px * var(--ui, 1));
   height: calc(54px * var(--ui, 1));
   margin: calc(2px * var(--ui, 1));
-  font-size: calc(14px * var(--ui, 1));
+  font-size: calc(18px * var(--ui, 1));
   background: linear-gradient(180deg, rgba(28, 29, 33, 0.92), rgba(12, 13, 16, 0.92));
   border-color: rgba(255, 255, 255, 0.1);
 }
@@ -116,22 +141,19 @@ body {
   width: calc(178px * var(--ui, 1));
 }
 
-/* The preview line and the hint follow the smaller keys down. */
-.panel .preview {
-  min-height: calc(32px * var(--ui, 1));
-  margin-bottom: calc(9px * var(--ui, 1));
-  font-size: calc(16px * var(--ui, 1));
+/* Line Break is a word, not a letter: it takes the room the words beside it take. */
+.panel .key.line {
+  width: calc(132px * var(--ui, 1));
 }
 
-.panel .hint {
-  margin-top: calc(7px * var(--ui, 1));
-  font-size: calc(10.5px * var(--ui, 1));
+/* The bottom line carries ten keys, so most of them are cut to a letter's width and the page key
+   takes the room its word needs. */
+.panel .key.narrow {
+  width: calc(54px * var(--ui, 1));
 }
 
-.panel .badge {
-  top: 1px;
-  right: calc(3px * var(--ui, 1));
-  font-size: calc(9px * var(--ui, 1));
+.panel .key.mid {
+  width: calc(84px * var(--ui, 1));
 }
 
 .key .compact {
@@ -148,8 +170,10 @@ body {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.04));
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: var(--radius-xs, 8px);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 18px;
+  /* The labels are read across a room, so every cap is bold and near white, not the body's grey. */
+  font-weight: 700;
+  color: #f7f7f7;
   transition: background var(--speed, 140ms) ease, border-color var(--speed, 140ms) ease,
     transform 90ms ease;
 }
@@ -161,11 +185,6 @@ body {
 
 .key:active {
   transform: translateY(1px);
-}
-
-/* The space bar, wide like a real one (NetShell uses the same trick). */
-.key.wide {
-  width: 160px;
 }
 
 /* Shift waiting for its next key, and caps lock / a held Ctrl, Alt or Win. */
@@ -188,14 +207,95 @@ body {
   position: absolute;
   top: 1px;
   right: 3px;
-  font-size: 9px;
+  font-size: 9.5px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+/* The right column: the words the typed letters could become, then the word as it stands. */
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: calc(8px * var(--ui, 1));
+  width: calc(206px * var(--ui, 1));
+}
+
+/* A square, the way the console draws it, holding one line per suggestion. */
+.predictions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: calc(3px * var(--ui, 1));
+  aspect-ratio: 1;
+  min-height: calc(150px * var(--ui, 1));
+  padding: calc(6px * var(--ui, 1));
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--radius-sm, 9px);
+  overflow: hidden;
+}
+
+.prediction-item {
+  padding: calc(4px * var(--ui, 1)) calc(8px * var(--ui, 1));
+  border-radius: var(--radius-xs, 8px);
+  font-size: calc(15px * var(--ui, 1));
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The word R1 would take, marked the way a selected key is. */
+.prediction-item.selected {
+  background: var(--blend-fill-reverse);
+  color: var(--accent-ink);
+}
+
+/* The D-pad is in the list: the box takes the ring a selected key takes, so the hand knows where it
+   is without looking away from the words. */
+.predictions.focused {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 1px var(--accent-line), 0 6px 18px -10px var(--accent-glow);
+}
+
+.prediction {
+  display: flex;
+  flex-direction: column;
+  gap: calc(2px * var(--ui, 1));
+  min-height: calc(44px * var(--ui, 1));
+  padding: calc(6px * var(--ui, 1)) calc(9px * var(--ui, 1));
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--radius-sm, 9px);
+}
+
+.prediction-label {
+  color: var(--muted);
+  font-size: calc(10px * var(--ui, 1));
+  font-weight: 600;
+  letter-spacing: 0.06em;
   opacity: 0.7;
+  text-transform: uppercase;
+}
+
+.prediction-word {
+  font-size: calc(14px * var(--ui, 1));
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+
+/* A PIN field has no words to predict, so the column keeps only the key preview. */
+body.pin .prediction {
+  display: none;
 }
 
 .hint {
-  margin: 9px 0 0;
+  margin: calc(7px * var(--ui, 1)) 0 0;
   text-align: center;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(10.5px * var(--ui, 1));
   letter-spacing: 0.02em;
 }

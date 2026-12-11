@@ -412,6 +412,8 @@ let loaded = false
 let artLookupRunning = false
 // The kind chip pressed on the Games tab: the stores, since there is no "everything" view.
 let gameFilter = 'store'
+// Whether the keyboard's global search is up: it is the only thing this screen shows while it is.
+let searchOpen = false
 // The category the Games category strip is showing, kept so a return to the strip comes back to the
 // category it was left on.
 let standaloneCategory = 'action'
@@ -1631,6 +1633,29 @@ function allSearchRows(query) {
   for (const game of games) add('game', game, 'Games', game.adult)
   for (const game of webGames) add('webgame', game, 'Games', game.adult)
   for (const game of myGames) add('mygame', game, 'Games', game.adult)
+  // The library's own titles are everywhere too. Its web shelf is left out because those games are
+  // the catalog's list above, under the same names.
+  for (const platform of emulation.platforms) {
+    if (platform.slug === WEB_PLATFORM.slug || platform.slug === PC_PLATFORM.slug) continue
+    for (const game of platform.games || []) {
+      const name = game.title || game.file || ''
+      add(
+        'rom',
+        {
+          id: `${platform.slug}:${game.path || name}`,
+          name,
+          slug: platform.slug,
+          path: game.path || '',
+          art: game.art || '',
+        },
+        platform.name || 'Titles',
+      )
+    }
+  }
+  // A name that starts with what was typed comes first, so a short query still reaches the library's
+  // titles past the shipped lists, and every shelf is read A to Z after that.
+  const rank = (row) => (String(row.item.name || '').toLowerCase().startsWith(q) ? 0 : 1)
+  rows.sort((a, b) => rank(a) - rank(b) || String(a.item.name).localeCompare(String(b.item.name)))
   return rows.slice(0, 80)
 }
 
@@ -1647,7 +1672,9 @@ function searchTile(row) {
           ? gameTile
           : row.kind === 'webgame'
             ? webGameTile
-            : myGameTile
+            : row.kind === 'rom'
+              ? emulationTile
+              : myGameTile
   const tile = build(row.item)
   const source = document.createElement('span')
   source.className = 'tile-source'
@@ -1692,6 +1719,13 @@ function renderSearch(query) {
     emptyEl.textContent = 'Loading…'
     return
   }
+  // The search is the only thing this screen shows while the keyboard is up, so with nothing typed
+  // it asks for the words rather than drawing a shelf under them.
+  if (!query) {
+    emptyEl.hidden = false
+    emptyEl.textContent = 'Please enter your search terms'
+    return
+  }
   const rows = allSearchRows(query)
   if (!rows.length) {
     emptyEl.hidden = false
@@ -1704,6 +1738,32 @@ function renderSearch(query) {
   searchGrid.append(fragment)
   searchGrid.hidden = false
   scheduleFitNames()
+}
+
+// The global search belongs to the keyboard: its well and its results are on screen while the
+// on-screen keyboard is up, or a key has just been pressed, and the shelves fill the screen at every
+// other time. A sheet or a PIN card keeps the keyboard for its own field.
+function openSearch() {
+  if (document.body.classList.contains('closing')) return
+  if (!searchOpen) {
+    searchOpen = true
+    document.body.classList.add('search-open')
+    // The library is read for the search as well as for its own shelf, so its titles are found even
+    // when Titles has never been opened. It draws the results again when it is in.
+    if (!emulation.loaded && !emulation.busy) loadEmulation()
+    applyFilter()
+  }
+  if (settingsVisible || !pinDialog.hidden) return
+  input.focus()
+}
+
+function closeSearch() {
+  if (!searchOpen) return
+  searchOpen = false
+  document.body.classList.remove('search-open')
+  if (input.value) input.value = ''
+  input.blur()
+  applyFilter()
 }
 
 function tileShell(item, label) {
@@ -1946,9 +2006,10 @@ function gameTile(game) {
 
 function render() {
   // A query searches every shelf, so the regular tab render is not what is on screen. Clearing the
-  // box comes straight back through here into the ordinary grid.
+  // box comes straight back through here into the ordinary grid, and the keyboard's own search asks
+  // for words before any of that is drawn.
   const query = input.value.trim()
-  if (query) {
+  if (query || searchOpen) {
     renderSearch(query)
     return
   }
@@ -6079,6 +6140,8 @@ input.addEventListener('keydown', (event) => {
   } else if (input.value) {
     input.value = ''
     applyFilter()
+  } else if (searchOpen) {
+    closeSearch()
   } else if (api && api.hide) {
     api.hide()
   }
@@ -6352,6 +6415,29 @@ for (const shelf of [defaultGridEl, gridEl, menuEntriesEl]) {
   shelf.addEventListener('focusout', (event) => slideName(rowNameOf(event.target), false))
 }
 
+// The on-screen keyboard brings the global search up. Closing the keyboard leaves the search where
+// it is — the results are still there to read, or to walk on the pad — and Escape, or the launcher
+// going away, is what puts it away.
+if (api && typeof api.onKeyboard === 'function') {
+  api.onKeyboard((open) => {
+    if (open) openSearch()
+  })
+}
+
+// A key pressed on the keyboard does the same. The press that brings the well up is the first letter
+// of the query, since it opens the field rather than landing in it.
+document.addEventListener('keydown', (event) => {
+  if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return
+  if (event.key !== 'Backspace' && event.key.length !== 1) return
+  if (settingsVisible || !pinDialog.hidden) return
+  const target = event.target
+  if (target && target.closest && target.closest('input, textarea, select')) return
+  openSearch()
+  input.value = event.key === 'Backspace' ? input.value.slice(0, -1) : input.value + event.key
+  applyFilter()
+  event.preventDefault()
+})
+
 if (api && typeof api.onKindStep === 'function') {
   api.onKindStep((direction) => stepKind(direction === 'left' ? -1 : 1))
 }
@@ -6396,6 +6482,9 @@ if (api && typeof api.onShown === 'function') {
       // the launcher opens on Entertainment instead, and nothing asks for the PIN by itself. Every
       // other open starts on Games, wherever the launcher was left.
       const wasAdult = tab === 'adult'
+      // Every open starts on the shelves: a search left up when the launcher went away is not the
+      // screen it comes back to.
+      if (searchOpen) closeSearch()
       refreshParentalGate()
         .catch(() => {})
         .finally(() => {
