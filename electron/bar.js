@@ -43,6 +43,9 @@ let barWin = null
 let timer = null
 let recreateTimer = null
 let listeners = false
+// A reveal sets the foot of its slide itself and then shows the window, so the frame is already the
+// one it wants; show() must not put the bar back to the bottom before the slide starts.
+let revealing = false
 let busy = false
 let lastPayload = ''
 let lastSignature = ''
@@ -135,12 +138,38 @@ function handle() {
 
 function place() {
   if (!barWin || barWin.isDestroyed()) return
+  // A slide owns the vertical position while it runs. Moving the window under it would fight the
+  // timer, and the settle on the next refresh puts the bar right once it has finished.
+  if (slideTimer) return
   barWin.setBounds(barBounds())
 }
 
 function layout() {
   if (!barWin || barWin.isDestroyed()) return
+  // A display change drops a slide in flight: its target was worked out for the display that has
+  // just gone, and landing on the old strip is the bounce this avoids.
+  clearInterval(slideTimer)
+  slideTimer = null
   place()
+}
+
+// The strip is worked out from the display every time, so a placement made before a resolution,
+// scale or taskbar change leaves the bar short of the bottom edge - 48 px high on a screen that had
+// been switched under it, and nothing moved it back. A resting bar is put on the strip the display
+// gives it now; one that is sliding, hidden, or out of the way for a fullscreen app is left alone,
+// because each of those is a frame this must not touch.
+const SETTLE_PX = 1
+function settle() {
+  if (!barWin || barWin.isDestroyed() || !barWin.isVisible()) return
+  if (autoHidden || hiddenForFullscreen || slideTimer) return
+  const want = barBounds()
+  const have = barWin.getBounds()
+  const off =
+    Math.abs(have.x - want.x) > SETTLE_PX ||
+    Math.abs(have.y - want.y) > SETTLE_PX ||
+    Math.abs(have.width - want.width) > SETTLE_PX ||
+    Math.abs(have.height - want.height) > SETTLE_PX
+  if (off) barWin.setBounds(want)
 }
 
 // A fresh bar window starts from nothing: no comparison with the window that went away, and no
@@ -158,6 +187,11 @@ function reset() {
 // case Windows dropped that while a fullscreen app came and went.
 function show() {
   if (!barWin || barWin.isDestroyed() || playHold) return
+  // The frame is put right before the window comes up. A hidden bar keeps the frame it went away
+  // in, and a window shown there paints that frame for a moment before it can be moved - the
+  // bounce back to the bottom edge. A reveal has already set the frame it wants (the foot of its
+  // slide) and a slide in flight owns the position, so both are left alone.
+  if (!slideTimer && !revealing) place()
   barWin.setAlwaysOnTop(true, 'screen-saver')
   if (typeof barWin.showInactive === 'function') barWin.showInactive()
   else barWin.show()
@@ -301,11 +335,15 @@ function reveal() {
   autoHidden = false
   restingSince = 0
   if (hiddenForFullscreen) return
-  // The bar comes back from below the edge and slides up into its place.
+  // The bar comes back from below the edge and slides up into its place. The foot of the slide is
+  // set while the window is still hidden, so the first frame it paints is that one and not the
+  // frame it was hidden in.
   const base = barBounds()
   const target = base.y
   barWin.setBounds({ ...base, y: target + base.height + 2 })
+  revealing = true
   show()
+  revealing = false
   slideTo(target)
   refresh()
 }
@@ -824,6 +862,7 @@ async function refresh() {
   // The shell can put its bar back (a display change, say); it is not wanted while NetShell runs.
   appbar.ensureHidden()
   syncVisibility()
+  settle()
   keepOnTop()
   if (busy) return
   if (barWin.webContents.isLoading()) return
