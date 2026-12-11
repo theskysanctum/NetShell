@@ -1472,6 +1472,9 @@ if (!app.requestSingleInstanceLock()) {
         })
         .catch(() => {})
     })
+    // A pad that goes away takes the views it alone can drive with it: the launcher drops back to the
+    // desktop the moment it is unplugged, not the next time it is opened.
+    gamepad.onDisconnect(() => syncStyle())
     // A restart while a game is open must not plug the pad in behind it — for a game that reads the
     // controller itself that is a second controller, if only for a moment. The bridge starts with
     // its pad unplugged and the pad-owner watch below decides, from the windows that are already

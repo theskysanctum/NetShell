@@ -165,6 +165,7 @@ const runtime = {
   triggers: { left: { ...DEFAULT_TRIGGERS.left }, right: { ...DEFAULT_TRIGGERS.right } }, // per-trigger presets
   btSeq: 0, // rolling 4-bit sequence for Bluetooth output reports
   onController: null, // called with the key when a different pad is picked
+  onDisconnect: null, // called once when the pad in use goes away
   ours: new Set(), // SDL ids that belong to the bridge's own pad
   snapshot: null, // SDL ids from just before the pad was plugged in
   snapshotUntil: 0,
@@ -715,6 +716,12 @@ function onController(callback) {
   runtime.onController = typeof callback === 'function' ? callback : null
 }
 
+// And here, once per pad, for the moment it is unplugged or switched off: the launcher's view
+// follows the controller, so it has to hear that the controller has gone.
+function onDisconnect(callback) {
+  runtime.onDisconnect = typeof callback === 'function' ? callback : null
+}
+
 // The colour and dots for the current controller, applied straight away when one is attached.
 // leds.js keeps the separate saved profiles.
 function setLeds(input) {
@@ -810,7 +817,16 @@ function scan(now) {
 
   const pick = pickGamepad(ids)
   if (!pick) {
-    if (runtime.gamepad || runtime.target) console.log('Controller: disconnected')
+    if (runtime.gamepad || runtime.target) {
+      console.log('Controller: disconnected')
+      if (runtime.onDisconnect) {
+        try {
+          runtime.onDisconnect()
+        } catch {
+          // a listener must not stop the pad from going away
+        }
+      }
+    }
     closeGamepad()
     detachTarget()
     restartInput(now)
@@ -1058,6 +1074,7 @@ module.exports = {
   relight,
   ledCaps,
   onController,
+  onDisconnect,
   toReport,
   read,
   buildDualsenseReport,
