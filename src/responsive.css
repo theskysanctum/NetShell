@@ -88,8 +88,7 @@ body {
   border-radius: var(--radius);
 }
 
-.power-item,
-.add-item {
+.power-item {
   min-height: var(--touch);
   padding: 0 calc(var(--gap) * 0.9);
   border-radius: calc(var(--radius) - 3px);
@@ -185,21 +184,6 @@ body {
 .roms {
   grid-template-columns: clamp(280px, 22vw, 420px) minmax(0, 1fr);
   gap: calc(var(--gap) * 1.2);
-}
-
-.rom-platform {
-  min-height: var(--touch);
-  padding: calc(var(--gap) * 0.3) calc(var(--gap) * 0.8);
-  font-size: var(--text-sm);
-}
-
-/* A platform tab leads with its name and trails its count, so the count stays a step smaller. */
-.rom-count {
-  font-size: calc(var(--text-xs) * 0.8);
-}
-
-.rom-library .grid {
-  grid-auto-rows: clamp(170px, 17vh, 280px);
 }
 
 .tile-remove {
@@ -909,19 +893,9 @@ body:has(.dialog) {
 }
 
 @media (max-width: 700px) {
-  /* A 640px arcade panel leaves no room for full-width action labels on the key grid. */
-  .compact-label .label {
-    display: none;
-  }
-
-  .compact-label .compact {
-    display: inline;
-  }
-
   .key {
     margin: 1px;
   }
-
 
   /* Keep the header to two rows on the same small panel. */
   .home-header .tab {

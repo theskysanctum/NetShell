@@ -768,17 +768,6 @@ body.has-emulation-platforms .home {
   display: none;
 }
 
-.add-item {
-  padding: 9px 10px;
-  border-radius: var(--radius-xs);
-  text-align: left;
-  font-size: 13px;
-}
-
-.add-item:hover {
-  background: rgba(255, 255, 255, 0.07);
-}
-
 .site-form {
   display: flex;
   flex-direction: column;
