@@ -5530,6 +5530,28 @@ function adultChipPressed() {
   return (tab === 'gaming' && gameFilter === 'xrated') || (tab === 'web' && webFilter === 'xrated')
 }
 
+// The first chip of each shelf that carries an Adult chip, so leaving it lands on the one the section
+// opens with.
+const FIRST_HUB_KIND = 'video'
+const FIRST_GAME_KIND = 'store'
+
+// An open never lands on the Adult shelf, even while the section is shown: that chip is pressed on
+// purpose, and the launcher's first screen after an open is not the place for it. The shelf goes back
+// to its first chip, and the unlock the chip was holding is dropped with it.
+function leaveAdultShelf() {
+  if (tab === 'web' && webFilter === 'xrated') {
+    webFilter = FIRST_HUB_KIND
+    lockAdultShelf()
+    return true
+  }
+  if (tab === 'gaming' && gameFilter === 'xrated') {
+    gameFilter = FIRST_GAME_KIND
+    lockAdultShelf()
+    return true
+  }
+  return false
+}
+
 function switchTab(next) {
   // A hidden section cannot be opened: its button is off the console's tab row, and a shortcut or a
   // shoulder press must not land on it either.
@@ -6638,7 +6660,11 @@ if (api && typeof api.onShown === 'function') {
       refreshParentalGate()
         .catch(() => {})
         .finally(() => {
+          // The Adult shelf is left before the landing tab: a launcher left on it must not come back
+          // to it, whether the section is shown or locked.
+          const leftAdult = leaveAdultShelf()
           switchTab('gaming')
+          if (leftAdult) applyFilter()
         })
       // The Start 7 menu's first screen is its five kinds: it comes back there, rather than open in
       // the pane the game was started from.
