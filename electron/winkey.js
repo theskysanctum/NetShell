@@ -1,5 +1,6 @@
 'use strict'
 
+const fs = require('node:fs')
 const path = require('node:path')
 const { spawn } = require('node:child_process')
 const { app } = require('electron')
@@ -10,6 +11,7 @@ const { app } = require('electron')
 let child = null
 let buffer = ''
 let stopped = false
+let unavailable = false
 
 function handleLine(line, onWinKey) {
   const text = line.trim()
@@ -19,8 +21,15 @@ function handleLine(line, onWinKey) {
 }
 
 function startChild(onWinKey) {
-  if (child || stopped) return
+  if (child || stopped || unavailable) return
   const script = path.join(app.getAppPath(), 'scripts', 'winkey.ps1')
+  // An install that left the helper scripts out can never run this one, so say so once instead of
+  // starting a PowerShell every second and a half for nothing.
+  if (!fs.existsSync(script)) {
+    unavailable = true
+    console.warn(`Windows key: ${script} is missing, so the Windows key goes to Windows`)
+    return
+  }
   const proc = spawn(
     'powershell.exe',
     ['-NoProfile', '-NonInteractive', '-NoLogo', '-ExecutionPolicy', 'Bypass', '-File', script],
@@ -37,13 +46,17 @@ function startChild(onWinKey) {
     }
   })
   proc.stderr.on('data', () => {})
+  // The pipe breaks when the hook process is gone, and a write to it then raises EPIPE as an
+  // event; unhandled, that stops the launcher with a JavaScript error dialog.
+  proc.stdin.on('error', () => {})
   proc.on('error', () => {
     child = null
   })
   proc.on('exit', () => {
     if (child === proc) child = null
-    // The hook goes away with the process; bring it back unless we are shutting down.
-    if (!stopped) setTimeout(() => startChild(onWinKey), 1500)
+    // The hook goes away with the process; bring it back unless we are shutting down, or unless
+    // there is no script to start.
+    if (!stopped && !unavailable) setTimeout(() => startChild(onWinKey), 1500)
   })
 }
 

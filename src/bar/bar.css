@@ -229,44 +229,9 @@ body::before {
   text-overflow: ellipsis;
 }
 
-/* Notification icons that apps register with Windows, hosted by electron/tray.js. */
-.bar-tray[hidden] {
-  display: none;
-}
-
-.bar-tray {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 2px;
-  max-width: 32vw;
-  overflow: hidden;
-}
-
-.bar-tray-button {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-xs);
-  color: #d0d0d0;
-  font-size: 11px;
-  font-weight: 600;
-  transition: background var(--speed, 140ms) var(--ease, ease);
-}
-
-.bar-tray-button:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.bar-tray-icon {
-  width: 16px;
-  height: 16px;
-  object-fit: contain;
-}
-
-/* Wi-Fi, Bluetooth and the clock live at the right edge, like NetShell's status area. */
+/* The status area at the right edge, like Windows' own: the speaker, battery, Wi-Fi, Bluetooth and
+   notifications, then the clock as the very last thing. The clock's place is in the markup — it is
+   the last child — so nothing added to this row can end up to the right of it. */
 .bar-status {
   display: flex;
   flex: none;
@@ -282,6 +247,15 @@ body::before {
   border-radius: var(--radius-sm);
   color: #8a8a8a;
   transition: background var(--speed, 140ms) var(--ease, ease), color var(--speed, 140ms) var(--ease);
+}
+
+/* The speaker, Wi-Fi and Bluetooth take the accent whenever they are on; the battery, the
+   notifications button and the clock have no on/off of their own, so they wear the same accent all
+   the time rather than sitting grey beside lit icons. The rule sits before the hover, .low and
+   .active rules, which still win: hover brightens, a low battery stays amber. */
+.bar-status .bar-status-button,
+.bar-status .bar-clock {
+  color: var(--accent);
 }
 
 .bar-status-button:hover {
@@ -385,8 +359,7 @@ loud, or they sit at the top of the 30px button instead of level with the speake
 .bar-item:focus-visible,
 .nav-switch:focus-visible,
 .launcher-button:focus-visible,
-.bar-status-button:focus-visible,
-.bar-tray-button:focus-visible {
+.bar-status-button:focus-visible {
   outline: 2px solid var(--accent-line);
   outline-offset: 1px;
 }

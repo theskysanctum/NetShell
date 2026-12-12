@@ -2,19 +2,27 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
-const { app, nativeImage, shell } = require('electron')
+const { app, shell } = require('electron')
 
 const apps = require('./apps')
 const favicons = require('./favicons')
 const { launchMaximized } = require('./launch-maximized')
 const programs = require('./programs')
 const parental = require('./parental')
-const recomps = require('./recomps')
-const storefronts = require('./storefronts')
+// The browser games FMHY's gaming page files by genre: each row carries the category it is drawn
+// under, so the Web chip's strip sorts them without a second table in here.
+const WEB_GAMES_FMHY = require('./webgames-sites')
 
 const PROGRAM_FILES = process.env.ProgramFiles || 'C:\\Program Files'
 const PROGRAM_FILES_X86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)'
 const LOCAL_APPDATA = process.env.LOCALAPPDATA || ''
+const APPDATA = process.env.APPDATA || ''
+const PROGRAM_DATA = process.env.ProgramData || 'C:\\ProgramData'
+// A launcher installed somewhere the catalog does not know still leaves a Start Menu shortcut here.
+const START_MENU = [
+  APPDATA && path.join(APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+  path.join(PROGRAM_DATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+].filter(Boolean)
 
 // The Gaming tab's launchers are a fixed set, in this order: every one here is always on the tab,
 // whether or not it is installed. One whose executable is found at a usual install place, or in the
@@ -46,14 +54,17 @@ const CATALOG = [
     ],
     url: 'https://heroicgameslauncher.com/',
   },
-  // RecompLauncher is a launcher rather than a shop, but it sits among the stores because that is
-  // where it is pressed: its Recomps chip on the Games tab reads the library this tile opens. Where
-  // its program is found comes from the recomps module, so the tile and that chip cannot disagree.
+  // RecompLauncher is a launcher rather than a shop, so its tile opens its own window; its usual
+  // per-user and per-machine install places are enough to find it.
   {
     id: 'recomplauncher',
     name: 'RecompLauncher',
     names: ['recomplauncher', 'recomp launcher'],
-    paths: recomps.launcherPaths(),
+    paths: [
+      LOCAL_APPDATA && path.join(LOCAL_APPDATA, 'RecompLauncher', 'recomplauncher.exe'),
+      path.join(PROGRAM_FILES, 'RecompLauncher', 'recomplauncher.exe'),
+      path.join(PROGRAM_FILES_X86, 'RecompLauncher', 'recomplauncher.exe'),
+    ],
     url: 'https://github.com/elripalda/RecompLauncher/releases/latest',
   },
   {
@@ -115,6 +126,26 @@ const CATALOG = [
     ],
     url: 'https://itch.io/app',
   },
+  // Flashpoint keeps a browser-game archive rather than a library this tab can read, so the tile is
+  // its launcher: one install holds tens of thousands of played-in-the-browser games and animations.
+  {
+    id: 'flashpoint',
+    name: 'Flashpoint',
+    names: ['flashpoint', 'flashpoint archive', 'flashpoint infinity'],
+    // The Infinity installer puts the launcher in a Launcher folder; older copies sit at the root,
+    // so both are looked for, Launcher first.
+    paths: [
+      LOCAL_APPDATA && path.join(LOCAL_APPDATA, 'Flashpoint', 'Launcher', 'Flashpoint.exe'),
+      LOCAL_APPDATA && path.join(LOCAL_APPDATA, 'Programs', 'Flashpoint', 'Launcher', 'Flashpoint.exe'),
+      path.join('C:\\', 'Flashpoint', 'Launcher', 'Flashpoint.exe'),
+      path.join(PROGRAM_FILES, 'Flashpoint', 'Launcher', 'Flashpoint.exe'),
+      LOCAL_APPDATA && path.join(LOCAL_APPDATA, 'Flashpoint', 'Flashpoint.exe'),
+      LOCAL_APPDATA && path.join(LOCAL_APPDATA, 'Programs', 'Flashpoint', 'Flashpoint.exe'),
+      path.join('C:\\', 'Flashpoint', 'Flashpoint.exe'),
+      path.join(PROGRAM_FILES, 'Flashpoint', 'Flashpoint.exe'),
+    ],
+    url: 'https://flashpointarchive.org/',
+  },
   {
     id: 'battlenet',
     name: 'Battle.net',
@@ -136,12 +167,117 @@ const CATALOG = [
     url: 'https://socialclub.rockstargames.com/rockstar-games-launcher',
   },
   // The adult storefronts are shops and downloaders rather than launchers with a library to read, so
-  // their tile is the shop itself. They are the ones parental controls hide.
-  { id: 'nutaku', name: 'Nutaku', names: ['nutaku'], paths: [], url: 'https://www.nutaku.net/', adult: true },
-  { id: 'kagura', name: 'Kagura Games', names: ['kagura games'], paths: [], url: 'https://www.kaguragames.com/', adult: true },
-  { id: 'dlsite', name: 'DLsite', names: ['dlsite', 'dlsite nest'], paths: [], url: 'https://www.dlsite.com/', adult: true },
-  { id: 'jast', name: 'JAST USA', names: ['jast usa', 'jastusa'], paths: [], url: 'https://jastusa.com/', adult: true },
-  { id: 'mangagamer', name: 'MangaGamer', names: ['mangagamer'], paths: [], url: 'https://www.mangagamer.com/', adult: true },
+  // their tile is the shop itself. They are the ones parental controls hide, and they carry the
+  // stores category so the Adult strip sorts them to a chip of their own instead of Other.
+  //
+  // Hentai and eroge shops in English: the big multi-genre storefronts that sell or hand out the
+  // games themselves.
+  { id: 'nutaku', name: 'Nutaku', names: ['nutaku'], paths: [], url: 'https://www.nutaku.net/', category: 'stores', adult: true },
+  { id: 'dlsite', name: 'DLsite', names: ['dlsite', 'dlsite nest'], paths: [], url: 'https://www.dlsite.com/', category: 'stores', adult: true },
+  { id: 'kagura', name: 'Kagura Games', names: ['kagura games'], paths: [], url: 'https://www.kaguragames.com/', category: 'stores', adult: true },
+  { id: 'jast', name: 'JAST USA', names: ['jast usa', 'jastusa'], paths: [], url: 'https://jastusa.com/', category: 'stores', adult: true },
+  { id: 'mangagamer', name: 'MangaGamer', names: ['mangagamer'], paths: [], url: 'https://www.mangagamer.com/', category: 'stores', adult: true },
+  { id: 'fakku', name: 'FAKKU', names: ['fakku'], paths: [], url: 'https://www.fakku.net/', category: 'stores', adult: true },
+  { id: 'jlist', name: 'J-List', names: ['j-list', 'jlist'], paths: [], url: 'https://www.jlist.com/', category: 'stores', adult: true },
+  { id: 'denpasoft', name: 'Denpasoft', names: ['denpasoft'], paths: [], url: 'https://denpasoft.com/', category: 'stores', adult: true },
+  { id: 'nekonyan', name: 'NekoNyan', names: ['nekonyan'], paths: [], url: 'https://nekonyansoft.com/', category: 'stores', adult: true },
+  { id: 'shiravune', name: 'Shiravune', names: ['shiravune'], paths: [], url: 'https://shiravune.com/', category: 'stores', adult: true },
+  // The Japanese doujin shops: doujin games, CG collections and sound works, new and second hand.
+  { id: 'fanza', name: 'FANZA', names: ['fanza', 'dmm', 'dmm game player'], paths: [], url: 'https://www.dmm.co.jp/digital/pcgame/', category: 'stores', adult: true },
+  { id: 'getchu', name: 'Getchu', names: ['getchu'], paths: [], url: 'https://www.getchu.com/', category: 'stores', adult: true },
+  { id: 'melonbooks', name: 'Melonbooks', names: ['melonbooks'], paths: [], url: 'https://www.melonbooks.co.jp/', category: 'stores', adult: true },
+  { id: 'toranoana', name: 'Toranoana', names: ['toranoana'], paths: [], url: 'https://www.toranoana.jp/', category: 'stores', adult: true },
+  { id: 'booth', name: 'BOOTH', names: ['booth'], paths: [], url: 'https://booth.pm/', category: 'stores', adult: true },
+  { id: 'gyutto', name: 'Gyutto', names: ['gyutto'], paths: [], url: 'https://www.gyutto.com/', category: 'stores', adult: true },
+  { id: 'digiket', name: 'DiGiket', names: ['digiket'], paths: [], url: 'https://www.digiket.com/', category: 'stores', adult: true },
+  { id: 'doujinrepublic', name: 'Doujin Republic', names: ['doujin republic'], paths: [], url: 'https://doujinrepublic.com/', category: 'stores', adult: true },
+  { id: 'sofmap', name: 'Sofmap', names: ['sofmap'], paths: [], url: 'https://www.sofmap.com/', category: 'stores', adult: true },
+  { id: 'mandarake', name: 'Mandarake', names: ['mandarake'], paths: [], url: 'https://www.mandarake.co.jp/', category: 'stores', adult: true },
+  { id: 'surugaya', name: 'Suruga-ya', names: ['surugaya', 'suruga-ya'], paths: [], url: 'https://www.suruga-ya.jp/', category: 'stores', adult: true },
+  // 3DCG and the games built around it: renders, interactive scenes and the worlds people meet in.
+  { id: 'affect3d', name: 'Affect3D', names: ['affect3d'], paths: [], url: 'https://affect3d.com/', category: 'stores', adult: true },
+  { id: 'thrixxx', name: 'ThriXXX', names: ['thrixxx'], paths: [], url: 'https://www.thrixxx.com/', category: 'stores', adult: true },
+  { id: '3dxchat', name: '3DXChat', names: ['3dxchat'], paths: [], url: 'https://3dxchat.com/', category: 'stores', adult: true },
+  // Furry: the game indexes, the marketplaces and the community that sells and trades the art.
+  { id: 'kemono-games', name: 'Kemono Games', names: ['kemono games'], paths: [], url: 'https://kemono.games/', category: 'stores', adult: true },
+  { id: 'playfurrygames', name: 'Furrygames', names: ['furrygames'], paths: [], url: 'https://playfurrygames.com/', category: 'stores', adult: true },
+  { id: 'dealersden', name: 'The Dealers Den', names: ['dealers den'], paths: [], url: 'https://www.thedealersden.com/', category: 'stores', adult: true },
+  { id: 'bad-dragon', name: 'Bad Dragon', names: ['bad dragon'], paths: [], url: 'https://bad-dragon.com/', category: 'stores', adult: true },
+  { id: 'furaffinity', name: 'FurAffinity', names: ['furaffinity'], paths: [], url: 'https://www.furaffinity.net/', category: 'stores', adult: true },
+  { id: 'ych', name: 'YCH.commishes', names: ['ych'], paths: [], url: 'https://ych.commishes.com/', category: 'stores', adult: true },
+  // Sex toy and wellness shops: the merchandise the adult shelves are about as much as the games are.
+  { id: 'adam-and-eve', name: 'Adam & Eve', names: ['adam & eve', 'adamandeve'], paths: [], url: 'https://www.adamandeve.com/', category: 'stores', adult: true },
+  { id: 'lovehoney', name: 'Lovehoney', names: ['lovehoney'], paths: [], url: 'https://www.lovehoney.com/', category: 'stores', adult: true },
+  { id: 'pinkcherry', name: 'PinkCherry', names: ['pinkcherry'], paths: [], url: 'https://www.pinkcherry.com/', category: 'stores', adult: true },
+  { id: 'babeland', name: 'Babeland', names: ['babeland'], paths: [], url: 'https://www.babeland.com/', category: 'stores', adult: true },
+  { id: 'good-vibes', name: 'Good Vibrations', names: ['good vibrations', 'goodvibes'], paths: [], url: 'https://www.goodvibes.com/', category: 'stores', adult: true },
+  { id: 'shevibe', name: 'SheVibe', names: ['shevibe'], paths: [], url: 'https://shevibe.com/', category: 'stores', adult: true },
+  { id: 'fleshlight', name: 'Fleshlight', names: ['fleshlight'], paths: [], url: 'https://www.fleshlight.com/', category: 'stores', adult: true },
+  { id: 'doc-johnson', name: 'Doc Johnson', names: ['doc johnson'], paths: [], url: 'https://www.docjohnson.com/', category: 'stores', adult: true },
+  { id: 'lelo', name: 'LELO', names: ['lelo'], paths: [], url: 'https://www.lelo.com/', category: 'stores', adult: true },
+  { id: 'we-vibe', name: 'We-Vibe', names: ['we-vibe', 'wevibe'], paths: [], url: 'https://www.we-vibe.com/', category: 'stores', adult: true },
+  { id: 'svakom', name: 'Svakom', names: ['svakom'], paths: [], url: 'https://www.svakom.com/', category: 'stores', adult: true },
+  { id: 'satisfyer', name: 'Satisfyer', names: ['satisfyer'], paths: [], url: 'https://www.satisfyer.com/', category: 'stores', adult: true },
+  { id: 'fun-factory', name: 'Fun Factory', names: ['fun factory'], paths: [], url: 'https://www.funfactory.com/', category: 'stores', adult: true },
+  // Fetish and gear shops, where the toys and the clothes that go with them are sold.
+  { id: 'stockroom', name: 'Stockroom', names: ['stockroom'], paths: [], url: 'https://www.stockroom.com/', category: 'stores', adult: true },
+  { id: 'extreme-restraints', name: 'Extreme Restraints', names: ['extreme restraints'], paths: [], url: 'https://www.extreme-restraints.com/', category: 'stores', adult: true },
+  { id: 'libidex', name: 'Libidex', names: ['libidex'], paths: [], url: 'https://www.libidex.com/', category: 'stores', adult: true },
+  { id: 'honour-clothing', name: 'Honour Clothing', names: ['honour clothing'], paths: [], url: 'https://honourclothing.com/', category: 'stores', adult: true },
+  { id: 'regulation', name: 'Regulation', names: ['regulation'], paths: [], url: 'https://www.regulation.co.uk/', category: 'stores', adult: true },
+  { id: 'uberkinky', name: 'Uberkinky', names: ['uberkinky'], paths: [], url: 'https://www.uberkinky.co.uk/', category: 'stores', adult: true },
+  // Adult film shops and video on demand: the studios' own catalogues, bought or streamed.
+  { id: 'adult-dvd-empire', name: 'Adult DVD Empire', names: ['adult dvd empire'], paths: [], url: 'https://www.adultdvdempire.com/', category: 'stores', adult: true },
+  { id: 'hotmovies', name: 'HotMovies', names: ['hotmovies'], paths: [], url: 'https://www.hotmovies.com/', category: 'stores', adult: true },
+  { id: 'aebn', name: 'AEBN', names: ['aebn'], paths: [], url: 'https://www.aebn.com/', category: 'stores', adult: true },
+  { id: 'nakedsword', name: 'NakedSword', names: ['nakedsword'], paths: [], url: 'https://www.nakedsword.com/', category: 'stores', adult: true },
+  { id: 'belami', name: 'BelAmi', names: ['belami'], paths: [], url: 'https://www.belamionline.com/', category: 'stores', adult: true },
+  { id: 'falcon-studios', name: 'Falcon Studios', names: ['falcon studios'], paths: [], url: 'https://www.falconstudios.com/', category: 'stores', adult: true },
+  { id: 'raging-stallion', name: 'Raging Stallion', names: ['raging stallion'], paths: [], url: 'https://www.ragingstallion.com/', category: 'stores', adult: true },
+  { id: 'lucas-entertainment', name: 'Lucas Entertainment', names: ['lucas entertainment'], paths: [], url: 'https://www.lucasentertainment.com/', category: 'stores', adult: true },
+]
+
+// The adult browser games and portals, drawn on the Games tab's Adult chip beside the adult shops.
+// The shops NetShell already ships (Nutaku, DLsite, Kagura, JAST, MangaGamer) and the adult sites on the
+// Entertainment tab (Gamcore, F95zone, Nutaku) are not repeated here: one site is one tile, and the
+// chip that is open is the place to find it.
+const ADULT_WEB_GAMES = [
+  { id: 'bestporngames', name: 'Best Porn Games', url: 'https://bestporngames.com/', adult: true },
+  { id: 'funny-games-adult', name: 'Funny Games · Adult', url: 'https://www.funny-games.biz/adult.html', adult: true },
+  { id: 'mopoga', name: 'Mopoga', url: 'https://mopoga.com/', adult: true },
+  { id: 'lewdzone', name: 'Lewdzone', url: 'https://lewdzone.com/', adult: true },
+  { id: 'hentai-heroes', name: 'Hentai Heroes', url: 'https://www.hentaiheroes.com/', adult: true },
+  { id: 'playclassic-adult', name: 'Play Classic · Adult', url: 'https://playclassic.games/theme/adult', adult: true },
+  { id: 'itch-adult', name: 'itch.io · Adult', url: 'https://itch.io/games/tag-adult', adult: true },
+  { id: 'lustnexus', name: 'LustNexus', url: 'https://lustnexus.com/', adult: true },
+  { id: 'sexgames-cc', name: 'SexGames.cc', url: 'https://www.sexgames.cc/', adult: true },
+  { id: 'comdotgame', name: 'Comdotgame', url: 'https://www.comdotgame.com/', adult: true },
+  { id: 'lewd-ninja', name: 'Lewd.ninja', url: 'https://lewdninja.com/', adult: true },
+  { id: 'games-of-desire', name: 'Games of Desire', url: 'https://www.gamesofdesire.com/', adult: true },
+  { id: 'erogames', name: 'EroGames', url: 'https://www.erogames.com/', adult: true },
+  // The communities, forums and hubs the portals point at: F95zone and its neighbours, where the games
+  // are catalogued, patched and talked over rather than just listed.
+  { id: 'f95zone', name: 'F95zone', url: 'https://f95zone.to/', adult: true },
+  { id: 'lewdcorner', name: 'LewdCorner', url: 'https://lewdcorner.com/', adult: true },
+  { id: 'loverslab', name: 'LoversLab', url: 'https://www.loverslab.com/', adult: true },
+  { id: 'fenoxo-forums', name: 'Fenoxo Forums', url: 'https://forum.fenoxo.com/', adult: true },
+  { id: 'fenoxo-games', name: 'Fenoxo Games', url: 'https://www.fenoxo.com/play-games/', adult: true },
+  { id: 'im3d', name: 'im3D', url: 'https://im3d.com/', adult: true },
+  { id: 'eroticgames', name: 'EroticGames.com', url: 'https://www.eroticgames.com/', adult: true },
+  { id: 'sexgames-xxx', name: 'SexGames.xxx', url: 'https://sexgames.xxx/', adult: true },
+  // More portals, then the niches that the big portals file too shallowly: otome and furry have shelves
+  // of their own. FapForFun answers a challenge to anything without a browser, so a fetch sees its
+  // interstitial while Brave gets the site.
+  { id: 'fapforfun', name: 'FapForFun', url: 'https://fapforfun.net/', adult: true },
+  { id: 'lewdspot', name: 'Lewdspot', url: 'https://lewdspot.com/', adult: true },
+  { id: 'hentaigames-app', name: 'Hentai Games', url: 'https://www.hentaigames.app/', adult: true },
+  { id: 'otome', name: 'Otome', url: 'https://otome.com/', adult: true },
+  { id: 'otome-games', name: 'Otome Games Online', url: 'https://otome.gg/', adult: true },
+  { id: 'playfurrygames', name: 'PlayFurryGames', url: 'https://playfurrygames.com/', adult: true },
+  { id: 'kemono-games', name: 'Kemono Games', url: 'https://kemono.games/', adult: true },
+  // Every other site Best Porn Games lists, one tile each: see electron/adultgames-sites.js.
+  // `npm run adultgames` rereads its front page and rewrites that file.
+  ...require('./adultgames-sites'),
 ]
 
 // The web games. They used to sit on the Web tab as websites, but they are games: they live on the
@@ -201,127 +337,68 @@ const WEB_GAMES = [
   { id: 'solitaired', name: 'Solitaired', url: 'https://solitaired.com/' },
   { id: 'cardgames-io', name: 'CardGames.io', url: 'https://cardgames.io/' },
   { id: 'tetris', name: 'Tetris', url: 'https://tetris.com/play-tetris' },
+  // The rest of the browser games, harvested from FMHY's gaming page: see electron/webgames-sites.js.
+  // They carry their own category, the same ids the Games strip uses.
+  ...WEB_GAMES_FMHY,
+  // The adult browser games. They are web games like the rest — they open in Brave's app mode — but
+  // they are only in the list while the parental section is open, so a locked launcher has neither
+  // their names nor their addresses to draw.
+  ...ADULT_WEB_GAMES,
 ]
 
-// The games Steam has installed. A launcher tile is not a game, so the Steam library is read from
-// the manifests Steam keeps: every library folder the client knows about, then each game's name and
-// the cover Steam cached for it. A game installed on a second drive turns up the same way.
-const STEAM_LIMIT = 120
-// Steam's own runtimes ride in the same manifests but play nothing.
-const NOT_A_GAME = /(^proton|steam linux runtime|common redistributables|steamworks common)/i
-
-const steamCovers = new Map() // appid -> data URL
-
-function steamClients() {
-  const steam = CATALOG.find((entry) => entry.id === 'steam')
-  const found = []
-  for (const target of steam.paths.map(expand)) {
-    if (!exists(target)) continue
-    const root = path.dirname(target)
-    if (!found.includes(root)) found.push(root)
-  }
-  return found
-}
-
-function vdfPaths(text) {
-  const paths = []
-  const pattern = /"path"\s+"([^"]+)"/g
-  let match
-  while ((match = pattern.exec(text)) !== null) paths.push(match[1].replace(/\\\\/g, '\\'))
-  return paths
-}
-
-// The Steam libraries on this PC: the client's own folder, plus every folder libraryfolders.vdf
-// lists, which is how a game installed on another drive gets here.
-function steamLibraries(clients) {
-  const libraries = []
-  for (const client of clients) {
-    if (!libraries.includes(client)) libraries.push(client)
-    const file = path.join(client, 'steamapps', 'libraryfolders.vdf')
-    let text = ''
-    try {
-      text = fs.readFileSync(file, 'utf8')
-    } catch {
-      continue
-    }
-    for (const library of vdfPaths(text)) if (!libraries.includes(library)) libraries.push(library)
-  }
-  return libraries
-}
-
-function steamManifest(file) {
-  let text = ''
-  try {
-    text = fs.readFileSync(file, 'utf8')
-  } catch {
-    return null
-  }
-  const pick = (key) => {
-    const match = text.match(new RegExp(`"${key}"\\s+"([^"]*)"`))
-    return match ? match[1] : ''
-  }
-  const appid = pick('appid')
-  const name = pick('name')
-  if (!appid || !name) return null
-  if (NOT_A_GAME.test(name) || /^steamworks shared$/i.test(pick('installdir'))) return null
-  return { appid, name }
-}
-
-// Steam's cached cover for a game, shrunk to a tile's size: the portrait cover when the client has
-// it, its wider header when it does not, and a lettered tile only when neither is there.
-function steamCover(client, appid) {
-  if (steamCovers.has(appid)) return steamCovers.get(appid)
-  let url = ''
-  for (const file of ['library_600x900.jpg', 'header.jpg']) {
-    const target = path.join(client, 'appcache', 'librarycache', appid, file)
-    if (!exists(target)) continue
-    try {
-      const image = nativeImage.createFromPath(target)
-      // A tile's cover is a hundred pixels tall on the biggest layout, so this is already sharp and
-      // a whole library of them still crosses the IPC in one go.
-      if (!image.isEmpty()) url = image.resize({ width: 120 }).toDataURL()
-    } catch {
-      url = ''
-    }
-    if (url) break
-  }
-  steamCovers.set(appid, url)
-  return url
-}
-
-// Every installed Steam game, A to Z. Read afresh on each listing, so a game bought or uninstalled
-// while NetShell runs turns up (or goes) on the next open.
-function installedSteamGames() {
-  const clients = steamClients()
-  const games = []
-  const seen = new Set()
-  for (const library of steamLibraries(clients)) {
-    const apps = path.join(library, 'steamapps')
-    let files = []
-    try {
-      files = fs.readdirSync(apps)
-    } catch {
-      continue
-    }
-    for (const file of files.sort()) {
-      if (!/^appmanifest_\d+\.acf$/i.test(file)) continue
-      const manifest = steamManifest(path.join(apps, file))
-      if (!manifest || seen.has(manifest.appid)) continue
-      seen.add(manifest.appid)
-      games.push({
-        id: `steam:${manifest.appid}`,
-        kind: 'store',
-        store: 'Steam',
-        name: manifest.name,
-        // Steam starts a game from its id, so this is the whole of launching one.
-        target: `steam://rungameid/${manifest.appid}`,
-        launch: 'url',
-        cover: clients.length ? steamCover(clients[0], manifest.appid) : '',
-      })
-    }
-  }
-  games.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
-  return games.slice(0, STEAM_LIMIT)
+// Where each shipped web game sits on the Games tab's Web category strip. The hand-added ones carry
+// their own category in games.json; anything not named here is Other.
+const WEB_GAME_CATEGORY = {
+  poki: 'arcade',
+  crazygames: 'arcade',
+  newgrounds: 'arcade',
+  'armor-games': 'arcade',
+  kongregate: 'arcade',
+  'game-jolt': 'arcade',
+  miniclip: 'arcade',
+  'coolmath-games': 'arcade',
+  y8: 'arcade',
+  friv: 'arcade',
+  silvergames: 'arcade',
+  'addicting-games': 'arcade',
+  agame: 'arcade',
+  nitrome: 'arcade',
+  html5games: 'arcade',
+  kizi: 'arcade',
+  primarygames: 'arcade',
+  gamesgames: 'arcade',
+  spele: 'arcade',
+  gameflare: 'arcade',
+  freeonlinegames: 'arcade',
+  pogo: 'arcade',
+  neopets: 'arcade',
+  4399: 'arcade',
+  'internet-arcade': 'arcade',
+  roblox: 'adventure',
+  'minecraft-classic': 'adventure',
+  slither: 'arcade',
+  agar: 'arcade',
+  diep: 'arcade',
+  shellshock: 'action',
+  krunker: 'action',
+  'zombs-royale': 'action',
+  venge: 'action',
+  bloxd: 'adventure',
+  'chess-com': 'strategy',
+  lichess: 'strategy',
+  'board-game-arena': 'tabletop',
+  skribbl: 'tabletop',
+  'gartic-phone': 'tabletop',
+  codenames: 'tabletop',
+  'geo-guessr': 'puzzle',
+  seterra: 'puzzle',
+  'nyt-games': 'puzzle',
+  sudoku: 'puzzle',
+  2048: 'puzzle',
+  minesweeper: 'puzzle',
+  solitaired: 'puzzle',
+  'cardgames-io': 'tabletop',
+  tetris: 'arcade',
 }
 
 // Icons are read once per run: this list is asked for when the launcher opens its page.
@@ -352,6 +429,50 @@ function exists(target) {
   } catch {
     return false
   }
+}
+
+// The store tile's client is looked for in the catalog's usual places first, then in the Apps tab, and
+// last in the Start Menu: a launcher installed anywhere else still leaves a shortcut there that
+// carries its own name. This is what keeps a store tile from opening its website over an app that is
+// already on this PC.
+let shortcuts = null
+
+function startMenuShortcuts() {
+  if (shortcuts) return shortcuts
+  shortcuts = []
+  const walk = (dir, depth) => {
+    if (depth > 4) return
+    let items = []
+    try {
+      items = fs.readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const item of items) {
+      const full = path.join(dir, item.name)
+      if (item.isDirectory()) {
+        walk(full, depth + 1)
+        continue
+      }
+      if (path.extname(item.name).toLowerCase() !== '.lnk') continue
+      let target = full
+      try {
+        // The executable behind the shortcut, so the tile wears its icon and starts it directly.
+        const link = shell.readShortcutLink(full)
+        if (link && link.target && exists(link.target)) target = link.target
+      } catch {
+        // a shortcut that cannot be read is still startable as it stands
+      }
+      shortcuts.push({ name: path.basename(item.name, path.extname(item.name)).trim().toLowerCase(), target })
+    }
+  }
+  for (const dir of START_MENU) walk(dir, 0)
+  return shortcuts
+}
+
+function shortcutFor(entry) {
+  const found = startMenuShortcuts().find((shortcut) => entry.names.includes(shortcut.name))
+  return found ? found.target : ''
 }
 
 // The Apps entry for this launcher, when the user added it: it says where the thing lives and
@@ -424,16 +545,18 @@ async function list() {
   } catch {
     // the Apps list only widens what is found; the usual install places still count
   }
-  // The adult stores belong to the X-rated section, which only exists once a PIN has been set and the
+  // The adult stores belong to the Adult section, which only exists once a PIN has been set and the
   // switch is off. While it does not, they are left out of the list itself: not drawn, and their
   // names never reach the page.
-  const parentalControls = await parental.state().catch(() => ({ pinSet: false, hidden: false }))
-  const xratedGone = !parentalControls.pinSet || parentalControls.hidden
+  const parentalControls = await parental.state().catch(() => ({ pinSet: false, hidden: false, unlocked: false }))
+  // The stores are allowed by the switch and opened by the session unlock; a locked launcher lists
+  // them nowhere at all.
+  const xratedGone = !parentalControls.pinSet || parentalControls.hidden || !parentalControls.unlocked
   const games = []
   for (const entry of CATALOG) {
     if (xratedGone && entry.adult) continue
     const added = inApps(entry, apps)
-    const target = added ? added.target : entry.paths.map(expand).find(exists) || ''
+    const target = added ? added.target : entry.paths.map(expand).find(exists) || shortcutFor(entry) || ''
     const bundled = bundledLogo(entry.id)
     // Nothing to read an icon from until the launcher is there; then its shop's icon, then its
     // initial, stands in.
@@ -447,58 +570,91 @@ async function list() {
       url: entry.url || '',
       // Adult shops get their own chip on the Games tab, and parental controls take them away.
       adult: Boolean(entry.adult),
+      // The category the shelf files the tile under: the adult shops are stores, and a launcher that
+      // names none lands under Other.
+      category: entry.category || '',
       icon,
     })
   }
   // A web game's tile wears the site's icon, fetched the way the Web tab's did.
   await favicons.load()
-  const webGames = WEB_GAMES.map((entry) => ({
+  const webGames = WEB_GAMES.filter((entry) => !(xratedGone && entry.adult)).map((entry) => ({
     id: `web:${entry.id}`,
     kind: 'web',
     // Shipped, so it is drawn like a launcher tile: permanent, with no edit or remove buttons.
     builtin: true,
     name: entry.name,
     url: entry.url,
+    category: entry.category || WEB_GAME_CATEGORY[entry.id] || 'other',
+    // The adult ones sit on the Adult chip, and parental controls take them away with the shops.
+    adult: Boolean(entry.adult),
     icon: favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
   }))
-  // Behind the list, a few at a time: the Web chip ships fifty games, and asking for every icon at
-  // once floods the network and rewrites the icon cache that many times in a row.
-  refreshWebGameIcons()
+  // Behind the list, a few at a time: the Web chip ships four hundred-odd games, and asking for every
+  // icon at once floods the network and rewrites the icon cache that many times in a row. Icons already
+  // in the cache are skipped, so only a first run, or a week's worth of them, does the round of fetches.
+  refreshWebGameIcons(xratedGone)
 
-  // The games the stores have installed here, drawn under the launchers: Steam's read from its own
-  // manifests, the rest from wherever each storefront keeps its list.
-  const installed = [...installedSteamGames(), ...(await storefronts.installed())]
-  installed.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
-  for (const game of installed) {
-    if (game.cover || game.icon) continue
-    // A store that gives its games a folder and an exe has an icon to read from it.
-    if (game.launch === 'exe' && game.target) game.icon = await iconOf(game.target)
-  }
-
-  snapshot = { games, webGames, installed }
+  snapshot = { games, webGames }
   return snapshot
 }
 
-const ICON_BATCH = 6
+const ICON_NOTIFY_MS = 250
 
-/** Fetches the missing web game icons a batch at a time, without holding the list up behind them. */
-async function refreshWebGameIcons() {
-  for (let index = 0; index < WEB_GAMES.length; index += ICON_BATCH) {
-    const batch = WEB_GAMES.slice(index, index + ICON_BATCH)
-    await Promise.all(batch.map((entry) => favicons.refresh(entry.url).catch(() => {})))
+/**
+ * Asks for the web game icons that are missing or old; the icon worker fetches them a few at a time,
+ * so the list is not held up behind them and neither is the launcher. An adult game is not asked for
+ * while the parental section is shut: a locked launcher does not reach out to those sites, and the
+ * tile is not in the list to wear the icon anyway. Unlocking asks for the whole list again, and the
+ * worker skips the icons it already has, so the new tiles are fetched then rather than at the next
+ * restart.
+ */
+function refreshWebGameIcons(xratedGone) {
+  for (const entry of WEB_GAMES) {
+    if (xratedGone && entry.adult) continue
+    favicons.refresh(entry.url)
   }
 }
 
-// A store's own protocol link (steam://, uplay://, com.epicgames.launcher://) is how its games are
-// started, so the launcher is what plays them rather than NetShell finding an exe.
-async function openStoreTarget(target) {
-  try {
-    await shell.openExternal(String(target))
-  } catch {
-    return { ok: false, error: 'That store could not start the game.' }
-  }
-  return { ok: true }
+const iconListeners = new Set()
+
+// A fetched icon reaches the drawn tiles through this, so the Adult tiles fill in one by one
+// instead of waiting for the list to be asked for again.
+function onGameIcons(callback) {
+  iconListeners.add(callback)
 }
+
+let iconNotifyTimer = null
+const iconDirty = new Set()
+
+// The fetch reports the origin it just stored, so only the tiles on that origin are looked at:
+// walking all eleven hundred for every icon would parse eleven hundred URLs per icon.
+favicons.onChange((origin) => {
+  if (!snapshot) return
+  for (const game of snapshot.webGames) {
+    if (!game.url.startsWith(origin)) continue
+    const icon = favicons.peek(game.url)
+    if (icon && icon !== game.icon) {
+      game.icon = icon
+      iconDirty.add(game)
+    }
+  }
+  if (!iconDirty.size || iconNotifyTimer) return
+  // Icons land a handful at a time; the tiles are told once per moment rather than once per icon,
+  // so a first run does not rebuild the Games grid hundreds of times in a row.
+  iconNotifyTimer = setTimeout(() => {
+    iconNotifyTimer = null
+    const icons = [...iconDirty].map((game) => ({ id: game.id, icon: game.icon }))
+    iconDirty.clear()
+    for (const callback of iconListeners) {
+      try {
+        callback(icons)
+      } catch {
+        // a listener that throws must not stop the others
+      }
+    }
+  }, ICON_NOTIFY_MS)
+})
 
 async function launch(id) {
   const key = String(id || '')
@@ -511,14 +667,6 @@ async function launch(id) {
 
   const found = snapshot || (await list())
 
-  // A game a storefront has installed: its exe is started, or its store is asked to start it.
-  const mine = (found.installed || []).find((item) => item.id === key)
-  if (mine) {
-    if (!mine.target) return { ok: false, error: `${mine.name} is not installed here.` }
-    if (mine.launch === 'url') return openStoreTarget(mine.target)
-    return launchMaximized(mine.target)
-  }
-
   const game = found.games.find((item) => item.id === key)
   if (!game) return { ok: false, error: 'That app is not installed.' }
   // A storefront with no client on this PC opens its shop, so the tile is never a dead end.
@@ -527,4 +675,4 @@ async function launch(id) {
   return launchMaximized(game.target)
 }
 
-module.exports = { list, launch, WEB_GAMES }
+module.exports = { list, launch, WEB_GAMES, onGameIcons }

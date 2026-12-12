@@ -1,17 +1,26 @@
 'use strict'
 
-const fsp = require('node:fs/promises')
 const path = require('node:path')
 const { app } = require('electron')
+const { readJson, writeJson } = require('./store-file')
 
 // The launcher's own look: its UI font, the accent colour used for selection and buttons, how
 // much the overlay dims the desktop behind it, and the launcher button's NetShell-style glyph or
 // custom image. They are saved next to the other NetShell stores.
 const DEFAULTS = {
   uiFont: 'gaming',
+  // The launcher's view: the menu is the Windows 7 Start menu's own panel, and consoleui is the
+  // console home screen, one row of large posters per shelf.
+  menuStyle: 'menu',
+  // Game View hands the view to the controller: a pad draws the console screen, and no pad draws the
+  // desktop. Off keeps the desktop, whatever is plugged in.
+  gameView: true,
   // Kiosk mode leaves NetShell with no way out of its own menus: the power menu drops Exit NetShell
   // and the quit action refuses. Everything else stays usable, and Settings can turn it back off.
   kiosk: false,
+  // NetShell's own cues: the chime when it starts, a phone connecting or dropping, and a notification
+  // arriving. Off leaves the cards, the list and everything else exactly as they are.
+  sounds: true,
   // The picked theme colour. When it is set it makes the accent and the secondary at once (see
   // src/theme.js); empty means the separate accent/secondary saved before the picker existed.
   palette: '',
@@ -25,8 +34,13 @@ const DEFAULTS = {
   backdropImage: '',
   backdropImageName: '',
   backdropBlur: 0,
-  // Seconds for one lap of the highlight traced around a selected tile or a hovered button.
-  ringSpeed: 2.6,
+  // Which display NetShell draws on; empty means Windows' primary display.
+  displayId: '',
+  // The system pointer: its size in pixels, whether its ring turns, and whether the text and link
+  // cursors are replaced as well as the arrow.
+  pointerSize: 32,
+  pointerMotion: 'spin',
+  pointerShapes: 'all',
   startIcon: 'grid_view',
   startIconImage: '',
   startIconImageName: '',
@@ -35,6 +49,7 @@ const DEFAULTS = {
 // NetShell's UiFontChoice: Gaming = Exo 2, Default = Roboto, plus Rajdhani and Orbitron.
 // Existing 'default' and 'custom' values become the gaming default when read.
 const UI_FONTS = new Set(['gaming', 'roboto', 'rajdhani', 'orbitron'])
+const MENU_STYLES = new Set(['menu', 'consoleui'])
 // NetShell's curated gallery: Apps, Grid and Dashboard (e5c3, e9b0, e871).
 const START_ICONS = new Set(['apps', 'grid_view', 'dashboard'])
 const MAX_ICON_CHARS = 400000
@@ -53,12 +68,19 @@ function filePath() {
 
 function clean(input) {
   const uiFont = String((input && input.uiFont) || '')
+  const menuStyle = String((input && input.menuStyle) || '')
   const accent = String((input && input.accent) || '').toLowerCase()
   const palette = String((input && input.palette) || '').toLowerCase()
   const secondary = String((input && input.secondary) || '').toLowerCase()
   const dim = Number(input && input.dim)
   const blur = Number(input && input.backdropBlur)
-  const ring = Number(input && input.ringSpeed)
+  const size = Number(input && input.pointerSize)
+  const motion = String((input && input.pointerMotion) || '')
+  const shapes = String((input && input.pointerShapes) || '')
+  const pointerSize = [32, 48, 64].includes(size) ? size : DEFAULTS.pointerSize
+  const pointerMotion = ['spin', 'slow', 'still'].includes(motion) ? motion : DEFAULTS.pointerMotion
+  const pointerShapes = ['all', 'arrow'].includes(shapes) ? shapes : DEFAULTS.pointerShapes
+  const displayId = String((input && input.displayId) || '').slice(0, 80)
   const startIcon = String((input && input.startIcon) || '')
   const image = String((input && input.startIconImage) || '')
   const startIconImage =
@@ -70,7 +92,11 @@ function clean(input) {
       : ''
   return {
     kiosk: Boolean(input && input.kiosk),
+    // Absent means on: a profile saved before there were sounds should still get them.
+    sounds: typeof (input && input.sounds) === 'boolean' ? input.sounds : DEFAULTS.sounds,
+    gameView: typeof (input && input.gameView) === 'boolean' ? input.gameView : DEFAULTS.gameView,
     uiFont: UI_FONTS.has(uiFont) ? uiFont : DEFAULTS.uiFont,
+    menuStyle: MENU_STYLES.has(menuStyle) ? menuStyle : DEFAULTS.menuStyle,
     palette: /^#[0-9a-f]{6}$/.test(palette) ? palette : '',
     accent: /^#[0-9a-f]{6}$/.test(accent) ? accent : DEFAULTS.accent,
     secondary: /^#[0-9a-f]{6}$/.test(secondary) ? secondary : '',
@@ -78,9 +104,10 @@ function clean(input) {
     backdropImage,
     backdropImageName: backdropImage ? String((input && input.backdropImageName) || '').slice(0, 120) : '',
     backdropBlur: Number.isFinite(blur) ? Math.max(0, Math.min(40, Math.round(blur))) : DEFAULTS.backdropBlur,
-    ringSpeed: Number.isFinite(ring)
-      ? Math.max(0.5, Math.min(6, Math.round(ring * 10) / 10))
-      : DEFAULTS.ringSpeed,
+    displayId,
+    pointerSize,
+    pointerMotion,
+    pointerShapes,
     startIcon: START_ICONS.has(startIcon) ? startIcon : DEFAULTS.startIcon,
     startIconImage,
     startIconImageName: startIconImage ? String((input && input.startIconImageName) || '').slice(0, 120) : '',
@@ -89,11 +116,7 @@ function clean(input) {
 
 async function get() {
   if (cache) return cache
-  try {
-    cache = clean(JSON.parse(await fsp.readFile(filePath(), 'utf8')))
-  } catch {
-    cache = { ...DEFAULTS }
-  }
+  cache = clean(await readJson(filePath(), DEFAULTS))
   return cache
 }
 
@@ -102,8 +125,7 @@ function set(input) {
     const next = clean({ ...(await get()), ...input })
     cache = next
     try {
-      await fsp.mkdir(path.dirname(filePath()), { recursive: true })
-      await fsp.writeFile(filePath(), `${JSON.stringify(next, null, 2)}\n`, 'utf8')
+      await writeJson(filePath(), next)
     } catch {
       // The choice still applies for this session even if it cannot be written.
     }

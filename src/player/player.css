@@ -1,0 +1,93 @@
+/* The film fills the window; everything else is a band over the bottom of it that fades away. */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: #000;
+  overflow: hidden;
+  font-family: var(--font);
+  color: #ededed;
+  cursor: default;
+}
+
+#film {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  outline: none;
+}
+
+.band {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 14px clamp(16px, 3vw, 40px) 18px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.82));
+  opacity: 0;
+  transition: opacity 220ms ease;
+  pointer-events: none;
+}
+
+.band.on {
+  opacity: 1;
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.name {
+  min-width: 0;
+  font-size: clamp(16px, 1.6vw, 24px);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.time {
+  flex: none;
+  color: var(--muted, #cfcfcf);
+  font-size: clamp(12px, 1vw, 15px);
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  height: 4px;
+  margin-top: 10px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+.fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--accent, #38bdf8);
+}
+
+/* What the pad can do, and any failure: both are a line over the picture that fades with the band. */
+.note {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 96px;
+  margin: 0;
+  text-align: center;
+  color: var(--muted, #cfcfcf);
+  font-size: clamp(12px, 1vw, 15px);
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+.note.on {
+  opacity: 1;
+}

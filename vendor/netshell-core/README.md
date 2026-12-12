@@ -13,8 +13,12 @@ known-good snapshot. Attribution and the upstream MIT notice are in
 
 Three rules make "independent apps, intertwined capability" work:
 
-1. **No shared runtime.** No shared settings file, no daemon, no IPC, no "install the core first".
-   Each app is one self-contained build with its own state.
+1. **No shared runtime.** No daemon, no IPC, no "install the core first". Each app is one
+   self-contained build with its own state. The one file they do share is `api.json` in the profile
+   (`src/api-keys.js`): the API keys typed into the shell's Settings → Credentials. It is read as
+   facts, never used to coordinate — an app that has never seen it behaves exactly as before — and it
+   is the deliberate exception to "one state per app", because a key typed once has to reach every
+   program that spends it.
 2. **Facts come from Windows, not from a sibling app.** Two apps that need to know which emulators
    are installed both detect them from disk/registry using this code. They reach the same answer
    without ever reading each other.
@@ -39,8 +43,16 @@ src/library.js                ROM folder walk, launcher resolution, guarded laun
 src/metadata.js               box art and year: ArcadeItalia for arcade, IGDB for the rest
 src/emulator-registry.js      per-app "which emulator for which platform" store
 src/config-file.js            flat/INI/TOML upsert: idempotent, keeps line endings, creates dirs
-src/emulator-wiring.js        detection + BIOS folders, RetroArch system_directory, RetroAchievements
-src/index.js                  the one entry point: require('./vendor/netshell-core')
+src/emulator-wiring.js        detection + BIOS folders, RetroArch system_directory and XInput/kiosk
+                              wiring, RetroAchievements
+src/api-keys.js               the family's API keys: one file in the profile, known services only
+src/index.js                  the one entry point: platforms, wiring, library, apiKeys and the rest
+src/keyboard/index.html       the shared on-screen key grid: the page, its styles and its logic
+src/keyboard/keyboard.css     the grid's own theme, tinted by the host's accent
+src/keyboard/keyboard.js      selection, shift, caps and modifiers, handed to the host to type
+src/theme/theme.css           the shell's theme: fonts, greys, accent, fills and the backdrop
+src/theme/theme.js            the one theme applier: palette, secondary, dim, font and shades
+src/theme/fonts/              Exo 2, Roboto, Rajdhani, Orbitron and Inter, with licences
 tools/import-platform-data.mjs  regenerates the three data files from upstream source
 tools/verify-core.mjs         shape checks + the append-only slug contract
 tools/selftest.js             exercises the modules against the real data
@@ -56,8 +68,26 @@ scanners, then the aria2/Real-Debrid clients.
 
 ### Which emulators the wiring knows about
 
-`src/emulator-wiring.js` detects RetroArch, PCSX2, DuckStation, melonDS, MAME and Dolphin in
-the usual install roots and Steam libraries (pass `overrides` for anything installed elsewhere).
+`src/emulator-wiring.js` also carries the launch configuration each recognized emulator gets, so a
+standalone starts on the TV instead of in a window: `-fullscreen "{rom}"` for PCSX2, `-b -e "{rom}"
+-C Dolphin.Display.Fullscreen=True` for Dolphin, `-nowindow "{rom}"` for MAME, `-f "{rom}"` for
+melonDS, and the same for the rest of the detected set (PPSSPP, RPCS3, Cemu, xemu, Xenia, shadPS4, Azahar,
+Vita3K, Supermodel, Ruffle, Visual Pinball). `wiring.launchTemplate(exePath, current)` returns the known template while the configured one is still the untouched
+default, and the user's own template once they have changed it — the same rule GridShell's platform
+rows used. DuckStation and RetroArch are left on the plain ROM path: both already open full screen
+from their own config, and RetroArch's template is core-driven.
+
+RetroArch is also wired to **XInput** rather than to the physical pad: `input_joypad_driver =
+"xinput"` in its `retroarch.cfg`, so a RetroArch session plays from the shell's virtual Xbox pad and
+a PS1 or N64 core gets the same ordinary pad an XInput game would. Beside it the wiring writes
+`netshell-retroarch.cfg`, a kiosk fragment the launch points at with `--appendconfig` — no OSD or
+notifications, no menu combo, no pad hotkeys, F2/F4 for save and load — so RetroArch's own config is
+left alone and the fragment is rewritten whenever the wiring runs.
+
+`src/emulator-wiring.js` detects seventeen emulators in the usual install roots and Steam libraries
+(pass `overrides` for anything installed elsewhere): RetroArch, PCSX2, DuckStation, melonDS, MAME
+and Dolphin, plus RPCS3, shadPS4, Cemu, Vita3K, xemu, Xenia, Ruffle, Azahar, PPSSPP, Supermodel and
+Visual Pinball.
 BIOS wiring covers RetroArch (`system_directory`), PCSX2 (`[Folders] Bios`), DuckStation
 (`[BIOS] SearchDirectory`), melonDS (`DS.BIOS9Path`/`BIOS7Path`/`FirmwarePath`) and MAME
 (`rompath`). RetroAchievements covers RetroArch, Dolphin and PCSX2, with PCSX2's token going into
@@ -105,6 +135,33 @@ vendored folder is the source.
 
 Each app keeps its registry at its own path under its own app-data folder. Never a shared file.
 
+### The on-screen key grid
+
+`src/keyboard/` is the one page two programs show: the launcher's keyboard window
+(`electron/keyboard.js`) and Play's (`netshell-play/keyboard.js`). The grid is shared; the door is
+each program's, because who owns the pad and where a key goes differ per program — the launcher types
+system-wide through SendInput, Play types into its own fields.
+
+The page only knows `window.keyboard`, which the host's preload exposes:
+
+```js
+type(text)  key(vk)  combo(vk, modifiers)  close()
+prefs() → { accent }  onAction(action)  onHint(nintendo)  onMode('text' | 'pin')
+```
+
+It sends `accept`, `up`, `down`, `left`, `right`, `backspace`, `space`, `shift` and `reset` as
+actions, never keyboard events. The window is created `focusable: false` and shown inactive, so it
+never takes focus: the host's own window keeps it, and its focused field receives what the grid
+types. The page is drawn in the shell's own theme — `src/theme/` holds `theme.css`, `theme.js` and the
+fonts — and reads its own width as the scale, so the grid looks the same in either program: the host
+passes the prefs it saved, palette, secondary, dim and font, through `prefs()` and the theme applies
+them exactly as it does for every shell page.
+
+The theme moved in here beside the grid for the same reason: a window drawn in it can live in this
+folder and be shown by any program. `src/keyboard/` and `src/theme/` are the core's page assets, not
+modules — nothing in `src/index.js` requires them, and the shell's pages and the grid load them by
+path.
+
 ### Where art and years come from
 
 `src/metadata.js` is the one module that goes to the network, so every call is awaited:
@@ -140,6 +197,22 @@ node tools/selftest.js        # the modules themselves, against the real data
 `verify-core` checks the JSON; `selftest` checks behaviour (folder creation, slug guards, core
 names, argument templates, registry round trip, tampered-table rejection). Run both before
 tagging, and `--check` in each app's CI after a sync.
+
+### The API keys
+
+`src/api-keys.js` is the one store several programs read: `%APPDATA%\netshell\api.json`, with a
+service and its fields per known name (`igdb`, `realdebrid`, `retroachievements`, `github`). Only
+those services and fields survive a read or a write, so a hand-edited file cannot smuggle anything
+else in, and the file is never committed or shipped.
+
+```js
+const keys = core.apiKeys.get({ appDataDir })     // every service, '' for the fields not filled in
+core.apiKeys.set({ igdb: { clientId, clientSecret } }, { appDataDir })
+core.apiKeys.filePath({ appDataDir })             // …/netshell/api.json
+```
+
+Pass the app's own `appDataDir` (Electron's `app.getPath('appData')`) so every program resolves the
+same profile; an app that omits it gets the platform default for `appData`.
 
 ## Regenerating the data
 

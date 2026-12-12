@@ -6,7 +6,7 @@
 ; node_modules — because the programs beside it are started with that same runtime (electron.exe and
 ; an app folder), which is also what makes their tiles appear on the Apps tab. Alongside them it can
 ; run one Ninite installer, so a fresh PC also gets the usual Windows programs in the same sitting,
-; and fetch RecompLauncher's own setup, which is what the Recomps chip in Games reads.
+; and fetch RecompLauncher's own setup, so its launcher tile on the Games tab is live from the start.
 
 #define AppName "NetShell"
 #define AppVersion "0.1.0"
@@ -48,11 +48,12 @@ CloseApplications=yes
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: checkedonce
 Name: "essentials"; Description: "Install the usual programs too with Ninite (7-Zip, Brave, Discord, Steam, VLC, VS Code and the rest of the bundle)"; GroupDescription: "Extra programs:"; Flags: checkedonce
-Name: "recomps"; Description: "Install RecompLauncher for PC recomps (the Recomps chip in Games reads its library)"; GroupDescription: "Extra programs:"; Flags: checkedonce
+Name: "recomps"; Description: "Install RecompLauncher (it gets a launcher tile on the Games tab)"; GroupDescription: "Extra programs:"; Flags: checkedonce
 
 [Files]
 ; The launcher itself.
 Source: "..\package.json"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\build-info.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\electron\*"; DestDir: "{app}\electron"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\src\*"; DestDir: "{app}\src"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\assets\*"; DestDir: "{app}\assets"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -60,15 +61,26 @@ Source: "..\vendor\*"; DestDir: "{app}\vendor"; Flags: ignoreversion recursesubd
 ; Runtime dependencies and the Electron runtime the launcher and its programs both run on.
 Source: "..\node_modules\*"; DestDir: "{app}\node_modules"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+; The helpers the launcher starts while it runs. electron\windows.js, winkey.js and desktop-click.js
+; find them through app.getAppPath(), which is this folder, so the window list, the Windows-key hook
+; and the desktop right-click hook are dead in an install that leaves the folder out. Only the .ps1
+; files ship: the harvest and build scripts beside them are for a working machine and never run from
+; an install, so a new helper is picked up here without naming it.
+Source: "..\scripts\*.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
+
+; NetShell Connect on its own, run with node when the shell is not up. It loads the server from
+; electron\netshell-connect.js, so it sits at the top of the app folder beside package.json.
+Source: "..\netshell-connect.js"; DestDir: "{app}"; Flags: ignoreversion
+
 ; The programs that live beside the launcher, each its own app folder started with that runtime.
 ; A program's own node_modules is left out: it holds a copy of Electron that this installer already
 ; ships at the top level, which is what those programs find when they start. createallsubdirs is not
 ; used, so skipping it leaves no empty node_modules folder behind.
-Source: "..\netshell-setup\*"; DestDir: "{app}\netshell-setup"; Excludes: "node_modules\*,*.log,.git\*"; Flags: ignoreversion recursesubdirs
-Source: "..\netshell-roms\*"; DestDir: "{app}\netshell-roms"; Excludes: "node_modules\*,*.log,.git\*"; Flags: ignoreversion recursesubdirs
+; Only the Store is laid down beside the launcher: every other program — Play, Downloads, RGSX and
+; Escapes — is installed from it, into this same folder, and started with this same runtime. NetShell
+; ROMs and NetShell Setup are gone altogether: their library, folders and wiring are screens inside
+; Play now.
 Source: "..\netshell-store\*"; DestDir: "{app}\netshell-store"; Excludes: "node_modules\*,*.log,.git\*"; Flags: ignoreversion recursesubdirs
-Source: "..\netshell-downloads\*"; DestDir: "{app}\netshell-downloads"; Excludes: "node_modules\*,*.log,.git\*"; Flags: ignoreversion recursesubdirs
-Source: "..\Netscapes\*"; DestDir: "{app}\Netscapes"; Excludes: "node_modules\*,*.log,.git\*"; Flags: ignoreversion recursesubdirs
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#ElectronExe}"; Parameters: "."; WorkingDir: "{app}"; Comment: "NetShell"
@@ -83,14 +95,66 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#ElectronExe}"; Parameters: 
 ; nothing to complain about, so no message box stops the install for a file that was never fetched.
 Filename: "{tmp}\{#NiniteExe}"; StatusMsg: "Installing the usual programs — this part takes a few minutes…"; Flags: waituntilterminated skipifdoesntexist; Tasks: essentials; Check: NiniteDownloaded
 ; RecompLauncher's setup is a quiet NSIS installer: /S takes it without a window and installs for
-; the current user, which is %LOCALAPPDATA%\RecompLauncher — where the Recomps chip and its store
-; tile look for it. Bumping its RecompLauncher without this installer is fine too: it updates itself.
+; the current user, which is %LOCALAPPDATA%\RecompLauncher — where the Games tab's RecompLauncher
+; tile looks for it. Bumping its RecompLauncher without this installer is fine too: it updates itself.
 Filename: "{tmp}\{#RecompExe}"; Parameters: "/S"; StatusMsg: "Installing RecompLauncher…"; Flags: waituntilterminated skipifdoesntexist; Tasks: recomps; Check: RecompDownloaded
 Filename: "{app}\{#ElectronExe}"; Parameters: "."; WorkingDir: "{app}"; Description: "Start {#AppName}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 var
   ExtrasPage: TDownloadWizardPage;
+
+{ Is a launcher from this folder still running? The question is asked by the process's own path, not
+  by its image name: every Electron app shares electron.exe, and only the copy in this app folder
+  holds the files this setup is about to replace. A PowerShell that cannot answer says no, so an
+  install on a
+  machine where the query fails goes ahead the way it did before rather than being blocked. }
+function LauncherRunning: Boolean;
+var
+  ResultCode: Integer;
+  Params: String;
+begin
+  Result := False;
+  Params := '-NoProfile -WindowStyle Hidden -Command "if (Get-Process -Name electron -ErrorAction'
+    + ' SilentlyContinue | Where-Object { $_.Path -eq ''' + ExpandConstant('{app}\{#ElectronExe}')
+    + ''' }) { exit 1 } else { exit 0 }"';
+  if not Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    Exit;
+  Result := ResultCode = 1;
+end;
+
+{ A running launcher holds the Electron files this setup is about to replace. Starting the installed
+  copy with --quit reaches the running instance through Electron's single-instance channel and asks
+  it to stop cleanly, which also puts Windows' taskbar back. That second process exits as soon as it
+  has passed the request on — the launcher itself spends a moment stopping its helpers and handing
+  the taskbar back — so Setup then waits for the launcher to really go instead of trusting the
+  forwarding process and overwriting files the launcher still has open. The wait is bounded: a
+  launcher that will not stop is said so here, before anything is replaced, rather than half way
+  through a copy. }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+  Waited: Integer;
+  PollMs: Integer;
+  WaitMs: Integer;
+begin
+  Result := '';
+  if not FileExists(ExpandConstant('{app}\{#ElectronExe}')) then
+    Exit;
+  Exec(ExpandConstant('{app}\{#ElectronExe}'), '. --quit', ExpandConstant('{app}'), SW_HIDE,
+    ewWaitUntilTerminated, ResultCode);
+  PollMs := 250;
+  WaitMs := 30000;
+  Waited := 0;
+  while LauncherRunning and (Waited < WaitMs) do
+  begin
+    Sleep(PollMs);
+    Waited := Waited + PollMs;
+  end;
+  if LauncherRunning then
+    Result := 'NetShell did not close, so its files cannot be replaced yet. Close NetShell and run'
+      + ' this installer again.';
+end;
 
 procedure InitializeWizard;
 begin
@@ -123,17 +187,26 @@ begin
   Result := (Length(Head) >= 2) and (Head[1] = 'M') and (Head[2] = 'Z');
 end;
 
+{ The extras are for a fresh PC, and a launcher updating itself runs this setup with /SILENT and no
+  pages: it is already set up, so Ninite and RecompLauncher are never fetched or run again by an
+  update. Their downloads happen only in the wizard, and this keeps their run entries quiet even if
+  one of the files is left in the temp folder. }
+function ExtrasAllowed: Boolean;
+begin
+  Result := not WizardSilent;
+end;
+
 { Is there a Ninite installer to run? The download can be skipped or can fail, and then the
   essentials simply do not install. }
 function NiniteDownloaded: Boolean;
 begin
-  Result := LooksLikeProgram(ExtrasFile('{#NiniteExe}'));
+  Result := ExtrasAllowed and LooksLikeProgram(ExtrasFile('{#NiniteExe}'));
 end;
 
-{ The same for RecompLauncher's setup, which the Recomps chip on the Games tab reads the library of. }
+{ The same for RecompLauncher's setup, which gives the Games tab's RecompLauncher tile its program. }
 function RecompDownloaded: Boolean;
 begin
-  Result := LooksLikeProgram(ExtrasFile('{#RecompExe}'));
+  Result := ExtrasAllowed and LooksLikeProgram(ExtrasFile('{#RecompExe}'));
 end;
 
 { A download that came back as a page instead of a program is thrown away, so the run entry below

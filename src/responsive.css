@@ -27,6 +27,7 @@ body {
 /* ------------------------------------------------------------------ launcher */
 
 .home-header {
+  align-items: flex-start;
   gap: var(--gap);
   padding: var(--gap) clamp(20px, 3vw, 56px) calc(var(--gap) * 0.8);
 }
@@ -34,7 +35,7 @@ body {
 .search {
   width: auto;
   min-height: var(--touch);
-  flex: 0 1 600px;
+  flex: 0 0 clamp(320px, 32vw, 560px);
   gap: calc(var(--gap) * 0.7);
   padding: calc(var(--gap) * 0.45) calc(var(--gap) * 0.8);
   border-radius: var(--radius);
@@ -87,8 +88,7 @@ body {
   border-radius: var(--radius);
 }
 
-.power-item,
-.add-item {
+.power-item {
   min-height: var(--touch);
   padding: 0 calc(var(--gap) * 0.9);
   border-radius: calc(var(--radius) - 3px);
@@ -137,18 +137,6 @@ body {
   padding: 0 clamp(20px, 3vw, 56px) calc(var(--gap) * 1.8);
 }
 
-.grid {
-  grid-template-columns: repeat(auto-fill, minmax(clamp(170px, 13vw, 320px), 1fr));
-  gap: var(--gap);
-  grid-auto-rows: clamp(170px, 17vh, 280px);
-}
-
-.tile {
-  gap: calc(var(--gap) * 0.6);
-  padding: var(--gap) calc(var(--gap) * 0.7);
-  border-radius: var(--radius);
-}
-
 .tile.missing {
   opacity: 0.65;
 }
@@ -163,10 +151,15 @@ body {
 }
 
 .tile-name {
-  max-height: 3.2em;
+  /* Small rail tiles keep a plate that hugs their one-line label. */
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 2px calc(var(--gap) * 0.7) 4px;
+  border-radius: calc(var(--radius) * 0.55);
+  background: #000;
   font-size: var(--text-sm);
   line-height: 1.25;
-  -webkit-line-clamp: 2;
+  white-space: nowrap;
 }
 
 .empty {
@@ -178,7 +171,6 @@ body {
    screen, so they take the same touch target and body text as the rest of the launcher. */
 .game-filters {
   gap: calc(var(--gap) * 0.6);
-  margin-bottom: calc(var(--gap) * 0.8);
 }
 
 .game-filter {
@@ -192,21 +184,6 @@ body {
 .roms {
   grid-template-columns: clamp(280px, 22vw, 420px) minmax(0, 1fr);
   gap: calc(var(--gap) * 1.2);
-}
-
-.rom-platform {
-  min-height: var(--touch);
-  padding: calc(var(--gap) * 0.3) calc(var(--gap) * 0.8);
-  font-size: var(--text-sm);
-}
-
-/* A platform tab leads with its name and trails its count, so the count stays a step smaller. */
-.rom-count {
-  font-size: calc(var(--text-xs) * 0.8);
-}
-
-.rom-library .grid {
-  grid-auto-rows: clamp(170px, 17vh, 280px);
 }
 
 .tile-remove {
@@ -465,9 +442,8 @@ body {
   min-height: var(--touch);
 }
 
-.setting-colour {
-  width: calc(var(--touch) * 1.6);
-  height: var(--touch);
+.led-swatch {
+  min-height: var(--touch);
 }
 
 .setting-status {
@@ -544,20 +520,6 @@ kbd {
   font-size: var(--text-xs);
 }
 
-.bar-tray-button {
-  width: var(--bar-control);
-  height: var(--bar-control);
-  border-radius: calc(var(--radius) - 3px);
-  font-size: var(--text-xs);
-}
-
-.bar-tray-icon {
-  /* Tray icons are read at a glance from across the room, so they take the icon size itself rather
-     than the step below it. */
-  width: calc(var(--icon) * 1.1);
-  height: calc(var(--icon) * 1.1);
-}
-
 .bar-status {
   gap: 2px;
 }
@@ -625,11 +587,11 @@ body:has(.status-panel) {
 }
 
 .status-body {
-  padding: calc(var(--gap) * 0.8) calc(var(--gap) * 1.1);
+  padding: calc(var(--gap) * 0.6) calc(var(--gap) * 1.1) calc(var(--gap) * 0.3);
 }
 
 .status-pane {
-  gap: calc(var(--gap) * 0.7);
+  gap: calc(var(--gap) * 0.4);
 }
 
 .status-row,
@@ -639,14 +601,34 @@ body:has(.status-panel) {
   gap: calc(var(--gap) * 0.7);
 }
 
+/* At shell sizes a label and its value no longer fit side by side: the label names the row above,
+   the value answers it below, and a long device name gets the whole width to wrap in. */
+.status-row {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--gap) * 0.2);
+}
+
+/* The slider takes its own line under the label, with the level at its end. */
+.range-row {
+  flex-wrap: wrap;
+}
+
+.range-row .status-label {
+  flex: 1 1 100%;
+}
+
 .status-label,
 .status-pill {
   font-size: var(--text-sm);
 }
 
-.status-pill {
-  max-width: 72%;
-  white-space: normal;
+/* The value answers the label above it, so it is plain text at the shell's own size: the accent
+   stays for the pressed state of the row's control, not for the reading. */
+.status-pill,
+.status-pill.online {
+  max-width: 100%;
+  color: #ededed;
 }
 
 .status-note {
@@ -690,9 +672,13 @@ body:has(.status-panel) {
 }
 
 .device-row {
+  align-items: flex-start;
   min-height: var(--touch);
   gap: calc(var(--gap) * 0.5);
-  padding: calc(var(--gap) * 0.35);
+  padding: calc(var(--gap) * 0.35) calc(var(--gap) * 0.6);
+  border-top: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: rgba(255, 255, 255, 0.03);
 }
 
 .device-row .icon {
@@ -734,16 +720,14 @@ body:has(.status-panel) {
 }
 
 .status-foot {
-  flex-wrap: wrap;
-  gap: calc(var(--gap) * 0.5);
-  padding: calc(var(--gap) * 0.6) calc(var(--gap) * 0.8) calc(var(--gap) * 0.8) calc(var(--gap) * 1.1);
+  padding: calc(var(--gap) * 0.4) calc(var(--gap) * 1.1);
 }
 
 .status-hint {
   color: #c9c9c9;
   font-size: var(--text-xs);
   white-space: normal;
-  line-height: 1.35;
+  line-height: 1.25;
 }
 
 .status-foot kbd {
@@ -909,19 +893,9 @@ body:has(.dialog) {
 }
 
 @media (max-width: 700px) {
-  /* A 640px arcade panel leaves no room for full-width action labels on the key grid. */
-  .compact-label .label {
-    display: none;
-  }
-
-  .compact-label .compact {
-    display: inline;
-  }
-
   .key {
     margin: 1px;
   }
-
 
   /* Keep the header to two rows on the same small panel. */
   .home-header .tab {
@@ -936,10 +910,6 @@ body:has(.dialog) {
 
 @media (max-height: 480px) {
   /* At cabinet height the quick panel's list needs the room more than its shortcut helper. */
-  .status-foot {
-    padding: calc(var(--gap) * 0.6) calc(var(--gap) * 0.8) calc(var(--gap) * 0.8) calc(var(--gap) * 1.1);
-  }
-
   .status-foot .status-hint {
     display: none;
   }
@@ -971,15 +941,6 @@ body:has(.dialog) {
     font-size: var(--text-md);
   }
 
-  .status-foot {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .status-foot .status-button {
-    width: 100%;
-  }
-
   .actions {
     justify-content: stretch;
   }
@@ -988,3 +949,933 @@ body:has(.dialog) {
     flex: 1 1 auto;
   }
 }
+
+/* ------------------------------------------------------------------ the menu view */
+
+/* The menu the setting names is the Windows 7 Start menu's panel: the rail across the top, the
+   kinds' first screen or the two panes in the middle, and Settings, Kodi, Add and Power along the
+   bottom. The window is the panel's own rectangle, so everything inside is the panel's layout. */
+
+body.menu-menu {
+  display: flex;
+  flex-direction: column;
+  /* The window is clear and the panel floats in it: a margin of desktop round the outside and a
+     rounded edge, with the theme's colour drawn round that edge instead of a square window. */
+  padding: 6px;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+/* The desktop shows round the floating panel, so the window's own dimming is not painted here. */
+body.menu-menu::before {
+  background: none;
+}
+
+/* The frame round the outside is part of the panel, not a still line on the window: it slides in
+   and out with the panel, at the panel's own timings, so it never shows before the panel arrives
+   or stays after it has gone. */
+body.menu-menu::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  border: 2px solid var(--accent);
+  border-radius: 16px;
+  pointer-events: none;
+  transform: translateX(0);
+  transition: transform 320ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+body.booting.menu-menu::after,
+body.closing.menu-menu::after {
+  transform: translateX(-100vw);
+}
+
+body.closing.menu-menu::after {
+  transition-duration: 260ms;
+  transition-timing-function: cubic-bezier(0.32, 0, 0.67, 0);
+}
+
+body.menu-menu .home,
+body.menu-menu .tab-stack {
+  display: none;
+}
+
+/* The global search stands in the panel's place on this view: the header holds the well and the
+   results take the room the kinds and their rows had. */
+body.menu-menu.search-open .home {
+  display: block;
+}
+
+body.menu-menu.search-open #menu {
+  display: none;
+}
+
+body.menu-menu .programs {
+  /* Positioned, not static: the window's scrim is a fixed layer that paints over plain blocks, so
+     the rail and the panel have to sit above it like the launcher's own rows do. The dock's own
+     left/right/bottom offsets are cleared, or a relative rail would be shifted off the window. */
+  position: relative;
+  z-index: 1;
+  inset: auto;
+  order: 0;
+  flex: none;
+  justify-content: flex-start;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: calc(var(--gap) * 0.35) calc(var(--gap) * 0.5);
+  border-bottom: 1px solid var(--stroke);
+  border-radius: 0;
+  box-shadow: none;
+  background: #000;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+body.menu-menu .programs[hidden] {
+  display: none;
+}
+
+/* The rail is a row of small plates in this panel, not the launcher's dock: the icon and the name
+   sit side by side, and neither is the size a lone tile in the launcher takes. */
+body.menu-menu .programs .tile {
+  flex: 0 0 auto;
+  flex-direction: row;
+  width: auto;
+  min-width: 0;
+  gap: 4px;
+  min-height: 0;
+  padding: 3px 6px;
+  border-radius: calc(var(--radius) - 5px);
+}
+
+body.menu-menu .programs .tile-icon {
+  width: 20px;
+  height: 20px;
+}
+
+body.menu-menu .programs .tile-icon .icon {
+  font-size: 14px;
+}
+
+body.menu-menu .programs .tile-name {
+  font-size: 11px;
+}
+
+/* A program's pads sit over its tile in this panel, at a small size instead of a couch's. */
+body.menu-menu .programs .tile-edit,
+body.menu-menu .programs .tile-remove {
+  position: absolute;
+  top: 1px;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+}
+
+body.menu-menu .programs .tile-edit {
+  left: 1px;
+}
+
+body.menu-menu .programs .tile-remove {
+  right: 1px;
+}
+
+body.menu-menu .programs .tile-edit .icon,
+body.menu-menu .programs .tile-remove .icon {
+  font-size: 11px;
+}
+
+body.menu-menu .home-header {
+  order: 2;
+  position: static;
+  flex: none;
+  justify-content: center;
+  gap: calc(var(--gap) * 0.5);
+  margin: 0;
+  padding: calc(var(--gap) * 0.35) calc(var(--gap) * 0.5);
+  border-top: 1px solid var(--stroke);
+  background: #000;
+}
+
+body.menu-menu .settings-wrap,
+body.menu-menu .add-wrap,
+body.menu-menu .power-wrap {
+  order: 0;
+  margin-top: 0;
+}
+
+body.menu-menu .settings-button,
+body.menu-menu .add-button,
+body.menu-menu .power-button {
+  width: calc(var(--touch) * 0.7);
+  height: calc(var(--touch) * 0.7);
+  border-radius: calc(var(--radius) - 5px);
+}
+
+body.menu-menu .settings-button .icon,
+body.menu-menu .add-button .icon,
+body.menu-menu .power-button .icon {
+  font-size: calc(var(--icon) * 0.8);
+}
+
+body.menu-menu .menu {
+  position: relative;
+  inset: auto;
+  z-index: 1;
+  order: 1;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--gap) * 0.4);
+  /* The shell's accent lights the panel's top corner the way the settings sheet is lit; the chrome
+     behind it stays black, whatever the theme. */
+  background:
+    radial-gradient(320px 200px at 100% -8%, var(--accent-soft), transparent 70%),
+    #000;
+  /* The rows and the side column scroll; the panel itself is the window's size. */
+  overflow: hidden;
+  /* The picked theme colour frames the whole panel: a thin, still line inside its rounded edge,
+     with the window's own rounded outline drawn outside it. */
+  border-radius: 11px;
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+body.menu-menu .menu[hidden],
+body.menu-menu .menu-start[hidden],
+body.menu-menu .menu-panes[hidden] {
+  display: none;
+}
+
+/* The first screen: the three kinds, one row each. */
+body.menu-menu .menu-start {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap) * 0.3);
+}
+
+body.menu-menu .menu-kind {
+  min-height: var(--touch);
+  padding: 0 calc(var(--gap) * 0.7);
+  border: 1px solid var(--stroke);
+  border-radius: calc(var(--radius) - 4px);
+  background: rgba(255, 255, 255, 0.04);
+  color: #fff;
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+body.menu-menu .menu-kind:hover,
+body.menu-menu .menu-kind:focus-visible {
+  border-color: var(--accent-line);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* The panes: Kind, Category and Sort on the left, the entries on the right. */
+body.menu-menu .menu-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+  gap: calc(var(--gap) * 0.4);
+  flex: 1;
+  min-height: 0;
+  padding: calc(var(--gap) * 0.3) calc(var(--gap) * 0.3) 0;
+}
+
+body.menu-menu .menu-side {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap) * 0.3);
+  padding-right: calc(var(--gap) * 0.3);
+  border-right: 1px solid var(--stroke);
+  overflow-y: auto;
+}
+
+body.menu-menu .menu-back {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: calc(var(--touch) * 0.7);
+  height: calc(var(--touch) * 0.7);
+  min-height: 0;
+  margin-bottom: calc(var(--gap) * 0.15);
+  padding: 0;
+  border: 1px solid var(--stroke);
+  border-radius: calc(var(--radius) - 5px);
+  background: rgba(255, 255, 255, 0.04);
+  color: #fff;
+}
+
+body.menu-menu .menu-back:hover,
+body.menu-menu .menu-back:focus-visible {
+  border-color: var(--accent-line);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+body.menu-menu .menu-back .icon {
+  font-size: calc(var(--icon) * 0.85);
+}
+
+body.menu-menu .menu-label {
+  color: #fff;
+  font-size: calc(var(--text-xs) * 0.6);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+body.menu-menu .menu-select {
+  width: 100%;
+  min-height: calc(var(--touch) * 0.7);
+  padding: 0 calc(var(--gap) * 0.35);
+  border: 1px solid var(--stroke);
+  border-radius: calc(var(--radius) - 5px);
+  background: #101010;
+  color: #fff;
+  font-size: calc(var(--text-xs) * 0.7);
+}
+
+/* The launcher's cue for a control under the hand: an accent hairline and its soft bloom. */
+body.menu-menu .menu-select:hover {
+  border-color: var(--accent-line);
+}
+
+body.menu-menu .menu-select:focus,
+body.menu-menu .menu-select:focus-visible {
+  border-color: var(--accent-line);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+body.menu-menu .menu-select option {
+  background: #101010;
+  color: #fff;
+}
+
+/* The rows are the grid's shelves in the same order, and the column between them scrolls as one. */
+body.menu-menu .menu-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+body.menu-menu :is(.menu-entries, .search-grid) {
+  padding: 0 calc(var(--gap) * 0.2);
+}
+
+/* The global search draws the same rows as the panel's own list, so a result is read the way the
+   shelf it came from is read in this view. */
+body.menu-menu.searching .search-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: calc(var(--gap) * 0.35);
+}
+
+/* The hairline the grid draws between its shelves, and the words it puts over an empty one. */
+body.menu-menu .menu-rule {
+  display: block;
+  height: 1px;
+  margin: calc(var(--gap) * 0.25) calc(var(--gap) * 0.35);
+  background: var(--stroke);
+}
+
+body.menu-menu .menu-empty {
+  padding: calc(var(--gap) * 0.35) calc(var(--gap) * 0.35) 0;
+  color: #9a9a9a;
+  font-size: calc(var(--text-xs) * 0.7);
+}
+
+/* An entry is a row: the icon, then the name, at the panel's own size. */
+body.menu-menu :is(.menu-entries, .search-grid) .tile {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  gap: calc(var(--gap) * 0.35);
+  padding: calc(var(--gap) * 0.22) calc(var(--gap) * 0.35);
+  /* The row's edge is a thin still line: the launcher's sweep, which turns the accent round a
+     plate, is switched off for this view below. */
+  border: 1px solid var(--stroke-strong, rgba(255, 255, 255, 0.14));
+  border-radius: calc(var(--radius) - 6px);
+  background: none;
+  box-shadow: none;
+}
+
+body.menu-menu :is(.menu-entries, .search-grid) .tile:hover,
+body.menu-menu :is(.menu-entries, .search-grid) .tile:focus-visible,
+body.menu-menu :is(.menu-entries, .search-grid) .tile.pad-focus {
+  border-color: var(--accent-line);
+  background: rgba(255, 255, 255, 0.07);
+  /* The row is a list line, not a launcher plate: it does not lift under the pointer. */
+  transform: none;
+  outline: none;
+}
+
+body.menu-menu :is(.menu-entries, .search-grid) .tile-icon {
+  width: calc(var(--icon) * 0.9);
+  height: calc(var(--icon) * 0.9);
+}
+
+/* An entry's plate is small, so its letter is too; a poster's letter would spill out of it. */
+body.menu-menu :is(.menu-entries, .search-grid) .tile-initial {
+  font-size: calc(var(--text-xs) * 0.6);
+  line-height: 1;
+}
+
+body.menu-menu :is(.menu-entries, .search-grid) .tile-name {
+  font-size: calc(var(--text-xs) * 0.75);
+  line-height: 1.2;
+}
+
+/* A result's shelf takes the row's end, where the panel puts a plate's cost mark. */
+body.menu-menu.searching .search-grid .tile-source {
+  position: static;
+  margin-left: auto;
+  transform: none;
+  max-width: 42%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+body.menu-menu .menu-entries .tile-tier {
+  position: static;
+  margin-left: auto;
+}
+
+/* ------------------------------------------------------------------ the console view */
+
+/* Console is the home screen a game console boots to: the launcher's sections along the top as one
+   row of large names, and each shelf under them as a single row of big posters. A row runs off the
+   right edge and is scrolled sideways, and the tile the pad stands on lifts out of its row as the
+   screen's one cue. */
+
+body.menu-console {
+  overflow: hidden;
+}
+
+/* The search well leaves the screen until the keyboard brings the global search up: it is still the
+   field the keyboard types into, so typing narrows the rows. */
+body.menu-console:not(.search-open) .search {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+body.menu-console .home-header {
+  align-items: center;
+  padding: clamp(16px, 2.6vh, 32px) clamp(24px, 3vw, 64px) calc(var(--gap) * 0.35);
+}
+
+/* The sections are the home screen's row of names: larger than a tab, spaced as a console sets
+   them, and the pressed one carries the accent's glow. */
+body.menu-console .tabs {
+  gap: clamp(10px, 1.4vw, 26px);
+}
+
+body.menu-console .tab {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: clamp(15px, calc(9px * var(--ui) + 5px), 26px);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* This view takes the fill off the other styles' tabs, so the pressed one is marked with a lit line
+   under its word and the section's own name over the rows. */
+body.menu-console .tab[aria-selected='true'] {
+  color: #ffffff;
+  text-shadow: 0 0 18px var(--accent-soft);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* The console view's heading: the section's name. The plates on this screen are squares with no names
+   of their own, so these two lines say which shelf is showing and which plate is under the pointer.
+   Every other view hides both. */
+.home-title,
+.home-title-tile {
+  display: none;
+}
+
+/* The console view swaps the tab chips for one big name: the section the shelf under it belongs to.
+   The chips would be the second row of the same four words, so this view does not draw them, and the
+   pad's shoulder buttons still step from one section to the next. */
+body.menu-console .tabs {
+  display: none;
+}
+
+/* The console view centres its top block: the section's name, the chips the shoulder buttons step
+   through, and the name of the plate under the pointer. The block is moved across the row rather than
+   taken out of it, so the header keeps its height and the system keys keep their corner. */
+body.menu-console .tab-stack {
+  position: relative;
+  left: 50%;
+  transform: translateX(-50%);
+  align-items: center;
+}
+
+/* A long row of chips wraps well before the system keys, so no chip ever runs under them. */
+body.menu-console .game-filters {
+  max-width: calc(100vw - 640px);
+  justify-content: center;
+}
+
+/* The plate's own name, under the chips it belongs to: a line of the accent, kept to one line so a
+   long title narrows instead of pushing the block wider. The line is always there, empty or not, at
+   the height one line of it takes, so naming a plate never moves the header or the grid under it. */
+body.menu-console .home-title-tile {
+  display: block;
+  min-height: 1.35em;
+  max-width: min(64vw, 900px);
+  margin: 0;
+  overflow: hidden;
+  color: var(--accent);
+  font-size: clamp(13px, 1.5vw, 26px);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  line-height: 1.35;
+  text-align: center;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+body.menu-console .home-title {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: clamp(10px, 1.2vw, 22px);
+  margin: 0 0 calc(var(--gap) * 0.2);
+  padding: 0;
+  color: #ffffff;
+  font-size: clamp(26px, 3.2vw, 58px);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  text-shadow: 0 0 34px var(--accent-soft);
+}
+
+/* The shelves keep the height for their rows: the home screen does not scroll down a page, each row
+   scrolls sideways and the shelves stack only as far as the screen holds them. */
+body.menu-console .home {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap) * 0.5);
+  padding: 0 clamp(24px, 3vw, 64px) clamp(16px, 2.6vh, 32px);
+  /* The shelves stand in the middle of the screen: the block of plates is the screen's one face,
+     and it reads better centred than pinned to the top. safe keeps the top reachable when the
+     shelves are taller than the screen. The room the programs dock takes is given up at the bottom,
+     so the plates stop above it. */
+  justify-content: safe center;
+  margin-bottom: var(--dock-space, 0px);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+body.menu-console .home::-webkit-scrollbar {
+  width: 0;
+}
+
+/* The cost tabs and the category strip keep their place down the left in this view too, so the rows
+   start beside them rather than under them. */
+body.menu-console.has-web-sorts .home,
+body.menu-console.has-game-categories .home,
+body.menu-console.has-app-categories .home,
+body.menu-console.has-emulation-platforms .home {
+  /* The same room is kept on the right, so the line of plates is centred on the screen and not on the
+     space left of the sorts strip. */
+  padding-left: calc(clamp(24px, 3vw, 64px) + var(--xrated-width) + 24px);
+  padding-right: calc(clamp(24px, 3vw, 64px) + var(--xrated-width) + 24px);
+}
+
+/* One row per shelf: every entry of one list stands in a single line as a square plate, and the line
+   runs off the right edge. The raised tile's own room is the row's padding, so the lift is not cut by
+   the row's edge. */
+body.menu-console .grid {
+  /* Six plates across and four down: a shelf fills the screen in rows instead of running along one
+     line. A wall of more than twenty-four plates goes on down the page, so the home screen scrolls. */
+  grid-template-columns: repeat(6, clamp(104px, 7vw, 140px));
+  grid-auto-flow: row;
+  grid-auto-rows: clamp(104px, 7vw, 140px);
+  gap: clamp(8px, 0.8vw, 16px);
+  align-content: start;
+  justify-content: center;
+  padding: 12px 2px;
+  scrollbar-width: none;
+}
+
+body.menu-console .grid::-webkit-scrollbar {
+  height: 0;
+}
+
+/* A plate: the icon alone, square and centred. An entry on this screen is its icon, so no name is
+   drawn under it. The column is a flex column rather than a grid, so the pads and the sweep, which
+   are pinned to the tile's corners, take no room from the icon. */
+body.menu-console .grid .tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: calc(var(--radius) * 1.1);
+  transition: transform var(--speed) var(--ease);
+}
+
+body.menu-console .grid .tile-icon {
+  width: clamp(80px, 5.6vw, 112px);
+  height: clamp(80px, 5.6vw, 112px);
+}
+
+/* The pads and the tier mark are always pinned to a corner, so they take no height from the column
+   and the icon keeps the whole of the tile above the caption. */
+body.menu-console .grid .tile > .tile-edit,
+body.menu-console .grid .tile > .tile-remove,
+body.menu-console .grid .tile > .tile-tier {
+  position: absolute;
+}
+
+body.menu-console .grid .tile-icon .globe .icon {
+  font-size: var(--text-2xl);
+}
+
+/* Box art fills a poster's square, the same way the Grid's does. */
+body.menu-console .grid .tile-icon .tile-art,
+body.menu-console .grid .tile-icon .tile-logo {
+  width: 100%;
+  height: 100%;
+  border-radius: calc(var(--radius) * 0.8);
+  object-fit: cover;
+}
+
+/* The name is not drawn on this screen: the icon says what the entry is, and the plate stays square.
+   The element is still there for the search and the screen's own reading of the shelf. */
+body.menu-console .grid .tile-name {
+  display: none;
+}
+
+/* A search result is read as a name in every view: the global search mixes every shelf, so a plate with
+   only its first letter says nothing about which game or site it is. The results are one line each,
+   with the shelf they came from at the line's end. */
+body.menu-console.searching #search-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 8px clamp(0px, 1vw, 12px);
+}
+
+body.menu-console.searching #search-grid .tile {
+  flex: 0 0 auto;
+  height: auto;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: clamp(38px, 4.4vh, 52px);
+  padding: 6px 16px;
+  border-radius: calc(var(--radius) * 0.7);
+}
+
+body.menu-console.searching #search-grid .tile .globe,
+body.menu-console.searching #search-grid .tile .tile-icon {
+  display: none;
+}
+
+body.menu-console.searching #search-grid .tile-name {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  color: var(--ink, #ededed);
+  font-size: clamp(13px, 1.15vw, 17px);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.menu-console.searching #search-grid .tile-source {
+  position: static;
+  flex: none;
+  padding: 0;
+  background: none;
+  /* The badge's own centring would pull the label back over the name.
+   */
+  transform: none;
+  font-size: calc(var(--text-xs) * 0.72);
+}
+
+/* The library is a list, not a wall of plates: one game a line, and the column on the right holds
+   its cover and its facts. A row never lifts out of the line — the pointer's row is lit instead. */
+/* The column on the right already names the title the pointer is on, so the line under the chips
+   would say it twice. The library drops it; every other section keeps it. */
+body.menu-console.library-list .home-title-tile {
+  display: none;
+}
+
+body.menu-console.library-list .grid {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 8px clamp(0px, 1vw, 12px);
+}
+
+/* The column's own room is the details column's margin, so the list keeps the whole width beside it. */
+body.menu-console.library-list .home {
+  padding-right: clamp(16px, 2vw, 32px);
+}
+
+body.menu-console.library-list .grid .tile {
+  flex: 0 0 auto;
+  height: auto;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: clamp(38px, 4.4vh, 52px);
+  padding: 6px 16px;
+  border-radius: calc(var(--radius) * 0.7);
+}
+
+/* The pads of a game added by hand sit at the row's end, the way the list view puts them, so the
+   name keeps its line. A row that holds them leaves them the room. */
+body.menu-console.library-list .grid .tile:has(.tile-edit) {
+  padding-right: 78px;
+}
+
+body.menu-console.library-list .grid .tile-edit,
+body.menu-console.library-list .grid .tile-remove {
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  transform: translateY(-50%);
+}
+
+body.menu-console.library-list .grid .tile-edit {
+  left: auto;
+  right: 46px;
+}
+
+body.menu-console.library-list .grid .tile-remove {
+  right: 12px;
+}
+
+body.menu-console.library-list .grid .tile-edit .icon,
+body.menu-console.library-list .grid .tile-remove .icon {
+  font-size: 14px;
+}
+
+/* A row is its name: the plate's picture is the column on the right, not a mark beside the word. */
+body.menu-console.library-list .grid .tile .globe,
+body.menu-console.library-list .grid .tile .tile-icon {
+  display: none;
+}
+
+body.menu-console.library-list .grid .tile-name {
+  display: block;
+  min-width: 0;
+  color: var(--ink, #ededed);
+  /* One size for every name: a name too long for its row is scrolled by the row it is lit with,
+     so it is never shrunk and never ends in an ellipsis. */
+  font-size: clamp(13px, 1.15vw, 17px);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+  scrollbar-width: none;
+}
+
+body.menu-console.library-list .grid .tile-name::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+/* The Desktop pane's Titles rows keep their size the same way: a name past the row's edge is read by
+   scrolling it, not by smaller letters. */
+body.has-emulation-platforms .menu-entries .tile-name {
+  overflow: hidden;
+  text-overflow: clip;
+  scrollbar-width: none;
+}
+
+body.has-emulation-platforms .menu-entries .tile-name::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+body.menu-console.library-list .grid .tile:hover,
+body.menu-console.library-list .grid .tile:focus-visible,
+body.menu-console.library-list .grid .tile.pad-focus {
+  transform: none;
+  background: rgba(255, 255, 255, 0.06);
+  z-index: 1;
+}
+
+/* The tile the pad stands on, or the pointer rests on, grows out of its row; the sweep round the
+   plate lights with it. */
+body.menu-console .grid .tile:hover,
+body.menu-console .grid .tile:focus-visible,
+body.menu-console .grid .tile.pad-focus {
+  transform: translateY(-4px) scale(1.05);
+  z-index: 3;
+}
+
+/* ------------------------------------------------------------------ box art covers */
+
+/* A game's box art is IGDB's shape: three wide by four tall. Emulation games, PC games and the Adult
+   games draw it that way in every view, so a shelf of games reads as covers rather than as square
+   site plates with a picture inside them. The plate takes the cover's shape and the caption band
+   keeps its place at the tile's foot. */
+
+body .grid .tile-cover .tile-icon,
+body .grid .tile-cover .globe {
+  align-self: stretch;
+  flex: 1 1 auto;
+  justify-self: center;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  background: none;
+}
+
+/* The cover is drawn whole, not cropped: the plate is the room around it, so a 3:4 cover stands at
+   three wide by four tall however wide the tile is. */
+body .grid .tile-cover .tile-icon .tile-art,
+body .grid .tile-cover .globe .tile-logo {
+  width: 100%;
+  height: 100%;
+  border-radius: calc(var(--radius) * 0.7);
+  object-fit: contain;
+}
+
+/* ------------------------------------------------------------------ the details column */
+
+/* The launcher's third column, drawn beside the library's games. Its one width is what the shelf and
+   the header give up. */
+body {
+  --details-width: clamp(300px, 26vw, 420px);
+}
+
+/* The details column owns the right edge wherever it is drawn, so the shelf keeps the middle of the
+   screen and the header's own keys stand clear of it. */
+body.has-details .home,
+body.has-details .home-header {
+  margin-right: var(--details-width);
+}
+
+/* The details column: the cover in IGDB's shape, the name, the platform, and the game's own facts. */
+.retro-details {
+  position: fixed;
+  z-index: 3;
+  inset: 0 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap) * 0.5);
+  width: var(--details-width);
+  padding: clamp(18px, 2.6vh, 32px) clamp(16px, 1.6vw, 26px);
+  overflow-y: auto;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.35);
+  scrollbar-width: none;
+}
+
+.retro-details::-webkit-scrollbar {
+  width: 0;
+}
+
+.retro-details[hidden] {
+  display: none;
+}
+
+/* A cover keeps IGDB's shape, three wide by four tall, and is never cropped: the column narrows it
+   rather than cutting it, and its height gives way to the facts under it. */
+.retro-cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, calc(44vh * 3 / 4));
+  aspect-ratio: 3 / 4;
+  margin: 0 auto calc(var(--gap) * 0.4);
+  overflow: hidden;
+  border-radius: calc(var(--radius) * 0.9);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.retro-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.retro-cover .tile-initial {
+  font-size: clamp(28px, calc(22px * var(--ui)), 72px);
+}
+
+.retro-title {
+  margin: 0;
+  color: #ffffff;
+  font-size: calc(var(--text-sm) * 1.05);
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.retro-platform {
+  margin: 0;
+  color: var(--muted);
+  font-size: calc(var(--text-xs) * 1.05);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.retro-facts {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap) * 0.4);
+  margin: calc(var(--gap) * 0.4) 0 0;
+}
+
+.retro-facts div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: calc(var(--gap) * 0.35);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.retro-facts dt {
+  color: var(--muted);
+  font-size: calc(var(--text-xs) * 0.85);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.retro-facts dd {
+  margin: 0;
+  color: #ededed;
+  font-size: calc(var(--text-sm) * 0.8);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+

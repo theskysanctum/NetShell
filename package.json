@@ -6,7 +6,14 @@
   "main": "electron/main.js",
   "scripts": {
     "start": "electron .",
-    "dev": "electron . --windowed"
+    "dev": "electron . --windowed",
+    "test": "node --test \"test/**/*.test.js\"",
+    "fmhy": "node scripts/fmhy-harvest.js",
+    "index": "node scripts/index-harvest.js",
+    "megathread": "node scripts/megathread-harvest.js",
+    "webgames": "node scripts/webgames-harvest.js",
+    "words": "node scripts/keyboard-words.js",
+    "adultgames": "node scripts/adultgames-harvest.js"
   },
   "devDependencies": {
     "electron": "^45.5.0"

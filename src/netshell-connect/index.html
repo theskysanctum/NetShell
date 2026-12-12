@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#0f1012" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>NetShell Connect</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <header class="head">
+      <span id="dot" class="dot" aria-hidden="true"></span>
+      <div class="head-text">
+        <strong id="title">NetShell Connect</strong>
+        <span id="state">Connecting…</span>
+      </div>
+    </header>
+
+    <p id="log" class="note log" aria-live="polite"></p>
+
+    <main>
+      <section id="pair" class="card" hidden>
+        <h2>Pair with the computer</h2>
+        <p class="note">Type the six-digit code shown in NetShell → Settings → Devices.</p>
+        <input
+          id="code"
+          class="code-input"
+          type="text"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          maxlength="6"
+          placeholder="000000"
+          aria-label="Pairing code"
+        />
+        <button id="pair-button" class="primary">Pair</button>
+        <p id="pair-note" class="note" hidden></p>
+      </section>
+
+      <div id="main" class="screens" hidden>
+        <section class="screen" data-screen="mouse">
+          <div id="pad" class="pad" aria-label="Trackpad">
+            <span class="pad-hint">
+              Drag to move · Tap to click · Hold to drag<br />
+              Scroll button (or two fingers) to scroll
+            </span>
+          </div>
+          <div class="pad-buttons">
+            <button id="left-click" class="primary" type="button">Left click</button>
+            <button id="right-click" class="ghost" type="button">Right</button>
+            <button id="scroll-toggle" class="ghost" type="button" aria-pressed="false">Scroll</button>
+          </div>
+        </section>
+
+        <section class="screen" data-screen="keys" hidden>
+          <div class="keys-bar">
+            <input
+              id="typing"
+              class="typing"
+              type="text"
+              placeholder="Type to the computer"
+              enterkeyhint="enter"
+              autocomplete="off"
+              spellcheck="false"
+              aria-label="Text to type on the computer"
+            />
+            <button id="raise-keys" class="ghost" type="button" aria-label="Show the phone keyboard">
+              ↑
+            </button>
+          </div>
+          <div class="mods" role="group" aria-label="Held keys">
+            <button class="mod" type="button" data-mod="ctrl">Ctrl</button>
+            <button class="mod" type="button" data-mod="alt">Alt</button>
+            <button class="mod" type="button" data-mod="shift">Shift</button>
+            <button class="mod" type="button" data-mod="win">Win</button>
+          </div>
+          <div class="keys-grid">
+            <button type="button" data-key="escape">Esc</button>
+            <button type="button" data-key="tab">Tab</button>
+            <button type="button" data-key="enter">Enter</button>
+            <button type="button" data-key="backspace">⌫</button>
+            <button type="button" data-key="arrowleft">←</button>
+            <button type="button" data-key="arrowup">↑</button>
+            <button type="button" data-key="arrowdown">↓</button>
+            <button type="button" data-key="arrowright">→</button>
+            <button type="button" data-combo="c:ctrl">Ctrl+C</button>
+            <button type="button" data-combo="v:ctrl">Ctrl+V</button>
+            <button type="button" data-combo="tab:alt">Alt+Tab</button>
+            <button type="button" data-key="win">Win</button>
+          </div>
+        </section>
+
+        <section class="screen" data-screen="clipboard" hidden>
+          <div class="card">
+            <h2>Clipboard</h2>
+            <p class="note">Put text on the computer's clipboard, or pull back what is on it now.</p>
+            <textarea id="clip" rows="3" placeholder="Text to send to the computer"></textarea>
+            <button id="clip-send" class="primary" type="button">Send to the computer</button>
+            <button id="clip-get" class="ghost" type="button">Paste from computer</button>
+          </div>
+        </section>
+
+        <section class="screen" data-screen="computer" hidden>
+          <div class="card">
+            <h2>Computer</h2>
+            <p class="note">Make the computer call for you, or leave a note on its screen.</p>
+            <button id="ping" class="ghost" type="button">Ping the computer</button>
+            <input id="note-text" type="text" placeholder="Message for the computer" />
+            <button id="note-send" class="primary" type="button">Show it on the computer</button>
+            <div id="replies" class="replies" hidden>
+              <h2>Replies from the computer</h2>
+              <ul id="replies-list" class="replies-list"></ul>
+            </div>
+          </div>
+        </section>
+
+        <section class="screen" data-screen="phone" hidden>
+          <div class="card">
+            <h2>Phone notifications</h2>
+            <p id="notify-state" class="note">Checking…</p>
+            <button id="notify-enable" class="ghost" type="button" hidden>Allow notification access</button>
+          </div>
+          <button id="forget" class="ghost" type="button">Forget this computer</button>
+        </section>
+      </div>
+    </main>
+
+    <nav id="tabs" class="tabs" hidden aria-label="Screens">
+      <button class="tab on" type="button" data-tab="mouse">Mouse</button>
+      <button class="tab" type="button" data-tab="keys">Keys</button>
+      <button class="tab" type="button" data-tab="clipboard">Clipboard</button>
+      <button class="tab" type="button" data-tab="computer">Computer</button>
+      <button class="tab" type="button" data-tab="phone">Phone</button>
+    </nav>
+
+    <script src="app.js"></script>
+  </body>
+</html>

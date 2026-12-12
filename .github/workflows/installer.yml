@@ -28,23 +28,20 @@ jobs:
       - name: Check out NetShell
         uses: actions/checkout@v7
 
-      # The installer lays the launcher down beside the programs that run on its Electron runtime,
-      # and each of those lives in its own repository. netshell.iss reads them as ..\netshell-setup
-      # from installer/, which is the checkout root, so they are cloned into this workspace (the
-      # .gitignore already covers those folders, which is how they sit on a working machine too).
-      # Their own node_modules are not needed: netshell.iss leaves those out of the install, and the
-      # runtime they start comes from this project's node_modules.
+      # The installer lays the launcher down with one program beside it: the Store, which installs
+      # every other program (Play, Downloads, RGSX, Escapes) into the same folder with this same
+      # runtime. netshell.iss reads it as ..\netshell-store from installer/, which is the checkout
+      # root, so it is cloned into this workspace (the .gitignore already covers that folder, which
+      # is how it sits on a working machine too). Its own node_modules is not needed: netshell.iss
+      # leaves that out of the install, and the runtime it starts comes from this project's
+      # node_modules.
       #
-      # Those repositories are public, so they clone without a token of their own.
+      # The repository is public, so it clones without a token of its own.
       - name: Check out the programs that install beside the launcher
         shell: bash
         run: |
           set -e
-          for repo in netshell-setup netshell-roms netshell-store netshell-downloads Netscapes; do
-            echo "::group::$repo"
-            git clone --depth 1 --branch main "https://github.com/theskysanctum/$repo.git" "$repo"
-            echo "::endgroup::"
-          done
+          git clone --depth 1 --branch main "https://github.com/theskysanctum/netshell-store.git" netshell-store
 
       - name: Set up Node
         uses: actions/setup-node@v7
@@ -56,6 +53,13 @@ jobs:
       # and its programs start from lives — so the dependencies have to be here before compiling.
       - name: Install the launcher's dependencies
         run: npm ci
+
+      - name: Check the version and the core tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/check-versions.js
+          npm test
 
       # Newer npm versions hold back a dependency's install scripts until they are approved, and
       # electron's script is the one that downloads electron.exe. Without it node_modules/electron is
@@ -73,6 +77,15 @@ jobs:
           if (-not (Test-Path $electron)) { throw "The Electron runtime is missing: $electron" }
           Write-Host "electron.exe: $([math]::Round((Get-Item $electron).Length / 1MB)) MB"
           node -e "require('koffi'); require('qrcode'); console.log('koffi and qrcode load')"
+
+      # The build number is the release tag as well as the number the About pane compares with the
+      # releases page, so both come from the same run rather than a hand-edited file.
+      - name: Stamp the build number
+        shell: pwsh
+        env:
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: node scripts/build-info.js
 
       - name: Build the installer
         shell: pwsh

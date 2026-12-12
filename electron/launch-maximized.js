@@ -7,6 +7,14 @@ const WAIT_MS = 15000
 const FOCUS_WAIT_MS = 2000
 const POLL_MS = 200
 
+// Start 7 opens what is clicked the way Windows would: the window decides its own size, so nothing
+// is maximized, minimized or otherwise put in place behind the launcher.
+let plain = false
+
+function setPlain(on) {
+  plain = Boolean(on)
+}
+
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
@@ -70,7 +78,7 @@ async function launchAndMaximize(open) {
   }
   if (result && result.ok === false) return result
 
-  if (before) maximizeWhenReady(before, beforeFocused).catch(() => {})
+  if (before && !plain) maximizeWhenReady(before, beforeFocused).catch(() => {})
   return result || { ok: true }
 }
 
@@ -82,4 +90,4 @@ async function launchMaximized(target) {
   })
 }
 
-module.exports = { launchMaximized, launchAndMaximize }
+module.exports = { launchMaximized, launchAndMaximize, setPlain }

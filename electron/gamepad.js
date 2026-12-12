@@ -30,10 +30,14 @@ const NINTENDO_NAME = /nintendo switch (?:2 )?(?:pro controller|joy-?con|combine
 
 const POLL_MS = 8 // input polling
 const RESCAN_MS = 1000 // controller discovery
+// A DualSense holds the lightbar for its own Bluetooth animation for a couple of seconds and ignores
+// what is sent meanwhile, so the lights are set repeatedly rather than twice: whichever attempt lands
+// after the animation is the one that shows.
 const LED_DELAYS_MS = [500, 2500] // see scheduleLights
 const REFRESH_AFTER_MS = 1000 // wait this long after a controller is lost before resetting SDL
 const REFRESH_EVERY_MS = 3000 // then reset it this often while none is attached
 const SNAPSHOT_MS = 5000 // how long to wait for the bridge's own pad to appear
+const SLOT_CHECK_MS = 600 // how long the new pad is given to turn up in an XInput slot
 
 // DualSense output reports, as used by the Linux hid-playstation driver and DS4Windows. USB is
 // report 0x02 with a 47-byte common block starting at byte 1. Bluetooth is report 0x31 with a
@@ -45,8 +49,6 @@ const DS_FLAGS = 2
 // Offsets in the 47-byte common block, not in the whole report: lightbar_setup 41, brightness
 // 42, player LEDs 43, then red, green and blue. Writing the dots one byte early lands them on the
 // brightness byte and shifts the colour by a channel, which is a pad that ignores every choice.
-const DS_SETUP = 38 // valid_flag2
-const DS_SETUP_AT = 41 // lightbar_setup
 const DS_DOTS = 43
 const DS_RGB = 44
 const DS_FLAG_LIGHTBAR = 0x04
@@ -54,8 +56,6 @@ const DS_FLAG_RELEASE = 0x08 // valid_flag1: take the LEDs back from the pad's o
 const DS_FLAG_DOTS = 0x10
 // player_leds bit 5: show the new dots at once instead of fading from the old pattern.
 const DS_DOT_NO_FADE = 0x20
-const DS_FLAG_SETUP = 0x02 // valid_flag2: the lightbar setup byte is meaningful
-const DS_SETUP_LIGHT_OUT = 0x02 // fade the startup animation out, so a colour can take over
 const DS_TRIGGER_RIGHT = 0x04
 const DS_TRIGGER_LEFT = 0x08
 const DS_TRIGGER_RIGHT_OFFSET = 10 // in the common block
@@ -104,6 +104,11 @@ const BUTTON_FLAGS = [
   0x0008, // DPAD_RIGHT
 ]
 
+// SDL's GUIDE, in the order above. It is NetShell's own key — it opens the shell's card — so it is
+// never handed to the virtual pad: RetroArch reads this pad and binds a guide press to its own menu
+// through its controller profiles, which it applies after the kiosk config has turned that off.
+const GUIDE_INDEX = 5
+
 const AXIS = { leftX: 0, leftY: 1, rightX: 2, rightY: 3, leftTrigger: 4, rightTrigger: 5 }
 
 const XUSB_REPORT = koffi.struct('XUSB_REPORT', {
@@ -115,6 +120,17 @@ const XUSB_REPORT = koffi.struct('XUSB_REPORT', {
   sThumbRX: 'int16',
   sThumbRY: 'int16',
 })
+
+// SDL's 16-byte device GUID. SDL_GUIDToString prints it as 32 hex characters, and that string is what
+// an emulator naming a controller by its GUID — Cemu's profiles do — has to be told.
+let SDL_GUID = null
+try {
+  SDL_GUID = koffi.struct('SDL_GUID', { data: 'uint8[16]' })
+} catch {
+  // An older koffi that cannot pass a struct back leaves the GUID empty, and the wiring that needs one
+  // is skipped instead of the controller being lost.
+  SDL_GUID = null
+}
 
 // hidapi's device list. The path is a narrow UTF-8 string even on Windows; the names are wide.
 const HID_DEVICE_INFO = koffi.struct('HID_DEVICE_INFO', {
@@ -139,6 +155,7 @@ const runtime = {
   suspended: false, // an emulator is in front, so the virtual pad is kept out of its way
   gamepad: null, // SDL handle of the real controller
   gamepadId: null, // that controller's SDL instance id
+  guid: '', // that controller's SDL GUID, 32 hex characters
   name: '',
   key: '', // stable identity for this controller's saved settings
   wired: false,
@@ -147,8 +164,8 @@ const runtime = {
   leds: { ...DEFAULT_LEDS }, // lightbar colour [r, g, b] and player dot bitmask
   triggers: { left: { ...DEFAULT_TRIGGERS.left }, right: { ...DEFAULT_TRIGGERS.right } }, // per-trigger presets
   btSeq: 0, // rolling 4-bit sequence for Bluetooth output reports
-  lightbarSetup: false, // the bar's startup state has been cleared for this connection
   onController: null, // called with the key when a different pad is picked
+  onDisconnect: null, // called once when the pad in use goes away
   ours: new Set(), // SDL ids that belong to the bridge's own pad
   snapshot: null, // SDL ids from just before the pad was plugged in
   snapshotUntil: 0,
@@ -179,6 +196,7 @@ function toReport(sample) {
   const axes = sample.axes || []
   let wButtons = 0
   for (let index = 0; index < BUTTON_FLAGS.length; index += 1) {
+    if (index === GUIDE_INDEX) continue
     if (buttons[index]) wButtons |= BUTTON_FLAGS[index]
   }
   return {
@@ -194,6 +212,38 @@ function toReport(sample) {
 
 function sameReport(a, b) {
   return Object.keys(a).every((key) => a[key] === b[key])
+}
+
+/** The two SDL calls a GUID needs, or nulls when this koffi cannot pass a struct back. */
+function guidFunctions(sdl) {
+  const none = { SDL_GetJoystickGUID: null, SDL_GUIDToString: null }
+  if (!SDL_GUID) return none
+  try {
+    return {
+      SDL_GetJoystickGUID: sdl.func('SDL_GetJoystickGUID', 'SDL_GUID', ['void *']),
+      SDL_GUIDToString: sdl.func('SDL_GUIDToString', 'void', ['SDL_GUID', 'char *', 'int']),
+    }
+  } catch {
+    return none
+  }
+}
+
+/**
+ * The pad's SDL GUID, as the 32 characters SDL prints, or '' when it cannot be read: a profile that
+ * names a controller by its GUID is only worth writing with the GUID the pad really has.
+ */
+function guidOf(handle) {
+  const api = runtime.api
+  if (!api || !api.SDL_GetJoystickGUID) return ''
+  try {
+    const joystick = api.SDL_GetGamepadJoystick(handle)
+    if (!joystick) return ''
+    const buffer = Buffer.alloc(64)
+    api.SDL_GUIDToString(api.SDL_GetJoystickGUID(joystick), buffer, buffer.length)
+    return buffer.toString('utf8').replace(/\0[\s\S]*$/, '')
+  } catch {
+    return ''
+  }
 }
 
 function load() {
@@ -225,6 +275,8 @@ function load() {
     SDL_GetGamepadAxis: sdl.func('int16 SDL_GetGamepadAxis(void *gamepad, int axis)'),
     SDL_GetGamepadButton: sdl.func('uint8 SDL_GetGamepadButton(void *gamepad, int button)'),
     SDL_GetGamepadConnectionState: sdl.func('int SDL_GetGamepadConnectionState(void *gamepad)'),
+    SDL_GetGamepadJoystick: sdl.func('void *SDL_GetGamepadJoystick(void *gamepad)'),
+    ...guidFunctions(sdl),
     SDL_GetNumGamepadTouchpads: sdl.func('int SDL_GetNumGamepadTouchpads(void *gamepad)'),
     SDL_GetGamepadTouchpadFinger: sdl.func(
       'uint8 SDL_GetGamepadTouchpadFinger(void *gamepad, int touchpad, int finger, uint8 *down, float *x, float *y, float *pressure)',
@@ -322,10 +374,38 @@ function closeGamepad() {
     runtime.gamepadId = null
     runtime.name = ''
     runtime.key = ''
+    runtime.guid = ''
     runtime.wired = false
     runtime.nintendo = false
     runtime.type = 0
-    runtime.lightbarSetup = false
+  }
+}
+
+// Each plug-in adds a device and each removal takes it away, but Windows keeps the PnP record of
+// every one of them forever: that is why a machine that has run NetShell a while lists dozens of
+// "Xbox 360 Controller for Windows" instances, all but the newest marked not present. They hold no
+// XInput slot — a slot reports connected only while a live pad fills it, measured going empty within
+// a sampling tick of the bridge being killed — so a dead pad can never stand in front of the live
+// one, and the machine's device list is history rather than a leak to chase.
+
+// The slots XInput reports a controller in, or null where the library cannot be asked. RetroArch
+// reads slots 0–3 only, so a pad outside them is invisible to it however healthy it is.
+function xinputSlots() {
+  try {
+    if (!runtime.xinputGetState) {
+      runtime.xinputGetState = koffi
+        .load('xinput1_4.dll')
+        .func('int XInputGetState(uint dwUserIndex, _Inout_ void *pState)')
+    }
+    const state = Buffer.alloc(16)
+    const slots = []
+    for (let slot = 0; slot < 4; slot += 1) {
+      state.fill(0)
+      if (runtime.xinputGetState(slot, state) === 0) slots.push(slot)
+    }
+    return slots
+  } catch {
+    return null
   }
 }
 
@@ -344,6 +424,19 @@ function attachTarget() {
   runtime.target = target
   runtime.last = null
   runtime.failure = ''
+  // Where the pad landed is worth a line: a game that reads XInput sees only slots 0–3, and after a
+  // restart the opposite mistake — a pad that never arrives — otherwise looks exactly like a working
+  // bridge with a dead controller.
+  setTimeout(() => {
+    if (runtime.target !== target) return // removed again before the check
+    const slots = xinputSlots()
+    if (!slots) return
+    console.log(
+      slots.length
+        ? `Controller bridge: virtual pad in XInput slot ${slots.join(', ')}`
+        : 'Controller bridge: the virtual pad has not reached an XInput slot',
+    )
+  }, SLOT_CHECK_MS)
 }
 
 // An emulator reads the pad itself, so the bridge's virtual pad would appear there as a second
@@ -387,6 +480,22 @@ function learnOwnPad(ids, now) {
     closeGamepad()
     detachTarget()
   }
+}
+
+// The place NetShell's own virtual pad takes in SDL's list, which is the index RetroArch has to ask
+// for to get it: RetroArch numbers the pads it finds in the order they are plugged in, and the
+// virtual pad is plugged in after every controller that was already there, so its place is the
+// count of controllers plus one - whatever and however many of them are connected. Counting the
+// pad's place, not the pads, is what keeps a second controller or a later-plugged one from moving
+// the number off the pad.
+function ownPadIndex() {
+  if (!runtime.started || !runtime.api) return 0
+  const ids = gamepadIds()
+  const at = ids.findIndex((id) => runtime.ours.has(id))
+  if (at >= 0) return at
+  // The pad has not been picked out of the list yet, and it is the last one because it was plugged
+  // in after whatever was already there.
+  return Math.max(0, ids.length - 1)
 }
 
 function hidApi() {
@@ -579,34 +688,6 @@ function buildDualsenseReport(bluetooth, input) {
   return report
 }
 
-// A DualSense that connects over Bluetooth plays a lightbar animation that keeps the bar for
-// itself; until the pad is told the animation may be replaced, a colour report is ignored. The
-// setup frame is a write of its own, and the colour sent straight after it takes. It goes out on
-// USB too, the way the Linux driver does: the bar is not on by default there either.
-function writeLightbarSetup(hidPath, bluetooth) {
-  const hid = hidApi()
-  const device = hid.openPath(hidPath)
-  if (!device) return false
-  try {
-    const report = new Uint8Array(bluetooth ? DS_BT_REPORT_SIZE : DS_REPORT_SIZE)
-    const common = bluetooth ? 3 : 1
-    if (bluetooth) {
-      report[0] = DS_BT_REPORT_ID
-      report[1] = runtime.btSeq << 4
-      runtime.btSeq = (runtime.btSeq + 1) & 0x0f
-      report[2] = DS_BT_TAG
-    } else {
-      report[0] = DS_REPORT_ID
-    }
-    report[common + DS_SETUP] = DS_FLAG_SETUP
-    report[common + DS_SETUP_AT] = DS_SETUP_LIGHT_OUT
-    if (bluetooth) addBluetoothCrc(report)
-    return Number(hid.write(device, report, report.length)) > 0
-  } finally {
-    hid.close(device)
-  }
-}
-
 function writeDualsenseReport(hidPath, bluetooth, input) {
   const hid = hidApi()
   const device = hid.openPath(hidPath)
@@ -629,33 +710,32 @@ function writeDualsenseReport(hidPath, bluetooth, input) {
 // trigger effect is added only when it is being changed, so a light update cannot restart it.
 function lightPad(writeTriggers = false) {
   if (!runtime.api || !runtime.gamepad) return
-  const hidPath = dualsensePath()
-  const bluetooth = !runtime.wired
-  const colour = { colour: runtime.leds.colour, pattern: runtime.leds.pattern, lights: 'colour' }
-  if (writeTriggers) colour.triggers = runtime.triggers
-  if (hidPath && !runtime.lightbarSetup) {
-    runtime.lightbarSetup = writeLightbarSetup(hidPath, bluetooth)
-  }
-  // Resent with every light change rather than once per connection: the pad can ignore the release
-  // while its Bluetooth startup animation is still running, and a change made later must land.
-  if (hidPath) writeDualsenseReport(hidPath, bluetooth, { lights: 'release' })
-  if (hidPath && writeDualsenseReport(hidPath, bluetooth, colour)) {
-    const dots = { colour: runtime.leds.colour, pattern: runtime.leds.pattern, lights: 'dots' }
-    writeDualsenseReport(hidPath, bluetooth, dots)
-    console.log(`Controller: ${writeTriggers ? 'trigger effect and pad lights' : 'pad lights'} set`)
-    return
-  }
-  // Everything that is not a DualSense gets SDL's colour handling.
+  // The colour goes through SDL: its PS5 driver knows the sequence this pad insists on over
+  // Bluetooth (wait out the startup animation, reset the bar, then set the colour) and remembers the
+  // colour as the pad's own, so its player-index blue is not painted back over it. The raw report
+  // below carries only what SDL has no setting for: the player dots.
   try {
     runtime.api.SDL_SetGamepadLED(runtime.gamepad, ...runtime.leds.colour)
   } catch {
     // lighting is cosmetic; never let it stop the forwarding
   }
+  const hidPath = dualsensePath()
+  if (!hidPath) return
+  const dots = { colour: runtime.leds.colour, pattern: runtime.leds.pattern, lights: 'dots' }
+  if (writeTriggers) dots.triggers = runtime.triggers
+  if (!writeDualsenseReport(hidPath, !runtime.wired, dots)) return
+  console.log(`Controller: ${writeTriggers ? 'trigger effect and pad lights' : 'pad lights'} set`)
 }
 
 // main.js registers a callback here so it can load the saved profile when a pad is picked.
 function onController(callback) {
   runtime.onController = typeof callback === 'function' ? callback : null
+}
+
+// And here, once per pad, for the moment it is unplugged or switched off: the launcher's view
+// follows the controller, so it has to hear that the controller has gone.
+function onDisconnect(callback) {
+  runtime.onDisconnect = typeof callback === 'function' ? callback : null
 }
 
 // The colour and dots for the current controller, applied straight away when one is attached.
@@ -677,6 +757,28 @@ function setTriggers(input) {
   runtime.triggers = cleanTriggers(input)
   if (runtime.started && runtime.gamepad) lightPad(true)
   return { left: { ...runtime.triggers.left }, right: { ...runtime.triggers.right } }
+}
+
+// The saved lights written again, for when something else has painted over them: a game reads the
+// controller through its own SDL, and that SDL lights the pad as its player 1 (its blue, one dot)
+// the moment it opens it. Nothing outside can tell it not to, so the launcher simply writes last.
+//
+// Written as frames straight to the pad rather than through SDL_SetGamepadLED, which is how the
+// dots already go: a colour handed to SDL waits on that driver's own Bluetooth start-up sequence,
+// and while another program holds the same pad that wait is long enough for its paint to be the one
+// that stays. Written this way each frame lands now, in the order the pad expects — release, colour,
+// then the dots.
+function relight() {
+  if (!runtime.started || !runtime.gamepad) return false
+  const hidPath = dualsensePath()
+  if (!hidPath) return false
+  const bluetooth = !runtime.wired
+  const leds = { colour: runtime.leds.colour, pattern: runtime.leds.pattern }
+  writeDualsenseReport(hidPath, bluetooth, { ...leds, lights: 'release' })
+  writeDualsenseReport(hidPath, bluetooth, { ...leds, lights: 'colour' })
+  if (!writeDualsenseReport(hidPath, bluetooth, { ...leds, lights: 'dots' })) return false
+  console.log('Controller: pad lights set')
+  return true
 }
 
 // A report written at the instant SDL opens the pad is silently dropped, so the lights are set
@@ -731,7 +833,16 @@ function scan(now) {
 
   const pick = pickGamepad(ids)
   if (!pick) {
-    if (runtime.gamepad || runtime.target) console.log('Controller: disconnected')
+    if (runtime.gamepad || runtime.target) {
+      console.log('Controller: disconnected')
+      if (runtime.onDisconnect) {
+        try {
+          runtime.onDisconnect()
+        } catch {
+          // a listener must not stop the pad from going away
+        }
+      }
+    }
     closeGamepad()
     detachTarget()
     restartInput(now)
@@ -750,6 +861,7 @@ function scan(now) {
     runtime.type = Number(runtime.api.SDL_GetGamepadType(pick.handle))
     const name = runtime.api.SDL_GetGamepadName(pick.handle)
     runtime.name = name ? String(name) : ''
+    runtime.guid = guidOf(pick.handle)
     const serial = runtime.api.SDL_GetGamepadSerial(pick.handle)
     const vendor = Number(runtime.api.SDL_GetGamepadVendor(pick.handle)) || 0
     const product = Number(runtime.api.SDL_GetGamepadProduct(pick.handle)) || 0
@@ -758,8 +870,10 @@ function scan(now) {
     const identity = serial ? String(serial) : runtime.name || `type-${runtime.type}`
     runtime.key = `${vendor.toString(16).padStart(4, '0')}:${product.toString(16).padStart(4, '0')}:${identity.slice(0, 160)}`
     runtime.nintendo = usesNintendoLabels(runtime.type, runtime.name)
+    // The key is worth a line: it is what the saved light profile is filed under, and a pad that
+    // reconnects with a different identity is otherwise invisible until its colour falls back.
     console.log(
-      `Controller: ${runtime.name || 'gamepad'} over ${pick.wired ? 'USB' : 'Bluetooth'}${runtime.nintendo ? ' (Nintendo layout)' : ''}`,
+      `Controller: ${runtime.name || 'gamepad'} over ${pick.wired ? 'USB' : 'Bluetooth'}${runtime.nintendo ? ' (Nintendo layout)' : ''} - key ${runtime.key}`,
     )
     if (runtime.onController) {
       try {
@@ -948,8 +1062,15 @@ function status() {
     suspended: runtime.suspended,
     controller: runtime.name,
     key: runtime.key,
+    guid: runtime.guid || '',
     transport: runtime.gamepad ? (runtime.wired ? 'USB' : 'Bluetooth') : '',
     nintendo: runtime.nintendo,
+    // Whether the pad the launcher holds is still open to it: an emulator that takes the controller
+    // for itself leaves this false while its window is in front.
+    connected: runtime.gamepad ? Boolean(runtime.api.SDL_GetGamepadConnectionState(runtime.gamepad)) : false,
+    // A controller is plugged in and open here. The bridge's own pad is a different question: it is
+    // taken away while an emulator reads the controller itself, so it cannot say whether one is here.
+    attached: Boolean(runtime.gamepad),
     failure: runtime.failure,
   }
 }
@@ -966,9 +1087,12 @@ module.exports = {
   setBridgeSuspended,
   setLeds,
   setTriggers,
+  relight,
   ledCaps,
   onController,
+  onDisconnect,
   toReport,
   read,
   buildDualsenseReport,
+  ownPadIndex,
 }

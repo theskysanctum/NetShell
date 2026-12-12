@@ -8,7 +8,7 @@
     />
     <title>NetShell</title>
     <script src="../ui-scale.js"></script>
-    <link rel="stylesheet" href="../theme.css" />
+    <link rel="stylesheet" href="../../vendor/netshell-core/src/theme/theme.css" />
     <link rel="stylesheet" href="desktop.css" />
     <link rel="stylesheet" href="../responsive.css" />
   </head>
@@ -19,27 +19,84 @@
         <input
           id="search"
           type="text"
-          placeholder="Search games"
+          placeholder="Search everything"
           autocomplete="off"
           autocorrect="off"
           spellcheck="false"
         />
       </div>
 
-      <div class="tabs" role="tablist" aria-label="Launcher tabs">
+      <div class="tab-stack">
+        <!-- The console view's heading: the section's name at the top of the page, where the tab chips
+             would be. The plates on that screen are squares with no names of their own, so this line
+             says which shelf is showing. Every other view hides it and keeps its tab chips. -->
+        <h2 id="home-title" class="home-title" aria-hidden="true">
+          <span id="home-title-section" class="home-title-section"></span>
+        </h2>
+        <div class="tabs" role="tablist" aria-label="Launcher tabs">
         <button id="tab-apps" class="tab" type="button" role="tab" aria-selected="false">Applications</button>
         <button id="tab-gaming" class="tab" type="button" role="tab" aria-selected="true">Games</button>
-        <button id="tab-web" class="tab" type="button" role="tab" aria-selected="false">Entertainment</button>
+        <button id="tab-web" class="tab" type="button" role="tab" aria-selected="false">Hubs</button>
+        <button id="tab-media" class="tab" type="button" role="tab" aria-selected="false">Media</button>
+        <button id="tab-shop" class="tab" type="button" role="tab" aria-selected="false">Shopping</button>
+        <!-- The Titles shelf is drawn as a section of its own, but it belongs to Games: the heading over
+             the list names the section it came from, not the shelf. -->
+        <button id="tab-emulation" class="tab" type="button" role="tab" aria-selected="false" hidden>Games</button>
+        </div>
+
+        <!-- The kind chips sit under the tabs they belong to, so the row starts at the same edge
+             whichever tab is showing, however many chips it has. -->
+        <div id="game-filters" class="game-filters" role="group" aria-label="Game kinds" hidden>
+          <button class="game-filter" type="button" data-filter="store" aria-pressed="true">Stores</button>
+          <!-- Titles is the one shelf for the games on this PC: the standalone ones and the whole
+               emulated library, drawn as a list with the platforms down the left. -->
+          <button class="game-filter" type="button" data-filter="titles" aria-pressed="false">Titles</button>
+          <button class="game-filter" type="button" data-filter="xrated" aria-pressed="false" hidden>Adult</button>
+        </div>
+        <div id="apps-filters" class="game-filters" role="group" aria-label="Application kinds" hidden>
+          <button class="game-filter" type="button" data-apps="native" aria-pressed="true">Native</button>
+          <button class="game-filter" type="button" data-apps="web" aria-pressed="false">Web</button>
+        </div>
+        <div id="web-filters" class="game-filters" role="group" aria-label="Service kinds" hidden>
+          <button class="game-filter" type="button" data-kind="video" aria-pressed="true">Video</button>
+          <button class="game-filter" type="button" data-kind="music" aria-pressed="false">Music</button>
+          <button class="game-filter" type="button" data-kind="social" aria-pressed="false">Social</button>
+          <button class="game-filter" type="button" data-kind="cloud" aria-pressed="false">Cloud</button>
+          <button class="game-filter" type="button" data-kind="books" aria-pressed="false">Books</button>
+          <button class="game-filter" type="button" data-kind="xrated" aria-pressed="false" hidden>Adult</button>
+        </div>
+        <!-- Shopping is a top level of its own: one chip per kind of shop, drawn from the shops the
+             launcher ships rather than from a fixed row. -->
+        <div id="shop-filters" class="game-filters" role="group" aria-label="Shopping kinds" hidden></div>
+        <!-- The console view names the plate under the pointer or the pad here, under the chips it
+             belongs to. Every other view hides it. -->
+        <p id="home-title-tile" class="home-title-tile"></p>
       </div>
 
       <div class="settings-wrap">
-        <button id="settings-button" class="settings-button" title="Settings" aria-label="Settings">
+        <button id="settings-button" class="settings-button" aria-label="Settings">
           <span class="icon" aria-hidden="true">settings</span>
+        </button>
+        <!-- Kodi sits to the right of Settings as a one-click launch. It is a media player this
+             shell is opened for far more often than anything else in the header, so it does not
+             wait on the Apps tab; the Store installs it. The mark is Kodi's own logo, drawn here
+             so it needs no image file and stays sharp at any scale. -->
+        <button id="kodi-button" class="settings-button kodi-button" type="button" aria-label="Kodi">
+          <svg class="kodi-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path
+              d="M12.03.047c-.226 0-.452.107-.669.324-.922.922-1.842 1.845-2.763 2.768-.233.233-.455.48-.703.695-.31.267-.405.583-.399.988.02 1.399.008 2.799.008 4.198 0 1.453-.002 2.907 0 4.36 0 .11.002.223.03.327.087.337.303.393.546.15 1.31-1.31 2.618-2.622 3.928-3.933l4.449-4.453c.43-.431.43-.905 0-1.336L12.697.37c-.216-.217-.442-.324-.668-.324zm7.224 7.23c-.223 0-.445.104-.65.309L14.82 11.37c-.428.429-.427.895 0 1.322l3.76 3.766c.44.44.908.44 1.346.002 1.215-1.216 2.427-2.433 3.644-3.647.182-.18.353-.364.43-.615v-.33c-.077-.251-.246-.436-.428-.617-1.224-1.22-2.443-2.445-3.666-3.668-.205-.205-.429-.307-.652-.307zM4.18 7.611c-.086.014-.145.094-.207.157L.209 11.572c-.28.284-.278.677.004.96l2.043 2.046c.59.59 1.177 1.182 1.767 1.772.169.168.33.139.416-.084.044-.114.062-.242.063-.364.004-1.283.004-2.567.004-3.851h-.002V8.184c0-.085-.01-.169-.022-.252-.019-.135-.072-.258-.207-.309a.186.186 0 0 0-.095-.012zm7.908 6.838c-.224 0-.447.106-.656.315L7.66 18.537c-.433.434-.433.899.002 1.334 1.215 1.216 2.43 2.43 3.643 3.649.18.18.361.354.611.433h.33c.244-.069.423-.226.598-.402 1.222-1.23 2.45-2.453 3.676-3.68.43-.43.427-.905-.004-1.338l-3.772-3.773c-.208-.208-.432-.311-.656-.31z"
+            />
+          </svg>
+        </button>
+        <!-- Files is NetShell's own file manager, opened the same way Kodi is started beside it. It is
+             a folder glyph rather than an app logo, since it opens no Windows app of its own. -->
+        <button id="explorer-button" class="settings-button" type="button" aria-label="Files">
+          <span class="icon" aria-hidden="true">folder</span>
         </button>
       </div>
 
       <div class="add-wrap">
-        <button id="add" class="add-button" title="Add a website" aria-label="Add a website">
+        <button id="add" class="add-button" aria-label="Add a website">
           <span class="icon" aria-hidden="true">add</span>
         </button>
         <div id="add-menu" class="add-menu" hidden>
@@ -60,6 +117,7 @@
                   autocorrect="off"
                   spellcheck="false"
                 />
+                <select id="app-category" class="site-input" aria-label="Category"></select>
                 <p id="app-error" class="site-error" hidden></p>
                 <button class="site-submit" type="submit">Choose program…</button>
               </form>
@@ -82,6 +140,7 @@
                   autocorrect="off"
                   spellcheck="false"
                 />
+                <select id="webapp-category" class="site-input" aria-label="Category"></select>
                 <p id="webapp-error" class="site-error" hidden></p>
                 <button class="site-submit" type="submit">Add web application</button>
               </form>
@@ -91,15 +150,14 @@
             <p id="game-kind-note" class="game-note" hidden></p>
             <div id="game-kinds" class="game-kinds">
               <button id="add-pc-game" class="site-secondary" type="button">Add a PC game…</button>
-              <button id="add-rom-kind" class="site-secondary" type="button">Add an emulated game…</button>
               <button id="add-web-kind" class="site-secondary" type="button">Add a web game…</button>
             </div>
             <div id="game-panel" class="game-panel" hidden>
               <button id="game-back" class="game-back" type="button">Back</button>
-              <div id="game-rom-panel" hidden>
-                <select id="add-rom-platform" class="site-input" aria-label="Platform"></select>
-                <button id="add-rom-game" class="site-submit" type="button">Choose game…</button>
-              </div>
+              <form id="game-pc-form" class="game-pc-form" hidden>
+                <select id="game-pc-category" class="site-input" aria-label="Category"></select>
+                <button class="site-submit" type="submit">Choose PC game…</button>
+              </form>
               <form id="game-web-form" class="game-web-form" hidden>
                 <input
                   id="game-web-url"
@@ -119,6 +177,7 @@
                   autocorrect="off"
                   spellcheck="false"
                 />
+                <select id="game-web-category" class="site-input" aria-label="Category"></select>
                 <button class="site-submit" type="submit">Add web game</button>
               </form>
               <p id="game-error" class="site-error" hidden></p>
@@ -148,9 +207,10 @@
               <option value="music">Music</option>
               <option value="social">Social</option>
               <option value="cloud">Cloud</option>
-              <option value="xrated" hidden disabled>X-Rated</option>
+              <option value="books">Books</option>
+              <option value="xrated" hidden disabled>Adult</option>
             </select>
-            <select id="site-type" class="site-input" aria-label="X-rated kind" hidden>
+            <select id="site-type" class="site-input" aria-label="Adult kind" hidden>
               <option value="tube">Tubes</option>
               <option value="studio">Studios</option>
               <option value="cam">Cams</option>
@@ -194,9 +254,10 @@
                 <option value="music">Music</option>
                 <option value="social">Social</option>
                 <option value="cloud">Cloud</option>
-                <option value="xrated" hidden disabled>X-Rated</option>
+                <option value="books">Books</option>
+                <option value="xrated" hidden disabled>Adult</option>
               </select>
-              <select id="edit-site-type" class="site-input" aria-label="X-rated kind" hidden>
+              <select id="edit-site-type" class="site-input" aria-label="Adult kind" hidden>
                 <option value="tube">Tubes</option>
                 <option value="studio">Studios</option>
                 <option value="cam">Cams</option>
@@ -210,6 +271,9 @@
                 <option value="other" selected>Other</option>
               </select>
             </div>
+            <div id="edit-category-row" class="edit-target-row" hidden>
+              <select id="edit-category" class="site-input" aria-label="Category"></select>
+            </div>
             <div id="edit-target-row" class="edit-target-row" hidden>
               <input
                 id="edit-target"
@@ -222,10 +286,17 @@
               />
               <button id="edit-browse" class="site-secondary" type="button">Browse…</button>
             </div>
+            <label id="edit-guard-row" class="edit-guard" hidden>
+              <input id="edit-pad-guard" type="checkbox" />
+              <span>
+                Hold NetShell's pad back
+                <span class="edit-guard-note">The virtual pad is unplugged while this game runs, so it sees the one real controller.</span>
+              </span>
+            </label>
             <div id="edit-platform-row" class="edit-target-row" hidden>
               <select id="edit-platform" class="site-input" aria-label="Platform"></select>
             </div>
-            <div class="edit-icon-row">
+            <div id="edit-icon-row" class="edit-icon-row">
               <span id="edit-icon-preview" class="tile-icon edit-icon-preview"></span>
               <button id="edit-icon-choose" class="site-secondary" type="button">Choose icon…</button>
               <button id="edit-icon-reset" class="site-secondary" type="button">Default icon</button>
@@ -261,7 +332,7 @@
       </div>
 
       <div class="power-wrap">
-        <button id="power" class="power-button" title="Power options" aria-label="Power options">
+        <button id="power" class="power-button" aria-label="Power options">
           <span class="icon" aria-hidden="true">power_settings_new</span>
         </button>
         <div id="power-menu" class="power-menu" hidden></div>
@@ -269,26 +340,27 @@
     </header>
 
     <main class="home">
-      <div id="game-filters" class="game-filters" role="group" aria-label="Game kinds" hidden>
-        <button class="game-filter" type="button" data-filter="store" aria-pressed="true">Stores</button>
-        <button class="game-filter" type="button" data-filter="pc" aria-pressed="false">PC</button>
-        <button class="game-filter" type="button" data-filter="rom" aria-pressed="false">Emulated</button>
-        <button class="game-filter" type="button" data-filter="recomp" aria-pressed="false">Recomps</button>
-        <button class="game-filter" type="button" data-filter="xrated" aria-pressed="false" hidden>X-Rated</button>
-        <button class="game-filter" type="button" data-filter="web" aria-pressed="false">Web</button>
+      <div id="search-grid" class="grid search-grid" role="listbox" aria-label="Search results" hidden></div>
+      <div id="game-categories" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="Game categories" hidden></div>
+      <div id="app-categories" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="Application categories" hidden></div>
+      <!-- The Emulation shelf is the library: one chip per platform folder down the left, then that
+           platform's games beside them. -->
+      <div id="emulation-filters" class="xrated-types platform-strip" role="tablist" aria-orientation="vertical" aria-label="Platforms" hidden></div>
+      <!-- The Hubs grid's left column: the cost tabs on every chip, with that chip's sorts
+           in a drop-down under them — the FMHY sections on Video, Music and Books, the Adult ones on
+           that chip — so both narrow the one grid. -->
+      <div id="web-sorts" class="web-sorts" hidden>
+        <div id="web-category" class="web-category" hidden>
+          <button id="web-category-button" class="web-category-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="web-category-menu" aria-label="Sorts">
+            <span id="web-category-label" class="web-category-label">Hubs</span>
+            <span class="web-category-caret" aria-hidden="true">▾</span>
+          </button>
+          <div id="web-category-menu" class="web-category-menu" hidden>
+            <div id="web-sort-list" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="Sorts" hidden></div>
+          </div>
+        </div>
       </div>
-      <div id="apps-filters" class="game-filters" role="group" aria-label="Application kinds" hidden>
-        <button class="game-filter" type="button" data-apps="native" aria-pressed="true">Native</button>
-        <button class="game-filter" type="button" data-apps="web" aria-pressed="false">Web</button>
-      </div>
-      <div id="web-filters" class="game-filters" role="group" aria-label="Entertainment kinds" hidden>
-        <button class="game-filter" type="button" data-kind="video" aria-pressed="true">Video</button>
-        <button class="game-filter" type="button" data-kind="music" aria-pressed="false">Music</button>
-        <button class="game-filter" type="button" data-kind="social" aria-pressed="false">Social</button>
-        <button class="game-filter" type="button" data-kind="cloud" aria-pressed="false">Cloud</button>
-        <button class="game-filter" type="button" data-kind="xrated" aria-pressed="false" hidden>X-Rated</button>
-      </div>
-      <div id="xrated-types" class="xrated-types" role="tablist" aria-orientation="vertical" aria-label="X-rated kinds" hidden></div>
+      <div id="media-grid" class="grid media-grid" role="listbox" aria-label="Films" hidden></div>
       <div id="default-grid" class="grid" role="listbox" hidden></div>
       <div id="web-grid-rule" class="grid-rule" role="separator" aria-orientation="horizontal" hidden></div>
       <div id="web-games-grid" class="grid" role="listbox" aria-label="Web games" hidden></div>
@@ -300,15 +372,44 @@
         <span id="art-note-text"></span>
         <button id="art-note-button" class="site-secondary art-note-button" type="button">Look up box art</button>
       </p>
-
-      <section id="roms" class="roms" aria-label="ROM library" hidden>
-        <div id="rom-platforms" class="rom-platforms" role="tablist" aria-label="Platforms"></div>
-        <div class="rom-library">
-          <div id="rom-games" class="grid" role="listbox" aria-label="Games" hidden></div>
-          <p id="roms-note" class="empty" hidden></p>
-        </div>
-      </section>
     </main>
+
+    <!-- The library's third column: the game the pointer or the pad is on, its cover in IGDB's shape
+         and what the library knows about its file. It is only drawn on the library's shelves. -->
+    <aside id="retro-details" class="retro-details" aria-live="polite" hidden></aside>
+
+    <!-- The Windows 7 menu: its first screen is the four kinds, and choosing one opens the two
+         panes — Kind, Category and (where the kind has them) Sort on the left, the entries on the
+         right. Adult has a level of its own: the launcher's adult sites and adult games both come
+         under it. The rail is above it and the system keys below it. -->
+    <div id="menu" class="menu" hidden>
+      <div id="menu-start" class="menu-start" role="listbox" aria-label="Menu">
+        <button class="menu-kind" type="button" data-kind="apps">Applications</button>
+        <button class="menu-kind" type="button" data-kind="gaming">Games</button>
+        <button class="menu-kind" type="button" data-kind="web">Hubs</button>
+        <button class="menu-kind" type="button" data-kind="media">Media</button>
+        <button class="menu-kind" type="button" data-kind="shopping">Shopping</button>
+      </div>
+      <div id="menu-panes" class="menu-panes" hidden>
+        <div class="menu-side">
+          <button id="menu-back" class="menu-back" type="button" aria-label="Back to kinds" title="Back">
+            <span class="icon" aria-hidden="true">arrow_back</span>
+          </button>
+          <label class="menu-label" for="menu-kind-select">Kind</label>
+          <select id="menu-kind-select" class="menu-select"></select>
+          <label class="menu-label" for="menu-category-select">Category</label>
+          <select id="menu-category-select" class="menu-select"></select>
+          <div id="menu-sorts" class="menu-sorts" hidden>
+            <label class="menu-label" for="menu-sort-select">Sort</label>
+            <select id="menu-sort-select" class="menu-select"></select>
+          </div>
+        </div>
+        <div class="menu-body">
+          <p id="menu-empty" class="menu-empty" hidden></p>
+          <div id="menu-entries" class="menu-entries" role="listbox" aria-label="Entries"></div>
+        </div>
+      </div>
+    </div>
 
     <div id="programs" class="programs" role="listbox" aria-label="NetShell programs" hidden></div>
 
@@ -317,9 +418,6 @@
         <div class="settings-brand">Settings</div>
         <button class="settings-tab" type="button" data-section="input" aria-selected="true">
           <span class="icon" aria-hidden="true">sports_esports</span>Input
-        </button>
-        <button class="settings-tab" type="button" data-section="controller" aria-selected="false">
-          <span class="icon" aria-hidden="true">lightbulb</span>Controller
         </button>
         <button class="settings-tab" type="button" data-section="theme" aria-selected="false">
           <span class="icon" aria-hidden="true">palette</span>Theme
@@ -343,10 +441,13 @@
           <span class="icon" aria-hidden="true">smartphone</span>Devices
         </button>
         <button class="settings-tab" type="button" data-section="family" aria-selected="false">
-          <span class="icon" aria-hidden="true">key</span>Family
+          <span class="icon" aria-hidden="true">family_restroom</span>Family Management
         </button>
-        <button class="settings-tab" type="button" data-section="api" aria-selected="false">
+        <button class="settings-tab" type="button" data-section="credentials" aria-selected="false">
           <span class="icon" aria-hidden="true">key</span>API
+        </button>
+        <button class="settings-tab" type="button" data-section="emulation" aria-selected="false">
+          <span class="icon" aria-hidden="true">sports_esports</span>Emulation
         </button>
         <button class="settings-tab" type="button" data-section="advanced" aria-selected="false">
           <span class="icon" aria-hidden="true">tune</span>Advanced
@@ -362,30 +463,115 @@
             id="settings-back"
             class="settings-back"
             type="button"
-            title="Back to the launcher"
             aria-label="Back to the launcher"
           >
             <span class="icon" aria-hidden="true">arrow_back</span>
           </button>
           <div class="settings-heading">
             <h1 id="settings-heading">Input</h1>
-            <p id="settings-subtitle">How the controller drives the desktop.</p>
+            <p id="settings-subtitle">How the controller drives the desktop, and its triggers and lights.</p>
           </div>
         </header>
 
         <div class="settings-body">
           <section class="settings-pane" data-pane="input">
+            <div class="setting-field">
+              <span class="setting-label">Connected controller</span>
+              <span id="controller-status" class="setting-status">No controller connected</span>
+            </div>
+            <div class="setting-field">
+              <span class="setting-label">
+                <span class="setting-title">Lightbar colour</span>
+                <span class="led-colour-current">
+                  <span id="led-colour-preview" class="led-colour-preview" aria-hidden="true"></span>
+                  <span id="led-colour-value" class="setting-value">#0000ff</span>
+                </span>
+              </span>
+              <div
+                id="led-colour-grid"
+                class="led-colour-grid"
+                role="group"
+                aria-label="Lightbar colour presets"
+              ></div>
+              <div class="led-fine">
+                <div class="led-fine-row">
+                  <label for="led-red">Red</label>
+                  <input id="led-red" class="setting-range" type="range" min="0" max="255" step="1" value="0" />
+                  <span id="led-red-value" class="setting-value">0</span>
+                </div>
+                <div class="led-fine-row">
+                  <label for="led-green">Green</label>
+                  <input id="led-green" class="setting-range" type="range" min="0" max="255" step="1" value="0" />
+                  <span id="led-green-value" class="setting-value">0</span>
+                </div>
+                <div class="led-fine-row">
+                  <label for="led-blue">Blue</label>
+                  <input id="led-blue" class="setting-range" type="range" min="0" max="255" step="1" value="255" />
+                  <span id="led-blue-value" class="setting-value">255</span>
+                </div>
+              </div>
+            </div>
+            <div class="setting-field">
+              <span class="setting-label">Player dots</span>
+              <div id="led-dots" class="led-dots"></div>
+              <p id="led-note" class="led-note" hidden></p>
+              <p class="setting-note">Player 1 is the centre dot; click a dot to add or remove it.</p>
+            </div>
+            <div class="setting-field">
+              <p id="led-profile-note" class="setting-note">Lights are saved separately for each controller.</p>
+              <div class="setting-actions">
+                <button id="led-reset" class="setting-button" type="button" disabled>Reset controller lights</button>
+              </div>
+            </div>
             <div class="setting-row">
               <div>
                 <h2>Controller pointer</h2>
                 <p>
-                  The left stick moves the desktop pointer, R2 and L2 click, the right stick scrolls
-                  up and down or, pushed left and right, side to side, and L1 and R1 go back and
-                  forward in Brave.
+                  The left stick moves the desktop pointer, X clicks and Circle right-clicks, L2
+                  and R2 step the chips under the launcher's tabs — L2 forward — the right stick
+                  scrolls up and down or, pushed left and right, side to side, and L1 and R1 go
+                  back and forward in Brave.
                 </p>
               </div>
               <label class="setting-switch">
                 <input id="pointer-enabled" type="checkbox" />
+                <span aria-hidden="true"></span>
+              </label>
+            </div>
+            <div class="setting-field">
+              <label class="setting-label" for="pointer-size">Pointer size</label>
+              <select id="pointer-size" class="setting-select">
+                <option value="32">Small — 32 px</option>
+                <option value="48">Medium — 48 px</option>
+                <option value="64">Large — 64 px</option>
+              </select>
+              <p class="setting-note">
+                The dot and its ring are drawn at this size. Medium or large is easier to follow from
+                a sofa, and the size is part of the pointer file rather than a stretched small one.
+              </p>
+            </div>
+            <div class="setting-field">
+              <label class="setting-label" for="pointer-motion">Ring motion</label>
+              <select id="pointer-motion" class="setting-select">
+                <option value="spin">Turn</option>
+                <option value="slow">Turn slowly</option>
+                <option value="still">Still</option>
+              </select>
+              <p class="setting-note">
+                Still keeps the black-and-white ring in place while the dot breathes, for anyone who
+                would rather the pointer did not rotate.
+              </p>
+            </div>
+            <div class="setting-row">
+              <div>
+                <h2>Text and link cursors</h2>
+                <p>
+                  Replace the I-beam over text and the hand over links with the crossed dot as well as
+                  the arrow. Turning this off keeps those familiar shapes and changes only the arrow.
+                </p>
+              </div>
+              <label class="setting-switch">
+                <input id="pointer-shapes" type="checkbox" />
                 <span aria-hidden="true"></span>
               </label>
             </div>
@@ -473,16 +659,9 @@
             <div class="setting-field">
               <span class="setting-label">On-screen keyboard</span>
               <p class="setting-note">
-                <kbd>Select</kbd> + <kbd>Y</kbd>, or <kbd>Ctrl</kbd> + <kbd>Alt</kbd> +
-                <kbd>K</kbd>. It types into whatever window has focus.
+                <kbd>L3</kbd>, <kbd>Ctrl</kbd> + <kbd>Alt</kbd> +
+                <kbd>K</kbd>, or A on a text field. It types into whatever window has focus.
               </p>
-            </div>
-          </section>
-
-          <section class="settings-pane" data-pane="controller" hidden>
-            <div class="setting-field">
-              <span class="setting-label">Connected controller</span>
-              <span id="controller-status" class="setting-status">No controller connected</span>
             </div>
             <div class="setting-field">
               <span class="setting-label">Adaptive triggers</span>
@@ -538,22 +717,6 @@
                 Rigid resists from the top of travel, Pulse buzzes the trigger, and Full click puts a break near the
                 end. Strength sets how hard each one feels.
               </p>
-            </div>
-            <div class="setting-field">
-              <label class="setting-label" for="led-colour">Lightbar colour</label>
-              <input id="led-colour" class="led-colour setting-colour" type="color" value="#0000ff" />
-            </div>
-            <div class="setting-field">
-              <span class="setting-label">Player dots</span>
-              <div id="led-dots" class="led-dots"></div>
-              <p id="led-note" class="led-note" hidden></p>
-              <p class="setting-note">Player 1 is the centre dot; click a dot to add or remove it.</p>
-            </div>
-            <div class="setting-field">
-              <p id="led-profile-note" class="setting-note">Lights are saved separately for each controller.</p>
-              <div class="setting-actions">
-                <button id="led-reset" class="setting-button" type="button" disabled>Reset controller lights</button>
-              </div>
             </div>
           </section>
 
@@ -636,24 +799,6 @@
                 value="0"
               />
               <p class="setting-note">Softens the backdrop picture. Does nothing on its own.</p>
-            </div>
-            <div class="setting-field">
-              <label class="setting-label" for="ring-speed">
-                Highlight speed <span id="ring-speed-value" class="setting-value">2.6 s per lap</span>
-              </label>
-              <input
-                id="ring-speed"
-                class="setting-range"
-                type="range"
-                min="0.5"
-                max="6"
-                step="0.1"
-                value="2.6"
-              />
-              <p class="setting-note">
-                How long the light takes to run once around a selected tile or a hovered button.
-                Shorter is faster; with reduced motion on, the line holds still whatever this says.
-              </p>
             </div>
           </section>
 
@@ -752,6 +897,15 @@
 
           <section class="settings-pane" data-pane="display" hidden>
             <div class="setting-field">
+              <label class="setting-label" for="netshell-display">NetShell display</label>
+              <select id="netshell-display" class="setting-select"></select>
+              <p class="setting-note">
+                Where the launcher, bar, menu and keyboard open. This is separate from Windows' primary
+                display: a television can be the screen NetShell lives on without moving the Windows
+                taskbar off its own monitor.
+              </p>
+            </div>
+            <div class="setting-field">
               <span class="setting-label">
                 <span class="setting-title"><span class="icon" aria-hidden="true">monitor</span>Displays</span>
                 <span id="display-status" class="setting-status">Checking…</span>
@@ -800,10 +954,16 @@
           </section>
 
           <section class="settings-pane" data-pane="devices" hidden>
+            <p id="net-local-note" class="setting-note" hidden>
+              Only this computer can reach the phone app right now: the server came up on 127.0.0.1
+              instead of this network, so there is no address or pairing code to give a phone. Start
+              NetShell without the listener hook that keeps servers on this machine, and the address
+              and code come back here.
+            </p>
             <div class="setting-field">
-              <span class="setting-label">NetConnect on your phone</span>
+              <span class="setting-label">NetShell Connect on your phone</span>
               <p class="setting-note">
-                NetConnect is an Android app. Scan "Get the app" once with the phone's camera to
+                NetShell Connect is an Android app. Scan "Get the app" once with the phone's camera to
                 download the newest build from this computer and install it, then scan "Pair this
                 phone": it opens the app with the address and this computer's code already in it.
               </p>
@@ -817,11 +977,11 @@
               </div>
               <div class="net-qr-row">
                 <figure class="net-qr-item">
-                  <img id="net-app-qr" class="net-qr" alt="QR code to download the NetConnect app" hidden />
+                  <img id="net-app-qr" class="net-qr" alt="QR code to download the NetShell Connect app" hidden />
                   <figcaption>Get the app</figcaption>
                 </figure>
                 <figure class="net-qr-item">
-                  <img id="net-qr" class="net-qr" alt="QR code to open NetConnect already paired" hidden />
+                  <img id="net-qr" class="net-qr" alt="QR code to open NetShell Connect already paired" hidden />
                   <figcaption>Pair this phone</figcaption>
                 </figure>
               </div>
@@ -832,7 +992,7 @@
                   type="text"
                   readonly
                   spellcheck="false"
-                  aria-label="NetConnect download address"
+                  aria-label="NetShell Connect download address"
                 />
                 <button id="net-app-copy" class="site-secondary" type="button">Copy</button>
               </div>
@@ -840,12 +1000,12 @@
                 No camera to scan with? Open this address on the phone to download the same app.
               </p>
               <div class="link-inline">
-                <input id="net-address" class="setting-input" type="text" readonly aria-label="NetConnect address" />
+                <input id="net-address" class="setting-input" type="text" readonly aria-label="NetShell Connect address" />
                 <button id="net-copy" class="site-secondary" type="button">Copy</button>
               </div>
               <p class="setting-note">
                 Android asks once whether to install an app from this source. Without a camera, this
-                address opens NetConnect in the phone's browser instead, and pairs the same way.
+                address opens NetShell Connect in the phone's browser instead, and pairs the same way.
               </p>
             </div>
             <div class="setting-field">
@@ -855,7 +1015,7 @@
                 <button id="net-new-code" class="site-secondary" type="button">New code</button>
               </div>
               <p class="setting-note">
-                Type this into NetConnect to pair the phone. A code is spent once it is used, and
+                Type this into NetShell Connect to pair the phone. A code is spent once it is used, and
                 pairing makes a new one.
               </p>
             </div>
@@ -874,64 +1034,146 @@
             </div>
           </section>
 
-          <section class="settings-pane" data-pane="api" hidden>
+          <section class="settings-pane" data-pane="credentials" hidden>
             <form id="api-form" class="setting-field">
               <p class="setting-note">
-                Keys are kept in your NetShell profile, not in the app's folder. IGDB is used for box
-                art; the other two are stored ready for the features that use them.
+                Keys live in your NetShell profile, not the app's folder. RetroAchievements is under
+                Emulation.
               </p>
 
-              <fieldset class="api-service">
-                <legend class="setting-title">IGDB</legend>
-                <p class="setting-note">A Twitch application's Client ID and secret, for box art.</p>
-                <input
-                  id="api-igdb-id"
-                  class="setting-input"
-                  type="text"
-                  placeholder="Client ID"
-                  autocomplete="off"
-                  spellcheck="false"
-                />
-                <input
-                  id="api-igdb-secret"
-                  class="setting-input"
-                  type="password"
-                  placeholder="Client secret"
-                  autocomplete="off"
-                />
-              </fieldset>
+              <div class="api-services">
+                <fieldset class="api-service">
+                  <legend class="setting-title">IGDB</legend>
+                  <p class="setting-note">A Twitch application's Client ID and secret, for box art.</p>
+                  <input
+                    id="api-igdb-id"
+                    class="setting-input"
+                    type="text"
+                    placeholder="Client ID"
+                    autocomplete="off"
+                    spellcheck="false"
+                  />
+                  <input
+                    id="api-igdb-secret"
+                    class="setting-input"
+                    type="password"
+                    placeholder="Client secret"
+                    autocomplete="off"
+                  />
+                </fieldset>
 
-              <fieldset class="api-service">
-                <legend class="setting-title">Real-Debrid</legend>
-                <p class="setting-note">The API token from your Real-Debrid account page.</p>
-                <input
-                  id="api-real-debrid-token"
-                  class="setting-input"
-                  type="password"
-                  placeholder="API token"
-                  autocomplete="off"
-                />
-              </fieldset>
+                <fieldset class="api-service">
+                  <legend class="setting-title">Real-Debrid</legend>
+                  <p class="setting-note">The API token from your account page.</p>
+                  <input
+                    id="api-real-debrid-token"
+                    class="setting-input"
+                    type="password"
+                    placeholder="API token"
+                    autocomplete="off"
+                  />
+                </fieldset>
 
-              <fieldset class="api-service">
-                <legend class="setting-title">RetroAchievements</legend>
-                <p class="setting-note">Your username and the web API key from your profile.</p>
-                <input
-                  id="api-retro-username"
-                  class="setting-input"
-                  type="text"
-                  placeholder="Username"
-                  autocomplete="off"
-                  spellcheck="false"
-                />
-                <input
-                  id="api-retro-key"
-                  class="setting-input"
-                  type="password"
-                  placeholder="Web API key"
-                  autocomplete="off"
-                />
-              </fieldset>
+                <fieldset class="api-service">
+                  <legend class="setting-title">GitHub</legend>
+                  <p class="setting-note">
+                    Optional. A token raises GitHub's rate limit for Store downloads.
+                  </p>
+                  <input
+                    id="api-github-token"
+                    class="setting-input"
+                    type="password"
+                    placeholder="Token"
+                    autocomplete="off"
+                  />
+                </fieldset>
+
+                <fieldset class="api-service">
+                  <legend class="setting-title">TMDB</legend>
+                  <p class="setting-note">
+                    The Movie Database, for films, series and anime by name. Free account, then
+                    Settings → API for the key. The read access token is optional.
+                  </p>
+                  <input
+                    id="api-tmdb-key"
+                    class="setting-input"
+                    type="password"
+                    placeholder="API key"
+                    autocomplete="off"
+                  />
+                  <input
+                    id="api-tmdb-token"
+                    class="setting-input"
+                    type="password"
+                    placeholder="Read access token (optional)"
+                    autocomplete="off"
+                  />
+                </fieldset>
+
+                <fieldset class="api-service">
+                  <legend class="setting-title">TheTVDB</legend>
+                  <p class="setting-note">
+                    Free account, then Dashboard → API keys for the key. NetShell logs in with it to
+                    read series, seasons and episodes.
+                  </p>
+                  <input
+                    id="api-tvdb-key"
+                    class="setting-input"
+                    type="password"
+                    placeholder="API key"
+                    autocomplete="off"
+                  />
+                </fieldset>
+
+                <fieldset class="api-service">
+                  <legend class="setting-title">AniList</legend>
+                  <p class="setting-note">
+                    Anime and hentai by name. The public list needs no key. A token lets it show the
+                    adult titles as well.
+                  </p>
+                  <input
+                    id="api-anilist-token"
+                    class="setting-input"
+                    type="password"
+                    placeholder="Token (optional)"
+                    autocomplete="off"
+                  />
+                </fieldset>
+
+                <fieldset class="api-service">
+                  <legend class="setting-title">StashDB</legend>
+                  <p class="setting-note">
+                    A community database of adult scenes. The API key is on your StashDB user page;
+                    NetShell reads https://stashdb.org/graphql with it.
+                  </p>
+                  <input
+                    id="api-stashdb-key"
+                    class="setting-input"
+                    type="password"
+                    placeholder="API key"
+                    autocomplete="off"
+                  />
+                </fieldset>
+
+                <fieldset class="api-service">
+                  <legend class="setting-title">ThePornDB</legend>
+                  <p class="setting-note">
+                    Adult scenes, films, JAV and performers. Register, then make a token with read
+                    permission at theporndb.net/user/api-tokens.
+                  </p>
+                  <input
+                    id="api-theporndb-token"
+                    class="setting-input"
+                    type="password"
+                    placeholder="API token"
+                    autocomplete="off"
+                  />
+                </fieldset>
+              </div>
+
+              <p class="setting-note">
+                MyAnimeList (through Jikan) and Kitsu need no key: NetShell reads them as they are.
+              </p>
 
               <p id="api-note" class="setting-note" hidden></p>
               <div class="setting-actions">
@@ -940,17 +1182,18 @@
             </form>
           </section>
 
+          <!-- The family side of the shell: the PIN and the Adult section it unlocks. -->
           <section class="settings-pane" data-pane="family" hidden>
             <div class="setting-row">
               <div>
-                <h2>X-rated section</h2>
+                <h2>Adult section</h2>
                 <p>
-                  The switch shows the X-Rated section of the Games tab — Nutaku, Kagura Games,
-                  DLsite, JAST USA and MangaGamer. It is only there at all once a PIN has been set;
-                  switch it off and the section goes away again. The PIN is kept as a hash, never as
-                  the digits themselves.
+                  The switch shows the Adult chip on the Games and Hubs tabs — Nutaku, Kagura
+                  Games, DLsite, JAST USA and MangaGamer on Games, and the adult sites on Hubs.
+                  It is only there at all once a PIN has been set; switch it off and the chip goes
+                  away again. The PIN is kept as a hash, never as the digits themselves.
                 </p>
-                <p class="setting-note">Show the X-rated section</p>
+                <p class="setting-note">Show the Adult section</p>
               </div>
               <label class="setting-switch">
                 <input id="parental-enabled" type="checkbox" />
@@ -989,20 +1232,9 @@
             </div>
           </section>
 
-          <section class="settings-pane" data-pane="advanced" hidden>
-            <div class="setting-field">
-              <span class="setting-label">Kiosk mode</span>
-              <p id="kiosk-note" class="setting-note">
-                Kiosk mode hides Exit NetShell from the power menu, so the bar cannot be closed from
-                NetShell itself. Everything else stays usable, and this switch turns it back off.
-              </p>
-              <div class="setting-actions">
-                <button id="kiosk-toggle" class="setting-button" type="button">
-                  Turn on kiosk mode
-                </button>
-              </div>
-            </div>
-
+          <!-- The emulated library's own settings: the folders and BIOS it reads, and which
+               emulator each platform opens in. This was NetShell Play's Manage screen. -->
+          <section class="settings-pane" data-pane="emulation" hidden>
             <div class="setting-field">
               <span class="setting-label">Games folder</span>
               <p class="setting-note">
@@ -1020,8 +1252,8 @@
             <div class="setting-field">
               <span class="setting-label">Emulators folder</span>
               <p class="setting-note">
-                Where NetShell Store installs emulators. The launcher looks here for the emulators it
-                lists on the Emulated row and starts your games with.
+                Where NetShell Store installs emulators. The Emulation shelf looks here for the
+                emulators it starts games with.
               </p>
               <p id="gaming-emulators-root" class="gaming-path">—</p>
               <div class="setting-actions">
@@ -1043,6 +1275,135 @@
                 <button id="gaming-pool-add" class="setting-button" type="button">Add a folder…</button>
               </div>
             </div>
+
+            <div class="setting-field">
+              <span class="setting-label">BIOS folder</span>
+              <p class="setting-note">
+                Where the emulators look for BIOS files. Set it once and every platform that needs one
+                finds it.
+              </p>
+              <p id="emu-bios-path" class="gaming-path">—</p>
+              <div class="setting-actions">
+                <button id="emu-bios-change" class="setting-button" type="button">Change folder</button>
+              </div>
+              <p id="emu-note" class="setting-note" hidden></p>
+            </div>
+
+            <form id="retro-form" class="setting-field">
+              <span class="setting-label">RetroAchievements</span>
+              <p class="setting-note">
+                Your username and the web API key from your profile. The emulators send achievements
+                with them as games are played.
+              </p>
+              <input
+                id="api-retro-username"
+                class="setting-input"
+                type="text"
+                placeholder="Username"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <input
+                id="api-retro-key"
+                class="setting-input"
+                type="password"
+                placeholder="Web API key"
+                autocomplete="off"
+              />
+              <p id="retro-note" class="setting-note" hidden></p>
+              <div class="setting-actions">
+                <button class="setting-button primary" type="submit">Save</button>
+              </div>
+            </form>
+
+            <div class="setting-field">
+              <span class="setting-label">Platforms</span>
+              <p class="setting-note">
+                Which emulator each platform opens in. Automatic follows Batocera's table and what is
+                installed on this machine; picking one by hand makes that platform open in it.
+              </p>
+              <ul id="emu-platforms" class="emu-platform-list"></ul>
+            </div>
+          </section>
+
+          <section class="settings-pane" data-pane="advanced" hidden>
+            <div class="setting-field">
+              <span class="setting-label">Sounds</span>
+              <p class="setting-note">
+                NetShell plays a chime when it starts, a rise and a fall when a phone connects or
+                drops, and a soft bell when a notification arrives. Turning sounds off leaves the
+                cards and the list as they are.
+              </p>
+              <div class="setting-actions">
+                <button id="sounds-toggle" class="setting-button" type="button">Turn sounds off</button>
+              </div>
+            </div>
+
+            <div class="setting-field">
+              <span class="setting-label">Game View</span>
+              <p class="setting-note">
+                With a controller connected, NetShell draws the console view; without one it draws the
+                desktop. Turning Game View off keeps the desktop, whatever is plugged in.
+              </p>
+              <div class="setting-actions">
+                <button id="game-view-toggle" class="setting-button" type="button">
+                  Turn Game View off
+                </button>
+              </div>
+            </div>
+
+            <div class="setting-field">
+              <span class="setting-label">Media folders</span>
+              <p class="setting-note">
+                The folders the Media Center reads. A film in one of them, or in a folder up to three
+                deep inside one, appears on the Media tab and plays in NetShell's own player.
+              </p>
+              <ul id="media-folders" class="emu-platform-list"></ul>
+              <div class="setting-actions">
+                <button id="media-add-folder" class="setting-button" type="button">Add a folder</button>
+                <button id="media-rescan" class="setting-button" type="button">Read them again</button>
+              </div>
+            </div>
+
+            <div class="setting-field">
+              <span class="setting-label">Kiosk mode</span>
+              <p id="kiosk-note" class="setting-note">
+                Kiosk mode hides Exit NetShell from the power menu, so the bar cannot be closed from
+                NetShell itself. Everything else stays usable, and this switch turns it back off.
+              </p>
+              <div class="setting-actions">
+                <button id="kiosk-toggle" class="setting-button" type="button">
+                  Turn on kiosk mode
+                </button>
+              </div>
+            </div>
+
+            <div class="setting-field">
+              <span class="setting-label">Start with Windows</span>
+              <p class="setting-note">
+                Starts NetShell when you sign in, without becoming the Windows shell. Windows' own
+                taskbar still comes up behind it, so a failed start leaves the desktop usable.
+              </p>
+              <div class="setting-actions">
+                <button id="autostart-toggle" class="setting-button" type="button">Turn on</button>
+              </div>
+              <p id="autostart-note" class="setting-note" hidden></p>
+            </div>
+
+            <div class="setting-field">
+              <span class="setting-label">Profile</span>
+              <p class="setting-note">
+                Export the launcher's settings, tiles, games and controller choices to one file, or
+                restore them on this PC. API keys are deliberately not included; they stay in the
+                profile.
+              </p>
+              <div class="setting-actions">
+                <button id="profile-export" class="setting-button" type="button">Export profile…</button>
+                <button id="profile-import" class="setting-button" type="button">Import profile…</button>
+              </div>
+              <p id="profile-note" class="setting-note" hidden></p>
+            </div>
+
           </section>
 
           <section class="settings-pane" data-pane="about" hidden>
@@ -1052,6 +1413,56 @@
                 NetShell <span id="about-version">0.1.0</span> · Electron
                 <span id="about-electron">—</span>
               </p>
+            </div>
+            <div class="setting-field">
+              <span class="setting-label">This PC</span>
+              <dl class="shortcut-list about-stats">
+                <dt>Memory used by NetShell</dt>
+                <dd id="about-ram-used">—</dd>
+                <dt>Memory free on this PC</dt>
+                <dd id="about-ram-free">—</dd>
+                <dt>Memory in total</dt>
+                <dd id="about-ram-total">—</dd>
+                <dt>Video memory used by NetShell</dt>
+                <dd id="about-vram-used">—</dd>
+                <dt>Video memory in use on this PC</dt>
+                <dd id="about-vram-pc">—</dd>
+                <dt>Graphics card</dt>
+                <dd id="about-gpu">—</dd>
+                <dt>System</dt>
+                <dd id="about-windows">—</dd>
+                <dt>NetShell up for</dt>
+                <dd id="about-uptime">—</dd>
+                <dt>Website</dt>
+                <dd id="about-website" class="about-coming">Coming soon</dd>
+              </dl>
+              <p class="setting-note">
+                Memory is NetShell's own processes. Video memory is what Windows' GPU counters report,
+                and it stays blank on a PC where they are off.
+              </p>
+            </div>
+            <div class="setting-field">
+              <span class="setting-label">Build and updates</span>
+              <p id="about-build" class="about-line">Reading the build…</p>
+              <p id="update-note" class="setting-note">Check for a newer build and install it from here.</p>
+              <div class="setting-actions">
+                <button id="update-check" class="setting-button" type="button">Check for updates</button>
+                <button id="update-open" class="setting-button primary" type="button" hidden>Install the update</button>
+                <button id="update-page" class="setting-button" type="button" hidden>Open the download page</button>
+              </div>
+            </div>
+            <div class="setting-field">
+              <span class="setting-label">Diagnostics</span>
+              <p class="setting-note">
+                The log keeps the latest errors and start-up messages. Copying diagnostics adds the
+                version, display, controller and pointer state, so a problem can be reported without
+                guessing.
+              </p>
+              <div class="setting-actions">
+                <button id="logs-open" class="setting-button" type="button">Open logs</button>
+                <button id="diagnostics-copy" class="setting-button" type="button">Copy diagnostics</button>
+              </div>
+              <p id="diagnostics-note" class="setting-note" hidden></p>
             </div>
             <div class="setting-field">
               <span class="setting-label">Shortcuts</span>
@@ -1064,7 +1475,7 @@
                 <dd>On-screen keyboard</dd>
                 <dt><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>V</kbd>/<kbd>W</kbd>/<kbd>B</kbd></dt>
                 <dd>Audio, Wi-Fi or Bluetooth quick controls</dd>
-                <dt><kbd>Select</kbd> + <kbd>Y</kbd></dt>
+                <dt><kbd>L3</kbd></dt>
                 <dd>On-screen keyboard from the controller</dd>
                 <dt><kbd>Start</kbd></dt>
                 <dd>Show or hide the launcher from the controller</dd>
@@ -1075,8 +1486,28 @@
       </div>
     </section>
 
-    <script src="../theme.js"></script>
-    <script src="../cursor.js"></script>
+    <div id="pin-dialog" class="pin-dialog" role="dialog" aria-modal="true" aria-labelledby="pin-title" hidden>
+      <form id="pin-form" class="pin-card">
+        <h2 id="pin-title">Enter PIN</h2>
+        <p id="pin-note" class="setting-note"></p>
+        <input
+          id="pin-input"
+          class="setting-input"
+          type="password"
+          inputmode="numeric"
+          maxlength="8"
+          autocomplete="off"
+          aria-label="PIN"
+        />
+        <p id="pin-error" class="site-error" hidden></p>
+        <div class="setting-actions">
+          <button class="setting-button primary" type="submit">Unlock</button>
+          <button id="pin-cancel" class="setting-button" type="button">Cancel</button>
+        </div>
+      </form>
+    </div>
+
+    <script src="../../vendor/netshell-core/src/theme/theme.js"></script>
     <script src="desktop.js"></script>
   </body>
 </html>

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self'; script-src 'self'; media-src 'self' file:; img-src 'self' data: file:"
+    />
+    <title>NetShell media</title>
+    <link rel="stylesheet" href="../theme/theme.css" />
+    <link rel="stylesheet" href="player.css" />
+  </head>
+  <body>
+    <video id="film" preload="metadata" playsinline></video>
+    <!-- The band across the bottom: the film's name, its time, and how far through it is. It fades
+         away on its own, so the picture is all that is left while it plays. -->
+    <div class="band" id="band">
+      <div class="line">
+        <span class="name" id="name"></span>
+        <span class="time" id="time"></span>
+      </div>
+      <div class="track"><span class="fill" id="fill"></span></div>
+    </div>
+    <p class="note" id="note"></p>
+    <script src="../theme/theme.js"></script>
+    <script src="../shared/media-title.js"></script>
+    <script src="player.js"></script>
+  </body>
+</html>

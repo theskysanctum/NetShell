@@ -16,6 +16,7 @@
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
+const { readJsonSync, writeJsonSync } = require('./store-file')
 const { app, dialog } = require('electron')
 
 /** A folder as an absolute path, or '' when there is nothing usable in it. */
@@ -77,12 +78,8 @@ const LEGACY = [
 
 /** The file as written, or an empty object when it has never been written or cannot be read. */
 function stored() {
-  try {
-    const raw = JSON.parse(fs.readFileSync(file(), 'utf8'))
-    return raw !== null && typeof raw === 'object' ? raw : {}
-  } catch {
-    return {}
-  }
+  const raw = readJsonSync(file(), null)
+  return raw !== null && typeof raw === 'object' ? raw : {}
 }
 
 function legacyFolders() {
@@ -103,8 +100,7 @@ function legacyFolders() {
 }
 
 function persist(settings) {
-  fs.mkdirSync(path.dirname(file()), { recursive: true })
-  fs.writeFileSync(file(), `${JSON.stringify(settings, null, 2)}\n`, 'utf8')
+  writeJsonSync(file(), settings)
   return settings
 }
 

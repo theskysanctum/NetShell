@@ -8,8 +8,11 @@ const ui = require('./ui')
 
 // The bar is a thin, non-focusable taskbar. A quick control is a separate small window above it:
 // it can take focus for sliders and password fields, while the bar itself keeps its no-focus rule.
-const WIDTH = 420
-const HEIGHTS = { audio: 470, wifi: 660, bluetooth: 600, notifications: 560 }
+const WIDTH = 470
+// The notifications list sets a title, a line of text and a time on one row, and is read like a feed
+// rather than set like a switch, so that one panel opens wider and taller than the rest.
+const WIDTHS = { notifications: 640 }
+const HEIGHTS = { audio: 560, wifi: 660, bluetooth: 600, notifications: 780 }
 const PAD_MS = 50
 
 let win = null
@@ -33,7 +36,7 @@ function notify() {
 function frame(kind) {
   const { scale, area } = ui.metrics()
   const margin = Math.round(24 * scale)
-  const width = Math.max(320, Math.min(Math.round(WIDTH * scale), 760, area.width - margin))
+  const width = Math.max(320, Math.min(Math.round((WIDTHS[kind] || WIDTH) * scale), 760, area.width - margin))
   const height = Math.max(260, Math.min(Math.round((HEIGHTS[kind] || HEIGHTS.wifi) * scale), area.height - margin))
   return {
     x: Math.round(area.x + area.width - width - 12 * scale),
@@ -185,7 +188,7 @@ module.exports = {
   close,
   toggle,
   isOpen,
-  setOnChange: (callback) => {
+    setOnChange: (callback) => {
     onChange = typeof callback === 'function' ? callback : () => {}
   },
 }

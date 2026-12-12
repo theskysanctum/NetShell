@@ -1,10 +1,12 @@
 'use strict'
 
 const path = require('node:path')
+const fsp = require('node:fs/promises')
 const { execFile, execFileSync, spawn } = require('node:child_process')
 const {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   globalShortcut,
   ipcMain,
@@ -12,13 +14,25 @@ const {
   nativeImage,
   powerMonitor,
   screen,
+  shell,
   Tray,
 } = require('electron')
 
 const apiKeys = require('./api-keys')
+const autostart = require('./autostart')
+const buildInfo = require('./build-info')
+const log = require('./log')
+const fmhyLive = require('./fmhy-live')
+const recents = require('./recents')
+const screenChoice = require('./screen-choice')
+const update = require('./update')
+const { readJson, writeJson } = require('./store-file')
+
+log.install()
 const appList = require('./apps')
 const bar = require('./bar')
 const status = require('./status')
+const systemStats = require('./system-stats')
 const confirm = require('./confirm')
 const desktopClick = require('./desktop-click')
 const controller = require('./controller')
@@ -27,12 +41,15 @@ const cursor = require('./cursor')
 const fullscreen = require('./fullscreen')
 const gaming = require('./gaming')
 const games = require('./games')
-const roms = require('./roms')
-const recomps = require('./recomps')
+const kodi = require('./kodi')
 const gamingPaths = require('./gaming-paths')
 const gamepad = require('./gamepad')
 const padFeed = require('./pad-feed')
+const padGuard = require('./pad-guard')
 const keyboard = require('./keyboard')
+const launcherPlace = require('./launcher-place')
+const media = require('./media')
+const player = require('./player')
 const leds = require('./leds')
 const triggers = require('./triggers')
 const wifi = require('./wifi')
@@ -43,19 +60,33 @@ const power = require('./power')
 const pointer = require('./pointer')
 const preferences = require('./settings')
 const programs = require('./programs')
+const emulation = require('./emulation')
+const files = require('./files')
+const launching = require('./launch-maximized')
 const parental = require('./parental')
-const netconnect = require('./netconnect')
+const netshellConnect = require('./netshell-connect')
 const progman = require('./progman')
 const taskbar = require('./taskbar')
 const toast = require('./toast')
-const trayHost = require('./tray')
+const sfx = require('./sfx')
 const ui = require('./ui')
 const windowList = require('./windows')
+const menu = require('./menu')
+const netshellPrograms = require('./netshell-programs')
+const { wiring } = require('../vendor/netshell-core')
 const winkey = require('./winkey')
 
+// The bar's page makes NetShell's cues, and none of them follows a click of the user's, so the
+// autoplay policy would hold the first ones back and leave the start-up chime silent.
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
+
 const WINDOWED = process.argv.includes('--windowed')
+// The installer asks a running launcher to stand down before it replaces its files.
+const QUIT_REQUESTED = process.argv.includes('--quit')
 const TOGGLE_SHORTCUT = 'CommandOrControl+Alt+Space'
 const KEYBOARD_SHORTCUT = 'CommandOrControl+Alt+K'
+// The guide card is the pad's own menu, and a desk has no guide key, so it gets one here.
+const GUIDE_SHORTCUT = 'CommandOrControl+Alt+G'
 const STATUS_SHORTCUTS = {
   audio: 'CommandOrControl+Alt+Shift+V',
   wifi: 'CommandOrControl+Alt+Shift+W',
@@ -78,14 +109,61 @@ let quitting = false
 let sessionEnding = false
 // Read from the saved preferences: whether the menus offer a way out of NetShell at all.
 let kioskMode = false
-// The emulator the controller bridge is held out for. An emulator NetShell started keeps the virtual
-// pad away until its own window is gone, not just until it loses the screen; `seen` marks that the
-// window has appeared, so a launch that never shows one gives the hold up.
-const EMULATOR_HOLD_MS = 8000
-let emulatorHold = null // { exe, seen }
+// Read from the saved preferences: whether the controller picks the launcher's view.
+let gameView = true
+// A quit asked for by the installer's handshake (--quit) is not the user's Exit item. An upgrade or a
+// reinstall has to replace these files whether or not kiosk mode is holding the shell up, so this flag
+// lets that one request past the refusal in before-quit. Nothing else sets it: the Exit item and every
+// other way out still meet kiosk mode's hold.
+let quitRequested = false
+// A pad owner reads the controller itself: every emulator NetShell knows how to wire. While one is
+// open the virtual pad is unplugged and the pointer mapping stands aside, so the owner sees one real
+// controller and answers to it instead of to a second, virtual one.
+const EMULATOR_EXES = new Set(
+  wiring.EMULATORS.flatMap((emulator) =>
+    (emulator.exeNames || []).map((name) => String(name).toLowerCase()),
+  ),
+)
+
+/**
+ * The window a game is in right now — an emulator or a guarded title that owns the pad and is in
+ * front — or null. The popup menu offers to leave it; NetShell is never that window.
+ */
+async function gameInFront() {
+  try {
+    const current = await windowList.windows()
+    const front = String(fullscreen.foregroundWindow())
+    const target = current.items.find(
+      (item) =>
+        String(item.hwnd) === front && (isPadOwner(item) || padGuard.matches(item)),
+    )
+    if (target === undefined || Number(target.pid) === process.pid) return null
+    return target
+  } catch {
+    return null
+  }
+}
+
+function isPadOwner(item) {
+  return EMULATOR_EXES.has(path.win32.basename(String(item.exe || '').toLowerCase()))
+}
+
+// RetroArch reads NetShell's virtual Xbox pad — its config is wired to XInput, which sees nothing
+// else here — so its window must not take that pad away. Every other emulator opens the real
+// controller itself, and for those the bridge still stands down.
+function readsVirtualPad(item) {
+  return path.win32.basename(String(item.exe || '').toLowerCase()) === 'retroarch.exe'
+}
 let desktopWatch = null
 let desktopProbeBusy = false
 let shellActive = false
+// Whether the launcher's Settings sheet is up, which hands the controller's d-pad to the page.
+let settingsShown = false
+// The launcher's own style is its setting's: the list and the grid fill the display, and the menu
+// is the Windows 7 Start menu's panel above the bar. The style decides the window's bounds.
+let overlayStyle = 'menu'
+// The PIN card takes the pad too, and it is opened from the Adult chip as well as the sheet.
+let pinShown = false
 // A hide waits for the launcher's 260ms slide-out before the window actually goes away.
 let hideTimer = null
 
@@ -111,7 +189,7 @@ function logRenderer(win, tag) {
 // display, so the launcher covers the display: no strip of desktop shows below it while the bar is
 // away. The page keeps its own elements clear of the bar, which floats over the bottom edge.
 function overlayBounds() {
-  const display = screen.getPrimaryDisplay()
+  const display = screenChoice.display()
   if (!WINDOWED) {
     const area = display.bounds
     return { x: area.x, y: area.y, width: area.width, height: area.height }
@@ -126,14 +204,131 @@ function overlayBounds() {
   }
 }
 
+// The menu view is the Windows 7 Start menu's own panel: a narrow rectangle taller than it is wide,
+// standing at the bottom left with its foot on the bar. Its height is 570px at 96 DPI, scaled with
+// the room it has, and its width keeps the rail's five plates on one row.
+function menuBounds() {
+  const area = screenChoice.bounds()
+  const strip = bar.height()
+  const height = Math.max(240, Math.min(ui.px(570), area.height - strip - ui.px(24)))
+  const width = Math.round(height * (460 / 570))
+  return {
+    x: area.x + ui.px(12),
+    y: area.y + area.height - strip - height,
+    width,
+    height,
+  }
+}
+
+// What the launcher draws. With Game View on, the controller decides: a pad brings the console
+// screen, and no pad brings the desktop. With it off the launcher stays on the desktop, whatever is
+// plugged in.
+function styleChoice() {
+  if (!gameView) return 'menu'
+  return gamepad.status().attached ? 'consoleui' : 'menu'
+}
+
+// The controller decides which view can be drawn, so the launcher is placed again whenever that
+// answer changes: a pad plugged in brings the console screen.
+function syncStyle() {
+  const next = styleChoice()
+  if (next === overlayStyle) return
+  overlayStyle = next
+  layout()
+  applyStyle(next)
+  // The launcher's page draws the view it is told about, and the pad can change that answer after the
+  // page has read its settings: it is told again here.
+  preferences
+    .get()
+    .then((saved) => broadcastPrefs(saved))
+    .catch(() => {})
+}
+
+// The chosen style decides the bar's strip and what a window does with it. Desktop is the Windows 7
+// menu: the bar draws at its shorter height and holds that strip in place, so the panel always has a
+// taskbar under it; what is clicked opens as Windows would, and a window restored by hand is left
+// where it was. The console view keeps the full strip, brings what it starts up full screen, and puts
+// a window restored by hand back up. Every place that knows the style goes through here, so the bar,
+// the launches and the watch cannot drift apart.
+function applyStyle(style) {
+  const menu = style === 'menu'
+  bar.setCompact(menu)
+  bar.setReserved(menu)
+  launching.setPlain(menu)
+  if (menu) windowList.stopWatch()
+  else windowList.startWatch()
+}
+
 function layout() {
   if (WINDOWED || !overlayWin || overlayWin.isDestroyed()) return
-  overlayWin.setBounds(overlayBounds())
+  // The settings sheet and the PIN card are laid out for a whole screen, so either takes the window
+  // back to the display while it is up — the menu's panel is too narrow for them — and gives it back
+  // after.
+  if (settingsShown || pinShown) {
+    const area = screenChoice.bounds()
+    overlayWin.setBounds({ x: area.x, y: area.y, width: area.width, height: area.height })
+    return
+  }
+  overlayWin.setBounds(overlayStyle === 'menu' ? menuBounds() : overlayBounds())
 }
 
 // NetShell is a tray app that keeps a launcher in front on request. The launcher is a
 // fullscreen window, so while it is open it covers the desktop icons and whatever was
 // behind it; picking a tile or toggling it puts it away again and your app comes back.
+// The launcher's own file manager: a window of its own over the display, opened from the header's
+// Files key. It is made once and kept, so the folder it was left in is the folder it comes back in.
+let filesWin = null
+
+function createFilesWindow() {
+  filesWin = new BrowserWindow({
+    ...overlayBounds(),
+    show: false,
+    frame: false,
+    // A thick frame leaves an invisible resize border a few pixels outside the bounds, which would
+    // reach over the bar's edge.
+    thickFrame: false,
+    skipTaskbar: true,
+    // Like the launcher: the desktop shows through the theme's scrim, and the page draws the picture
+    // and the blur the settings may add.
+    transparent: true,
+    backgroundColor: '#00000000',
+    alwaysOnTop: !WINDOWED,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    title: 'Files',
+    webPreferences: {
+      preload,
+      contextIsolation: true,
+      nodeIntegration: false,
+      // The page is loaded while the window is still hidden, so the first open has its list ready.
+      backgroundThrottling: false,
+    },
+  })
+  logRenderer(filesWin, 'files')
+  filesWin.loadFile(page('files', 'index.html'))
+  filesWin.on('closed', () => {
+    filesWin = null
+  })
+}
+
+function showFiles() {
+  hideOverlay()
+  if (!filesWin || filesWin.isDestroyed()) {
+    createFilesWindow()
+    // Shown once its first frame is there, so no empty window flashes up.
+    filesWin.once('ready-to-show', () => {
+      if (!filesWin || filesWin.isDestroyed()) return
+      filesWin.show()
+      filesWin.focus()
+    })
+    return
+  }
+  filesWin.show()
+  filesWin.focus()
+}
+
 function createOverlay() {
   overlayWin = new BrowserWindow({
     ...overlayBounds(),
@@ -179,7 +374,12 @@ function createOverlay() {
   // The bar rides over the grid, so it follows this window: whichever way the launcher is opened,
   // hidden or closed, the bar is told the state that is true afterwards, and it cannot be left
   // thinking the grid is still up.
-  const syncLauncher = () => bar.setLauncherOpen(launcherOpen())
+  const syncLauncher = () => {
+    // Applied before the launcher's own show, so the bar's strip and what a window does are right
+    // when the view appears.
+    applyStyle(overlayStyle)
+    bar.setLauncherOpen(launcherOpen())
+  }
   overlayWin.on('show', syncLauncher)
   overlayWin.on('hide', syncLauncher)
   overlayWin.on('closed', syncLauncher)
@@ -211,6 +411,8 @@ function showOverlay() {
     clearTimeout(hideTimer)
     hideTimer = null
   }
+  // A pad plugged in or taken out since the last open changes which view can be drawn.
+  syncStyle()
   // The work area may have changed while the launcher was away.
   layout()
   overlayWin.show()
@@ -241,7 +443,7 @@ function showSettings(section, origin = 'launcher') {
   overlayWin.webContents.send('shell:open-settings', request.section, request.origin)
 }
 
-function openStatusPanel(kind) {
+async function openStatusPanel(kind) {
   if (launcherOpen()) hideOverlay()
   status.toggle(String(kind))
 }
@@ -304,6 +506,11 @@ async function showStatusMenu(kind, point, event) {
 }
 
 function hideOverlay() {
+  // The Adult shelf is open only while the launcher is in use: the PIN opens it, and putting the
+  // launcher away locks it again, so it cannot be left open for whoever comes next.
+  parental.lock()
+  settingsShown = false
+  pinShown = false
   if (!overlayWin || overlayWin.isDestroyed() || !overlayWin.isVisible()) return
   // One slide-out at a time; a second Hide while it is already leaving is a no-op.
   if (hideTimer) return
@@ -320,8 +527,17 @@ function hideOverlay() {
 }
 
 function toggleOverlay() {
-  if (overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible()) hideOverlay()
-  else showOverlay()
+  if (launcherOpen()) {
+    hideOverlay()
+    return
+  }
+  showOverlay()
+}
+
+// The guide card is the pad's own menu over whatever is playing. On a desk there is no guide key,
+// so the tray and a shortcut open the same card, and the pad's guide button is handed this as well.
+async function guideCard() {
+  await menu.toggle()
 }
 
 function destroyTray() {
@@ -337,6 +553,7 @@ function applyTrayMenu() {
   const template = [
     { label: 'Show launcher', click: showOverlay },
     { label: 'Hide launcher', click: hideOverlay },
+    { label: 'Guide card', click: () => guideCard().catch(() => {}) },
     { label: 'Settings…', click: () => showSettings('wifi', 'tray') },
   ]
   if (!kioskMode) template.push({ type: 'separator' }, { label: 'Quit NetShell', click: () => app.quit() })
@@ -346,7 +563,7 @@ function applyTrayMenu() {
 function createTray() {
   if (tray) return
   tray = new Tray(asset('tray.png'))
-  tray.setToolTip(`NetShell — launcher (${TOGGLE_SHORTCUT})`)
+  tray.setToolTip(`NetShell — launcher (${TOGGLE_SHORTCUT}), guide card (${GUIDE_SHORTCUT})`)
   applyTrayMenu()
   tray.on('click', toggleOverlay)
 }
@@ -398,11 +615,6 @@ function activateShell() {
     })
   }, 2000)
   bar.start()
-  // The tray host is created after Explorer's taskbar has been hidden, and sends TaskbarCreated
-  // so existing apps register their icons with NetShell's bar.
-  const hosted = trayHost.start((icons) => bar.sendTray(icons))
-  if (hosted.ok) console.log('Systray: notification area ready')
-  else console.warn(`Systray off: ${hosted.error}`)
   // The Windows key opens NetShell instead of Windows' Start menu; Win+<key> still works.
   winkey.start(toggleOverlay)
   // The desktop's own right-click menu lands in the top left corner while NetShell's bar keeps the
@@ -438,8 +650,6 @@ function releaseTaskbar() {
   taskbarReleased = true
   // The fake desktop goes away with the shell, before Windows' own taskbar is restored.
   progman.stop()
-  // The tray host is ours; remove it before looking Explorer's taskbar back up.
-  trayHost.stop()
   // Windows' bar comes back the way the user had it.
   taskbar.release()
 }
@@ -591,6 +801,14 @@ function systemAction(action) {
       if (kioskMode) return { ok: false, error: 'Kiosk mode keeps NetShell running.' }
       setTimeout(() => app.quit(), 0)
       return { ok: true }
+    case 'restart-shell':
+      // A recovery hatch that does not end the session: the launcher comes back and the taskbar is
+      // released and taken again by the normal quit/start path.
+      setTimeout(() => {
+        app.relaunch()
+        app.quit()
+      }, 0)
+      return { ok: true }
     default:
       return { ok: false, error: `Unknown action: ${action}` }
   }
@@ -598,10 +816,140 @@ function systemAction(action) {
 
 // The accent lives in one store but is drawn by several windows: the launcher, the bar and the
 // keyboard. A change is sent to all of them so nothing is left on the previous accent.
-function broadcastPrefs(prefs) {
+function broadcastPrefs(saved) {
+  // A window is told the view that is drawn, not the one in the file: without a controller only the
+  // Start menu's panel can be used.
+  const shown = saved ? { ...saved, menuStyle: styleChoice() } : saved
   for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) win.webContents.send('shell:prefs-changed', prefs)
+    if (!win.isDestroyed()) win.webContents.send('shell:prefs-changed', shown)
   }
+}
+
+function cursorOptions(prefs) {
+  return {
+    size: prefs && prefs.pointerSize,
+    motion: prefs && prefs.pointerMotion,
+    shapes: prefs && prefs.pointerShapes,
+  }
+}
+
+// Only the launcher's own stores travel in a profile. api.json is deliberately left out: a backup
+// file is easy to copy to a USB stick, and a secret is not something to carry that way by accident.
+const PROFILE_NAMES = [
+  'settings.json',
+  'apps.json',
+  'programs.json',
+  'games.json',
+  'parental.json',
+  'pointer.json',
+  'leds.json',
+  'triggers.json',
+  'pad-guard.json',
+  'recents.json',
+]
+
+async function collectProfile() {
+  const stores = {}
+  for (const name of PROFILE_NAMES) {
+    const value = await readJson(path.join(app.getPath('userData'), name), null)
+    if (value !== null) stores[name] = value
+  }
+  return {
+    format: 'netshell-profile',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    build: buildInfo.info(),
+    stores,
+  }
+}
+
+async function exportProfile() {
+  const parent = dialogParent()
+  const stamp = new Date().toISOString().slice(0, 10)
+  const result = await dialog.showSaveDialog(parent, {
+    title: 'Export NetShell profile',
+    defaultPath: path.join(app.getPath('documents'), `netshell-profile-${stamp}.json`),
+    filters: [{ name: 'NetShell profile', extensions: ['json'] }],
+  })
+  if (result.canceled || !result.filePath) return { ok: false, cancelled: true }
+  try {
+    await writeJson(result.filePath, await collectProfile())
+    return { ok: true, path: result.filePath }
+  } catch (error) {
+    return { ok: false, error: String((error && error.message) || error) }
+  }
+}
+
+async function importProfile() {
+  const parent = dialogParent()
+  const result = await dialog.showOpenDialog(parent, {
+    title: 'Import a NetShell profile',
+    properties: ['openFile'],
+    filters: [{ name: 'NetShell profile', extensions: ['json'] }],
+  })
+  if (result.canceled || !result.filePaths.length) return { ok: false, cancelled: true }
+  let profile
+  try {
+    profile = JSON.parse(await fsp.readFile(result.filePaths[0], 'utf8'))
+  } catch {
+    return { ok: false, error: 'That file is not a NetShell profile.' }
+  }
+  if (!profile || profile.format !== 'netshell-profile' || !profile.stores || typeof profile.stores !== 'object') {
+    return { ok: false, error: 'That file is not a NetShell profile.' }
+  }
+  const known = Object.keys(profile.stores).filter((name) => PROFILE_NAMES.includes(name))
+  if (!known.length) return { ok: false, error: 'That profile has nothing NetShell recognises in it.' }
+  const choice = await dialog.showMessageBox(parent, {
+    type: 'warning',
+    buttons: ['Cancel', 'Replace and restart'],
+    defaultId: 0,
+    cancelId: 0,
+    title: 'NetShell',
+    message: 'Replace this profile with the one in the file?',
+    detail: 'Settings, tiles, games and parental controls are replaced. NetShell restarts to read them. API keys are not in a profile and are left as they are.',
+  })
+  if (choice.response !== 1) return { ok: false, cancelled: true }
+  try {
+    for (const name of known) {
+      await writeJson(path.join(app.getPath('userData'), name), profile.stores[name])
+    }
+  } catch (error) {
+    return { ok: false, error: `The profile could not be written: ${error.message}` }
+  }
+  setTimeout(() => {
+    app.relaunch()
+    // A normal quit releases the taskbar and the custom cursor before the new process starts.
+    app.quit()
+  }, 300)
+  return { ok: true, restarting: true }
+}
+
+async function diagnostics() {
+  const prefs = await preferences.get().catch(() => ({}))
+  const cursorState = cursor.status()
+  const controller = gamepad.status()
+  const pointerState = pointer.status()
+  const displayChoice = screenChoice.choices().find((entry) => entry.current) || null
+  const lines = [
+    `NetShell ${app.getVersion()} (${buildInfo.describe()})`,
+    `Electron ${process.versions.electron} · ${process.platform} ${process.arch}`,
+    `Windows ${process.getSystemVersion ? process.getSystemVersion() : 'unknown'}`,
+    `Windowed: ${WINDOWED} · shell active: ${shellActive}`,
+    `Display: ${displayChoice ? displayChoice.label : 'Windows did not report one'} (${screenChoice.display().bounds.width}x${screenChoice.display().bounds.height} @ ${screenChoice.display().scaleFactor}x)`,
+    ...screenChoice.choices().map(
+      (entry) => `  ${entry.current ? '*' : ' '} ${entry.label} ${entry.width}x${entry.height} @ ${entry.scale}x${entry.primary ? ' primary' : ''}`,
+    ),
+    `Cursor: ${cursorState.applied ? `${cursorState.size}px, ${cursorState.motion}, ${cursorState.shapes}` : 'not applied'}`,
+    `Pointer mapping: ${pointerState.running ? 'running' : 'off'}${pointerState.failure ? ` (${pointerState.failure})` : ''}`,
+    `Controller: ${controller.controller || 'none'} · bridge ${controller.suspended ? 'suspended' : controller.pad ? 'ready' : 'off'}`,
+    `Bar: ${bar.running() ? 'running' : 'off'} · keyboard: ${keyboard.isOpen() ? 'open' : 'closed'}`,
+    `Hubs: ${fmhyLive.stamp() ? `${fmhyLive.stamp().count} sites from FMHY, fetched ${fmhyLive.stamp().at}` : 'the harvest checked into the repo'}`,
+    `Kiosk: ${prefs.kiosk ? 'on' : 'off'} · sounds: ${prefs.sounds === false ? 'off' : 'on'}`,
+    '',
+    'Recent log:',
+    log.tail(80) || '(empty)',
+  ]
+  return lines.join('\n')
 }
 
 function registerIpc() {
@@ -610,9 +958,34 @@ function registerIpc() {
   appList.onIcons((payload) => {
     if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('sites:changed', payload)
   })
+  // A newer FMHY harvest replaces the Hubs rows while the launcher is up, so the page reads the list
+  // again from the same call it started with.
+  appList.onSitesReload((payload) => {
+    if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('sites:reloaded', payload)
+  })
+  // A web game's icon fetched after the Games tab was drawn is sent the same way, so its tile
+  // fills in while the tab stays open.
+  gaming.onGameIcons((payload) => {
+    if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('gaming:icons', payload)
+  })
   ipcMain.handle('shell:launch', async (_event, id) => {
     const result = await appList.launch(String(id))
     // Whatever was launched is now the thing to look at, so the launcher gets out of the way.
+    if (result && result.ok) hideOverlay()
+    return result
+  })
+  // The Media Center: the folders the user picked, the films found in them, and the player that
+  // draws one.
+  ipcMain.handle('shell:media', () => media.read())
+  ipcMain.handle('shell:media-rescan', () => media.rescan())
+  ipcMain.handle('shell:media-add', async (event) => {
+    const picked = await media.pick(BrowserWindow.fromWebContents(event.sender) || undefined)
+    return picked.length > 0 ? media.add(picked) : media.read()
+  })
+  ipcMain.handle('shell:media-remove', (_event, folder) => media.remove(String(folder || '')))
+  ipcMain.handle('shell:media-play', (_event, file) => {
+    const result = player.open(String(file || ''))
+    // The film is the thing to look at now, so the launcher gets out of the way.
     if (result && result.ok) hideOverlay()
     return result
   })
@@ -638,25 +1011,110 @@ function registerIpc() {
   })
   ipcMain.handle('shell:api-keys', () => apiKeys.get())
   ipcMain.handle('shell:set-api-keys', (_event, input) => apiKeys.set(input || {}))
-  ipcMain.handle('shell:link-state', () => netconnect.state())
-  ipcMain.handle('shell:link-devices', () => netconnect.list())
-  ipcMain.handle('shell:link-new-code', () => netconnect.rotateCode())
-  ipcMain.handle('shell:link-check-app', () => netconnect.checkApp())
-  ipcMain.handle('shell:link-remove', (_event, id) => netconnect.removeDevice(String(id || '')))
+  ipcMain.handle('shell:link-state', () => netshellConnect.state())
+  ipcMain.handle('shell:link-devices', () => netshellConnect.list())
+  ipcMain.handle('shell:link-new-code', () => netshellConnect.rotateCode())
+  ipcMain.handle('shell:link-check-app', () => netshellConnect.checkApp())
+  ipcMain.handle('shell:link-remove', (_event, id) => netshellConnect.removeDevice(String(id || '')))
   // With no text the computer's own clipboard goes, which is what the Devices button offers.
   ipcMain.handle('shell:link-clipboard', (_event, text) =>
-    netconnect.sendClipboard(typeof text === 'string' && text ? text : require('electron').clipboard.readText()),
+    netshellConnect.sendClipboard(typeof text === 'string' ? text : ''),
   )
-  ipcMain.handle('shell:link-ping', () => netconnect.ping())
-  ipcMain.handle('shell:prefs', () => preferences.get())
+  ipcMain.handle('shell:link-ping', () => netshellConnect.ping())
+  ipcMain.handle('shell:prefs', async () => {
+    const saved = await preferences.get()
+    return { ...saved, menuStyle: styleChoice() }
+  })
   ipcMain.handle('shell:set-prefs', async (_event, input) => {
+    const before = await preferences.get()
     const saved = await preferences.set(input || {})
     kioskMode = Boolean(saved.kiosk)
+    gameView = Boolean(saved.gameView)
     applyTrayMenu()
     broadcastPrefs(saved)
-    // The pointer is drawn from the accent, so a new colour is a new cursor file.
-    cursor.apply(saved.accent).catch(() => {})
+    // The menu is the Start menu's panel and every other style fills the display, so a change
+    // re-places the launcher instead of waiting for the next time it opens.
+    // The bar's strip, the launches and the watch all follow the style that is drawn.
+    syncStyle()
+    // Which display the shell lives on can change without a restart; every other window places
+    // itself from the same choice on its next show.
+    if (String(before.displayId || '') !== String(saved.displayId || '')) {
+      screenChoice.set(saved.displayId)
+      layout()
+      // The bar and any panel that is already up follow the launcher to the chosen display instead
+      // of waiting for the next time they are opened.
+      bar.layout()
+      keyboard.relayout()
+      menu.relayout()
+      if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:display-changed')
+    }
+    // The pointer is drawn from the accent, so a new colour is a new cursor file; its size, motion
+    // and shape set are part of the same file.
+    cursor.apply(saved.accent, cursorOptions(saved)).catch(() => {})
     return saved
+  })
+  ipcMain.handle('shell:recents', () => recents.list())
+  ipcMain.handle('shell:recent-add', (_event, entry) => recents.add(entry || {}))
+  ipcMain.handle('shell:recents-clear', () => recents.clear())
+  // Where the launcher was left: read when it loads, written as it redraws, so a restart comes back
+  // to the same tab and chip.
+  ipcMain.handle('shell:launcher-place', () => launcherPlace.get())
+  ipcMain.handle('shell:set-launcher-place', (_event, input) => launcherPlace.set(input || {}))
+  ipcMain.handle('shell:autostart', () => autostart.state())
+  ipcMain.handle('shell:set-autostart', (_event, enabled) => autostart.set(Boolean(enabled)))
+  ipcMain.handle('shell:displays', () => screenChoice.choices())
+  // The PIN prompt at the point of use. The settings pane has its own check in set-parental; both
+  // go through the same rate-limited attempt().
+  ipcMain.handle('shell:parental-unlock', (_event, pin) => parental.unlock(String(pin || '')))
+  ipcMain.handle('shell:parental-check', (_event, pin) => parental.check(String(pin || '')))
+  ipcMain.handle('shell:parental-lock', () => parental.lock())
+  ipcMain.handle('shell:check-update', () => update.check())
+  // Installing an update ends this process: the helper waits for it to go, then runs the setup and
+  // starts the new copy. Kiosk mode does not hold the launcher open here — an install replaces the
+  // files the launcher runs from, which is what the installer's own --quit handshake is for.
+  ipcMain.handle('shell:install-update', async () => {
+    const result = await update.install((message) => {
+      if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:update-status', message)
+    })
+    if (result.ok) {
+      quitRequested = true
+      setTimeout(() => app.quit(), 600)
+    }
+    return result
+  })
+  ipcMain.handle('shell:open-external', (_event, url) => {
+    const target = String(url || '')
+    if (!/^https?:\/\//i.test(target)) return { ok: false, error: 'That is not a web address.' }
+    return shell.openExternal(target).then(() => ({ ok: true })).catch((error) => ({ ok: false, error: error.message }))
+  })
+  ipcMain.handle('shell:export-profile', () => exportProfile())
+  ipcMain.handle('shell:import-profile', () => importProfile())
+  ipcMain.handle('shell:diagnostics', () => diagnostics())
+  ipcMain.handle('shell:copy-diagnostics', async () => {
+    try {
+      clipboard.writeText(await diagnostics())
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, error: String((error && error.message) || error) }
+    }
+  })
+  ipcMain.handle('shell:open-logs', () => log.openFolder())
+  ipcMain.handle('shell:pointer-reapply', () => cursor.reapply())
+  ipcMain.on('shell:settings-visible', (_event, visible) => {
+    settingsShown = Boolean(visible)
+    // The menu's panel is narrower than the sheet's two panes, so the sheet grows the window.
+    layout()
+  })
+  ipcMain.on('shell:pin-visible', (_event, visible) => {
+    pinShown = Boolean(visible)
+    // The PIN card takes the window back to the whole display while it is up, as the sheet does.
+    layout()
+  })
+  // A on a text field in Settings asks for the on-screen keyboard. The keyboard never takes focus,
+  // so the field that was focused keeps it and receives what the keyboard types. A PIN field asks
+  // for 'pin', which is the digits-only pad; everything else gets the full grid.
+  ipcMain.on('shell:show-keyboard', (_event, mode) => {
+    keyboard.open(mode === 'pin' ? 'pin' : 'text')
   })
   // Parental controls keep their own file (see parental.js): the pane can learn whether a PIN is set,
   // and only that PIN turns the controls off.
@@ -705,10 +1163,17 @@ function registerIpc() {
   ipcMain.handle('shell:power-status', () => power.status(true))
   ipcMain.handle('shell:power-plan', (_event, id) => power.setPlan(String(id || '')))
   ipcMain.handle('shell:controller', () => gamepad.status())
+  // The About pane asks for these while it is open, so nothing is polled for a pane nobody is on.
+  ipcMain.handle('shell:about-stats', () => systemStats.read())
   ipcMain.handle('shell:info', () => ({
     version: app.getVersion(),
     electron: process.versions.electron,
     windowed: WINDOWED,
+    build: buildInfo.info(),
+    display: {
+      id: String(screenChoice.display().id),
+      label: screenChoice.display().label || '',
+    },
     // The launcher keeps its content clear of the bar by this much; the bar claims no work area.
     barHeight: WINDOWED ? 0 : bar.height(),
   }))
@@ -739,71 +1204,29 @@ function registerIpc() {
     if (result && result.ok) hideOverlay()
     return result
   })
-  // The Gaming tab's ROM grid: what is in the NetShell ROM root, one platform at a time (see
-  // roms.js).
-  ipcMain.handle('shell:roms', () => roms.scan())
-  // RecompLauncher's own library: the Recomps chip lists what it has installed, and a tile asks that
-  // launcher to play the game, so its updates, saves and play time stay in one place.
-  ipcMain.handle('shell:recomps', () => recomps.list())
-  ipcMain.handle('shell:launch-recomp', async (_event, id) => {
-    const result = await recomps.launch(String(id || ''))
-    if (result && result.ok) hideOverlay()
-    return result
-  })
-  ipcMain.handle('shell:launch-rom', (_event, slug, romPath) => {
-    const result = roms.launch(String(slug || ''), String(romPath || ''))
-    if (result && result.ok) hideOverlay()
-    return result
-  })
-  // An emulator tile on the Emulated row opens the emulator itself, the way a program tile does.
-  ipcMain.handle('shell:launch-emulator', async (_event, name) => {
-    // The virtual pad has to be gone before the emulator starts: an emulator reads its controllers
-    // at start-up, and one taken away afterwards stays in its list until it is restarted.
-    gamepad.setBridgeSuspended(true)
-    const result = await roms.launchEmulator(String(name || ''))
-    if (!result || !result.ok) {
-      gamepad.setBridgeSuspended(false)
-      return result
-    }
-    const hold = { exe: path.win32.basename(String(result.exePath || '')).toLowerCase(), seen: false }
-    emulatorHold = hold
-    setTimeout(() => {
-      if (emulatorHold === hold && !hold.seen) emulatorHold = null
-    }, EMULATOR_HOLD_MS)
-    hideOverlay()
-    return result
-  })
-  // Box art and years for the ROM grid, cached in this app's userData (see roms.js).
-  ipcMain.handle('shell:rom-art', (_event, slug, ids) => {
-    return roms.art(String(slug || ''), Array.isArray(ids) ? ids.map(String) : [])
-  })
   // Where the games are read from and where emulators are installed, with the drive pools beside
-  // them (see gaming-paths.js). A change drops the scan's cache, so the next answer is the new
-  // folders rather than the one the tab last drew.
+  // them (see gaming-paths.js). The file is shared, so a folder picked here is the one the other
+  // NetShell programs read too.
   ipcMain.handle('gaming:paths', () => gamingPaths.describe())
   ipcMain.handle('gaming:choose-path', async (_event, kind) => {
     const picked = await gamingPaths.choose(String(kind || ''), overlayWin)
     if (!picked.ok) return picked
-    const applied = gamingPaths.apply(String(kind || ''), picked.folder)
-    if (applied.ok) roms.invalidate()
-    return applied
+    return gamingPaths.apply(String(kind || ''), picked.folder)
   })
   ipcMain.handle('gaming:set-path', (_event, kind, folder) => {
-    const applied = gamingPaths.apply(String(kind || ''), String(folder || ''))
-    if (applied.ok) roms.invalidate()
-    return applied
+    return gamingPaths.apply(String(kind || ''), String(folder || ''))
   })
   ipcMain.handle('gaming:remove-pool', (_event, folder) => {
-    const result = gamingPaths.removePool(String(folder || ''))
-    roms.invalidate()
-    return result
+    return gamingPaths.removePool(String(folder || ''))
   })
-  // The Games tab's own entries: PC games, emulated games and web games added by hand (see
-  // games.js). Each returns the whole list so the grid can be redrawn from one answer.
+  // The Games tab's own entries: PC and web games added by hand, and any emulated game added
+  // before NetShell Play took emulation over (see games.js). Each returns the whole list so the
+  // grid can be redrawn from one answer.
   ipcMain.handle('games:list', () => games.list())
   ipcMain.handle('games:platforms', () => games.platforms())
-  ipcMain.handle('games:add-pc', (_event, name) => games.addPc(overlayWin, String(name || '')))
-  ipcMain.handle('games:add-rom', (_event, slug) => games.addRom(overlayWin, String(slug || '')))
+  ipcMain.handle('games:add-pc', (_event, name, options) =>
+    games.addPc(overlayWin, String(name || ''), options && typeof options === 'object' ? options : {}),
+  )
   ipcMain.handle('games:add-web', (_event, input) => games.addWeb(input || {}))
   ipcMain.handle('games:edit', (_event, id, input) => games.update(String(id), input || {}))
   ipcMain.handle('games:remove', (_event, id) => games.remove(String(id)))
@@ -817,17 +1240,91 @@ function registerIpc() {
   ipcMain.handle('games:scrape', (_event, id, query) => games.scrape(String(id), String(query || '')))
   ipcMain.handle('games:apply-art', (_event, id, candidate) => games.applyArt(String(id), candidate || {}))
   ipcMain.handle('games:launch', async (_event, id) => {
+    // A PC game that asked for the guard is armed before it starts: the window list is taken
+    // now, so the windows the launch puts up are recognised as the game's own.
+    const entry = await games.findEntry(id)
+    const guarded = Boolean(entry && entry.kind === 'pc' && entry.padGuard !== false)
+    if (guarded) await padGuard.arm(entry.name, entry.target)
     const result = await games.launch(String(id))
+    if (!result || !result.ok) padGuard.cancel()
     if (result && result.ok) hideOverlay()
     return result
   })
-  ipcMain.handle('shell:add-program', (_event, name) => programs.add(overlayWin, String(name || '')))
+  ipcMain.handle('shell:add-program', (_event, name, category) =>
+    programs.add(overlayWin, String(name || ''), String(category || '')),
+  )
   ipcMain.handle('shell:edit-program', (_event, id, input) => programs.update(String(id), input || {}))
   ipcMain.handle('shell:remove-program', (_event, id) => programs.remove(String(id)))
   ipcMain.handle('shell:launch-program', async (_event, id) => {
+    // Play is walked with the pad: with no controller it would open a screen nothing can be driven
+    // on, with the shell's bar and launcher held back behind it. It is not opened at all, and the
+    // announcement says what to connect — the tile is a couch's way in, and it can say so.
+    if (netshellPrograms.needsController(String(id)) && !gamepad.status().pad) {
+      toast.show({
+        title: 'NetShell Play',
+        text: 'Connect a controller to open Play.',
+        icon: 'sports_esports',
+      })
+      return { ok: false, error: 'Connect a controller to open Play.' }
+    }
     const result = await programs.launch(String(id))
     if (result && result.ok) hideOverlay()
     return result
+  })
+  // The header's Kodi button. Kodi is no NetShell program and has no tile of its own, so the only
+  // thing to do is find it and start it; without it, the answer says the Store installs it.
+  ipcMain.handle('shell:launch-kodi', () => {
+    const result = kodi.launch()
+    if (result && result.ok) hideOverlay()
+    return result
+  })
+  // The header's Files key: NetShell's own file manager. It opens no Windows window, so no
+  // pad-driven XInput window comes with it.
+  ipcMain.handle('shell:open-files', () => {
+    showFiles()
+    return { ok: true }
+  })
+  // The Files window itself: This PC, one folder, and one file opened in its own app.
+  ipcMain.handle('files:places', () => files.places())
+  ipcMain.handle('files:list', (_event, folder) => files.list(String(folder || '')))
+  // The app a file opens in comes up behind this window while it is in front, so the window is put
+  // away first. It is left in memory on the folder it was showing, ready for the next press of the
+  // Files key; a file nothing can open brings it back, so its note can be read.
+  ipcMain.handle('files:open', async (_event, target) => {
+    const win = filesWin
+    if (win && !win.isDestroyed()) win.hide()
+    const result = await files.open(String(target || ''))
+    if (!result.ok && win && !win.isDestroyed()) {
+      win.show()
+      win.focus()
+    }
+    return result
+  })
+  ipcMain.handle('files:copy', (_event, target) => files.copy(String(target || '')))
+  ipcMain.handle('files:paste', (_event, folder) => files.paste(String(folder || '')))
+  ipcMain.handle('files:rename', (_event, target, name) => files.rename(String(target || ''), String(name || '')))
+  ipcMain.handle('files:delete', (_event, target) => files.remove(String(target || '')))
+  ipcMain.handle('files:close', () => {
+    if (filesWin && !filesWin.isDestroyed()) filesWin.close()
+    return { ok: true }
+  })
+  // The Emulation top level's library: every platform folder with something playable in it, and the
+  // emulator each one opens in (see emulation.js).
+  ipcMain.handle('shell:emulation', () => emulation.scan())
+  // The library's details column: the facts about one ROM's file, read when it is shown.
+  ipcMain.handle('shell:emulation-details', (_event, filePath) => emulation.details(String(filePath || '')))
+  // The Emulation section of Settings: the folders and BIOS the library reads, the emulators found
+  // on this machine, and which one each platform opens in.
+  ipcMain.handle('shell:emulation-manage', () => emulation.manage())
+  ipcMain.handle('shell:emulation-wire', (_event, slug, id) => emulation.wire(String(slug || ''), String(id || '')))
+  ipcMain.handle('shell:emulation-bios', () => emulation.chooseBios(overlayWin))
+  ipcMain.handle('shell:emulation-launch', async (_event, slug, romPath) => {
+    try {
+      const result = await emulation.launch(String(slug || ''), String(romPath || ''))
+      return result || { ok: true }
+    } catch (error) {
+      return { ok: false, error: String((error && error.message) || error) }
+    }
   })
   // A click on NetShell's bar maximises that app (or minimises it when it already has the
   // foreground) and puts the launcher away; a right click closes it.
@@ -850,6 +1347,11 @@ function registerIpc() {
   ipcMain.handle('notifications:dismiss', (_event, id) => toast.dismiss(Number(id)))
   ipcMain.handle('notifications:clear', () => toast.clearHistory())
   ipcMain.handle('notifications:activate', (_event, id) => toast.activate(Number(id)))
+  ipcMain.handle('notifications:reply', (_event, id, text) => {
+    const found = toast.find(Number(id))
+    if (!found || !found.replyTo) return { ok: false, reason: 'There is nothing to reply to.' }
+    return netshellConnect.reply(found.replyTo.id, found.title, text)
+  })
   ipcMain.handle('bar:status-menu', (event, kind, point) => showStatusMenu(String(kind || 'wifi'), point, event))
   ipcMain.handle('bar:press', async (_event, key) => {
     const result = await bar.press(String(key))
@@ -857,8 +1359,6 @@ function registerIpc() {
     return result
   })
   // A right click asks before it closes, and the question is asked once per window.
-  ipcMain.handle('bar:tray', () => trayHost.icons())
-  ipcMain.handle('bar:tray-click', (_event, id, button) => trayHost.click(String(id || ''), String(button || 'left')))
   ipcMain.handle('bar:close', async (_event, key) => {
     const found = await bar.target(String(key))
     if (!found) return { ok: false }
@@ -875,54 +1375,122 @@ function registerIpc() {
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  // Starting NetShell again just brings the launcher up.
-  app.on('second-instance', showOverlay)
+  // Starting NetShell again just brings the launcher up. `--quit` is the installer's handshake: it
+  // asks the running copy to stand down before its files are replaced.
+  app.on('second-instance', (_event, argv) => {
+    if (Array.isArray(argv) && argv.includes('--quit')) {
+      // Set before the quit rather than by it: before-quit reads the flag, and kiosk mode would
+      // otherwise hold the launcher open under an installer that is waiting to replace its files.
+      quitRequested = true
+      app.quit()
+      return
+    }
+    showOverlay()
+  })
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
+    log.init()
+    if (QUIT_REQUESTED) {
+      // This copy was started by the installer to stand down, and there may be no other copy to hand
+      // the message to: it quits itself, past kiosk mode's hold, the same way the handshake does.
+      quitRequested = true
+      app.quit()
+      return
+    }
     app.setAppUserModelId('com.netshell.launcher')
+    // The saved display is read before any window exists, so the launcher is born on the television
+    // rather than appearing on the primary screen for a frame and then moving.
+    const startupPrefs = await preferences.get().catch(() => ({ ...preferences.DEFAULTS }))
+    kioskMode = Boolean(startupPrefs.kiosk)
+    gameView = Boolean(startupPrefs.gameView)
+    overlayStyle = styleChoice()
+    // The style was chosen before this run began, so the bar is born on the strip it asks for and
+    // Start 7's windows behave from the first launch.
+    applyStyle(overlayStyle)
+    // A game started from the Emulation level takes the screen: the launcher steps out of the way and
+    // the bar stays down until that emulator is gone, the way Play's own window behaved.
+    emulation.setSessionHooks({
+      start: () => {
+        hideOverlay()
+        bar.setPlayHold(true)
+      },
+      end: () => {
+        bar.setPlayHold(false)
+        showOverlay()
+        // Windows can settle the display back one mode at a time after the game's process ends, so the
+        // bar is placed once more when that has caught up: it sits on the bottom edge, not where the
+        // game's fullscreen mode left it. The emulator's own mode change is what makes Windows forget
+        // the launcher's cursor, so the pointer files are handed back then as well.
+        setTimeout(() => {
+          bar.layout()
+          cursor.reapply().catch(() => {})
+        }, 600)
+      },
+    })
+    screenChoice.set(startupPrefs.displayId)
     registerIpc()
+    parental.onChange(() => {
+      if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:parental-changed')
+    })
     createOverlay()
-    // Netscapes is the desktop wallpaper: it comes up with the launcher and stays windowless, so the
+    // Escapes is the desktop wallpaper: it comes up with the launcher and stays windowless, so the
     // desktop is dressed before anyone opens its panel. Missing or packaged out, this is a no-op.
-    programs.startBackground('netscapes')
-    // A window restored by hand goes back up full screen: nothing is left floating on the screen.
-    windowList.startWatch()
-    // NetConnect: the shell serves the phone app on this network, and Settings → Devices shows the
+    programs.startBackground('netshell-escapes')
+    // NetShell Connect: the shell serves the phone app on this network, and Settings → Devices shows the
     // address, the pairing code and the paired phones.
     const tellOverlay = (channel, payload) => {
       if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send(channel, payload)
     }
-    netconnect.on('devices', (devices) => tellOverlay('shell:link-devices', devices))
-    netconnect.on('clipboard', (clip) => tellOverlay('shell:link-clipboard', clip))
-    netconnect.on('ping', (ping) => {
+    // A phone appearing or dropping is what the connect and disconnect cues are for, so the phones
+    // that are reachable now are compared with the ones from the last report. The first report is the
+    // state the shell starts in, not a connection, and the start-up cue already covers it.
+    let reachablePhones = null
+    netshellConnect.on('devices', (devices) => {
+      tellOverlay('shell:link-devices', devices)
+      const now = new Set(devices.filter((device) => device.reachable).map((device) => device.id))
+      const before = reachablePhones
+      reachablePhones = now
+      if (!before) return
+      if ([...now].some((id) => !before.has(id))) sfx.play('connect')
+      else if ([...before].some((id) => !now.has(id))) sfx.play('disconnect')
+    })
+    netshellConnect.on('clipboard', (clip) => tellOverlay('shell:link-clipboard', clip))
+    netshellConnect.on('ping', (ping) => {
       tellOverlay('shell:link-ping', ping)
       toast.show({ title: 'Ping', text: `${ping.name} is looking for you.`, icon: 'notifications_active' })
     })
-    netconnect.on('notify', (note) => {
-      toast.show({ title: note.title || 'NetConnect', text: note.text, icon: 'notifications_active' })
-    })
-    netconnect.on('warn', (message) => console.warn(`NetConnect: ${message}`))
-    netconnect.start()
-    // With the bar up its own notification area replaces Explorer's, so a tray icon would only double
-    // it; windowed mode keeps the tray for access from Explorer's corner.
-    // Kiosk mode decides whether that tray has a Quit item, so the saved value is read first.
-    preferences
-      .get()
-      .then((saved) => {
-        kioskMode = Boolean(saved.kiosk)
-        applyTrayMenu()
+    netshellConnect.on('notify', (note) => {
+      toast.show({
+        title: note.title || 'NetShell Connect',
+        text: note.text,
+        icon: 'notifications_active',
+        // A phone's notification can be answered: the card remembers which phone to answer.
+        replyTo: note.device,
       })
-      .catch(() => {})
+      sfx.play('notify')
+    })
+    netshellConnect.on('warn', (message) => console.warn(`NetShell Connect: ${message}`))
+    netshellConnect.start()
+    // In windowed mode Windows' own taskbar is left alone, so NetShell keeps a tray icon to reach the
+    // launcher from its corner. createTray() also applies the kiosk state the startup read settled.
     if (WINDOWED) createTray()
     else startShell()
-    screen.on('display-metrics-changed', layout)
-    screen.on('display-added', layout)
-    screen.on('display-removed', layout)
+    const displayMoved = () => {
+      layout()
+      // Windows can forget a custom cursor when the DPI or the monitor layout changes; the files are
+      // on disk, so putting them back is one helper call.
+      cursor.reapply().catch(() => {})
+    }
+    screen.on('display-metrics-changed', displayMoved)
+    screen.on('display-added', displayMoved)
+    screen.on('display-removed', displayMoved)
     // Controllers are forwarded to a virtual Xbox pad for games; without one the bridge simply
     // has nothing to do.
     // Each pad brings its own saved light profile. The global values remain the fallback for a
     // controller that has not been configured yet.
     gamepad.onController((key) => {
+      // A pad that has just been picked makes the views that need one usable again.
+      syncStyle()
       leds
         .get(key)
         .then((setting) => {
@@ -936,6 +1504,14 @@ if (!app.requestSingleInstanceLock()) {
         })
         .catch(() => {})
     })
+    // A pad that goes away takes the views it alone can drive with it: the launcher drops back to the
+    // desktop the moment it is unplugged, not the next time it is opened.
+    gamepad.onDisconnect(() => syncStyle())
+    // A restart while a game is open must not plug the pad in behind it — for a game that reads the
+    // controller itself that is a second controller, if only for a moment. The bridge starts with
+    // its pad unplugged and the pad-owner watch below decides, from the windows that are already
+    // open, whether it belongs; a game that plays through it gets it within the first pass.
+    gamepad.setBridgeSuspended(true)
     const bridge = gamepad.start()
     if (bridge.failure) console.warn(`Controller bridge off: ${bridge.failure}`)
     else console.log('Controller bridge ready')
@@ -948,9 +1524,24 @@ if (!app.requestSingleInstanceLock()) {
       launcherOpen: () => Boolean(overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible()),
       // The keyboard owns the sticks and buttons while it is up, so the mouse mapping stands down.
       keyboardOpen: () => keyboard.isOpen(),
+      // The guide card is a menu the pad drives with the same stick and face buttons. Its own poll is
+      // what walks it, so the mouse mapping stands down while it is open rather than moving the
+      // cursor underneath and clicking whatever is behind the card.
+      panelOpen: () => menu.isOpen(),
+      // Settings is driven from the pad: d-pad, A/B and the shoulders go to the page as focus moves.
+      settingsOpen: () => settingsShown || pinShown,
+      onPadNav: (action) => {
+        if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:pad-nav', action)
+      },
       // L1/R1 move along the launcher's own tab strip while it is open; the page does the switching.
       onLauncherNav: (direction) => {
         if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:tab-step', direction)
+      },
+      // L2/R2 move along the kind chips under whichever tab is showing: Stores, Standalone, Adult
+      // and Web in Games, and the same row in Applications and Entertainment — and on into the Adult
+      // sorts when that chip is the one pressed.
+      onLauncherKind: (direction) => {
+        if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:kind-step', direction)
       },
     })
     if (mapped.failure) console.warn(`Controller pointer off: ${mapped.failure}`)
@@ -963,124 +1554,205 @@ if (!app.requestSingleInstanceLock()) {
         if (!open && !WINDOWED && fullscreen.isFullscreenOnPrimary()) return
         toggleOverlay()
       },
-      // Select+Start switches the controller pointer — the same switch Settings → Input carries — and
-      // says which way it went, since a pad that has stopped moving the pointer is otherwise a mystery.
-      onInputToggle: async () => {
-        // Emulators use Select+Start themselves (RetroArch quits on it), so a game in front keeps it.
-        if (!WINDOWED && fullscreen.isFullscreenOnPrimary()) return
-        try {
-          const current = await pointer.get()
-          const next = await pointer.set({ enabled: !current.enabled })
-          toast.show({
-            title: 'Controller pointer',
-            text: next.enabled
-              ? 'On — the stick moves the desktop pointer again.'
-              : 'Off — the pad no longer moves the desktop pointer.',
-            icon: 'sports_esports',
-          })
-        } catch {
-          // The switch still applies for this session even when the setting cannot be written.
-        }
-      },
+      // The guide button is the pad's own key, and it opens the popup menu over whatever is
+      // playing — a game, an emulator Play started, the desktop.
+      // The same card the tray and the shortcut open: its first row leaves the game, one press
+      // more than a bare quit, so nothing closes by accident mid-game.
+      onGuide: guideCard,
     })
     console.log('Controller Start button ready')
-    // An emulator reads the pad itself, so the bridge's virtual Xbox pad would be a second
-    // controller in its port list and press everything twice. While an emulator is in front the
-    // virtual pad is taken away; it comes back as soon as the emulator does not have the screen.
-    const EMULATOR_LIST_MS = 10000 // walking the emulator folders is not a per-poll job
-    const EMULATOR_WATCH_MS = 700
-    let emulatorImages = new Set()
-    let emulatorListAt = 0
-    let emulatorWatching = false
-    const watchEmulators = async () => {
-      if (emulatorWatching) return
-      emulatorWatching = true
+    // Windows has no call that disconnects a paired Bluetooth device, but it can switch its radio off
+    // and on again: a wireless pad loses the link in the gap and powers itself down, while every other
+    // Bluetooth device reconnects on its own and the pad stays paired for its next PS button press.
+    const powerOffPad = async () => {
+      const off = await bluetooth.setRadio(false)
+      if (!off.ok) return { ok: false, error: String(off.error || 'Bluetooth would not switch off.') }
+      // Long enough for the pad to see the link go and turn itself off, rather than sit waiting for
+      // the radio to come back.
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      let on = await bluetooth.setRadio(true)
+      if (!on.ok) {
+        // The radio manager refuses a switch made too soon after the last one.
+        await new Promise((resolve) => setTimeout(resolve, 800))
+        on = await bluetooth.setRadio(true)
+      }
+      return on.ok ? { ok: true } : { ok: false, error: String(on.error || 'Bluetooth did not come back on.') }
+    }
+    // The popup menu the guide opens. It leaves a game through the window helper, after hiding,
+    // so Alt+F4 lands on the game rather than on the panel.
+    menu.init({
+      preload,
+      page: page('menu', 'index.html'),
+      gameInFront,
+      exitGame: (hwnd) => windowList.exitGame(hwnd),
+      endProcess: (pid) => windowList.endProcess(pid),
+      pressKey: (hwnd, key) => windowList.pressKey(hwnd, key),
+      windows: () => windowList.windows(),
+      // Whatever the panel needs in front — its own card on the way in, the game on the way out.
+      // A game owns the keyboard and, for an emulator that pauses when it loses the focus, its
+      // running state, so the handoff in both directions is the same call.
+      bringFront: (hwnd) => foreground.bring(hwnd),
+      setPanelOpen: (open) => padFeed.setPanelOpen(open),
+      // The view the launcher is drawing, and the way the card picks another one.
+
+      turnOffController: powerOffPad,
+    })
+    // While a pad owner has a window open — NetShell Play, an emulator, or a PC game that asked for
+    // the guard — the virtual pad stays unplugged and the pointer stands aside, wherever the focus
+    // goes: alt-tabbing away from a game must not put a second pad back in its port list. The window list is a request to the helper that is already running, so a
+    // poll costs nothing beyond the question.
+    const PAD_OWNER_WATCH_MS = 700
+    // A game lights the pad as it opens it — RetroArch reads the controller through its own SDL,
+    // which paints that SDL's player-1 blue and a single dot over the colour chosen here — so the
+    // saved lights are written again once the game has had its say, and once more for a slow start.
+    const LIGHTS_AGAIN_MS = [1500, 4000, 8000]
+    let padOwnerQuiet = false
+    // Whether the bridge's pad is currently out of the way for a game that reads the controller.
+    let padBridgeOut = false
+    let padFeedOwner = false
+    // Whether a window that owns the pad — Play, an emulator or a guarded game — has the front, which
+    // is the answer the on-screen keyboard's L3 toggle refuses to open over.
+    let padOwnerFront = false
+    let padOwnerWatching = false
+    const watchPadOwners = async () => {
+      if (padOwnerWatching) return
+      padOwnerWatching = true
       try {
-        const now = Date.now()
-        if (now - emulatorListAt > EMULATOR_LIST_MS) {
-          emulatorListAt = now
-          try {
-            emulatorImages = new Set(
-              roms
-                .detectEmulators()
-                .map((emulator) => path.win32.basename(String(emulator.exePath || '')).toLowerCase())
-                .filter(Boolean),
-            )
-          } catch {
-            emulatorImages = new Set()
-          }
+        let quiet = false
+        // Whether a program that opens the pad itself — an emulator, not the frontend — is open.
+        let gameOpen = false
+        let bridgeOut = false
+        let elsewhere = padFeedOwner
+        let owned = padOwnerFront
+        try {
+          const current = await windowList.windows()
+          // A guarded PC game is held by the windows its launch put up, not by its name.
+          padGuard.observe(current.items)
+          const owners = current.items.filter((item) => isPadOwner(item) || padGuard.matches(item))
+          quiet = owners.length > 0
+          gameOpen = owners.length > 0
+          // RetroArch is the one owner that plays from the bridge's pad, so its window must never
+          // take it away.
+          bridgeOut = owners.length > 0 && !owners.some((item) => readsVirtualPad(item))
+          // An emulator left open behind another window is not reading the pad either: only an owner
+          // that is the window in front takes the samples away, which is the one case where the same
+          // stick would move two programs.
+          // NetShell's own windows — the guide panel, the keyboard, a toast — take that focus for a
+          // moment, and an owner behind one of them has not lost the front, so the launcher does not
+          // read a panel's presses and start a second game.
+          const front = fullscreen.foregroundWindow()
+          const frontItem = current.items.find((item) => String(item.hwnd) === String(front))
+          const frontIsNetShell =
+            frontItem !== undefined && Number(frontItem.pid) === Number(process.pid)
+          elsewhere = owners.some(
+            (item) => String(item.hwnd) === String(front) || frontIsNetShell,
+          )
+          // An owner behind one of NetShell's own panels has not lost the front, but the keyboard is
+          // not for it either: only the owner that really is in front keeps the stick click.
+          owned = owners.some((item) => String(item.hwnd) === String(front))
+        } catch {
+          // The helper is busy: hold the answer rather than flicker the pad back. Every one of them is
+          // held, not only the quiet flag — a pass that read the error as "no owner" would drop the
+          // suspension and put the virtual pad back into a game that is still open, which is the one
+          // thing the bridge must never do. The pads come back a pass later, when the helper answers.
+          quiet = padOwnerQuiet
+          gameOpen = padOwnerQuiet
+          bridgeOut = padBridgeOut
+          elsewhere = padFeedOwner
         }
-        if (emulatorImages.size === 0) return
-        const image = foreground.image()
-        const name = image ? path.win32.basename(image).toLowerCase() : ''
-        const inFront = Boolean(name) && emulatorImages.has(name)
-        if (inFront) emulatorHold = { exe: name, seen: true }
-        // A hold outlives the foreground: the emulator is still open, so its window is what ends it,
-        // not the alt-tab that took the screen away.
-        const hold = emulatorHold
-        let stillOpen = false
-        if (hold) {
-          try {
-            const current = await windowList.windows()
-            stillOpen = current.items.some((item) =>
-              [item.exe, item.process].some((value) => String(value || '').toLowerCase().endsWith(hold.exe)),
-            )
-          } catch {
-            stillOpen = inFront
-          }
-          if (stillOpen) hold.seen = true
-          else if (hold.seen && emulatorHold === hold) emulatorHold = null
-        }
-        const suspended = inFront || Boolean(emulatorHold)
-        if (gamepad.status().suspended !== suspended) {
+        padOwnerFront = owned
+        padFeedOwner = elsewhere
+        padFeed.setPadOwner(elsewhere)
+        // The keyboard holds L3 for the owner in front, and it cannot tell an emulator from the
+        // launcher by the suspend flag: RetroArch plays through the bridge's own pad, so it never
+        // suspends. It is told the same answer the feed is, on every pass.
+        keyboard.setPadOwner(padOwnerFront)
+        const opened = quiet !== padOwnerQuiet
+        if (opened) padOwnerQuiet = quiet
+        if (bridgeOut !== padBridgeOut) {
+          padBridgeOut = bridgeOut
           console.log(
-            suspended
-              ? `Controller bridge: ${(emulatorHold && emulatorHold.exe) || name} is open, so the virtual pad is out`
+            bridgeOut
+              ? 'Controller bridge: this game reads the controller itself, so the virtual pad is out'
               : 'Controller bridge: virtual pad back',
           )
         }
-        gamepad.setBridgeSuspended(suspended)
+        // A game that opens the pad itself can paint over the lights chosen for it; one reading the
+        // bridge's pad never touches them.
+        if (opened && quiet && bridgeOut && gameOpen) {
+          for (const delay of LIGHTS_AGAIN_MS) setTimeout(() => gamepad.relight(), delay)
+        }
+        // Asserted every pass rather than only on a change: the answer is cheap, and a bridge that
+        // lost its pad to a driver hiccup gets it back on the next pass instead of never.
+        gamepad.setBridgeSuspended(bridgeOut)
+        pointer.setPadOwned(quiet)
       } finally {
-        emulatorWatching = false
+        padOwnerWatching = false
       }
     }
     setInterval(() => {
-      watchEmulators().catch(() => {})
-    }, EMULATOR_WATCH_MS)
+      watchPadOwners().catch(() => {})
+    }, PAD_OWNER_WATCH_MS)
+    // The first pass runs at once: a launcher started beside an open game must not leave its pad
+    // plugged in for a watch interval first.
+    watchPadOwners().catch(() => {})
     // The on-screen keyboard types into whatever window has focus and never takes it, so the
     // launcher stays up with it: that is how its search box and its forms get typed into.
     keyboard.start()
     console.log('On-screen keyboard ready')
+    player.start()
+    console.log('Media player ready')
     if (!globalShortcut.register(TOGGLE_SHORTCUT, toggleOverlay)) {
       console.warn(`Could not register ${TOGGLE_SHORTCUT}; use the tray icon instead.`)
     }
     if (!globalShortcut.register(KEYBOARD_SHORTCUT, () => keyboard.toggle())) {
-      console.warn(`Could not register ${KEYBOARD_SHORTCUT}; use Select+Y on the controller.`)
+      console.warn(`Could not register ${KEYBOARD_SHORTCUT}; use L3 on the controller.`)
+    }
+    if (!globalShortcut.register(GUIDE_SHORTCUT, () => guideCard().catch(() => {}))) {
+      console.warn(`Could not register ${GUIDE_SHORTCUT}; use the tray or the pad's guide button.`)
     }
     for (const [kind, accelerator] of Object.entries(STATUS_SHORTCUTS)) {
       if (!globalShortcut.register(accelerator, () => openStatusPanel(kind))) {
         console.warn(`Could not register ${accelerator} for ${kind} controls.`)
       }
     }
-    // The pointer is an accent dot across the whole desktop, drawn from the saved accent.
-    preferences
-      .get()
-      .then((prefs) => cursor.start(prefs.accent))
+    // The pointer is an accent dot across the whole desktop, drawn from the startup accent and the
+    // chosen size and motion. The same read already settled which display the shell lives on.
+    cursor
+      .start(startupPrefs.accent, cursorOptions(startupPrefs))
       .then((result) => {
         if (result && !result.ok) {
           console.warn(`Pointer dot off: ${result.error || 'the window helper would not take it'}`)
         }
       })
       .catch(() => {})
+    // The Hubs shelves are NetShell's own copy of FMHY. It is read when the copy in the store is a day
+    // old, behind the launcher rather than in front of it: a read that fails, or that comes back short,
+    // changes nothing and the harvest checked into the repo keeps drawing the tab.
+    fmhyLive
+      .refreshIfStale()
+      .then(async (result) => {
+        if (!result || !result.ok) {
+          console.warn(`Hubs: FMHY could not be read: ${(result && result.error) || 'no answer'}`)
+          return
+        }
+        if (!result.changed) return
+        console.log(`Hubs: ${result.count} sites from FMHY, fetched just now`)
+        await appList.reloadSites()
+      })
+      .catch(() => {})
     console.log(`NetShell ready${WINDOWED ? ' (windowed mode)' : ''}`)
+    sfx.play('startup')
   })
 
   app.on('before-quit', (event) => {
     // Kiosk mode holds against every way out, not just NetShell's own Exit: Alt+F4 on the last
     // window, a window closed from the taskbar, or an app.quit from anywhere else lands here. Only
     // the Settings switch clears the flag; a Windows logoff or shutdown sets sessionEnding first, so
-    // it still goes through and the cleanup below still runs.
-    if (kioskMode && !sessionEnding) {
+    // it still goes through and the cleanup below still runs. The installer's handshake is the other
+    // exception: quitRequested says the files are about to be replaced, and a shell that refused to
+    // go would leave the setup waiting forever.
+    if (kioskMode && !sessionEnding && !quitRequested) {
       event.preventDefault()
       return
     }
@@ -1153,7 +1825,7 @@ if (!app.requestSingleInstanceLock()) {
     gamepad.stop()
     releaseTaskbar()
     windowList.stop()
-    netconnect.stop()
+    netshellConnect.stop()
     toast.clear()
   })
 }

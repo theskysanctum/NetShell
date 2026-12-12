@@ -3,31 +3,55 @@
 const api = window.netshell
 const input = document.getElementById('search')
 const gridEl = document.getElementById('grid')
+const homeEl = document.querySelector('.home')
+const homeTitleSection = document.getElementById('home-title-section')
+const homeTitleTile = document.getElementById('home-title-tile')
+
+// The console view names the plate under the pointer or the pad, as a line under the chips it belongs
+// to. The plates on that screen carry no names of their own, so the name is read here.
+function setHomeTitleTile(tile) {
+  if (!homeTitleTile) return
+  const name = tile && tile.querySelector ? tile.querySelector('.tile-name') : null
+  // The line keeps its place when there is no name, so the grid never moves as the pointer passes
+  // from one plate to the next: only the words under the chips change.
+  homeTitleTile.textContent = name ? name.textContent.trim().replace(/\s+/g, ' ') : ''
+}
+
+// The dock of NetShell's own programs sits over the bottom of the launcher, so the home screen gives up
+// the room the dock takes: the shelves end above it and no plate is ever drawn behind it.
+function syncDockSpace() {
+  const bar = parseFloat(getComputedStyle(document.body).paddingBottom) || 0
+  const room = programsEl && !programsEl.hidden ? window.innerHeight - bar - programsEl.getBoundingClientRect().top : 0
+  document.documentElement.style.setProperty('--dock-space', Math.max(0, Math.round(room + 10)) + 'px')
+}
 const gridRuleEl = document.getElementById('grid-rule')
 const webGamesGrid = document.getElementById('web-games-grid')
 const webGridRuleEl = document.getElementById('web-grid-rule')
 const gameFiltersEl = document.getElementById('game-filters')
 const webFiltersEl = document.getElementById('web-filters')
 const webKindButtons = Array.from(document.querySelectorAll('#web-filters .game-filter'))
-const xratedTypesEl = document.getElementById('xrated-types')
+const webSortsEl = document.getElementById('web-sorts')
+const webSortListEl = document.getElementById('web-sort-list')
+const gameCategoriesEl = document.getElementById('game-categories')
+const appCategoriesEl = document.getElementById('app-categories')
 const appsFiltersEl = document.getElementById('apps-filters')
 const appsKindButtons = Array.from(document.querySelectorAll('#apps-filters .game-filter'))
 const webXratedChip = document.querySelector('#web-filters .game-filter[data-kind="xrated"]')
 const gameFilterButtons = Array.from(document.querySelectorAll('#game-filters .game-filter'))
+const webCategoryEl = document.getElementById('web-category')
+const webCategoryButton = document.getElementById('web-category-button')
+const webCategoryMenu = document.getElementById('web-category-menu')
+const webCategoryLabel = document.getElementById('web-category-label')
 const defaultGridEl = document.getElementById('default-grid')
 const programsEl = document.getElementById('programs')
 const emptyEl = document.getElementById('empty')
-const romsEl = document.getElementById('roms')
-const romPlatformsEl = document.getElementById('rom-platforms')
-const romGamesEl = document.getElementById('rom-games')
-const romsNoteEl = document.getElementById('roms-note')
 const gamesNoteEl = document.getElementById('games-note')
 const gameForm = document.getElementById('game-form')
 const addPcGame = document.getElementById('add-pc-game')
-const addRomGame = document.getElementById('add-rom-game')
-const addRomPlatform = document.getElementById('add-rom-platform')
 const gameError = document.getElementById('game-error')
 const editKindRow = document.getElementById('edit-kind-row')
+const editCategoryRow = document.getElementById('edit-category-row')
+const editCategorySelect = document.getElementById('edit-category')
 const editSiteKind = document.getElementById('edit-site-kind')
 const editXratedOption = editSiteKind.querySelector('option[value="xrated"]')
 const editPlatformRow = document.getElementById('edit-platform-row')
@@ -41,11 +65,12 @@ const siteForm = document.getElementById('site-form')
 const gameKinds = document.getElementById('game-kinds')
 const gamePanel = document.getElementById('game-panel')
 const gameBack = document.getElementById('game-back')
-const gameRomPanel = document.getElementById('game-rom-panel')
 const gameWebForm = document.getElementById('game-web-form')
 const gameWebUrl = document.getElementById('game-web-url')
 const gameWebName = document.getElementById('game-web-name')
-const addRomKind = document.getElementById('add-rom-kind')
+const gameWebCategorySelect = document.getElementById('game-web-category')
+const gamePcForm = document.getElementById('game-pc-form')
+const gamePcCategorySelect = document.getElementById('game-pc-category')
 const gameKindNote = document.getElementById('game-kind-note')
 const addWebKind = document.getElementById('add-web-kind')
 const artRow = document.getElementById('art-row')
@@ -72,6 +97,8 @@ const webappForm = document.getElementById('webapp-form')
 const webappUrl = document.getElementById('webapp-url')
 const webappName = document.getElementById('webapp-name')
 const webappError = document.getElementById('webapp-error')
+const appCategorySelect = document.getElementById('app-category')
+const webappCategorySelect = document.getElementById('webapp-category')
 const siteUrl = document.getElementById('site-url')
 const siteName = document.getElementById('site-name')
 const siteKind = document.getElementById('site-kind')
@@ -84,6 +111,8 @@ const editTitle = document.getElementById('edit-title')
 const editName = document.getElementById('edit-name')
 const editUrl = document.getElementById('edit-url')
 const editTargetRow = document.getElementById('edit-target-row')
+const editGuardRow = document.getElementById('edit-guard-row')
+const editPadGuard = document.getElementById('edit-pad-guard')
 const editTarget = document.getElementById('edit-target')
 const editBrowse = document.getElementById('edit-browse')
 const editIconPreview = document.getElementById('edit-icon-preview')
@@ -95,9 +124,19 @@ const editCancel = document.getElementById('edit-cancel')
 const tabApps = document.getElementById('tab-apps')
 const tabWeb = document.getElementById('tab-web')
 const tabGaming = document.getElementById('tab-gaming')
+const tabShop = document.getElementById('tab-shop')
+const tabEmulation = document.getElementById('tab-emulation')
+const tabMedia = document.getElementById('tab-media')
+const shopFiltersEl = document.getElementById('shop-filters')
+const emulationFiltersEl = document.getElementById('emulation-filters')
+// The library's third column: the cover and the file facts of the game that is in focus.
+const retroDetailsEl = document.getElementById('retro-details')
 const settingsButton = document.getElementById('settings-button')
+const kodiButton = document.getElementById('kodi-button')
+const explorerButton = document.getElementById('explorer-button')
 const settingsView = document.getElementById('settings')
 const settingsBack = document.getElementById('settings-back')
+const settingsNav = settingsView.querySelector('.settings-nav')
 const settingsTabs = Array.from(document.querySelectorAll('.settings-tab'))
 const settingsPanes = Array.from(document.querySelectorAll('.settings-pane'))
 const settingsHeading = document.getElementById('settings-heading')
@@ -117,6 +156,13 @@ const apiIgdbSecret = document.getElementById('api-igdb-secret')
 const apiRealDebridToken = document.getElementById('api-real-debrid-token')
 const apiRetroUsername = document.getElementById('api-retro-username')
 const apiRetroKey = document.getElementById('api-retro-key')
+const apiGithubToken = document.getElementById('api-github-token')
+const apiTmdbKey = document.getElementById('api-tmdb-key')
+const apiTmdbToken = document.getElementById('api-tmdb-token')
+const apiTvdbKey = document.getElementById('api-tvdb-key')
+const apiAnilistToken = document.getElementById('api-anilist-token')
+const apiStashdbKey = document.getElementById('api-stashdb-key')
+const apiTheporndbToken = document.getElementById('api-theporndb-token')
 const linkDevices = document.getElementById('link-devices')
 const linkNote = document.getElementById('link-note')
 const linkCopy = document.getElementById('link-copy')
@@ -132,7 +178,16 @@ const netAppCheck = document.getElementById('net-app-check')
 const netAppCopy = document.getElementById('net-app-copy')
 const netCode = document.getElementById('net-code')
 const netNewCode = document.getElementById('net-new-code')
-const ledColour = document.getElementById('led-colour')
+const netLocalNote = document.getElementById('net-local-note')
+const ledColourGrid = document.getElementById('led-colour-grid')
+const ledColourValue = document.getElementById('led-colour-value')
+const ledColourPreview = document.getElementById('led-colour-preview')
+const ledRed = document.getElementById('led-red')
+const ledGreen = document.getElementById('led-green')
+const ledBlue = document.getElementById('led-blue')
+const ledRedValue = document.getElementById('led-red-value')
+const ledGreenValue = document.getElementById('led-green-value')
+const ledBlueValue = document.getElementById('led-blue-value')
 const ledDots = document.getElementById('led-dots')
 const ledNote = document.getElementById('led-note')
 const ledProfileNote = document.getElementById('led-profile-note')
@@ -155,6 +210,16 @@ const triggerModeRight = document.getElementById('trigger-mode-right')
 const triggerStrengthRight = document.getElementById('trigger-strength-right')
 const triggerStrengthRightValue = document.getElementById('trigger-strength-right-value')
 const uiFontSelect = document.getElementById('ui-font')
+const menuEl = document.getElementById('menu')
+const menuStartEl = document.getElementById('menu-start')
+const menuPanesEl = document.getElementById('menu-panes')
+const menuBack = document.getElementById('menu-back')
+const menuKindSelect = document.getElementById('menu-kind-select')
+const menuCategorySelect = document.getElementById('menu-category-select')
+const menuSortsEl = document.getElementById('menu-sorts')
+const menuSortSelect = document.getElementById('menu-sort-select')
+const menuEntriesEl = document.getElementById('menu-entries')
+const menuEmpty = document.getElementById('menu-empty')
 // Theme → Theme colour: one hundred and twenty-eight swatches, each one colour blended through three
 // tones of itself.
 const paletteSwatches = document.getElementById('palette-swatches')
@@ -167,8 +232,6 @@ const backdropImageBrowse = document.getElementById('backdrop-image-browse')
 const backdropImageClear = document.getElementById('backdrop-image-clear')
 const backdropBlur = document.getElementById('backdrop-blur')
 const backdropBlurValue = document.getElementById('backdrop-blur-value')
-const ringSpeed = document.getElementById('ring-speed')
-const ringSpeedValue = document.getElementById('ring-speed-value')
 const controllerStatus = document.getElementById('controller-status')
 const aboutVersion = document.getElementById('about-version')
 const aboutElectron = document.getElementById('about-electron')
@@ -177,6 +240,15 @@ const gamingEmulatorsRoot = document.getElementById('gaming-emulators-root')
 const gamingRomsChange = document.getElementById('gaming-roms-change')
 const gamingEmulatorsChange = document.getElementById('gaming-emulators-change')
 const gamingPools = document.getElementById('gaming-pools')
+const emuBiosPath = document.getElementById('emu-bios-path')
+const emuBiosChange = document.getElementById('emu-bios-change')
+const emuNote = document.getElementById('emu-note')
+const emuPlatforms = document.getElementById('emu-platforms')
+const mediaFolderList = document.getElementById('media-folders')
+const mediaAddFolder = document.getElementById('media-add-folder')
+const mediaRescanButton = document.getElementById('media-rescan')
+const retroForm = document.getElementById('retro-form')
+const retroNote = document.getElementById('retro-note')
 const gamingPoolAdd = document.getElementById('gaming-pool-add')
 const gamingPathsNote = document.getElementById('gaming-paths-note')
 const startIconsEl = document.getElementById('start-icons')
@@ -225,6 +297,42 @@ const powerPlans = document.getElementById('power-plans')
 const powerActions = document.getElementById('power-actions')
 const kioskToggle = document.getElementById('kiosk-toggle')
 const kioskNote = document.getElementById('kiosk-note')
+const soundsToggle = document.getElementById('sounds-toggle')
+const gameViewToggle = document.getElementById('game-view-toggle')
+const netshellDisplay = document.getElementById('netshell-display')
+const pointerSize = document.getElementById('pointer-size')
+const pointerMotion = document.getElementById('pointer-motion')
+const pointerShapes = document.getElementById('pointer-shapes')
+const searchGrid = document.getElementById('search-grid')
+const mediaGrid = document.getElementById('media-grid')
+const pinDialog = document.getElementById('pin-dialog')
+const pinForm = document.getElementById('pin-form')
+const pinTitle = document.getElementById('pin-title')
+const pinNote = document.getElementById('pin-note')
+const pinInput = document.getElementById('pin-input')
+const pinError = document.getElementById('pin-error')
+const pinCancel = document.getElementById('pin-cancel')
+const autostartToggle = document.getElementById('autostart-toggle')
+const autostartNote = document.getElementById('autostart-note')
+const profileExport = document.getElementById('profile-export')
+const profileImport = document.getElementById('profile-import')
+const profileNote = document.getElementById('profile-note')
+const aboutBuild = document.getElementById('about-build')
+const aboutRamUsed = document.getElementById('about-ram-used')
+const aboutRamFree = document.getElementById('about-ram-free')
+const aboutRamTotal = document.getElementById('about-ram-total')
+const aboutVramUsed = document.getElementById('about-vram-used')
+const aboutVramPc = document.getElementById('about-vram-pc')
+const aboutGpu = document.getElementById('about-gpu')
+const aboutWindows = document.getElementById('about-windows')
+const aboutUptime = document.getElementById('about-uptime')
+const updateCheck = document.getElementById('update-check')
+const updateOpen = document.getElementById('update-open')
+const updatePage = document.getElementById('update-page')
+const updateNote = document.getElementById('update-note')
+const logsOpen = document.getElementById('logs-open')
+const diagnosticsCopy = document.getElementById('diagnostics-copy')
+const diagnosticsNote = document.getElementById('diagnostics-note')
 
 let wifiState = {}
 let bluetoothState = {}
@@ -259,13 +367,75 @@ function powerActionList() {
 function renderKiosk() {
   if (!kioskToggle) return
   kioskToggle.textContent = prefs.kiosk ? 'Turn off kiosk mode' : 'Turn on kiosk mode'
-  kioskToggle.title = prefs.kiosk
-    ? 'Offer Exit NetShell in the power menu again'
-    : 'Take Exit NetShell out of the power menu'
   kioskNote.textContent = prefs.kiosk
     ? 'Kiosk mode is on: the power menu has no Exit NetShell, so the bar stays up until this switch is turned off.'
     : 'Kiosk mode hides Exit NetShell from the power menu, so the bar cannot be closed from NetShell itself. Everything else stays usable, and this switch turns it back off.'
 }
+
+function renderSounds() {
+  if (!soundsToggle) return
+  soundsToggle.textContent = prefs.sounds ? 'Turn sounds off' : 'Turn on sounds'
+}
+
+function renderGameView() {
+  if (!gameViewToggle) return
+  gameViewToggle.textContent = prefs.gameView ? 'Turn Game View off' : 'Turn Game View on'
+}
+
+// A library result lands in one place, whether it came from a scan, an added folder or a removed one.
+function setMediaResult(result) {
+  mediaFolders = Array.isArray(result && result.folders) ? result.folders : mediaFolders
+  mediaItems = Array.isArray(result && result.items) ? result.items : mediaItems
+  mediaLoaded = true
+  if (tab === 'media') render()
+}
+
+// The Media folders field: the folders the library reads, each with the way to take it out again.
+async function renderMediaFolders() {
+  if (!mediaFolderList) return
+  if (!api) return
+  if (!mediaLoaded) await loadMedia()
+  mediaFolderList.textContent = ''
+  if (mediaFolders.length === 0) {
+    const row = document.createElement('li')
+    row.className = 'emu-platform'
+    const note = document.createElement('span')
+    note.className = 'emu-platform-name'
+    note.textContent = 'No media folders yet.'
+    row.append(note)
+    mediaFolderList.append(row)
+    return
+  }
+  for (const folder of mediaFolders) {
+    const row = document.createElement('li')
+    row.className = 'emu-platform'
+    const name = document.createElement('span')
+    name.className = 'emu-platform-name'
+    name.textContent = folder
+    const remove = document.createElement('button')
+    remove.type = 'button'
+    remove.className = 'setting-button'
+    remove.textContent = 'Remove'
+    remove.addEventListener('click', async () => {
+      setMediaResult(await api.mediaRemove(folder))
+      renderMediaFolders()
+    })
+    row.append(name, remove)
+    mediaFolderList.append(row)
+  }
+}
+
+mediaAddFolder.addEventListener('click', async () => {
+  if (!api || typeof api.mediaAdd !== 'function') return
+  setMediaResult(await api.mediaAdd())
+  renderMediaFolders()
+})
+
+mediaRescanButton.addEventListener('click', async () => {
+  if (!api || typeof api.mediaRescan !== 'function') return
+  setMediaResult(await api.mediaRescan())
+  renderMediaFolders()
+})
 
 // Both places that draw the actions come from the same list, so both are rebuilt together.
 function refreshPowerActions() {
@@ -276,8 +446,37 @@ function refreshPowerActions() {
 }
 
 kioskToggle.addEventListener('click', async () => {
-  await savePrefs({ kiosk: !prefs.kiosk })
+  const turningOn = !prefs.kiosk
+  // With a parental PIN in use, the kiosk switch is behind the same PIN as the shelf: otherwise the
+  // one control that hides Exit NetShell could be changed by the person it is meant to keep in.
+  if (api && typeof api.parental === 'function') {
+    let saved = null
+    try {
+      saved = await api.parental()
+    } catch {
+      saved = null
+    }
+    if (saved && saved.pinSet) {
+      const ok = await askPin({
+        title: turningOn ? 'Turn on kiosk mode' : 'Turn off kiosk mode',
+        note: 'Enter the parental PIN to change kiosk mode. A opens the keypad.',
+        mode: 'check',
+      })
+      if (!ok) return
+    }
+  }
+  await savePrefs({ kiosk: turningOn })
   refreshPowerActions()
+})
+
+soundsToggle.addEventListener('click', async () => {
+  await savePrefs({ sounds: !prefs.sounds })
+})
+
+// Game View hands the launcher's view to the controller. The launcher asks the shell for its view on
+// the next preferences broadcast, so turning it off or on moves it straight away.
+gameViewToggle.addEventListener('click', async () => {
+  await savePrefs({ gameView: !prefs.gameView })
 })
 
 let sites = []
@@ -288,41 +487,78 @@ let defaultVisible = []
 let webVisible = []
 let addedVisible = []
 let programsVisible = []
-let romState = { root: '', platforms: [] }
-let romPlatform = ''
-let romsLoaded = false
-let romsLoading = false
-let romArtToken = 0
 let webGames = []
 let myGames = []
-// The games the storefronts have installed here, drawn with the user's own games below the launchers.
-let storeGames = []
 let platformChoices = null
 let loaded = false
+// The Media Center: the folders the user picked and the films found in them, read once per session
+// and read again only when the folders change or the user asks.
+let mediaItems = []
+let mediaFolders = []
+let mediaLoaded = false
 let artLookupRunning = false
 // The kind chip pressed on the Games tab: the stores, since there is no "everything" view.
 let gameFilter = 'store'
-// The chip pressed on the Entertainment tab: video first, since that is most of what ships.
+// Whether the keyboard's global search is up: it is the only thing this screen shows while it is.
+let searchOpen = false
+// The category the Games category strip is showing, kept so a return to the strip comes back to the
+// category it was left on.
+let standaloneCategory = 'action'
+// The category the web game form files a new game under, remembered between openings.
+let webGameCategory = 'arcade'
+// The chip pressed on the Hubs tab: video first, since that is most of what ships.
 let webFilter = 'video'
-// Which sort of X-rated site the grid is showing. There is no "All" tab: the strip is a choice of
-// one, and this is it.
-let xratedType = 'tube'
+// Which sort of the pressed Hubs kind the grid is showing, or '' for a kind that has no
+// sorts (Social, Cloud). There is no "All": the drop-down is a choice of one, and this is it.
+let webSort = ''
 // The chip pressed on the Applications tab: the programs on this PC, not the web applications.
 let appsFilter = 'native'
-// Whether the X-rated section belongs on the Games tab at all: it is there only while a PIN is set and
+// The category each Applications chip is showing down its strip. They are kept apart so switching
+// chip comes back to the category that chip was left on.
+let nativeCategory = 'work'
+let webAppsCategory = 'work'
+// Whether the Adult section belongs on the Games tab at all: it is there only while a PIN is set and
 // the switch in Settings is off.
 let xratedVisible = false
-// RecompLauncher's library, for the Recomps chip: read from that launcher's own file the first time
-// the chip is used, and refreshed whenever the Games tab is reopened.
-let recompGames = []
-let recompAvailable = false
-let recompsLoaded = false
-let recompsLoading = false
+// The chip being on the tab is not the same as the shelf being open: a session unlock, entered at
+// the chip, lasts while the launcher is in use and is what actually shows the tiles.
+let xratedUnlocked = false
+// The gate the site and game lists were read under. Both are built without the Adult entries while
+// it is shut, so a list can only be trusted for the state it was fetched in.
+let listsGate = false
+let displayChoices = []
+let aboutInfo = null
+let pinResolve = null
+let pinSuccess = null
+let pinBusy = false
+let padFocus = null
 let editing = null
 let tab = 'gaming' // Games is the launcher's front page
+// The menu's kind: empty on its first screen of kinds, then the kind whose panes are open.
+let menuKind = ''
 
 // The pad's lights: a lightbar colour and a five-bit dot pattern, matching electron/leds.js.
 const DEFAULT_LEDS = { colour: '#0000ff', pattern: 0x04 }
+// The lightbar picker is swatches and three sliders rather than an OS colour dialog, so a pad can
+// work it. The presets cover the usual controller colours; the sliders give any value.
+const LED_PRESETS = [
+  '#ffffff',
+  '#ff3b30',
+  '#ff9500',
+  '#ffd60a',
+  '#a3e635',
+  '#34c759',
+  '#00e5d0',
+  '#32ade6',
+  '#0000ff',
+  '#5856d6',
+  '#af52de',
+  '#ff2d55',
+  '#ff5c8a',
+  '#ffb3c7',
+  '#8e8e93',
+  '#000000',
+]
 let leds = { ...DEFAULT_LEDS }
 let ledTimer = null
 let ledsMirrored = false
@@ -338,7 +574,9 @@ let triggerEffects = { left: { mode: 'off', strength: 60 }, right: { mode: 'off'
 let triggerTimer = null
 
 function matches(item, query) {
-  if (tab === 'web') return item.name.toLowerCase().includes(query) || item.url.toLowerCase().includes(query)
+  // NetShell's own programs ride on this tab too and have no address to search, so only their name
+  // is looked at.
+  if (tab === 'web') return item.name.toLowerCase().includes(query) || String(item.url || '').toLowerCase().includes(query)
   // A web game and a manually added game both carry an address worth searching.
   if (item.url) return item.name.toLowerCase().includes(query) || String(item.url).toLowerCase().includes(query)
   // A program's tile shows its shorter label, so searching for what is on the tile finds it.
@@ -352,160 +590,967 @@ function alphabetical(list) {
   return list.slice().sort((a, b) => nameCollator.compare(String(a.name || ''), String(b.name || '')))
 }
 
-function groupsForTab() {
-  if (tab === 'web') {
+function groupsForTab(view = tab) {
+  if (view === 'web') {
+    // The Shopping tab draws the shops the chip pressed names, and nothing else: no cost, no FMHY
+    // section, just the kind of shop.
+    if (tab === 'shop') {
+      const here = (site) => (site.kind || '') === 'shopping' && sortOf(site) === shopFilter
+      return {
+        defaults: sites.filter((site) => site.builtin && here(site)),
+        added: sites.filter((site) => !site.builtin && here(site)),
+      }
+    }
     // The Entertainment chips split the sites the way the Games chips split the games: a site has one
     // kind, and the chip that is pressed is the only one drawn. A site older stores wrote without a
     // kind is a video site.
     const kindOf = (site) => site.kind || 'video'
-    // Inside X-Rated the type strip narrows it one more step, so a tube never sits beside a booru or
+    // Inside Adult the type strip narrows it one more step, so a tube never sits beside a booru or
     // a studio. Web applications live on the Applications tab and never on this one.
     const here = (site) =>
       site.section !== 'apps' &&
       kindOf(site) === webFilter &&
-      (webFilter !== 'xrated' || (site.type || 'other') === xratedType)
+      (!sortTable(webFilter).length || sortOf(site) === sortIn(webFilter))
     return {
       defaults: sites.filter((site) => site.builtin && here(site)),
       added: sites.filter((site) => !site.builtin && here(site)),
     }
   }
-  if (tab === 'apps') {
+  if (view === 'apps') {
     // The Applications tab has two chips. Web is only the web applications; Native is the programs —
     // NetShell's own in the rail beside the grid, the permanent ones, and whatever was picked off
-    // this PC by hand.
-    if (appsFilter === 'web') return { defaults: [], web: webApps, added: [] }
+    // this PC by hand. Each chip's grid holds one category of that list, chosen down its strip.
+    const category = selectedAppCategory()
+    const here = (item) => appCategoryOf(item) === category
+    if (appsFilter === 'web') return { defaults: [], web: webApps.filter(here), added: [] }
     return {
-      defaults: apps.filter((program) => program.permanent && !program.shipped),
-      added: apps.filter((program) => !program.permanent),
+      defaults: apps.filter((program) => program.permanent && !program.shipped && here(program)),
+      added: apps.filter((program) => !program.permanent && here(program)),
     }
   }
   // Games is three groups in order: the launchers and shops NetShell knows, the web games it ships,
-  // and the games themselves — the ones the stores have installed and whatever was added by hand.
-  // Each group gets its own place in the grid.
-  return { defaults: games, web: webGames, added: [...storeGames, ...myGames] }
+  // and the games added by hand. Each group gets its own place in the grid.
+  return { defaults: games, web: webGames, added: myGames }
 }
 
-// What the Games tab says with nothing to show. The Recomps chip's emptiness is RecompLauncher's
-// doing — nothing installed, or nothing to install them with — so it says which.
-function emptyGamesText() {
-  if (gameFilter === 'recomp') {
-    return recompAvailable
-      ? 'No recomps yet — install them in RecompLauncher'
-      : 'No recomps yet — RecompLauncher is not installed'
+// What the Games tab says with nothing to show, in the words of the category its strip is showing
+// once the strip has drawn.
+// The Emulation top level is the emulated library: a platform ribbon, and the games one platform
+// holds. It was NetShell Play's own program, so the library is read from the same files its window
+// read, and a game starts in the same emulator.
+let emulation = { platforms: [], slug: '', loaded: false, busy: false }
+
+// The Titles shelf holds every game this PC runs: the standalone ones added by hand, then all the
+// emulated platforms the library was read from. "This PC" stands first, so a game that needs no
+// emulator is found in the same list as the rest.
+const PC_PLATFORM = { slug: 'pc', name: 'Windows', art: '../../assets/apps/windows.svg' }
+// The web games are titles as well: they stand beside the emulated platforms and open in the browser.
+const WEB_PLATFORM = { slug: 'web', name: 'Web', art: '../../assets/apps/html5.svg' }
+
+// A–Z the way a shelf is read: the numbers of a title are compared as numbers, so 32 comes after 3-D
+// rather than after 2.
+function byTitle(a, b) {
+  return String(a.title || '').localeCompare(String(b.title || ''), undefined, {
+    numeric: true,
+    sensitivity: 'base',
+  })
+}
+
+function titlesPlatforms() {
+  const pcGames = myGames
+    .filter((game) => gameKind(game) === 'standalone')
+    .map((game) => ({
+      title: game.name || 'Untitled',
+      file: String(game.path || '').replace(/^.*[\\/]/, ''),
+      path: game.path || '',
+      art: game.art || '',
+      // The game itself rides along, so the list draws its own tile with its edit and remove pads.
+      raw: game,
+    }))
+  const webTitles = [...webGames, ...myGames.filter((game) => gameKind(game) === 'web')]
+    .filter((game) => !game.adult)
+    .map((game) => ({
+      title: game.name || game.url || 'Untitled',
+      file: '',
+      path: '',
+      art: '',
+      url: game.url || '',
+      id: game.id,
+      builtin: Boolean(game.builtin),
+      icon: game.icon || '',
+      kind: 'web',
+    }))
+  // Windows and Web stand first — they are this PC's own shelves — and the emulated platforms follow
+  // in the order of their names.
+  const platforms = [...emulation.platforms].sort((a, b) =>
+    String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' }),
+  )
+  return [
+    { ...PC_PLATFORM, games: pcGames.sort(byTitle) },
+    { ...WEB_PLATFORM, games: webTitles.sort(byTitle) },
+    ...platforms,
+  ]
+}
+
+function emulationPlatform() {
+  const platforms = titlesPlatforms()
+  if (!platforms.length) return null
+  return platforms.find((platform) => platform.slug === emulation.slug) || platforms[0]
+}
+
+function emulationTiles() {
+  const platform = emulationPlatform()
+  if (!platform) return []
+  return [...(platform.games || [])].sort(byTitle).map((game) => ({
+    // A game keeps its own id: the launcher starts a web title by the id the catalog gave it, so one
+    // the list made up is a game it cannot find.
+    id: game.id || `${platform.slug}:${game.path || game.title}`,
+    name: game.title || game.file || 'Untitled',
+    slug: platform.slug,
+    path: game.path || '',
+    art: game.art || '',
+    url: game.url || '',
+    builtin: Boolean(game.builtin),
+    icon: game.icon || '',
+    raw: game.raw || null,
+  }))
+}
+
+function emptyEmulationText() {
+  if (!emulation.loaded) return emulation.busy ? 'Reading the library…' : 'The library has not been read yet.'
+  if (!emulation.platforms.length) {
+    return 'No games found. Point Settings → Advanced at the folder your games live in.'
   }
-  if (gameFilter === 'xrated') {
-    return 'Nothing here — parental controls keep the X-rated stores off this tab'
+  const shelf = emulationPlatform()
+  if (shelf && shelf.slug === PC_PLATFORM.slug) {
+    return 'No standalone games on this PC yet. Use + to add one.'
+  }
+  if (shelf && shelf.slug === WEB_PLATFORM.slug) return 'No web games yet — add one with +'
+  return 'That platform has no games on this machine.'
+}
+
+// The platform carousel: one card per platform the library holds, in alphabetical order, pressed on
+// the one whose games are drawn. A card is the platform's own artwork from the library's set, because
+// a column of names cannot be read from the couch.
+function renderEmulationChips() {
+  if (!emulationFiltersEl) return
+  const platforms = titlesPlatforms()
+  const signature = platforms.map((platform) => `${platform.slug}:${platform.art}`).join(',')
+  if (emulationFiltersEl.dataset.signature !== signature) {
+    emulationFiltersEl.textContent = ''
+    for (const platform of platforms) {
+      const card = document.createElement('button')
+      card.className = 'platform-card'
+      card.type = 'button'
+      card.dataset.emulation = platform.slug
+      card.setAttribute('aria-label', platform.name)
+      card.title = platform.name
+      const mark = () => {
+        const logo = document.createElement('span')
+        logo.className = 'platform-card-mark'
+        const image = document.createElement('img')
+        image.src = platform.art
+        image.alt = ''
+        image.draggable = false
+        logo.append(image)
+        return logo
+      }
+      if (platform.slug === PC_PLATFORM.slug) {
+        // The PC card is the word Windows with the mark beside it, not a panel of artwork.
+        card.classList.add('platform-card-labelled')
+        const label = document.createElement('span')
+        label.className = 'platform-card-title'
+        label.textContent = platform.name
+        card.append(label, mark())
+      } else if (platform.slug === WEB_PLATFORM.slug) {
+        // The web games card is their name over the HTML5 shield, in the words the user reads.
+        card.classList.add('platform-card-stacked')
+        const label = document.createElement('span')
+        label.className = 'platform-card-title'
+        label.textContent = 'Web Games'
+        card.append(label, mark())
+      } else if (platform.art) {
+        const art = document.createElement('img')
+        art.src = platform.art
+        art.alt = ''
+        art.draggable = false
+        card.append(art)
+      } else {
+        // A platform the artwork set does not cover still has to be reachable: its name stands in.
+        card.classList.add('platform-card-text')
+        card.textContent = platform.name
+      }
+      card.addEventListener('click', () => {
+        emulation.slug = platform.slug
+        applyFilter()
+        // A platform opens on its first game, not wherever the last one was left: 500 games scrolled
+        // down to is the middle of a list nobody asked for.
+        if (homeEl) homeEl.scrollTop = 0
+      })
+      // The card that takes focus is the middle of the three on screen, so there is always one above
+      // and one below to move to and the list rolls under it.
+      card.addEventListener('focus', () => rollPlatformCard(card))
+      emulationFiltersEl.append(card)
+    }
+    emulationFiltersEl.dataset.signature = signature
+  }
+  const pressed = emulationPlatform()
+  for (const card of emulationFiltersEl.querySelectorAll('.platform-card')) {
+    card.setAttribute('aria-pressed', String(Boolean(pressed) && card.dataset.emulation === pressed.slug))
+  }
+  // The strip fades at an edge that has platforms past it, so a pad user sees there are more.
+  syncSortCue(emulationFiltersEl)
+}
+
+// Three cards fill the band, and the card with focus is the middle one: the list moves as focus steps
+// through it, or only the three on screen could ever be reached. The pointer does not move this list:
+// the left stick drives the cursor, so a hand on the stick would walk the list by itself. The wheel
+// still scrolls it, and so does the right stick.
+function rollPlatformCard(card) {
+  const strip = emulationFiltersEl
+  if (!strip || strip.hidden || !card) return
+  const middle = (strip.clientHeight - card.offsetHeight) / 2
+  const most = Math.max(0, strip.scrollHeight - strip.clientHeight)
+  const target = Math.max(0, Math.min(card.offsetTop - middle, most))
+  if (Math.abs(strip.scrollTop - target) < 1) return
+  strip.scrollTop = target
+  syncSortCue(strip)
+}
+
+// A file's size in the words a person reads: one number and its unit, never a count of bytes.
+function fileSize(bytes) {
+  const size = Number(bytes)
+  if (!Number.isFinite(size) || size <= 0) return '—'
+  if (size < 1024) return `${Math.round(size)} B`
+  const kilobytes = size / 1024
+  if (kilobytes < 1024) return `${Math.round(kilobytes)} KB`
+  return `${(kilobytes / 1024).toFixed(1)} MB`
+}
+
+function retroFact(label, value) {
+  const row = document.createElement('div')
+  const term = document.createElement('dt')
+  term.textContent = label
+  const detail = document.createElement('dd')
+  detail.textContent = value
+  row.append(term, detail)
+  return row
+}
+
+// What the details column is showing, so a hover that lands on the tile it already shows costs
+// nothing, and an answer about the file arrives only for the game still in the column.
+let detailsKey = ''
+
+function hideDetails() {
+  if (!retroDetailsEl) return
+  retroDetailsEl.hidden = true
+  retroDetailsEl.textContent = ''
+  detailsKey = ''
+  document.body.classList.remove('has-details')
+}
+
+// The details column: the cover in IGDB's shape, the name, the platform, and the game's own facts —
+// the file on this PC with its folder, size and date, or the address a web game opens.
+function renderDetails(tile) {
+  if (!retroDetailsEl) return
+  const filePath = tile ? String(tile.dataset.path || '') : ''
+  const address = tile ? String(tile.dataset.url || '') : ''
+  const key = filePath || address
+  if (!key) {
+    hideDetails()
+    return
+  }
+  document.body.classList.add('has-details')
+  retroDetailsEl.hidden = false
+  if (key === detailsKey) return
+  detailsKey = key
+
+  // A web title has no box: its address is all the launcher knows about it, so no cover is drawn.
+  const art = String(tile.dataset.art || '')
+  const box = address && !filePath ? null : document.createElement('div')
+  if (box) {
+    box.className = 'retro-cover'
+    if (art) {
+      const image = document.createElement('img')
+      image.alt = ''
+      image.decoding = 'async'
+      image.src = art
+      box.append(image)
+    } else {
+      // No cover yet: the name's first letter stands in for it, drawn at the plate's own size.
+      box.append(nameInitial(String(tile.dataset.name || '?')))
+    }
+  }
+
+  const title = document.createElement('p')
+  title.className = 'retro-title'
+  title.textContent = String(tile.dataset.name || '')
+
+  const platform = document.createElement('p')
+  platform.className = 'retro-platform'
+  platform.textContent = platformLabel(String(tile.dataset.slug || ''))
+
+  const facts = document.createElement('dl')
+  facts.className = 'retro-facts'
+  if (address && !filePath) {
+    facts.append(retroFact('Address', address))
+  } else {
+    facts.append(
+      retroFact('File', String(tile.dataset.name || '')),
+      retroFact('Folder', filePath.replace(/[\\/][^\\/]*$/, '')),
+      retroFact('Size', '—'),
+      retroFact('Changed', '—'),
+    )
+  }
+
+  retroDetailsEl.replaceChildren(...(box ? [box] : []), title, platform, facts)
+
+  if (!filePath || !api || typeof api.emulationDetails !== 'function') return
+  const wanted = filePath
+  api
+    .emulationDetails(filePath)
+    .then((info) => {
+      if (!info || detailsKey !== wanted) return
+      facts.replaceChildren(
+        retroFact('File', info.file || String(tile.dataset.name || '')),
+        retroFact('Folder', info.folder || ''),
+        retroFact('Size', fileSize(info.size)),
+        retroFact('Changed', info.changed ? new Date(info.changed).toLocaleDateString() : '—'),
+      )
+    })
+    .catch(() => {
+      // The facts the tile already carries stay when the disk has nothing to add.
+    })
+}
+
+// Whether the column is drawn at all: the library draws it beside the shelves whose tiles carry their
+// own facts — the games added by hand, the adult games among them.
+function detailsAllowed() {
+  // The library draws its games as a list in the console view, so its column comes with it: the cover
+  // and the facts sit on the right of the name the pointer or the pad is on.
+  return tab === 'emulation' && consoleView()
+}
+
+// The game the column shows: the first one under the shelf on screen. A shelf of launchers and shops
+// has no tiles with facts, so the column is not drawn there.
+function syncDetailsColumn() {
+  if (!retroDetailsEl) return
+  if (!detailsAllowed()) {
+    hideDetails()
+    return
+  }
+  for (const shelf of [defaultGridEl, webGamesGrid, gridEl]) {
+    if (!shelf || shelf.hidden) continue
+    const tile = Array.from(shelf.querySelectorAll('.tile')).find(
+      (item) => item.dataset && (item.dataset.path || item.dataset.url),
+    )
+    if (tile) {
+      renderDetails(tile)
+      return
+    }
+  }
+  hideDetails()
+}
+
+async function loadEmulation() {
+  if (!api || typeof api.emulation !== 'function') return
+  emulation.busy = true
+  let platforms = []
+  try {
+    const result = await api.emulation()
+    platforms = Array.isArray(result && result.platforms) ? result.platforms : []
+  } catch {
+    platforms = []
+  }
+  emulation.busy = false
+  emulation.loaded = true
+  emulation.platforms = platforms
+  if (emulation.slug !== PC_PLATFORM.slug && !platforms.some((platform) => platform.slug === emulation.slug)) {
+    emulation.slug = PC_PLATFORM.slug
+  }
+  applyFilter()
+}
+
+// A game in the Emulation shelf: its cover when the launcher already has one, and its name either
+// way — a poster like a site's, so the same grid lays it out. A click starts it.
+function emulationTile(game) {
+  const tile = tileShell(game, `${game.name} — ${platformLabel(game.slug)}`)
+  // The details column reads these rather than looking the game up again.
+  tile.dataset.name = game.name
+  tile.dataset.slug = game.slug
+  tile.dataset.path = game.path
+  tile.dataset.art = game.art || ''
+  const artWrap = document.createElement('span')
+  artWrap.className = 'globe'
+  if (game.art) {
+    // A cover is drawn in IGDB's shape, three wide by four tall, rather than in a site's square.
+    tile.classList.add('tile-cover')
+    const image = document.createElement('img')
+    image.className = 'tile-logo'
+    image.alt = ''
+    image.decoding = 'async'
+    image.src = game.art
+    image.addEventListener('error', () => artWrap.replaceChildren(nameInitial(game.name)))
+    artWrap.append(image)
+  } else {
+    artWrap.append(nameInitial(game.name))
+  }
+  const name = document.createElement('span')
+  name.className = 'tile-name'
+  name.textContent = game.name
+  tile.append(artWrap, name)
+  tile.addEventListener('click', async () => {
+    if (!api || typeof api.launchEmulation !== 'function') return
+    showGamesNote('')
+    const result = await api.launchEmulation(game.slug, game.path)
+    if (result && result.ok === false) showGamesNote(result.error || `${game.name} could not start.`)
+  })
+  return tile
+}
+
+function emptyGamesText() {
+  if (!gameCategoriesEl.hidden && gameCategoryMode()) {
+    const label = gameCategoryLabel(selectedGameCategory())
+    return `No ${label} games yet — add one with +`
   }
   return 'No games yet — add one with +'
 }
 
-// What the Entertainment tab says with nothing to show, in the words of the chip pressed.
-const WEB_KIND_WORDS = { video: 'video', music: 'music', social: 'social', cloud: 'cloud', xrated: 'X-rated' }
+// What the Hubs tab says with nothing to show, in the words of the chip pressed.
+const WEB_KIND_WORDS = {
+  video: 'video',
+  music: 'music',
+  social: 'social',
+  cloud: 'cloud',
+  books: 'book',
+  xrated: 'Adult',
+}
 
-// The X-rated grid is split by what each site is, down a strip on the left. There is no "All": the
+// The Shopping tab's chips: the kinds of shop the shipped sites are filed under, in the order it
+// draws them. A shop whose type is none of these is Other, so it still has somewhere to be seen.
+const SHOPPING_TYPES = [
+  { type: 'marketplaces', label: 'Marketplaces' },
+  { type: 'electronics', label: 'Electronics' },
+  { type: 'computers', label: 'Computers' },
+  { type: 'fashion', label: 'Fashion' },
+  { type: 'home', label: 'Home' },
+  { type: 'beauty', label: 'Beauty' },
+  { type: 'groceries', label: 'Groceries' },
+  { type: 'books', label: 'Books' },
+  { type: 'music', label: 'Music' },
+  { type: 'outdoors', label: 'Outdoors' },
+  { type: 'hobbies', label: 'Hobbies' },
+  { type: 'deals', label: 'Deals' },
+  { type: 'gifts', label: 'Gifts' },
+  { type: 'weird', label: 'Weird' },
+  { type: 'alternative', label: 'Alternative' },
+  { type: 'spiritual', label: 'Spiritual' },
+  { type: 'occult', label: 'Occult' },
+  { type: 'other', label: 'Other' },
+]
+// The shop the Shopping tab is narrowed to, and the chip that pressed it.
+let shopFilter = 'marketplaces'
+let shopChipButtons = []
+let shopChipSignature = ''
+
+// The Shopping tab's chips: one per kind of shop that has sites, with the count. Rebuilt only when
+// the counts change, so pressing a chip does not pull it out from under the pointer.
+function renderShopChips() {
+  const counts = new Map()
+  for (const site of sites) {
+    if ((site.kind || '') !== 'shopping') continue
+    const type = sortOf(site)
+    counts.set(type, (counts.get(type) || 0) + 1)
+  }
+  const shown = SHOPPING_TYPES.filter((entry) => counts.get(entry.type))
+  if (!shown.some((entry) => entry.type === shopFilter)) {
+    shopFilter = shown.length ? shown[0].type : SHOPPING_TYPES[0].type
+  }
+  const signature = `${shown.map((entry) => `${entry.type}:${counts.get(entry.type)}`).join(',')}|${shopFilter}`
+  if (signature === shopChipSignature) {
+    for (const button of shopChipButtons) button.setAttribute('aria-pressed', String(button.dataset.shop === shopFilter))
+    return
+  }
+  shopChipSignature = signature
+  shopFiltersEl.textContent = ''
+  // The row keeps its array: the controller's kind stepper holds onto it.
+  shopChipButtons.length = 0
+  for (const entry of shown) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'game-filter'
+    button.dataset.shop = entry.type
+    button.setAttribute('aria-pressed', String(entry.type === shopFilter))
+    button.textContent = entry.label
+    button.addEventListener('click', () => {
+      shopFilter = entry.type
+      for (const chip of shopChipButtons) chip.setAttribute('aria-pressed', String(chip.dataset.shop === shopFilter))
+      applyFilter()
+    })
+    shopFiltersEl.append(button)
+    shopChipButtons.push(button)
+  }
+}
+
+// The Adult grid is split by what each site is, down a strip on the left. There is no "All": the
 // strip is a choice of one sort of site, and the grid under it holds only that. The order is the
 // order the shipped list is grouped in.
 const XRATED_TYPES = [
-  { type: 'tube', label: 'Tubes', one: 'tube' },
-  { type: 'studio', label: 'Studios', one: 'studio' },
-  { type: 'cam', label: 'Cams', one: 'cam' },
-  { type: 'ai', label: 'AI', one: 'AI' },
-  { type: 'leak', label: 'Leaks', one: 'leak' },
-  { type: 'chat', label: 'Chat', one: 'chat' },
-  { type: 'vr', label: 'VR', one: 'VR' },
-  { type: 'hookup', label: 'Hookups', one: 'hookup' },
-  { type: 'booru', label: 'Boorus', one: 'booru' },
-  { type: 'board', label: 'Boards', one: 'image board' },
+  { type: 'tube', label: 'Tubes' },
+  { type: 'studio', label: 'Studios' },
+  { type: 'cam', label: 'Cams' },
+  { type: 'ai', label: 'AI' },
+  { type: 'leak', label: 'Leaks' },
+  { type: 'chat', label: 'Chat' },
+  { type: 'vr', label: 'VR' },
+  { type: 'hookup', label: 'Hookups' },
+  { type: 'booru', label: 'Boorus' },
+  { type: 'board', label: 'Boards' },
+  { type: 'hentai', label: 'Hentai' },
+  { type: 'korean', label: 'Korean' },
+  { type: 'fetish', label: 'Fetish' },
+  { type: 'furry', label: 'Furry' },
+  { type: 'doujin', label: 'Doujin' },
+  { type: 'interactive', label: 'Interactive' },
+  { type: 'audio', label: 'Audio' },
+  { type: 'books', label: 'Books' },
   // Where a hand-added site lands when it is not filed under one of the others. It only gets a tab
   // while something is in it, so a site can never end up with nowhere to be seen.
-  { type: 'other', label: 'Other', one: 'X-rated' },
+  { type: 'other', label: 'Other' },
 ]
-const XRATED_TYPE_WORD = new Map(XRATED_TYPES.map((entry) => [entry.type, entry.one]))
+// The sorts of the kinds whose shelves grew past a screenful. Their labels and order come with the
+// harvest: electron/fmhy-sites.js lists every FMHY section it found rows in, the main process sends
+// that table with the sites, and the sorts below are built from it. No section name is repeated here,
+// so a section FMHY renames is renamed on the shelf too, and a section whose rows all left stops being
+// a sort instead of leaving an empty one behind. Only the two sorts NetShell adds itself are written
+// down: Services, which holds the sites it ships and anything added by hand, and Other, which catches
+// a type the harvest never mentioned.
+let fmhySorts = {}
+const sortTables = new Map()
+function sortTable(kind) {
+  if (kind === 'xrated') return XRATED_TYPES
+  if (kind === 'shopping') return SHOPPING_TYPES
+  if (sortTables.has(kind)) return sortTables.get(kind)
+  const sections = fmhySorts[kind] || []
+  const table = sections.length
+    ? [
+        { type: 'services', label: 'Services' },
+        ...sections.map((entry) => ({ type: entry.type, label: entry.label })),
+        { type: 'other', label: 'Other' },
+      ]
+    : []
+  sortTables.set(kind, table)
+  return table
+}
+
+// Which sort a site belongs to: the section the harvest filed it under when the table knows it,
+// Services for the shipped and hand-added sites that carry no type, and Other for a type the table
+// has never heard of.
+function sortOf(site) {
+  const kind = site.kind || 'video'
+  const table = sortTable(kind)
+  if (!table.length) return ''
+  const type = site.type || ''
+  if (!type) return kind === 'xrated' || kind === 'shopping' ? 'other' : 'services'
+  return table.some((entry) => entry.type === type) ? type : 'other'
+}
+
+// The sort the grid is narrowed to, or '' for a kind that is not split.
+function sortIn(kind) {
+  const table = sortTable(kind)
+  if (!table.length) return ''
+  return table.some((entry) => entry.type === webSort) ? webSort : table[0].type
+}
+
+// A site's cost, as the corner badge on its plate reads it: paid, or free with a paid tier above it.
+// Anything a store, or a site added by hand, did not record is free rather than being given a price.
+function tierOf(site) {
+  const tier = site && site.tier
+  return tier === 'premium' || tier === 'freemium' ? tier : 'free'
+}
+
+// The sorts of a split shelf in a drop-down under the cost tabs: the entrance names the sort in view,
+// and the checklist under it is the strip of sorts, each with a tick on the one showing. It closes on a
+// choice, on Escape, on a click anywhere else, and whenever the shelf that had it stops being pressed.
+let webSortsOpen = false
+function setWebSorts(open) {
+  // The entrance only exists on a shelf that has sorts, so the caller says whether that shelf is still
+  // there: the render passes that with the open flag, and a choice, Escape or a click outside does
+  // not. Without it the shelf could be shut while the checklist stayed out.
+  const next = Boolean(open)
+  const wasOpen = webSortsOpen
+  webSortsOpen = next
+  if (webCategoryMenu) webCategoryMenu.hidden = !next
+  if (webCategoryButton) webCategoryButton.setAttribute('aria-expanded', String(next))
+  if (webSortListEl) webSortListEl.hidden = !next
+  if (webCategoryLabel) {
+    const entry = sortTable(webFilter).find((item) => item.type === sortIn(webFilter))
+    webCategoryLabel.textContent = entry ? entry.label : 'Sorts'
+  }
+  // The sorts fill most of the column, so opening brings the entrance and its list into the band
+  // instead of leaving the opening below the fold where it cannot be seen.
+  if (next && !wasOpen) {
+    revealSort(webSortsEl, webCategoryButton)
+    syncSortCue(webSortsEl)
+  }
+}
+
+// The Games strip's categories, in the order it draws them. Standalone and Web use the same list
+// and the same words as the add and edit forms; a category with no tiles in the chip in view gets
+// no tab. The shipped web games are filed in electron/gaming.js, and a hand-added game carries the
+// category it was added with.
+const GAME_CATEGORIES = [
+  { id: 'action', label: 'Action' },
+  { id: 'adventure', label: 'Adventure' },
+  { id: 'arcade', label: 'Arcade' },
+  { id: 'rpg', label: 'RPG' },
+  { id: 'strategy', label: 'Strategy' },
+  { id: 'simulation', label: 'Simulation' },
+  { id: 'sports', label: 'Sports & Racing' },
+  { id: 'puzzle', label: 'Puzzle' },
+  { id: 'tabletop', label: 'Party & Tabletop' },
+  { id: 'shooter', label: 'Shooter' },
+  { id: 'fighting', label: 'Fighting' },
+  { id: 'platformer', label: 'Platformer' },
+  { id: 'beat-em-up', label: "Beat 'Em Up" },
+  { id: 'hack-and-slash', label: 'Hack & Slash' },
+  { id: 'stealth', label: 'Stealth' },
+  { id: 'survival', label: 'Survival' },
+  { id: 'horror', label: 'Horror' },
+  { id: 'roguelike', label: 'Roguelike' },
+  { id: 'metroidvania', label: 'Metroidvania' },
+  { id: 'battle-royale', label: 'Battle Royale' },
+  { id: 'bullet-hell', label: 'Bullet Hell' },
+  { id: 'shoot-em-up', label: "Shoot 'Em Up" },
+  { id: 'sandbox', label: 'Sandbox' },
+  { id: 'open-world', label: 'Open World' },
+  { id: 'mmo', label: 'MMO' },
+  { id: 'moba', label: 'MOBA' },
+  { id: 'rts', label: 'RTS' },
+  { id: 'turn-based', label: 'Turn-Based' },
+  { id: 'tactics', label: 'Tactics' },
+  { id: 'four-x', label: '4X' },
+  { id: 'tower-defense', label: 'Tower Defense' },
+  { id: 'auto-battler', label: 'Auto Battler' },
+  { id: 'deckbuilder', label: 'Deckbuilder' },
+  { id: 'card', label: 'Card Games' },
+  { id: 'casino', label: 'Casino' },
+  { id: 'management', label: 'Management' },
+  { id: 'tycoon', label: 'Tycoon' },
+  { id: 'building', label: 'Building' },
+  { id: 'farming', label: 'Farming' },
+  { id: 'life-sim', label: 'Life Sim' },
+  { id: 'flight', label: 'Flight & Space' },
+  { id: 'trivia', label: 'Trivia' },
+  { id: 'word', label: 'Word Games' },
+  { id: 'educational', label: 'Educational' },
+  { id: 'idle', label: 'Idle & Clicker' },
+  { id: 'escape-room', label: 'Escape Room' },
+  { id: 'hidden-object', label: 'Hidden Object' },
+  { id: 'physics', label: 'Physics' },
+  { id: 'rhythm', label: 'Rhythm' },
+  { id: 'music', label: 'Music' },
+  { id: 'creative', label: 'Art & Creative' },
+  { id: 'visual-novel', label: 'Visual Novel' },
+  { id: 'point-and-click', label: 'Point & Click' },
+  { id: 'casual', label: 'Casual' },
+  { id: 'retro', label: 'Retro' },
+  { id: 'endless-runner', label: 'Endless Runner' },
+  { id: 'match-3', label: 'Match-3' },
+  { id: 'typing', label: 'Typing' },
+  { id: 'coding', label: 'Coding' },
+  { id: 'fitness', label: 'Fitness' },
+  { id: 'other', label: 'Other' },
+]
+const GAME_CATEGORY_IDS = new Set(GAME_CATEGORIES.map((entry) => entry.id))
+const GAME_CATEGORY_LABEL = new Map(GAME_CATEGORIES.map((entry) => [entry.id, entry.label]))
+
+// The shops that sell adult games are stores rather than games, so Stores is a category of the Adult
+// shelves alone: it is not one of the genres above, and the add and edit pickers never offer it. A
+// shelf draws it where it has shops, just before Other.
+const ADULT_STORES_CATEGORY = { id: 'stores', label: 'Stores' }
+
+function gameCategoryLabel(id) {
+  if (id === ADULT_STORES_CATEGORY.id) return ADULT_STORES_CATEGORY.label
+  return GAME_CATEGORY_LABEL.get(id) || 'Other'
+}
+
+// The categories a shelf's strip can draw, in the order it draws them: the genres, then Stores on a
+// shelf that holds shops, then Other.
+function gameCategoryTable(counts) {
+  const entries = GAME_CATEGORIES.slice()
+  if (counts && counts.get(ADULT_STORES_CATEGORY.id)) {
+    const at = entries.findIndex((entry) => entry.id === 'other')
+    entries.splice(at < 0 ? entries.length : at, 0, ADULT_STORES_CATEGORY)
+  }
+  return entries
+}
+
+// The same categories gathered into the sections the add and edit pickers show, so the long list can
+// be scanned by kind instead of read top to bottom. A game is still filed, counted and drawn from
+// GAME_CATEGORIES above; these headings only decide where the picker places a category, and one left
+// out of a section is still offered under "More" rather than dropped from the form.
+const GAME_CATEGORY_GROUPS = [
+  {
+    label: 'Action & Adventure',
+    ids: [
+      'action',
+      'adventure',
+      'platformer',
+      'beat-em-up',
+      'hack-and-slash',
+      'stealth',
+      'metroidvania',
+      'open-world',
+    ],
+  },
+  {
+    label: 'Shooters & Fighting',
+    ids: ['shooter', 'fighting', 'bullet-hell', 'shoot-em-up', 'battle-royale'],
+  },
+  { label: 'RPG & Survival', ids: ['rpg', 'roguelike', 'survival', 'horror', 'mmo'] },
+  {
+    label: 'Strategy & Tactics',
+    ids: ['strategy', 'rts', 'turn-based', 'tactics', 'four-x', 'moba', 'tower-defense', 'auto-battler'],
+  },
+  {
+    label: 'Simulation & Building',
+    ids: ['simulation', 'management', 'tycoon', 'building', 'farming', 'life-sim', 'flight', 'sandbox'],
+  },
+  {
+    label: 'Puzzle & Learning',
+    ids: ['puzzle', 'trivia', 'word', 'escape-room', 'hidden-object', 'match-3', 'physics', 'educational'],
+  },
+  {
+    label: 'Arcade, Sports & Tabletop',
+    ids: ['arcade', 'retro', 'sports', 'tabletop', 'card', 'deckbuilder', 'casino'],
+  },
+  { label: 'Music, Story & Creative', ids: ['rhythm', 'music', 'creative', 'visual-novel', 'point-and-click'] },
+  { label: 'Casual & Hobbies', ids: ['casual', 'endless-runner', 'idle', 'typing', 'coding', 'fitness'] },
+  { label: 'Other', ids: ['other'] },
+]
+
+function gameCategoryOf(item) {
+  const category = item && item.category
+  if (category === ADULT_STORES_CATEGORY.id) return ADULT_STORES_CATEGORY.id
+  return GAME_CATEGORY_IDS.has(category) ? category : 'other'
+}
+
+// The Games chips the strip files. Stores keeps its single run of tiles; the Adult chip is filed by
+// category, because that shelf is long enough to need narrowing before it can be read.
+function gameCategoryMode() {
+  // The Adult chip is the one Games shelf long enough to need narrowing: it is filed by category.
+  return tab === 'gaming' && gameFilter === 'xrated'
+}
+
+// The tiles the Games strip is counting under the Adult chip. Adult counts its own shops, which are
+// not elsewhere in the list: while the section is shut there are none to count, so it gets no strip.
+function gameCategoryItems() {
+  return webGames.filter((game) => game.adult)
+}
+
+function selectedGameCategory() {
+  return standaloneCategory
+}
+
+
+function setSelectedGameCategory(category) {
+  standaloneCategory = category
+}
+
+function gameCategoryCounts() {
+  const counts = new Map()
+  for (const item of gameCategoryItems()) {
+    const category = gameCategoryOf(item)
+    counts.set(category, (counts.get(category) || 0) + 1)
+  }
+  return counts
+}
+
+function firstGameCategory(counts) {
+  const table = gameCategoryTable(counts)
+  const first = table.find((entry) => counts.get(entry.id))
+  return first ? first.id : GAME_CATEGORIES[0].id
+}
+
+// A category can lose its last tile, so the strip follows the tiles instead of pointing at a
+// category that is no longer drawn.
+function syncGameCategory() {
+  const counts = gameCategoryCounts()
+  if (!counts.get(selectedGameCategory())) setSelectedGameCategory(firstGameCategory(counts))
+}
+
+// The Applications strip's categories, in the order it draws them. Both chips use the same list and
+// the same words as the add forms; a category with no tiles in the chip in view gets no tab. The
+// shipped category for each program and web application comes from electron/programs.js and
+// electron/apps.js; one added by hand carries the category it was added with.
+const APP_CATEGORIES = [
+  { id: 'work', label: 'Work' },
+  { id: 'communication', label: 'Communication' },
+  { id: 'media', label: 'Media' },
+  { id: 'creative', label: 'Creative' },
+  { id: 'development', label: 'Development' },
+  { id: 'ai', label: 'AI' },
+  { id: 'learning', label: 'Learning' },
+  { id: 'utilities', label: 'Utilities' },
+  { id: 'internet', label: 'Internet' },
+  { id: 'other', label: 'Other' },
+]
+const APP_CATEGORY_IDS = new Set(APP_CATEGORIES.map((entry) => entry.id))
+const APP_CATEGORY_LABEL = new Map(APP_CATEGORIES.map((entry) => [entry.id, entry.label]))
+
+function appCategoryOf(item) {
+  const category = item && item.category
+  return APP_CATEGORY_IDS.has(category) ? category : 'other'
+}
+
+// The tiles the current chip's strip is counting: the web applications under Web, and the installed
+// programs plus the ones added by hand under Native. NetShell's own programs stay in the rail and
+// are not part of this list.
+function appCategoryItems() {
+  if (appsFilter === 'web') return webApps
+  return [
+    ...apps.filter((program) => program.permanent && !program.shipped),
+    ...apps.filter((program) => !program.permanent),
+  ]
+}
+
+function selectedAppCategory() {
+  return appsFilter === 'web' ? webAppsCategory : nativeCategory
+}
+
+function setSelectedAppCategory(category) {
+  if (appsFilter === 'web') webAppsCategory = category
+  else nativeCategory = category
+}
+
+function appCategoryCounts() {
+  const counts = new Map()
+  for (const item of appCategoryItems()) {
+    const category = appCategoryOf(item)
+    counts.set(category, (counts.get(category) || 0) + 1)
+  }
+  return counts
+}
+
+function firstAppCategory(counts) {
+  const first = APP_CATEGORIES.find((entry) => counts.get(entry.id))
+  return first ? first.id : APP_CATEGORIES[0].id
+}
+
+// A category can lose its last tile, so the strip follows the tiles instead of pointing at a
+// category that is no longer drawn.
+function syncAppCategory() {
+  const counts = appCategoryCounts()
+  if (!counts.get(selectedAppCategory())) setSelectedAppCategory(firstAppCategory(counts))
+}
+
+// What the Shopping tab says with nothing to show: the chip pressed, in its own words.
+function emptyShopText() {
+  const entry = SHOPPING_TYPES.find((item) => item.type === shopFilter)
+  return `No ${(entry ? entry.label : 'other').toLowerCase()} shops yet`
+}
 
 function emptyWebText() {
-  if (webFilter === 'xrated') {
-    return `No ${XRATED_TYPE_WORD.get(xratedType) || 'X-rated'} sites yet — add one with +`
-  }
-  return `No ${WEB_KIND_WORDS[webFilter] || 'entertainment'} sites yet — add one with +`
+  // A split shelf names the sort that is empty, since the kind has tiles elsewhere.
+  const entry = sortTable(webFilter).find((item) => item.type === sortIn(webFilter))
+  if (entry) return `No sites in ${entry.label} yet — add one with +`
+  return `No ${WEB_KIND_WORDS[webFilter] || 'services'} sites yet — add one with +`
 }
 
-// What the Applications tab says with nothing to show, in the words of the chip pressed.
+// What the Applications tab says with nothing to show, in the words of the chip pressed and, once
+// the strip has drawn, the category it is showing.
 function emptyAppsText() {
+  if (appCategoriesEl.hidden) {
+    return appsFilter === 'web'
+      ? 'No web applications yet — add one with +'
+      : 'No applications yet — add a program with +'
+  }
+  const label = APP_CATEGORY_LABEL.get(selectedAppCategory()) || 'Other'
   return appsFilter === 'web'
-    ? 'No web applications yet — add one with +'
-    : 'No applications yet — add a program with +'
+    ? `No ${label} web apps yet — add one with +`
+    : `No ${label} apps yet — add one with +`
 }
 
-// A storefront in the catalog carries no kind of its own, so Stores is what it counts as; everything
-// else says what it is. A game a store has installed is a PC game as far as the chips are concerned,
-// so PC shows those and the games added by hand alike. The adult shops have a chip of their own, so
-// Stores is the rest of them.
+// A launcher in the catalog carries no kind of its own, so Stores is what it counts as; a game added
+// by hand is a standalone game, and the adult shops have a chip of their own.
 function gameKind(item) {
   if (item.adult) return 'xrated'
-  if (item.kind === 'store') return 'pc'
+  if (item.kind === 'pc') return 'standalone'
   return item.kind || 'store'
 }
 
-// The emulators the ROM library can start a game with, one entry per emulator, from the platforms
-// the scan found. A platform with no emulator set up has nothing to start, so it is left out.
-function emulatorDefaults() {
-  // What the scan found on this PC, so a tile can start the emulator's own program rather than only
-  // naming it: exePath is the path the Emulated row opens.
-  const installed = new Map((romState.emulators || []).map((emulator) => [emulator.name, emulator]))
-  const byName = new Map()
-  for (const platform of romState.platforms || []) {
-    if (!platform.emulator) continue
-    const entry = byName.get(platform.emulator) || {
-      id: `emulator:${platform.emulator}`,
-      kind: 'emulator',
-      name: platform.emulator,
-      exePath: (installed.get(platform.emulator) || {}).exePath || '',
-      platforms: [],
-    }
-    entry.platforms.push(platform)
-    byName.set(platform.emulator, entry)
-  }
-  // An emulator on this PC with no platform of its own still belongs on the row: before the first
-  // game is added, what is installed is the only thing the row can usefully show.
-  for (const emulator of romState.emulators || []) {
-    if (byName.has(emulator.name)) continue
-    byName.set(emulator.name, {
-      id: `emulator:${emulator.name}`,
-      kind: 'emulator',
-      name: emulator.name,
-      exePath: emulator.exePath || '',
-      platforms: [],
-    })
-  }
-  return [...byName.values()]
-}
-
 function applyFilter() {
+  // The Adult chip comes off its strip when the gate closes, so a menu pane or a launcher tab left on
+  // that shelf falls back to its first category before the lists are grouped.
+  if (prefs.menuStyle === 'menu' && menuKind && menuFilter(menuKind) === 'xrated' && !(xratedVisible && xratedUnlocked)) {
+    const first = menuCategoryOptions(menuKind)[0]
+    if (first) setMenuFilter(menuKind, first.value)
+  }
+  // The launcher's own tabs reset whenever it is the one drawing: a style left for the list or the
+  // grid must not keep the menu's Adult shelf pressed with no chip on the strip to show it.
+  if (prefs.menuStyle !== 'menu' && menuFilter(tab) === 'xrated' && !(xratedVisible && xratedUnlocked)) {
+    const first = menuCategoryOptions(tab)[0]
+    if (first) setMenuFilter(tab, first.value)
+  }
+  // The tab buttons carry the tab that is drawn, whether it was clicked, chosen by the menu's kind or
+  // put back by the gate.
+  renderTabs()
+  const view = viewTab()
+  // The Emulation top level is its own shelf: a platform ribbon, and the games that platform holds,
+  // read from the library rather than from a tab's lists.
+  if (view === 'emulation') {
+    if (!emulation.loaded && !emulation.busy) loadEmulation()
+    // Titles opens on Windows: the PC's own games, not a platform left over from last time.
+    if (emulationFiltersEl.hidden) emulation.slug = PC_PLATFORM.slug
+    defaultVisible = emulationTiles()
+    webVisible = []
+    addedVisible = []
+    programsVisible = []
+    render()
+    // The column follows the list: the game under the pointer, or nothing when the shelf is empty.
+    syncDetailsColumn()
+    return
+  }
+  // A strip's choice narrows its grid before it is grouped, so a category with no tile under the
+  // chip in view is never left pressed while another one is drawn.
+  if (view === 'apps') syncAppCategory()
+  else if (view === 'gaming' && gameCategoryMode()) syncGameCategory()
   const query = input.value.trim().toLowerCase()
-  const groups = groupsForTab()
+  const groups = groupsForTab(view)
   const pick = (list) => (query ? list.filter((item) => matches(item, query)) : list)
-  // The kind chips narrow the Games tab to one sort of tile; a chip is always pressed.
+  // The kind chips narrow the Games tab to one sort of tile; a chip is always pressed. Under
+  // Standalone and Web the category strip narrows it one more step.
   const narrow = (list) =>
-    tab === 'gaming' ? list.filter((item) => gameKind(item) === gameFilter) : list
-  // The Web tab's built-in sites and the gaming roster read A to Z; the Apps tab keeps its shipped
-  // order, and user-added tiles are alphabetical on every tab.
-  const sortDefaults = tab === 'web' || tab === 'gaming'
-  // Under Emulated the shipped row is the emulators themselves, not the launchers and web games
-  // that belong to the other kinds.
-  defaultVisible =
-    tab === 'gaming' && gameFilter === 'rom'
-      ? alphabetical(pick(emulatorDefaults()))
-      : tab === 'gaming' && gameFilter === 'recomp'
-        ? alphabetical(pick(recompGames))
-        : sortDefaults
-        ? alphabetical(narrow(pick(groups.defaults)))
-        : narrow(pick(groups.defaults))
-  webVisible = alphabetical(narrow(pick(groups.web || [])))
-  addedVisible = alphabetical(narrow(pick(groups.added)))
+    view === 'gaming'
+      ? list.filter(
+          (item) =>
+            gameKind(item) === gameFilter &&
+            (!gameCategoryMode() || gameCategoryOf(item) === selectedGameCategory()),
+        )
+      : list
+  // The stores ride in their own run at the top of the Adult shelf, and the strip never narrows
+  // them away: they are not games and carry no category, so the one pressed is about the shelf.
+  const narrowStores = (list) =>
+    view === 'gaming' && gameFilter === 'xrated'
+      ? list.filter(
+          (item) =>
+            gameKind(item) === 'xrated' &&
+            (!gameCategoryMode() || gameCategoryOf(item) === selectedGameCategory()),
+        )
+      : narrow(list)
+  // The Hubs tab's built-in sites and the gaming roster read A to Z; the Apps tab keeps its
+  // shipped order, and user-added tiles are alphabetical on every tab.
+  const sortDefaults = view === 'web' || view === 'gaming'
+  defaultVisible = sortDefaults
+    ? alphabetical(narrowStores(pick(groups.defaults)))
+    : narrowStores(pick(groups.defaults))
+  webVisible = alphabetical(narrowStores(pick(groups.web || [])))
+  addedVisible = alphabetical(narrowStores(pick(groups.added)))
   // NetShell's own programs ride in the fixed rail on every tab, clear of the tile groups — except
   // under the Web chip, which is only about web applications.
   programsVisible =
-    tab === 'apps' && appsFilter === 'web' ? [] : pick(apps.filter((program) => program.shipped))
+    view === 'apps' && appsFilter === 'web' ? [] : pick(apps.filter((program) => program.shipped))
   render()
 }
 
@@ -564,13 +1609,26 @@ function iconNode(site) {
 }
 
 function tileFor(item) {
-  if (tab === 'web') return siteTile(item)
+  if (tab === 'emulation') {
+    // A standalone game keeps the tile it had under Standalone, so its edit and remove pads come back
+    // with it.
+    if (item.raw) return myGameTile(item.raw)
+    // A web title in the list opens in the browser, the way it did under Games → Web.
+    if (!item.url) return emulationTile(item)
+    const tile = item.builtin ? webGameTile(item) : myGameTile(item)
+    // The details column reads these rather than looking the title up again.
+    tile.dataset.name = item.name
+    tile.dataset.slug = WEB_PLATFORM.slug
+    tile.dataset.url = item.url
+    tile.dataset.art = item.art || ''
+    return tile
+  }
+  // Shopping draws the Entertainment shelf's kind of tile: a shop is a website with an address. It
+  // fell through to the program tile before, so a press asked the program list to start a shop.
+  if (tab === 'web' || tab === 'shop') return siteTile(item)
   // A web application is a tile with an address, so it opens the same way a website does.
   if (tab === 'apps' && item.url) return siteTile(item)
   if (tab === 'gaming') {
-    if (item.kind === 'store') return storeTile(item)
-    if (item.kind === 'emulator') return emulatorTile(item)
-    if (item.kind === 'recomp') return recompTile(item)
     // A shipped web game is permanent; a web game added by hand is the user's to edit and remove.
     if (item.kind === 'web') return item.builtin ? webGameTile(item) : myGameTile(item)
     if (item.kind === 'pc' || item.kind === 'rom') return myGameTile(item)
@@ -579,13 +1637,233 @@ function tileFor(item) {
   return appTile(item)
 }
 
+// --- Search across every tab, and what was opened lately -------------------------------------------
+
+function searchText(item) {
+  return [item && item.name, item && item.label, item && item.url]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+}
+
+/**
+ * One list for the whole launcher. The chips still belong to the tab they are drawn on, but a search
+ * is not a tab: a title typed here should find a program, a site and a game without first choosing
+ * which shelf it is on.
+ */
+function allSearchRows(query) {
+  const q = String(query || '').trim().toLowerCase()
+  if (!q) return []
+  const rows = []
+  const seen = new Set()
+  const add = (kind, item, source, adult) => {
+    if (!item || !item.id || !item.name) return
+    if (adult && !xratedUnlocked) return
+    if (!searchText(item).includes(q)) return
+    const key = `${kind}:${item.id}`
+    if (seen.has(key)) return
+    seen.add(key)
+    rows.push({ kind, item, source })
+  }
+  for (const program of apps) add('program', program, 'Apps')
+  for (const site of webApps) add('site', site, 'Apps', site.kind === 'xrated')
+  for (const site of sites) {
+    if (site.section === 'apps') continue
+    if (site.kind === 'xrated' && !xratedVisible) continue
+    add('site', site, 'Web', site.kind === 'xrated')
+  }
+  for (const game of games) add('game', game, 'Games', game.adult)
+  for (const game of webGames) add('webgame', game, 'Games', game.adult)
+  for (const game of myGames) add('mygame', game, 'Games', game.adult)
+  // The library's own titles are everywhere too. Its web shelf is left out because those games are
+  // the catalog's list above, under the same names.
+  for (const platform of emulation.platforms) {
+    if (platform.slug === WEB_PLATFORM.slug || platform.slug === PC_PLATFORM.slug) continue
+    for (const game of platform.games || []) {
+      const name = game.title || game.file || ''
+      add(
+        'rom',
+        {
+          id: `${platform.slug}:${game.path || name}`,
+          name,
+          slug: platform.slug,
+          path: game.path || '',
+          art: game.art || '',
+        },
+        platform.name || 'Titles',
+      )
+    }
+  }
+  // A name that starts with what was typed comes first, so a short query still reaches the library's
+  // titles past the shipped lists, and every shelf is read A to Z after that.
+  const rank = (row) => (String(row.item.name || '').toLowerCase().startsWith(q) ? 0 : 1)
+  rows.sort((a, b) => rank(a) - rank(b) || String(a.item.name).localeCompare(String(b.item.name)))
+  return rows.slice(0, 80)
+}
+
+// The result is the same tile it would be on its own tab, with a small label saying which shelf it
+// came from. Building it through the ordinary tile functions means a search result opens, edits and
+// removes exactly like the tile it stands for.
+function searchTile(row) {
+  const build =
+    row.kind === 'site'
+      ? siteTile
+      : row.kind === 'program'
+        ? appTile
+        : row.kind === 'game'
+          ? gameTile
+          : row.kind === 'webgame'
+            ? webGameTile
+            : row.kind === 'rom'
+              ? emulationTile
+              : myGameTile
+  const tile = build(row.item)
+  const source = document.createElement('span')
+  source.className = 'tile-source'
+  source.textContent = row.source
+  tile.append(source)
+  return tile
+}
+
+function renderSearch(query) {
+  document.body.classList.add('searching')
+  document.body.classList.remove(
+    'has-web-sorts',
+    'has-game-categories',
+    'has-app-categories',
+    'has-emulation-platforms',
+    'has-programs',
+    'library-list',
+  )
+  webSortsEl.hidden = true
+  defaultGridEl.hidden = true
+  webGamesGrid.hidden = true
+  gridEl.hidden = true
+  programsEl.hidden = true
+  webGridRuleEl.hidden = true
+  gridRuleEl.hidden = true
+  gameFiltersEl.hidden = true
+  appsFiltersEl.hidden = true
+  webFiltersEl.hidden = true
+  webSortListEl.hidden = true
+  gameCategoriesEl.hidden = true
+  appCategoriesEl.hidden = true
+  emulationFiltersEl.hidden = true
+  searchGrid.textContent = ''
+  searchGrid.hidden = true
+  if (!api) {
+    emptyEl.hidden = false
+    emptyEl.textContent = 'This window only works inside NetShell. Start it with npm start.'
+    return
+  }
+  if (!loaded) {
+    emptyEl.hidden = false
+    emptyEl.textContent = 'Loading…'
+    return
+  }
+  // The search is the only thing this screen shows while the keyboard is up, so with nothing typed
+  // it asks for the words rather than drawing a shelf under them.
+  if (!query) {
+    emptyEl.hidden = false
+    emptyEl.textContent = 'Please enter your search terms'
+    return
+  }
+  const rows = allSearchRows(query)
+  if (!rows.length) {
+    emptyEl.hidden = false
+    emptyEl.textContent = `No matches for “${query}”`
+    return
+  }
+  emptyEl.hidden = true
+  const fragment = document.createDocumentFragment()
+  for (const row of rows) fragment.append(searchTile(row))
+  searchGrid.append(fragment)
+  searchGrid.hidden = false
+  scheduleFitNames()
+}
+
+// The global search belongs to the keyboard: its well and its results are on screen while the
+// on-screen keyboard is up, or a key has just been pressed, and the shelves fill the screen at every
+// other time. A sheet or a PIN card keeps the keyboard for its own field.
+function openSearch() {
+  if (document.body.classList.contains('closing')) return
+  // A sheet, a PIN card or a form of the launcher's own keeps the keyboard for its own field: the
+  // keys belong there, and the search must not take the screen behind it.
+  if (settingsVisible || !pinDialog.hidden) return
+  const active = document.activeElement
+  if (active && active !== input && active.closest && active.closest('input, textarea, select')) return
+  if (!searchOpen) {
+    searchOpen = true
+    document.body.classList.add('search-open')
+    // The library is read for the search as well as for its own shelf, so its titles are found even
+    // when Titles has never been opened. It draws the results again when it is in.
+    if (!emulation.loaded && !emulation.busy) loadEmulation()
+    applyFilter()
+  }
+  input.focus()
+}
+
+function closeSearch() {
+  if (!searchOpen) return
+  searchOpen = false
+  document.body.classList.remove('search-open')
+  if (input.value) input.value = ''
+  input.blur()
+  applyFilter()
+}
+
 function tileShell(item, label) {
   const tile = document.createElement('button')
   tile.type = 'button'
   tile.className = 'tile'
   tile.setAttribute('role', 'option')
-  tile.title = label
   return tile
+}
+
+// Every name on a tile is one line, and one too long for the width its tile gives it is shrunk until
+// the words reach that width; only at the floor does the ellipsis cut them. The width the words take
+// at the tile's own size is the whole measurement: the size that makes them fit is that width's
+// proportion of the room they have, so each name is read once and written once. A range is measured
+// rather than scrollWidth, because a centred label spills onto both of its sides and scrollWidth
+// only counts the right-hand one.
+function fitSize(name) {
+  const style = getComputedStyle(name)
+  const base = parseFloat(style.fontSize)
+  if (!(base > 0)) return 0
+  const room = name.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+  if (!(room > 0)) return 0
+  const range = document.createRange()
+  range.selectNodeContents(name)
+  const words = range.getBoundingClientRect().width
+  if (words <= room) return 0
+  const floor = Math.max(10, base * 0.35)
+  // A hair under the proportion: a size that lands exactly on the width can round over it.
+  return Math.max(floor, base * (room / words) * 0.99)
+}
+
+// Names are refitted after every render, every resize and the webfonts arriving, and the fit is two
+// passes: every name is measured at the size its tile gives it, and only then are any of them
+// resized, so the page is laid out for the measurements rather than once per name.
+let fitNamesFrame = 0
+function fitNames() {
+  fitNamesFrame = 0
+  // The library's rows keep one size whatever their length: a name too long for its row slides
+  // sideways while the row is lit, instead of being shrunk to fit it. fitSize skips them, so the
+  // names it does fit are the only ones measured.
+  const inLibrary = document.body.classList.contains('has-emulation-platforms')
+  const names = [...document.querySelectorAll('.tile-name')].filter(
+    (name) => !(inLibrary && name.closest('.grid, .menu-entries')),
+  )
+  // Only what a previous fit shrank has to go back to its own size before it can be measured again.
+  for (const name of names) if (name.style.fontSize) name.style.fontSize = ''
+  const sizes = names.map(fitSize)
+  for (let index = 0; index < names.length; index += 1) {
+    if (sizes[index]) names[index].style.fontSize = `${sizes[index].toFixed(2)}px`
+  }
+}
+function scheduleFitNames() {
+  if (fitNamesFrame) return
+  fitNamesFrame = requestAnimationFrame(fitNames)
 }
 
 function tileRemove(item, onRemove) {
@@ -593,7 +1871,6 @@ function tileRemove(item, onRemove) {
   remove.className = 'tile-remove'
   remove.setAttribute('role', 'button')
   remove.setAttribute('aria-label', `Remove ${item.name}`)
-  remove.title = `Remove ${item.name}`
   remove.append(icon('close'))
   remove.addEventListener('click', async (event) => {
     event.stopPropagation()
@@ -607,7 +1884,6 @@ function tileEdit(item, onEdit) {
   edit.className = 'tile-edit'
   edit.setAttribute('role', 'button')
   edit.setAttribute('aria-label', `Edit ${item.name}`)
-  edit.title = `Edit ${item.name}`
   edit.append(icon('edit'))
   edit.addEventListener('click', (event) => {
     event.stopPropagation()
@@ -628,6 +1904,17 @@ function siteTile(site) {
   name.textContent = site.name
 
   tile.append(iconWrap, name)
+  // The cost, in the corner: $ for a site that is paid, ? for one with a paid tier above a free one.
+  // Web applications keep their own tab and are not priced here.
+  const tier = site.section === 'apps' ? 'free' : tierOf(site)
+  if (tier !== 'free') {
+    const badge = document.createElement('span')
+    badge.className = 'tile-tier'
+    badge.dataset.tier = tier
+    badge.setAttribute('aria-hidden', 'true')
+    badge.textContent = tier === 'premium' ? '$' : '?'
+    tile.append(badge)
+  }
   if (!site.builtin) {
     tile.append(
       tileEdit(site, () => openEdit('site', site)),
@@ -722,82 +2009,9 @@ function gameIconNode(game) {
     wrap.append(image)
   } else {
     tintGlobe(wrap, game.name)
-    const initial = document.createElement('span')
-    initial.className = 'tile-initial'
-    initial.textContent = (String(game.name || '').trim().charAt(0) || '?').toUpperCase()
-    wrap.append(initial)
+    wrap.append(nameInitial(game.name))
   }
   return wrap
-}
-
-// An emulator on the Emulated filter: it stands for every platform it can start, and a click opens
-// the emulator itself, so what is installed can be set up before a first game exists. The platforms
-// it covers are listed in its title, and picking one of them below narrows the library.
-function emulatorTile(emulator) {
-  const platforms = emulator.platforms.length
-  const games = emulator.platforms.reduce((total, platform) => total + platform.count, 0)
-  const idle = platforms === 0
-  const tile = tileShell(
-    emulator,
-    idle
-      ? `${emulator.name} — installed, no games for it yet`
-      : `${emulator.name} — ${platforms} ${platforms === 1 ? 'platform' : 'platforms'}, ${games} ${games === 1 ? 'game' : 'games'}`,
-  )
-
-  const iconWrap = document.createElement('span')
-  iconWrap.className = 'tile-icon'
-  const globe = document.createElement('span')
-  globe.className = 'globe'
-  tintGlobe(globe, emulator.name)
-  globe.append(icon('sports_esports'))
-  iconWrap.append(globe)
-
-  const name = document.createElement('span')
-  name.className = 'tile-name'
-  name.textContent = emulator.name
-
-  tile.append(iconWrap, name)
-  tile.addEventListener('click', async () => {
-    if (!emulator.exePath) {
-      romsNoteEl.hidden = false
-      romsNoteEl.textContent = `${emulator.name} has no program NetShell can start.`
-      return
-    }
-    const result = await api.launchEmulator(emulator.name)
-    if (result && result.ok === false) {
-      romsNoteEl.hidden = false
-      romsNoteEl.textContent = result.error
-    }
-  })
-  return tile
-}
-
-// A recomp RecompLauncher has installed. It is neither an emulator nor a storefront: the tile starts
-// the game through that launcher, which is what keeps its updates, saves and play time in one place.
-function recompTile(game) {
-  const tile = tileShell(
-    game,
-    `${game.name} — a recomp in RecompLauncher${game.version ? ` (${game.version})` : ''}`,
-  )
-
-  const iconWrap = document.createElement('span')
-  iconWrap.className = 'tile-icon'
-  const globe = document.createElement('span')
-  globe.className = 'globe'
-  tintGlobe(globe, game.name)
-  globe.append(romInitial(game.name))
-  iconWrap.append(globe)
-
-  const name = document.createElement('span')
-  name.className = 'tile-name'
-  name.textContent = game.name
-
-  tile.append(iconWrap, name)
-  tile.addEventListener('click', async () => {
-    const result = await api.launchRecomp(game.recompId)
-    if (result && result.ok === false) showGamesNote(result.error)
-  })
-  return tile
 }
 
 // A launcher on the Gaming tab. The set is fixed, so there is nothing to remove; one that is not on
@@ -829,8 +2043,146 @@ function gameTile(game) {
   return tile
 }
 
+// The Media Center's films: each file in the folders the user picked, as a plate. A plate plays the
+// file in NetShell's own player rather than handing it to another program.
+function mediaTile(item) {
+  // The plate is the film's name and a film glyph: its size is in the tooltip, where a row has no
+  // room for a third line.
+  const tile = tileShell(item, `${item.title} — ${mediaSize(item.size)}`)
+  const iconWrap = document.createElement('span')
+  iconWrap.className = 'tile-icon'
+  const globe = document.createElement('span')
+  globe.className = 'globe'
+  // A film has no picture of its own yet, so its globe wears its initial, the way a game with no
+  // cover does.
+  tintGlobe(globe, item.title)
+  globe.append(nameInitial(item.title))
+  iconWrap.append(globe)
+
+  const name = document.createElement('span')
+  name.className = 'tile-name'
+  name.textContent = item.title
+
+  tile.append(iconWrap, name)
+  tile.addEventListener('click', () => playMedia(item))
+  return tile
+}
+
+function mediaSize(bytes) {
+  const gb = bytes / 1073741824
+  if (gb >= 1) return `${gb.toFixed(1)} GB`
+  return `${Math.max(1, Math.round(bytes / 1048576))} MB`
+}
+
+async function playMedia(item) {
+  if (!api || typeof api.mediaPlay !== 'function') return
+  const result = await api.mediaPlay(item.path)
+  if (result && result.ok === false) showGamesNote(result.error || 'That film cannot be played.')
+}
+
+async function loadMedia(force) {
+  if (!api || typeof api.media !== 'function') return
+  try {
+    const result = force ? await api.mediaRescan() : await api.media()
+    mediaFolders = Array.isArray(result && result.folders) ? result.folders : []
+    mediaItems = Array.isArray(result && result.items) ? result.items : []
+  } catch {
+    mediaFolders = []
+    mediaItems = []
+  }
+  mediaLoaded = true
+  if (tab === 'media') render()
+}
+
+// The Media tab draws one grid of films and nothing else: no chips, no rail, no sorts. An empty
+// shelf says why it is empty, and that is either no folder yet or no film in the folders there are.
+function renderMedia() {
+  document.body.classList.remove(
+    'searching',
+    'has-web-sorts',
+    'has-game-categories',
+    'has-app-categories',
+    'has-emulation-platforms',
+    'has-programs',
+    'library-list',
+  )
+  searchGrid.hidden = true
+  searchGrid.textContent = ''
+  defaultGridEl.hidden = true
+  defaultGridEl.textContent = ''
+  webGamesGrid.hidden = true
+  webGamesGrid.textContent = ''
+  gridEl.hidden = true
+  gridEl.textContent = ''
+  programsEl.hidden = true
+  programsEl.textContent = ''
+  webGridRuleEl.hidden = true
+  gridRuleEl.hidden = true
+  gameFiltersEl.hidden = true
+  appsFiltersEl.hidden = true
+  webFiltersEl.hidden = true
+  shopFiltersEl.hidden = true
+  emulationFiltersEl.hidden = true
+  webSortsEl.hidden = true
+  gameCategoriesEl.hidden = true
+  appCategoriesEl.hidden = true
+  addWrap.hidden = true
+  renderArtNote()
+
+  if (!api) {
+    emptyEl.hidden = false
+    emptyEl.textContent = 'This window only works inside NetShell. Start it with npm start.'
+    return
+  }
+  if (!mediaLoaded) {
+    emptyEl.hidden = false
+    emptyEl.textContent = 'Reading the media folders…'
+    loadMedia()
+    return
+  }
+  const query = input.value.trim().toLowerCase()
+  const rows = mediaItems.filter((item) => !query || item.title.toLowerCase().includes(query))
+  mediaGrid.textContent = ''
+  if (rows.length === 0) {
+    mediaGrid.hidden = true
+    emptyEl.hidden = false
+    if (query) emptyEl.textContent = 'No matching films'
+    else if (mediaFolders.length === 0)
+      emptyEl.textContent = 'Add a media folder in Settings → Advanced and its films appear here.'
+    else emptyEl.textContent = 'No films in the media folders. Add another folder in Settings → Advanced.'
+    return
+  }
+  emptyEl.hidden = true
+  const fragment = document.createDocumentFragment()
+  for (const item of rows) fragment.append(mediaTile(item))
+  mediaGrid.append(fragment)
+  mediaGrid.hidden = false
+  syncDockSpace()
+  scheduleFitNames()
+  setHomeTitleTile(null)
+  syncDetailsColumn()
+}
+
 function render() {
-  renderRoms()
+  // A query searches every shelf, so the regular tab render is not what is on screen. Clearing the
+  // box comes straight back through here into the ordinary grid, and the keyboard's own search asks
+  // for words before any of that is drawn.
+  const query = input.value.trim()
+  if (query || searchOpen) {
+    renderSearch(query)
+    return
+  }
+  if (tab === 'media') {
+    renderMenu()
+    renderMedia()
+    return
+  }
+  document.body.classList.remove('searching')
+  renderMenu()
+  searchGrid.hidden = true
+  searchGrid.textContent = ''
+  mediaGrid.hidden = true
+  mediaGrid.textContent = ''
   renderArtNote()
   defaultGridEl.textContent = ''
   webGamesGrid.textContent = ''
@@ -841,14 +2193,79 @@ function render() {
   gridEl.hidden = true
   webGridRuleEl.hidden = true
   gridRuleEl.hidden = true
-  gameFiltersEl.hidden = tab !== 'gaming'
+  // The Games row stays while the library is drawn: its Emulation chip is what opened it.
+  gameFiltersEl.hidden = tab !== 'gaming' && tab !== 'emulation'
   appsFiltersEl.hidden = tab !== 'apps'
   webFiltersEl.hidden = tab !== 'web'
-  // The type strip is the left column of the X-rated grid: there while that chip is pressed and the
-  // parental section is open, gone the moment another chip is or the section is shut.
-  const showXratedTypes = tab === 'web' && webFilter === 'xrated' && xratedVisible
-  xratedTypesEl.hidden = !showXratedTypes
-  document.body.classList.toggle('has-xrated-types', showXratedTypes)
+  // The Shopping chips are one per kind of shop, drawn from the shops the launcher holds, so a kind
+  // with none of them gets no chip.
+  shopFiltersEl.hidden = tab !== 'shop'
+  if (tab === 'shop') renderShopChips()
+  // The shops are the list NetShell ships: the + would add a site to another shelf, so it stays off
+  // this one.
+  addWrap.hidden = tab === 'shop'
+  // The library's games are a list in the console view, with the cover and the facts on the right.
+  document.body.classList.toggle('library-list', tab === 'emulation' && consoleView())
+  // The platforms are the library's own carousel down the left, so the grid steps aside for it.
+  const libraryWasHidden = emulationFiltersEl.hidden
+  emulationFiltersEl.hidden = tab !== 'emulation'
+  document.body.classList.toggle('has-emulation-platforms', tab === 'emulation')
+  if (tab === 'emulation') {
+    renderEmulationChips()
+    // The library opens on the pressed platform in the middle of the band, not wherever the last
+    // pointer left the list rolled.
+    if (libraryWasHidden) {
+      const shown = emulationFiltersEl.querySelector('.platform-card[aria-pressed="true"]')
+      if (shown) rollPlatformCard(shown)
+    }
+  }
+  // The sorts are the left column's own control on every chip that has them: Video, Music and Books,
+  // where the FMHY sections split the shelf, and Adult while the parental section is open. Gone the
+  // moment a chip without sorts is pressed, or the section is shut.
+  const webShelf = tab === 'web'
+  // The column is the shelf's sorts, and every site of the chip and sort stands in the one grid
+  // whatever it costs: there is no cost strip to narrow it.
+  const showWebSorts = webShelf && sortTable(webFilter).length > 0 && (webFilter !== 'xrated' || xratedVisible)
+  if (showWebSorts) {
+    // The sorts differ from kind to kind, so the list is the render's to rebuild, not setSites'.
+    renderWebSorts()
+  }
+  webSortsEl.hidden = !showWebSorts
+  // The sorts are a drop-down: it is there on Adult while the shelf is open, its entrance names the
+  // sort showing, and both go when the shelf does.
+  if (webCategoryEl) webCategoryEl.hidden = !showWebSorts
+  setWebSorts(webSortsOpen && showWebSorts)
+  document.body.classList.toggle('has-web-sorts', showWebSorts)
+  // The column scrolls once the checklist is longer than the band holds, and its entrance is the one
+  // worth seeing: it opens on that, or on the pressed sort while the checklist is out.
+  if (showWebSorts) {
+    const target = webSortsOpen
+      ? webSortsEl.querySelector('.xrated-type[aria-selected="true"]')
+      : webCategoryButton
+    if (target) revealSort(webSortsEl, target)
+    syncSortCue(webSortsEl)
+  }
+  // The Games strip is the same column on Standalone and Web: it files the hand-added games and the
+  // shipped web games by category, and the grid beside it holds the one pressed.
+  if (tab === 'gaming' && gameCategoryMode()) renderGameCategories()
+  const showGameCategories =
+    tab === 'gaming' && gameCategoryMode() && gameCategoryButtons.length > 0
+  gameCategoriesEl.hidden = !showGameCategories
+  document.body.classList.toggle('has-game-categories', showGameCategories)
+  if (showGameCategories) {
+    revealSort(gameCategoriesEl, gameCategoriesEl.querySelector('.xrated-type[aria-selected="true"]'))
+    syncSortCue(gameCategoriesEl)
+  }
+  // The Applications strip is the same column on both chips: it files the Native programs and the
+  // Web applications by category, and the grid beside it holds the one pressed.
+  if (tab === 'apps') renderAppCategories()
+  const showAppCategories = tab === 'apps' && appCategoryButtons.length > 0
+  appCategoriesEl.hidden = !showAppCategories
+  document.body.classList.toggle('has-app-categories', showAppCategories)
+  if (showAppCategories) {
+    revealSort(appCategoriesEl, appCategoriesEl.querySelector('.xrated-type[aria-selected="true"]'))
+    syncSortCue(appCategoriesEl)
+  }
   programsEl.hidden = true
   document.body.classList.remove('has-programs')
 
@@ -864,23 +2281,42 @@ function render() {
     return
   }
 
-  if (!defaultVisible.length && !webVisible.length && !addedVisible.length && !programsVisible.length) {
+  // On the Games tab the pressed chip can be empty while the rail of NetShell's own programs is
+  // still drawn, so the note waits on the tiles alone. The Hubs tab is the same: a chip and a
+  // cost can hold nothing between them, and the note is what says so. Every other tab still waits
+  // for the rail.
+  const noTiles = !defaultVisible.length && !webVisible.length && !addedVisible.length
+  if (noTiles && (tab === 'gaming' || tab === 'web' || tab === 'shop' || !programsVisible.length)) {
     emptyEl.hidden = false
     if (input.value.trim()) {
-      const what = tab === 'web' ? 'entertainment' : tab === 'gaming' ? 'games' : 'applications'
+      const what =
+        tab === 'web'
+          ? 'services'
+          : tab === 'shop'
+            ? 'shopping'
+            : tab === 'gaming'
+            ? 'games'
+            : tab === 'emulation'
+              ? 'games'
+              : 'applications'
       emptyEl.textContent = `No matching ${what}`
     } else {
       emptyEl.textContent =
         tab === 'web'
           ? emptyWebText()
-          : tab === 'gaming'
+          : tab === 'shop'
+            ? emptyShopText()
+            : tab === 'gaming'
             ? emptyGamesText()
-            : emptyAppsText()
+            : tab === 'emulation'
+              ? emptyEmulationText()
+              : emptyAppsText()
     }
-    return
+    // The Games tab goes on to draw its programs rail under the note; no other tab has more to add.
+    if (tab !== 'gaming') return
+  } else {
+    emptyEl.hidden = true
   }
-
-  emptyEl.hidden = true
   const appendTiles = (items, target, build = tileFor) => {
     if (!items.length) return
     target.hidden = false
@@ -902,207 +2338,21 @@ function render() {
   appendTiles(programsVisible, programsEl, appTile)
   // The grid keeps clear of the rail: it sits in the right margin, outside the scrolling area.
   document.body.classList.toggle('has-programs', !programsEl.hidden)
+  syncDockSpace()
+  // The plates were just redrawn, so no name is under the pointer any more.
+  setHomeTitleTile(null)
+  scheduleFitNames()
+  // The column follows what the shelf on screen holds, whichever tab or style drew it.
+  syncDetailsColumn()
 }
 
-// The Gaming tab's ROM library: a column of platforms, and the chosen platform's games in the grid
-// beside it. The scan is the launcher's own (electron/roms.js), so the tab works with only the
-// launcher installed.
-
-async function loadRoms() {
-  if (!api || typeof api.roms !== 'function' || romsLoading) return
-  romsLoading = true
-  try {
-    romState = await api.roms()
-  } catch {
-    romState = { root: '', platforms: [] }
-  }
-  romsLoading = false
-  romsLoaded = true
-  // Keep the platform that was picked; fall back to the first one when it has gone.
-  if (!romState.platforms.some((platform) => platform.slug === romPlatform)) {
-    romPlatform = romState.platforms.length > 0 ? romState.platforms[0].slug : ''
-  }
-  renderRoms()
-  // The Emulated row is drawn from the library, so the grid needs the emulators that just arrived.
-  if (tab === 'gaming' && gameFilter === 'rom') applyFilter()
-}
-
-// RecompLauncher's library, for the Recomps chip. It is read from that launcher's own file rather
-// than kept in parallel: the tiles are what it has installed, and a click asks it to play the game,
-// so its updates, saves and play time stay in one place.
-async function loadRecomps() {
-  if (!api || typeof api.recomps !== 'function' || recompsLoading) return
-  recompsLoading = true
-  try {
-    const state = await api.recomps()
-    recompGames = (state && state.games) || []
-    recompAvailable = Boolean(state && state.available)
-  } catch {
-    recompGames = []
-    recompAvailable = false
-  }
-  recompsLoading = false
-  recompsLoaded = true
-  if (tab === 'gaming' && gameFilter === 'recomp') applyFilter()
-}
-
-function romPlatformButton(platform) {
-  const button = document.createElement('button')
-  button.type = 'button'
-  button.className = 'rom-platform'
-  button.setAttribute('role', 'tab')
-  button.setAttribute('aria-selected', String(platform.slug === romPlatform))
-  button.title = platform.emulator
-    ? `${platform.name} — ${platform.emulator}`
-    : `${platform.name} — no emulator set up`
-
-  const name = document.createElement('span')
-  name.className = 'rom-platform-name'
-  name.textContent = platform.name
-
-  const count = document.createElement('span')
-  count.className = 'rom-count'
-  count.textContent = String(platform.count)
-
-  button.append(name, count)
-  button.addEventListener('click', () => {
-    romPlatform = platform.slug
-    romsNoteEl.hidden = true
-    renderRoms()
-  })
-  return button
-}
-
-// A ROM has no icon of its own, so its tile wears the game's initial, the way a launcher that is not
+// A tile with no icon of its own wears the name's first letter, the way a launcher that is not
 // installed here does.
-function romTile(platform, game) {
-  const tile = tileShell(game, `${game.title} — ${platform.name}`)
-
-  const iconWrap = document.createElement('span')
-  iconWrap.className = 'tile-icon'
-  const globe = document.createElement('span')
-  globe.className = 'globe'
-  const initial = document.createElement('span')
-  initial.className = 'tile-initial'
-  initial.textContent = (game.title.trim().charAt(0) || '?').toUpperCase()
-  globe.append(initial)
-  iconWrap.append(globe)
-
-  const name = document.createElement('span')
-  name.className = 'tile-name'
-  name.textContent = game.title
-
-  tile.append(iconWrap, name)
-  // No emulator for the platform yet: the tile stays readable and says why it cannot start.
-  if (!platform.emulator) tile.classList.add('missing')
-  tile.addEventListener('click', async () => {
-    const result = await api.launchRom(platform.slug, game.path)
-    if (result && result.ok === false) {
-      romsNoteEl.hidden = false
-      romsNoteEl.textContent = result.error
-    }
-  })
-  return tile
-}
-
-function romInitial(title) {
+function nameInitial(title) {
   const initial = document.createElement('span')
   initial.className = 'tile-initial'
   initial.textContent = (String(title || '').trim().charAt(0) || '?').toUpperCase()
   return initial
-}
-
-// Art arrives after the grid is drawn: ArcadeItalia and IGDB are network answers, and a tile that
-// waits for one would leave the grid empty on a slow line. The initial stands in until it lands.
-function applyRomArt(tile, game, platform, art) {
-  const globe = tile.querySelector('.globe')
-  if (art.image && globe) {
-    const image = document.createElement('img')
-    image.className = 'app-icon'
-    image.alt = ''
-    image.loading = 'lazy'
-    image.decoding = 'async'
-    image.src = art.image
-    image.addEventListener('error', () => {
-      tintGlobe(globe, game.title)
-      globe.replaceChildren(romInitial(game.title))
-    })
-    globe.replaceChildren(image)
-  }
-
-  const parts = [art.title || game.title, art.year, art.maker].filter(Boolean)
-  tile.title = `${parts.join(' · ')} — ${platform.name}`
-}
-
-async function fillRomArt(platform, tiles) {
-  if (!api || typeof api.romArt !== 'function' || tiles.length === 0) return
-  const token = romArtToken
-
-  let art = {}
-  try {
-    art = await api.romArt(platform.slug, tiles.map(({ game }) => game.id))
-  } catch {
-    return
-  }
-  // A later render (another platform, another search) owns the grid now.
-  if (token !== romArtToken || !art) return
-
-  for (const { game, tile } of tiles) {
-    const found = art[game.id]
-    if (found) applyRomArt(tile, game, platform, found)
-  }
-}
-
-function renderRoms() {
-  // The library is the Emulated view, so the launcher, web and PC filters put it away entirely.
-  const visible = tab === 'gaming' && romsLoaded && gameFilter === 'rom'
-  romsEl.hidden = !visible
-  if (!visible) return
-  // Any art still on its way belongs to the tiles this render is about to replace.
-  romArtToken += 1
-
-  const query = input.value.trim().toLowerCase()
-  const platform = romState.platforms.find((item) => item.slug === romPlatform) || romState.platforms[0]
-
-  romPlatformsEl.textContent = ''
-  romPlatformsEl.hidden = romState.platforms.length === 0
-  if (!romPlatformsEl.hidden) {
-    const buttons = document.createDocumentFragment()
-    romState.platforms.forEach((item) => buttons.append(romPlatformButton(item)))
-    romPlatformsEl.append(buttons)
-  }
-
-  romGamesEl.textContent = ''
-  if (!platform) {
-    romGamesEl.hidden = true
-    romsNoteEl.hidden = false
-    const where = (romState.roots || []).length > 1 ? 'any of the game folders' : romState.root || 'the games folder'
-    romsNoteEl.textContent = `No ROMs in ${where} yet — a folder per platform with games in it is all it takes.`
-    return
-  }
-
-  const games = query
-    ? platform.games.filter((game) => game.title.toLowerCase().includes(query))
-    : platform.games
-
-  romGamesEl.hidden = games.length === 0
-  romsNoteEl.hidden = games.length > 0
-  if (games.length === 0) {
-    romsNoteEl.textContent = query
-      ? `No ${platform.name} games match "${input.value.trim()}"`
-      : `No ${platform.name} games`
-    return
-  }
-
-  const tiles = []
-  const fragment = document.createDocumentFragment()
-  for (const game of games) {
-    const tile = romTile(platform, game)
-    tiles.push({ game, tile })
-    fragment.append(tile)
-  }
-  romGamesEl.append(fragment)
-  fillRomArt(platform, tiles)
 }
 
 async function launchProgram(program) {
@@ -1116,35 +2366,11 @@ async function launchProgram(program) {
   applyFilter()
 }
 
-// A game a store has installed: it is on the tab because it is on the PC, so its tile carries the
-// cover the store cached for it (or its icon), and a click asks that store to start it.
-function storeTile(game) {
-  const tile = tileShell(game, `${game.name} — installed in ${game.store || 'Steam'}`)
-
-  const iconWrap = document.createElement('span')
-  iconWrap.className = 'tile-icon'
-  if (game.cover) {
-    const cover = document.createElement('img')
-    cover.className = 'tile-art'
-    cover.alt = ''
-    cover.src = game.cover
-    iconWrap.append(cover)
-  } else {
-    iconWrap.append(gameIconNode(game))
-  }
-
-  const name = document.createElement('span')
-  name.className = 'tile-name'
-  name.textContent = game.name
-
-  tile.append(iconWrap, name)
-  tile.addEventListener('click', () => launchGame(game))
-  return tile
-}
-
 // A web game on the Games tab: the same site icon a Web tile wears, opened by Brave in app mode.
 function webGameTile(game) {
   const tile = tileShell(game, `${game.name} — ${game.url}`)
+  // The tile names itself, so an icon that lands later is put on this tile without a redraw.
+  tile.dataset.id = String(game.id)
 
   const iconWrap = document.createElement('span')
   iconWrap.className = 'tile-icon'
@@ -1160,6 +2386,10 @@ function webGameTile(game) {
 }
 
 function platformLabel(slug) {
+  // The titles list's first shelves are the PC itself and the web games, neither of which is one of
+  // the emulator's platforms.
+  if (slug === PC_PLATFORM.slug) return PC_PLATFORM.name
+  if (slug === WEB_PLATFORM.slug) return WEB_PLATFORM.name
   const known = (platformChoices || []).find((platform) => platform.slug === slug)
   return known ? known.name : String(slug || '')
 }
@@ -1169,7 +2399,7 @@ function showGamesNote(message) {
   gamesNoteEl.textContent = message || ''
 }
 
-// How many emulated games still have no cover, with one button to retry them all: this is the way
+// How many games still have no cover, with one button to retry them all: this is the way
 // back for a library added before IGDB was set up.
 function renderArtNote() {
   const missing = tab === 'gaming' && loaded ? myGames.filter((game) => game.kind !== 'web' && !game.art).length : 0
@@ -1182,33 +2412,41 @@ function renderArtNote() {
 
 // A game added by hand: its own icon when the file or the site has one, its initial until art
 // lands, and the edit and remove buttons every entry the user made carries.
+async function launchMyGame(game) {
+  if (!api) return
+  showGamesNote('')
+  const result = await api.launchMyGame(game.id)
+  if (result && result.ok === false) {
+    showGamesNote(result.error || `${game.name} could not start.`)
+  } else {
+    input.value = ''
+    applyFilter()
+  }
+}
+
 function myGameTile(game) {
   const detail = game.kind === 'rom' ? platformLabel(game.platform) : game.kind === 'web' ? game.url : game.target
   const tile = tileShell(game, `${game.name} — ${detail}`)
+  // The details column reads these rather than looking the game up again.
+  tile.dataset.name = game.name
+  tile.dataset.slug = game.kind === 'rom' ? String(game.platform || '') : ''
+  tile.dataset.path = game.kind === 'web' ? '' : String(game.target || '')
+  tile.dataset.url = game.kind === 'web' ? String(game.url || game.target || '') : ''
+  tile.dataset.art = (game.art && game.art.image) || ''
 
   const iconWrap = document.createElement('span')
   iconWrap.className = 'tile-icon'
   if (game.art && game.art.image) {
-    // The same cover the scanned library shows, so one game looks the same wherever it is listed.
+    // The box art IGDB found, so one game looks the same wherever it is listed. It is drawn in the
+    // shape a cover has, three wide by four tall.
+    tile.classList.add('tile-cover')
     const cover = document.createElement('img')
     cover.className = 'tile-art'
     cover.alt = ''
     cover.src = game.art.image
     iconWrap.append(cover)
   } else {
-    const globe = document.createElement('span')
-    globe.className = 'globe'
-    if (game.icon) {
-      const image = document.createElement('img')
-      image.className = 'app-icon'
-      image.alt = ''
-      image.src = game.icon
-      globe.append(image)
-    } else {
-      tintGlobe(globe, game.name)
-      globe.append(romInitial(game.name))
-    }
-    iconWrap.append(globe)
+    iconWrap.append(gameIconNode(game))
   }
 
   const name = document.createElement('span')
@@ -1223,11 +2461,7 @@ function myGameTile(game) {
       if (result && result.ok) setMyGames(result)
     }),
   )
-  tile.addEventListener('click', async () => {
-    showGamesNote('')
-    const result = await api.launchMyGame(game.id)
-    if (result && result.ok === false) showGamesNote(result.error || `${game.name} could not start.`)
-  })
+  tile.addEventListener('click', () => launchMyGame(game))
   return tile
 }
 
@@ -1256,12 +2490,6 @@ async function loadPlatformChoices() {
   return platformChoices
 }
 
-// "mame" is what an arcade zip belongs to, so it is the first thing the add menu offers.
-function preferredPlatformSlug() {
-  const choices = platformChoices || []
-  return choices.some((platform) => platform.slug === 'mame') ? 'mame' : String((choices[0] && choices[0].slug) || '')
-}
-
 function fillPlatformOptions(select, selected) {
   select.textContent = ''
   for (const platform of platformChoices || []) {
@@ -1276,9 +2504,11 @@ function fillPlatformOptions(select, selected) {
 
 async function launchGame(game) {
   if (!api) return
-  await api.launchGame(game.id)
-  input.value = ''
-  applyFilter()
+  const result = await api.launchGame(game.id)
+  if (!result || result.ok !== false) {
+    input.value = ''
+    applyFilter()
+  }
 }
 
 async function launchSite(site) {
@@ -1286,7 +2516,9 @@ async function launchSite(site) {
   showGamesNote('')
   const result = await api.launch(site.id)
   // Without Brave there is no site window; the note says why rather than the click doing nothing.
-  if (result && result.ok === false) showGamesNote(result.error || `${site.name} could not open.`)
+  if (result && result.ok === false) {
+    showGamesNote(result.error || `${site.name} could not open.`)
+  }
   input.value = ''
   applyFilter()
   input.focus()
@@ -1320,47 +2552,128 @@ function setSites(result) {
   // apart so they do not turn up in both grids.
   sites = [...defaults, ...added]
   webApps = webAppsList
+  // The sections the harvest found, each with its label: the sorts are built from these, not from a
+  // list kept here.
+  fmhySorts = (result && result.sorts) || {}
+  sortTables.clear()
   loaded = true
-  renderXratedTypes()
+  renderWebSorts()
   applyFilter()
 }
 
-// The strip down the left of the X-rated grid: one tab per sort of site that has any, with how many
-// sites it holds. The counts are totals, not the search's results, so the strip never moves under
-// someone's fingers while they type.
-let xratedTypeButtons = []
+// The sorts in the drop-down: one tab per sort of site that has any, with how many sites it holds. The
+// counts are totals, not the search's results, so the list never moves under someone's fingers while
+// they type. The list is rebuilt only when the kind or the counts change, so pressing a sort does not
+// pull the button out from under the pointer that pressed it.
+let webSortButtons = []
+let webSortSignature = ''
 
-function xratedCounts() {
+/**
+ * Keeps a sort in the strip's view. Eleven sorts are taller than the band between the header and the
+ * bar, so the strip scrolls; whatever was just pressed is brought into the band instead of being
+ * left below it. Only the strip scrolls.
+ */
+function revealSort(strip, button) {
+  if (!button || strip.hidden) return
+  const frame = strip.getBoundingClientRect()
+  if (frame.height <= 0) return
+  const box = button.getBoundingClientRect()
+  if (box.top < frame.top) strip.scrollTop += box.top - frame.top - 8
+  else if (box.bottom > frame.bottom) strip.scrollTop += box.bottom - frame.bottom + 8
+  syncSortCue(strip)
+}
+
+/**
+ * Says which edges of the strip have sorts past them. The cue is the strip's own mask — the pill at
+ * that edge fades out instead of being cut square — so nothing is added to the layout and nothing
+ * sits over the tiles. Each fade goes as soon as there is nothing beyond its edge.
+ */
+function syncSortCue(strip) {
+  const shown = !strip.hidden
+  const more = shown && strip.scrollTop + strip.clientHeight < strip.scrollHeight - 1
+  const above = shown && strip.scrollTop > 1
+  strip.classList.toggle('has-more', more)
+  strip.classList.toggle('has-more-above', above)
+}
+
+// The strips scroll with the pad's wheel, and the band grows or shrinks with the window, so each
+// cue is worked out again whenever either changes.
+webSortListEl.addEventListener('scroll', () => syncSortCue(webSortListEl))
+webSortsEl.addEventListener('scroll', () => syncSortCue(webSortsEl))
+gameCategoriesEl.addEventListener('scroll', () => syncSortCue(gameCategoriesEl))
+appCategoriesEl.addEventListener('scroll', () => syncSortCue(appCategoriesEl))
+emulationFiltersEl.addEventListener('scroll', () => syncSortCue(emulationFiltersEl))
+window.addEventListener('resize', () => {
+  syncSortCue(webSortsEl)
+  syncSortCue(webSortListEl)
+  syncSortCue(gameCategoriesEl)
+  syncSortCue(appCategoriesEl)
+  syncSortCue(emulationFiltersEl)
+  // The dock's room is read from the screen, so it is measured again when the screen changes.
+  syncDockSpace()
+  // The tiles have changed width, so the names are measured against the width they have now.
+  scheduleFitNames()
+})
+
+// A webfont is wider or narrower than the fallback it replaced, so the names are fitted again once
+// the theme's fonts have landed.
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleFitNames)
+
+// The plate under the pointer, or the one the pad stands on, is the one named under the chips.
+document.addEventListener('pointerover', (event) => {
+  const tile = event.target && event.target.closest ? event.target.closest('.grid .tile') : null
+  if (tile) setHomeTitleTile(tile)
+})
+document.addEventListener('focusin', (event) => {
+  const tile = event.target && event.target.closest ? event.target.closest('.grid .tile') : null
+  if (tile) setHomeTitleTile(tile)
+})
+
+// How many sites each sort of the pressed kind holds, whatever they cost: the count is what pressing
+// the sort would show before a cost narrows it again.
+function sortCounts() {
   const counts = new Map()
   for (const site of sites) {
-    if (site.section === 'apps' || (site.kind || 'video') !== 'xrated') continue
-    const type = site.type || 'other'
-    counts.set(type, (counts.get(type) || 0) + 1)
+    if (site.section === 'apps' || (site.kind || 'video') !== webFilter) continue
+    const sort = sortOf(site)
+    counts.set(sort, (counts.get(sort) || 0) + 1)
   }
   return counts
 }
 
-function firstXratedType() {
-  const counts = xratedCounts()
-  const first = XRATED_TYPES.find((entry) => counts.get(entry.type))
-  return first ? first.type : XRATED_TYPES[0].type
+// The sort a shelf opens on: the first one that holds anything, so a chip never lands on an empty
+// shelf when a sort of it has tiles.
+function firstWebSort() {
+  const table = sortTable(webFilter)
+  if (!table.length) return ''
+  const counts = sortCounts()
+  const first = table.find((entry) => counts.get(entry.type))
+  return first ? first.type : table[0].type
 }
 
-function renderXratedTypes() {
-  const counts = xratedCounts()
-  // A sort with nothing in it gets no tab, so the strip is never a column of dead ends.
-  const shown = XRATED_TYPES.filter((entry) => counts.get(entry.type))
-  if (!shown.some((entry) => entry.type === xratedType)) {
-    xratedType = shown.length ? shown[0].type : XRATED_TYPES[0].type
+function renderWebSorts() {
+  const counts = sortCounts()
+  const table = sortTable(webFilter)
+  // A sort with nothing in it gets no tab, so the list is never a column of dead ends.
+  const shown = table.filter((entry) => counts.get(entry.type))
+  if (!shown.some((entry) => entry.type === webSort)) {
+    webSort = shown.length ? shown[0].type : table.length ? table[0].type : ''
   }
-  xratedTypesEl.textContent = ''
-  xratedTypeButtons = []
-  for (const entry of shown) {
+  // The label is part of the signature: a section FMHY renames has the same type and the same rows, and
+  // the button has to be redrawn for the new name.
+  const signature = `${webFilter}|${shown.map((entry) => entry.type + ':' + (counts.get(entry.type) || 0) + ':' + entry.label).join(',')}`
+  const rebuild = signature !== webSortSignature
+  webSortSignature = signature
+  if (rebuild) {
+    webSortListEl.textContent = ''
+    webSortButtons = []
+  }
+  if (rebuild) for (const entry of shown) {
     const tabButton = document.createElement('button')
     tabButton.type = 'button'
     tabButton.className = 'xrated-type'
     tabButton.setAttribute('role', 'tab')
-    tabButton.setAttribute('aria-selected', String(entry.type === xratedType))
+    tabButton.setAttribute('aria-selected', String(entry.type === webSort))
     tabButton.dataset.type = entry.type
     const label = document.createElement('span')
     label.textContent = entry.label
@@ -1369,14 +2682,116 @@ function renderXratedTypes() {
     count.textContent = String(counts.get(entry.type) || 0)
     tabButton.append(label, count)
     tabButton.addEventListener('click', () => {
-      xratedType = entry.type
-      for (const button of xratedTypeButtons) {
-        button.setAttribute('aria-selected', String(button.dataset.type === xratedType))
+      webSort = entry.type
+      for (const button of webSortButtons) {
+        button.setAttribute('aria-selected', String(button.dataset.type === webSort))
       }
+      // A choice closes the drop-down, so the grid it changed is not left behind an open menu.
+      setWebSorts(false)
+      // render() brings the pressed sort into the strip's band on its way through applyFilter.
       applyFilter()
     })
-    xratedTypesEl.append(tabButton)
-    xratedTypeButtons.push(tabButton)
+    webSortListEl.append(tabButton)
+    webSortButtons.push(tabButton)
+  }
+  for (const button of webSortButtons) {
+    button.setAttribute('aria-selected', String(button.dataset.type === webSort))
+  }
+}
+
+// The category strip down the left of the Games grids: one tab per category that has tiles in the
+// chip in view, with how many. Rebuilt only when the chip or the counts change, so pressing a
+// category does not pull the button out from under the pointer (or the keyboard) that pressed it.
+let gameCategoryButtons = []
+let gameCategorySignature = ''
+
+function renderGameCategories() {
+  const counts = gameCategoryCounts()
+  // A category with nothing in it gets no tab, so the strip is never a column of dead ends.
+  const shown = gameCategoryTable(counts).filter((entry) => counts.get(entry.id))
+  if (!shown.some((entry) => entry.id === selectedGameCategory())) {
+    setSelectedGameCategory(firstGameCategory(counts))
+  }
+  const signature = `${tab}|${gameFilter}|${shown.map((entry) => `${entry.id}:${counts.get(entry.id)}`).join(',')}`
+  if (signature !== gameCategorySignature) {
+    gameCategorySignature = signature
+    gameCategoriesEl.textContent = ''
+    gameCategoryButtons = []
+    for (const entry of shown) {
+      const tabButton = document.createElement('button')
+      tabButton.type = 'button'
+      tabButton.className = 'xrated-type'
+      tabButton.setAttribute('role', 'tab')
+      tabButton.setAttribute('aria-selected', String(entry.id === selectedGameCategory()))
+      tabButton.dataset.category = entry.id
+      const label = document.createElement('span')
+      label.textContent = entry.label
+      const count = document.createElement('span')
+      count.className = 'xrated-type-count'
+      count.textContent = String(counts.get(entry.id) || 0)
+      tabButton.append(label, count)
+      tabButton.addEventListener('click', () => {
+        setSelectedGameCategory(entry.id)
+        for (const button of gameCategoryButtons) {
+          button.setAttribute('aria-selected', String(button.dataset.category === entry.id))
+        }
+        // render() brings the pressed category into the strip's band on its way through applyFilter.
+        applyFilter()
+      })
+      gameCategoriesEl.append(tabButton)
+      gameCategoryButtons.push(tabButton)
+    }
+  }
+  for (const button of gameCategoryButtons) {
+    button.setAttribute('aria-selected', String(button.dataset.category === selectedGameCategory()))
+  }
+}
+
+// The category strip down the left of the Applications grids: one tab per category that has tiles
+// in the chip in view, with how many. Rebuilt only when the chip or the counts change, so pressing
+// a category does not pull the button out from under the pointer (or the keyboard) that pressed it.
+let appCategoryButtons = []
+let appCategorySignature = ''
+
+function renderAppCategories() {
+  const counts = appCategoryCounts()
+  // A category with nothing in it gets no tab, so the strip is never a column of dead ends.
+  const shown = APP_CATEGORIES.filter((entry) => counts.get(entry.id))
+  if (!shown.some((entry) => entry.id === selectedAppCategory())) {
+    setSelectedAppCategory(firstAppCategory(counts))
+  }
+  const signature = `${appsFilter}|${shown.map((entry) => `${entry.id}:${counts.get(entry.id)}`).join(',')}`
+  if (signature !== appCategorySignature) {
+    appCategorySignature = signature
+    appCategoriesEl.textContent = ''
+    appCategoryButtons = []
+    for (const entry of shown) {
+      const tabButton = document.createElement('button')
+      tabButton.type = 'button'
+      tabButton.className = 'xrated-type'
+      tabButton.setAttribute('role', 'tab')
+      tabButton.setAttribute('aria-selected', String(entry.id === selectedAppCategory()))
+      tabButton.dataset.category = entry.id
+      const label = document.createElement('span')
+      label.textContent = entry.label
+      const count = document.createElement('span')
+      count.className = 'xrated-type-count'
+      count.textContent = String(counts.get(entry.id) || 0)
+      tabButton.append(label, count)
+      tabButton.addEventListener('click', () => {
+        setSelectedAppCategory(entry.id)
+        for (const button of appCategoryButtons) {
+          button.setAttribute('aria-selected', String(button.dataset.category === entry.id))
+        }
+        // render() brings the pressed category into the strip's band on its way through applyFilter.
+        applyFilter()
+      })
+      appCategoriesEl.append(tabButton)
+      appCategoryButtons.push(tabButton)
+    }
+  }
+  for (const button of appCategoryButtons) {
+    button.setAttribute('aria-selected', String(button.dataset.category === selectedAppCategory()))
   }
 }
 
@@ -1427,18 +2842,11 @@ async function loadGames() {
   }
   const next = Array.isArray(result && result.games) ? result.games : []
   const nextWeb = Array.isArray(result && result.webGames) ? result.webGames : []
-  const nextStore = Array.isArray(result && result.installed) ? result.installed : []
-  // A launcher or a game installed while NetShell ran turns up on the next open; when nothing
-  // changed the tab is left as it is, so an open list is not rebuilt.
-  if (
-    JSON.stringify(next) === JSON.stringify(games) &&
-    JSON.stringify(nextWeb) === JSON.stringify(webGames) &&
-    JSON.stringify(nextStore) === JSON.stringify(storeGames)
-  )
-    return
+  // A launcher installed while NetShell ran turns up on the next open; when nothing changed the tab
+  // is left as it is, so an open list is not rebuilt.
+  if (JSON.stringify(next) === JSON.stringify(games) && JSON.stringify(nextWeb) === JSON.stringify(webGames)) return
   games = next
   webGames = nextWeb
-  storeGames = nextStore
   loaded = true
   applyFilter()
 }
@@ -1463,6 +2871,38 @@ function mergeIcons(result) {
   webApps = merged(webApps)
   if (!changed || (tab !== 'web' && tab !== 'apps')) return
   applyFilter()
+}
+
+// A web game's icon that was still being fetched when the list arrived: swap it in the same way
+// the sites' are, so unlocking the Adult section fills its tiles without a restart.
+function mergeGameIcons(result) {
+  const list = Array.isArray(result) ? result : []
+  if (!list.length) return
+  const byId = new Map(list.map((game) => [String(game.id), game]))
+  let changed = false
+  webGames = webGames.map((game) => {
+    const next = byId.get(String(game.id))
+    if (next && next.icon && next.icon !== game.icon) {
+      changed = true
+      return { ...game, icon: next.icon }
+    }
+    return game
+  })
+  if (!changed || tab !== 'gaming') return
+  paintGameIcons(list)
+}
+
+// An icon that landed after the grid was drawn goes straight onto its tile: redrawing the whole
+// shelf once per batch of icons would flicker the rows and rasterise every tile again for a handful
+// of images. A tile that is not on screen — another chip is open — is left for its next draw.
+function paintGameIcons(list) {
+  for (const game of list) {
+    const icon = String(game.icon || '')
+    if (!icon || icon.startsWith('data:image/svg')) continue
+    const tile = webGamesGrid.querySelector(`[data-id="${CSS.escape(String(game.id))}"]`)
+    const logo = tile && tile.querySelector('img.tile-logo')
+    if (logo) logo.src = icon
+  }
 }
 
 async function loadSites() {
@@ -1530,11 +2970,60 @@ function buildLeds() {
   }
 }
 
+function rgbParts(colour) {
+  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(colour || ''))
+  return match ? [parseInt(match[1], 16), parseInt(match[2], 16), parseInt(match[3], 16)] : null
+}
+
+function rgbHex(parts) {
+  return `#${parts
+    .map((value) => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, '0'))
+    .join('')}`
+}
+
+function buildLedColours() {
+  if (!ledColourGrid || ledColourGrid.children.length) return
+  for (const colour of LED_PRESETS) {
+    const swatch = document.createElement('button')
+    swatch.type = 'button'
+    swatch.className = 'led-swatch'
+    swatch.dataset.colour = colour
+    swatch.style.setProperty('--swatch', colour)
+    swatch.setAttribute('aria-label', `Lightbar colour ${colour}`)
+    swatch.setAttribute('aria-pressed', 'false')
+    swatch.addEventListener('click', () => setLedColour(colour))
+    ledColourGrid.append(swatch)
+  }
+}
+
 function renderLeds() {
-  ledColour.value = leds.colour
+  const colour = String(leds.colour || DEFAULT_LEDS.colour).toLowerCase()
+  const parts = rgbParts(colour) || rgbParts(DEFAULT_LEDS.colour)
+  if (ledColourValue) ledColourValue.textContent = colour
+  if (ledColourPreview) ledColourPreview.style.setProperty('--led-colour', colour)
+  if (ledColourGrid) {
+    for (const swatch of ledColourGrid.querySelectorAll('.led-swatch')) {
+      swatch.setAttribute('aria-pressed', String(swatch.dataset.colour === colour))
+    }
+  }
+  for (const [input, label, index] of [
+    [ledRed, ledRedValue, 0],
+    [ledGreen, ledGreenValue, 1],
+    [ledBlue, ledBlueValue, 2],
+  ]) {
+    if (!input) continue
+    input.value = String(parts[index])
+    if (label) label.textContent = String(parts[index])
+  }
   ledDots.querySelectorAll('.led-dot').forEach((dot) => {
     dot.setAttribute('aria-pressed', String(Boolean(leds.pattern & (1 << Number(dot.dataset.bit)))))
   })
+}
+
+function setLedColour(colour) {
+  leds.colour = colour
+  renderLeds()
+  applyLedsSoon()
 }
 
 async function applyLeds() {
@@ -1545,7 +3034,7 @@ async function applyLeds() {
   renderLeds()
 }
 
-// The colour input fires on every step of a drag; the pad only needs the settled value.
+// The colour sliders fire on every step of a drag; the pad only needs the settled value.
 function applyLedsSoon() {
   clearTimeout(ledTimer)
   ledTimer = setTimeout(applyLeds, 150)
@@ -1567,8 +3056,16 @@ async function refreshLeds() {
 
 async function loadLeds() {
   buildLeds()
+  buildLedColours()
   renderLeds()
   await refreshLeds()
+}
+
+function renderPointerAppearance() {
+  if (!pointerSize) return
+  pointerSize.value = String(prefs.pointerSize || 32)
+  pointerMotion.value = prefs.pointerMotion || 'spin'
+  pointerShapes.checked = prefs.pointerShapes !== 'arrow'
 }
 
 function renderPointer() {
@@ -1726,17 +3223,26 @@ for (const [side, strength, label] of [
 // controls stay in the page, so their ids keep working with the code that already knows them.
 const SYSTEM_PANES = new Set(['audio', 'wifi', 'bluetooth'])
 const SECTIONS = {
-  input: { title: 'Input', subtitle: 'How the controller drives the desktop.' },
-  controller: { title: 'Controller', subtitle: 'The connected pad, its triggers and its lights.' },
+  input: { title: 'Input', subtitle: 'How the controller drives the desktop, and its triggers and lights.' },
   theme: { title: 'Theme', subtitle: 'Font, accent colour, start button and backdrop dimming.' },
   wifi: { title: 'Wi-Fi', subtitle: 'Wireless networks, radio and saved profiles.' },
   bluetooth: { title: 'Bluetooth', subtitle: 'Radio, paired devices and pairing.' },
   audio: { title: 'Audio', subtitle: 'Output, input, volume and mute.' },
-  display: { title: 'Display', subtitle: 'Monitors, resolution and the primary display.' },
+      display: { title: 'Display', subtitle: 'The screen NetShell uses, plus monitors and the primary display.' },
   power: { title: 'Power', subtitle: 'Battery, power plans and shut down actions.' },
-  devices: { title: 'Devices', subtitle: 'The NetConnect phone app, and the phones paired with this computer.' },
-  family: { title: 'Family', subtitle: 'The PIN that brings the X-rated section to the Games tab, and keeps it away.' },
-  api: { title: 'API', subtitle: 'Keys for the services NetShell talks to.' },
+  family: {
+    title: 'Family Management',
+    subtitle: 'The PIN, and the Adult section it unlocks.',
+  },
+  emulation: {
+    title: 'Emulation',
+    subtitle: 'The library folders, its BIOS and which emulator each platform opens in.',
+  },
+  devices: { title: 'Devices', subtitle: 'The NetShell Connect phone app, and the phones paired with this computer.' },
+  credentials: {
+    title: 'API',
+    subtitle: 'The keys for the services NetShell talks to.',
+  },
   advanced: {
     title: 'Advanced',
     subtitle: 'Where games and emulators live.',
@@ -1746,12 +3252,16 @@ const SECTIONS = {
 let settingsVisible = false
 let section = 'input'
 let settingsOrigin = 'launcher'
+let settingsStage = 'nav'
 
 // The saved look: NetShell's UI font choice, an accent colour, backdrop dimming, and the
 // NetShell-style start button glyph or custom image.
 const DEFAULT_PREFS = {
   kiosk: false,
+  sounds: true,
+  gameView: true,
   uiFont: 'gaming',
+  menuStyle: 'menu',
   palette: '',
   accent: '#38bdf8',
   secondary: '',
@@ -1759,7 +3269,10 @@ const DEFAULT_PREFS = {
   backdropImage: '',
   backdropImageName: '',
   backdropBlur: 0,
-  ringSpeed: 2.6,
+  displayId: '',
+  pointerSize: 32,
+  pointerMotion: 'spin',
+  pointerShapes: 'all',
   startIcon: 'grid_view',
   startIconImage: '',
   startIconImageName: '',
@@ -1776,9 +3289,8 @@ function showSection(name) {
   settingsSubtitle.textContent = SECTIONS[name].subtitle
   const closeLauncher = settingsOrigin === 'bar' && SYSTEM_PANES.has(name)
   const backLabel = closeLauncher ? 'Close the launcher' : 'Back to the launcher'
-  settingsBack.title = backLabel
   settingsBack.setAttribute('aria-label', backLabel)
-  if (name === 'controller') {
+  if (name === 'input') {
     // A different pad may be attached since the settings were last opened, with its own lights.
     refreshLeds()
     refreshController()
@@ -1790,11 +3302,30 @@ function showSection(name) {
   }
   if (name === 'bluetooth') refreshBluetooth()
   if (name === 'audio') refreshAudio()
-  if (name === 'display') refreshDisplay()
+  if (name === 'display') {
+    refreshDisplay()
+    refreshDisplays()
+  }
   if (name === 'power') refreshPower()
+  if (name === 'credentials') refreshApiKeys()
   if (name === 'family') refreshParental()
-  if (name === 'api') refreshApiKeys()
-  if (name === 'advanced') refreshGamingPaths()
+  if (name === 'advanced') {
+    refreshGamingPaths()
+    refreshAutostart()
+  }
+  if (name === 'emulation') {
+    // The folders are the same ones Advanced edits, so the same editor fills them here, together
+    // with the BIOS, the RetroAchievements pair and the platforms' wiring.
+    refreshGamingPaths()
+    refreshApiKeys()
+    refreshEmulationManage()
+  }
+  if (name === 'about') {
+    renderAbout()
+    startAboutStats()
+  } else {
+    stopAboutStats()
+  }
 }
 
 // The keys live in the profile (api-keys.js); the fields are the only way in or out.
@@ -1807,10 +3338,228 @@ async function refreshApiKeys() {
     apiRealDebridToken.value = (keys.realdebrid && keys.realdebrid.token) || ''
     apiRetroUsername.value = (keys.retroachievements && keys.retroachievements.username) || ''
     apiRetroKey.value = (keys.retroachievements && keys.retroachievements.key) || ''
+    apiGithubToken.value = (keys.github && keys.github.token) || ''
+    apiTmdbKey.value = (keys.tmdb && keys.tmdb.key) || ''
+    apiTmdbToken.value = (keys.tmdb && keys.tmdb.token) || ''
+    apiTvdbKey.value = (keys.tvdb && keys.tvdb.key) || ''
+    apiAnilistToken.value = (keys.anilist && keys.anilist.token) || ''
+    apiStashdbKey.value = (keys.stashdb && keys.stashdb.key) || ''
+    apiTheporndbToken.value = (keys.theporndb && keys.theporndb.token) || ''
     apiNote.hidden = true
   } catch {
     // the fields keep whatever is in them; saving still reports its own failure
   }
+}
+
+// --- Controller navigation for Settings ----------------------------------------------------------
+
+function setPadFocus(element) {
+  if (!element) return
+  if (settingsNav && settingsNav.contains(element)) settingsStage = 'nav'
+  else if (settingsPanes.some((pane) => pane.contains(element))) settingsStage = 'pane'
+  syncSettingsBackLabel()
+  if (element === padFocus) return
+  if (padFocus) padFocus.classList.remove('pad-focus')
+  padFocus = element
+  padFocus.classList.add('pad-focus')
+  padFocus.focus({ preventScroll: false })
+}
+
+function currentPadFocus() {
+  if (padFocus && document.activeElement === padFocus && padFocus.offsetParent !== null) return padFocus
+  const active = document.activeElement
+  if (active && settingsView.contains(active) && active.offsetParent !== null) return active
+  return null
+}
+
+// Spatial, not tab order: a d-pad press goes to the nearest control in that direction, which is how
+// the sheet reads on a television. Distance along the pressed axis counts most; drift across it is
+// only a tie-breaker, so a wide slider does not steal a press meant for the button below it.
+// A d-pad press on a slider or a picker changes it rather than walking away from it. Without this
+// the spatial move would hop off the control, and a controller could see a setting but not alter it.
+function adjustPadControl(element, direction) {
+  if (!element || (direction !== 'left' && direction !== 'right')) return false
+  const step = direction === 'right' ? 1 : -1
+  if (element.tagName === 'SELECT') {
+    const count = element.options.length
+    if (!count) return false
+    element.selectedIndex = (element.selectedIndex + step + count) % count
+    element.dispatchEvent(new Event('change', { bubbles: true }))
+    return true
+  }
+  if (element.tagName === 'INPUT' && element.type === 'range') {
+    const min = Number(element.min || 0)
+    const max = Number(element.max || 100)
+    const amount = Number(element.step || 1)
+    const next = Math.max(min, Math.min(max, Number(element.value || 0) + step * amount))
+    if (next === Number(element.value)) return true
+    element.value = String(next)
+    element.dispatchEvent(new Event('input', { bubbles: true }))
+    element.dispatchEvent(new Event('change', { bubbles: true }))
+    return true
+  }
+  return false
+}
+
+function movePadFocus(direction) {
+  const nodes =
+    settingsStage === 'nav'
+      ? settingsTabs.filter((tabButton) => tabButton.offsetParent !== null)
+      : settingsPaneFocusables()
+  if (!nodes.length) return
+  const current = currentPadFocus() || nodes[0]
+  if (adjustPadControl(current, direction)) return
+  const box = current.getBoundingClientRect()
+  const cx = box.left + box.width / 2
+  const cy = box.top + box.height / 2
+  const horizontal = direction === 'left' || direction === 'right'
+  let best = null
+  let bestScore = Infinity
+  for (const node of nodes) {
+    if (node === current) continue
+    const rect = node.getBoundingClientRect()
+    const dx = rect.left + rect.width / 2 - cx
+    const dy = rect.top + rect.height / 2 - cy
+    if (horizontal) {
+      if (direction === 'left' ? dx >= -4 : dx <= 4) continue
+    } else if (direction === 'up' ? dy >= -4 : dy <= 4) {
+      continue
+    }
+    const primary = Math.abs(horizontal ? dx : dy)
+    const secondary = Math.abs(horizontal ? dy : dx)
+    const score = primary + secondary * 0.65
+    if (score < bestScore) {
+      bestScore = score
+      best = node
+    }
+  }
+  if (best) setPadFocus(best)
+}
+
+function confirmPadFocus() {
+  const element = currentPadFocus()
+  if (!element) return
+  // A select's own picker is the browser's; opening it from a synthetic click is unreliable, so the
+  // d-pad lands on it and the on-screen keyboard/pointer takes it from there.
+  if (element.tagName === 'SELECT') {
+    // The picker is the browser's, so A steps through the options; left and right do the same.
+    adjustPadControl(element, 'right')
+    return
+  }
+  // A on a text field is a request to type into it: open the on-screen keyboard, which types into
+  // the field that already has the focus.
+  if (
+    !element.readOnly &&
+    (element.tagName === 'TEXTAREA' ||
+      (element.tagName === 'INPUT' &&
+        /^(text|password|search|number|email|url|tel)$/.test(element.type)))
+  ) {
+    element.focus()
+    if (api && typeof api.showKeyboard === 'function') api.showKeyboard()
+    return
+  }
+  element.click()
+}
+
+// The sheet is two levels: the section list on the left, then the section's controls on the
+// right. Back is the only way between them, and only the left level closes the sheet.
+function syncSettingsBackLabel() {
+  if (!settingsBack) return
+  let label = settingsStage === 'pane' ? 'Back to the sections' : 'Back to the launcher'
+  if (settingsStage !== 'pane' && settingsOrigin === 'bar' && SYSTEM_PANES.has(section)) {
+    label = 'Close the launcher'
+  }
+  settingsBack.setAttribute('aria-label', label)
+}
+
+function focusSettingsNav() {
+  settingsStage = 'nav'
+  const tab = settingsTabs.find(
+    (node) => node.dataset.section === section && node.offsetParent !== null,
+  )
+  setPadFocus(tab || settingsTabs[0] || null)
+}
+
+function settingsPaneFocusables() {
+  const pane = settingsPanes.find((node) => node.dataset.pane === section && !node.hidden)
+  if (!pane) return []
+  return Array.from(
+    pane.querySelectorAll('button, input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+  ).filter(
+    (node) =>
+      !node.disabled &&
+      node.offsetParent !== null &&
+      node.getAttribute('aria-hidden') !== 'true' &&
+      getComputedStyle(node).visibility !== 'hidden',
+  )
+}
+
+function focusSettingsPane() {
+  settingsStage = 'pane'
+  const focusables = settingsPaneFocusables()
+  setPadFocus(focusables[0] || settingsBack)
+}
+
+function selectSettingsSection(name) {
+  showSection(name)
+  focusSettingsPane()
+}
+
+function settingsBackStep() {
+  if (!settingsVisible) return
+  // A Wi-Fi password prompt is a layer of its own, so Back cancels it before leaving the section.
+  if (section === 'wifi' && !wifiPassword.hidden) {
+    closeWifiPassword()
+    return
+  }
+  if (settingsStage === 'pane') {
+    focusSettingsNav()
+    return
+  }
+  leaveSettings()
+}
+
+function stepSettingsTab(step) {
+  const tabs = settingsTabs.filter((tabButton) => tabButton.offsetParent !== null)
+  if (!tabs.length) return
+  const index = tabs.findIndex((tabButton) => tabButton.dataset.section === section)
+  const next = tabs[(index + step + tabs.length) % tabs.length]
+  showSection(next.dataset.section)
+  if (settingsStage === 'pane') focusSettingsPane()
+  else setPadFocus(next)
+}
+
+function handlePadNav(action) {
+  // The PIN card is on top of the sheet and owns the pad while it is up.
+  if (pinDialog && !pinDialog.hidden) {
+    if (action === 'back') closePin(false)
+    else if (action === 'confirm') {
+      // A controller cannot type a digit, so A on a PIN that is not long enough asks for the keypad,
+      // which types into the field that already has the focus. A PIN already in the field is
+      // submitted instead, so the last press unlocks rather than opening the keys again.
+      if (pinInput.value.trim().length >= 4 || !api || typeof api.showKeyboard !== 'function') {
+        pinForm.requestSubmit()
+      } else {
+        api.showKeyboard('pin')
+      }
+    }
+    return
+  }
+  if (!settingsVisible) return
+  if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
+    movePadFocus(action)
+    return
+  }
+  if (action === 'confirm') {
+    confirmPadFocus()
+    return
+  }
+  if (action === 'back') {
+    settingsBackStep()
+    return
+  }
+  if (action === 'tab-left') stepSettingsTab(-1)
+  if (action === 'tab-right') stepSettingsTab(1)
 }
 
 function openSettings(name, origin = 'launcher') {
@@ -1821,14 +3570,23 @@ function openSettings(name, origin = 'launcher') {
   document.body.classList.add('settings-open')
   settingsView.hidden = false
   showSection(name || section)
-  settingsBack.focus()
+  // The folder list is read when Settings opens, so a folder added outside it is still shown.
+  renderMediaFolders()
+  focusSettingsNav()
+  if (api && typeof api.setSettingsVisible === 'function') api.setSettingsVisible(true)
 }
 
 function closeSettings() {
   if (!settingsVisible) return
+  if (pinDialog && !pinDialog.hidden) closePin(false)
+  stopAboutStats()
   settingsVisible = false
+  settingsStage = 'nav'
+  if (padFocus) padFocus.classList.remove('pad-focus')
+  padFocus = null
   settingsView.hidden = true
   document.body.classList.remove('settings-open')
+  if (api && typeof api.setSettingsVisible === 'function') api.setSettingsVisible(false)
   input.focus()
 }
 
@@ -1875,7 +3633,259 @@ function applyTheme() {
   if (typeof window.applyNetShellTheme === 'function') window.applyNetShellTheme(prefs)
 }
 
+// The launcher has two views: the Windows 7 Start menu's panel, and the console home screen. Each
+// name draws its sheet. The console home screen is the console's own shelves: games, media, the
+// emulation library and the adult section. Applications and Shopping are the desktop's, so its tab
+// row leaves them out; they come back with the other view, which also keeps them on the page for the
+// keyboard.
+const CONSOLE_HIDDEN_TABS = ['apps', 'shop']
+
+function consoleView() {
+  return prefs.menuStyle === 'consoleui'
+}
+
+function applyMenuStyle() {
+  const menu = prefs.menuStyle === 'menu'
+  const consoleUi = prefs.menuStyle === 'consoleui'
+  document.body.classList.toggle('menu-menu', menu)
+  document.body.classList.toggle('menu-console', consoleUi)
+  tabApps.hidden = consoleUi
+  tabShop.hidden = consoleUi
+  for (const name of document.querySelectorAll('.tile-name')) name.style.fontSize = ''
+  // The menu opens on its first screen of kinds; the other shelves have no first screen.
+  if (menu) menuKind = ''
+  menuEl.hidden = !menu
+  scheduleFitNames()
+  if (loaded) applyFilter()
+  // The section that was open may be one this view does not draw, so the console screen opens on
+  // Games instead of on an empty shelf with no tab lit.
+  if (consoleUi && CONSOLE_HIDDEN_TABS.includes(tab)) switchTab('gaming')
+  // The details column is the library's; every other shelf hides it.
+  syncDetailsColumn()
+}
+
+// The kinds the menu opens on are the launcher's tabs, with Adult raised above them: everything
+// the launcher's Adult chips hold comes under this one kind instead of a chip in two other lists.
+// The kinds the menu opens on are the launcher's tabs, in the order the tab row draws them.
+const MENU_KINDS = [
+  { kind: 'apps', label: 'Applications' },
+  { kind: 'gaming', label: 'Games' },
+  { kind: 'web', label: 'Hubs' },
+  { kind: 'media', label: 'Media' },
+  { kind: 'shopping', label: 'Shopping' },
+]
+
+function menuKinds() {
+  return MENU_KINDS
+}
+
+function menuCategoryOptions(kind) {
+  // Media is one list of films, so it has no categories to narrow it.
+  if (kind === 'media') return []
+  // The Emulation kind's categories are the platform folders the library holds.
+  if (kind === 'emulation') {
+    return emulation.platforms.map((platform) => ({ value: platform.slug, label: platform.name }))
+  }
+  // The Shopping kind's categories are the kinds of shop its chips draw.
+  if (kind === 'shopping') {
+    return SHOPPING_TYPES.map((entry) => ({ value: entry.type, label: entry.label }))
+  }
+  const strip = kind === 'apps' ? appsFiltersEl : kind === 'gaming' ? gameFiltersEl : webFiltersEl
+  if (!strip) return []
+  return [...strip.querySelectorAll('.game-filter')]
+    .filter((button) => !button.hidden)
+    .map((button) => ({
+      value: button.dataset.filter || button.dataset.apps || button.dataset.kind || '',
+      label: button.textContent.trim(),
+    }))
+}
+
+// The Sort drop-down is the launcher's own strip for the kind: the Entertainment category's FMHY
+// sections, the Applications categories its tiles are filed under, and the Games categories once the
+// Standalone or Web chip is pressed. A kind with none of them has no Sort row, the way the launcher
+// draws no strip; it is never a second row of the chips above it.
+function menuSorts(kind) {
+  if (kind === 'media') return []
+  if (kind === 'web') return sortTable(webFilter)
+  // The shops are already the Shopping kind's Category row, so there is nothing left to sort by.
+  if (kind === 'shopping') return []
+  if (kind === 'apps') {
+    const counts = appCategoryCounts()
+    return APP_CATEGORIES.filter((entry) => counts.get(entry.id)).map((entry) => ({ type: entry.id, label: entry.label }))
+  }
+  if (kind === 'gaming') {
+    // Titles is the library, so its platforms are what narrows that shelf: the same Windows card and
+    // Web Games card the console view draws, then the emulated platforms.
+    if (menuFilter('gaming') === 'titles') {
+      return titlesPlatforms().map((platform) => ({
+        type: platform.slug,
+        label: platform.slug === WEB_PLATFORM.slug ? 'Web Games' : platform.name,
+      }))
+    }
+    if (!gameCategoryMode()) return []
+    const counts = gameCategoryCounts()
+    return gameCategoryTable(counts).filter((entry) => counts.get(entry.id)).map((entry) => ({ type: entry.id, label: entry.label }))
+  }
+  return []
+}
+
+// The sort the launcher's strip is on for the kind, so the drop-down opens on the same one.
+function menuSortValue(kind) {
+  if (kind === 'web') return sortIn(webFilter)
+  if (kind === 'shopping') return ''
+  if (kind === 'apps') return selectedAppCategory()
+  if (kind === 'gaming') {
+    if (menuFilter('gaming') === 'titles') {
+      const platform = emulationPlatform()
+      return platform ? platform.slug : ''
+    }
+    return selectedGameCategory()
+  }
+  return ''
+}
+
+// Picking a sort moves the launcher's strip to it, and the grid and this pane follow through applyFilter.
+function setMenuSort(kind, value) {
+  if (kind === 'web') webSort = value
+  else if (kind === 'apps') setSelectedAppCategory(value)
+  else if (kind === 'gaming') {
+    if (menuFilter('gaming') === 'titles') emulation.slug = value
+    else setSelectedGameCategory(value)
+  }
+}
+
+function menuFilter(kind) {
+  if (kind === 'shopping') return shopFilter
+  if (kind === 'emulation') return emulation.slug
+  if (kind === 'gaming') return tab === 'emulation' ? 'titles' : gameFilter
+  return kind === 'apps' ? appsFilter : webFilter
+}
+
+// Shopping draws the same shelf Hubs does, narrowed to the shops.
+function viewTab() {
+  if (tab === 'shop') return 'web'
+  return tab
+}
+
+function setMenuFilter(kind, value) {
+  if (kind === 'apps') appsFilter = value
+  else if (kind === 'shopping') shopFilter = value
+  else if (kind === 'gaming') {
+    // Titles is the library, which the console view opens with the Games row's own chip: the pane
+    // follows that shelf, so its rows, its + and its platforms are the ones that are drawn. The
+    // Games chips' own filter is left as it was, for the shelf the pane goes back to.
+    if (value === 'titles') tab = 'emulation'
+    else {
+      gameFilter = value
+      tab = 'gaming'
+    }
+  }
+  else if (kind === 'emulation') emulation.slug = value
+  else webFilter = value
+}
+
+// A drop-down is rebuilt only when its entries change, so a pick is not thrown away while its list
+// is open; a value the entries do not offer falls back to the first one that they do.
+function fillOptions(select, entries, value) {
+  if (!entries.length) {
+    select.textContent = ''
+    select.dataset.signature = ''
+    return
+  }
+  const signature = entries.map((entry) => entry.value + ':' + entry.label).join(',')
+  if (select.dataset.signature !== signature) {
+    select.textContent = ''
+    for (const entry of entries) select.add(new Option(entry.label, entry.value))
+    select.dataset.signature = signature
+  }
+  const chosen = entries.some((entry) => entry.value === value) ? value : entries[0].value
+  if (select.value !== chosen) select.value = chosen
+}
+
+// The menu view reads the same filtered lists the grids do: the kinds are its first screen, and
+// choosing one turns it to the panes — Kind, Category and Sort on the left, the rows on the right.
+function renderMenu() {
+  const open = prefs.menuStyle === 'menu'
+  menuEl.hidden = !open
+  if (!open) return
+  const kind = menuKind
+  menuStartEl.hidden = Boolean(kind)
+  menuPanesEl.hidden = !kind
+  // Adult is a kind of its own, so it stands on the first screen while a PIN is set, and the Kind
+  // row is drawn with the same kinds the screen offers.
+  fillOptions(
+    menuKindSelect,
+    menuKinds().map((entry) => ({ value: entry.kind, label: entry.label })),
+    kind,
+  )
+  if (!kind) return
+  // A kind with no categories hides its Category row rather than showing an empty drop-down.
+  const categories = menuCategoryOptions(kind)
+  fillOptions(menuCategorySelect, categories, menuFilter(kind))
+  menuCategorySelect.hidden = categories.length === 0
+  const categoryLabel = document.querySelector('label[for="menu-category-select"]')
+  if (categoryLabel) categoryLabel.hidden = categories.length === 0
+  // The sorts are the launcher's strips for the kind, drawn only where the launcher draws them.
+  const sorts = menuSorts(kind).map((entry) => ({ value: entry.type, label: entry.label }))
+  menuSortsEl.hidden = sorts.length === 0
+  if (sorts.length) fillOptions(menuSortSelect, sorts, menuSortValue(kind))
+  menuEntriesEl.textContent = ''
+  // The Media kind is one list of films: the plates are the films, and the note says why the list
+  // is empty when it is.
+  if (kind === 'media') {
+    if (!mediaLoaded) loadMedia()
+    const fragment = document.createDocumentFragment()
+    for (const item of mediaItems) fragment.append(mediaTile(item))
+    menuEntriesEl.append(fragment)
+    if (menuEmpty) {
+      menuEmpty.hidden = mediaItems.length > 0
+      menuEmpty.textContent =
+        mediaFolders.length > 0
+          ? 'No films in the media folders.'
+          : 'Add a media folder in Settings → Advanced and its films appear here.'
+    }
+    return
+  }
+  const bands = [
+    { items: defaultVisible },
+    { items: webVisible },
+    { items: addedVisible },
+  ].filter((band) => band.items.length)
+  const fragment = document.createDocumentFragment()
+  bands.forEach((band, index) => {
+    if (index) {
+      const rule = document.createElement('span')
+      rule.className = 'menu-rule'
+      rule.setAttribute('aria-hidden', 'true')
+      fragment.append(rule)
+    }
+    for (const item of band.items) fragment.append(tileFor(item))
+  })
+  menuEntriesEl.append(fragment)
+  // The grid's note over an empty grid says the same words here.
+  const noTiles = !defaultVisible.length && !webVisible.length && !addedVisible.length
+  if (menuEmpty) {
+    menuEmpty.hidden = !noTiles
+    if (noTiles) {
+      if (input.value.trim()) {
+        const what = kind === 'web' ? 'services' : kind === 'gaming' ? 'games' : 'applications'
+        menuEmpty.textContent = `No matching ${what}`
+      } else {
+        menuEmpty.textContent =
+                      kind === 'web'
+              ? emptyWebText()
+              : kind === 'gaming'
+                ? menuFilter('gaming') === 'titles'
+                  ? emptyEmulationText()
+                  : emptyGamesText()
+                : emptyAppsText()
+      }
+    }
+  }
+}
+
 function renderTheme() {
+  applyMenuStyle()
   uiFontSelect.value = prefs.uiFont || 'gaming'
   // A saved palette is the theme; older settings only have the accent, and that is what they picked.
   const chosen = String(prefs.palette || prefs.accent || '').toLowerCase()
@@ -1887,12 +3897,10 @@ function renderTheme() {
   renderShades()
   renderBackdrop()
   renderStartIcon()
+  renderPointerAppearance()
 }
 
 function renderBackdrop() {
-  const ring = Number(prefs.ringSpeed)
-  ringSpeed.value = String(Number.isFinite(ring) ? ring : 2.6)
-  ringSpeedValue.textContent = `${(Number.isFinite(ring) ? ring : 2.6).toFixed(1)} s per lap`
   const dim = Number(prefs.dim)
   backdropDim.value = String(Math.round((Number.isFinite(dim) ? dim : 0.9) * 100))
   backdropDimValue.textContent = `${Math.round((Number.isFinite(dim) ? dim : 0.9) * 100)}%`
@@ -1930,6 +3938,8 @@ async function savePrefs(patch) {
   applyTheme()
   renderTheme()
   renderKiosk()
+  renderSounds()
+  renderGameView()
   if (!api) return
   try {
     // The store clamps to the same ranges these controls allow, so its reply is not written back
@@ -1957,7 +3967,6 @@ function savePrefsSoon(patch) {
         backdropImage: prefs.backdropImage,
         backdropImageName: prefs.backdropImageName,
         backdropBlur: prefs.backdropBlur,
-        ringSpeed: prefs.ringSpeed,
         startIcon: prefs.startIcon,
         startIconImage: prefs.startIconImage,
         startIconImageName: prefs.startIconImageName,
@@ -2003,7 +4012,6 @@ function buildPalettes() {
     swatch.type = 'button'
     swatch.className = 'palette-swatch'
     swatch.dataset.colour = colour
-    swatch.title = colour
     swatch.setAttribute('aria-label', `Theme colour ${colour}`)
     // The swatch's glow and ring are the colour itself; the three tones inside it are made in CSS.
     swatch.style.setProperty('--swatch', colour)
@@ -2045,7 +4053,6 @@ function buildStartIcons() {
     button.type = 'button'
     button.className = 'start-icon'
     button.dataset.icon = choice.id
-    button.title = choice.label
     button.setAttribute('aria-label', `Start button: ${choice.label}`)
     const glyph = document.createElement('span')
     glyph.className = 'icon'
@@ -2075,6 +4082,8 @@ async function loadPrefs() {
   applyTheme()
   renderTheme()
   renderKiosk()
+  renderSounds()
+  renderGameView()
   // The menu was drawn from the defaults before the saved preferences arrived, so kiosk mode only
   // takes Exit NetShell away here.
   refreshPowerActions()
@@ -2107,7 +4116,6 @@ function renderGamingPaths(state) {
     remove.type = 'button'
     remove.className = 'setting-button'
     remove.textContent = 'Remove'
-    remove.title = `Stop reading ${pool.folder}`
     remove.addEventListener('click', () => changeGamingPath('remove-pool', pool.folder))
 
     row.append(folder, remove)
@@ -2118,6 +4126,83 @@ function renderGamingPaths(state) {
   gamingPathsNote.hidden = pools.length > 0
   gamingPathsNote.textContent =
     'No pools yet. A folder on another drive is read beside the games folder, as one library.'
+}
+
+// The Emulation pane: the BIOS folder and the platforms' wiring, read when it opens. The folders
+// above it are the Advanced pane's own editor, drawn in this pane as it is there.
+async function refreshEmulationManage() {
+  if (!api || typeof api.emulationManage !== 'function') return
+  try {
+    renderEmulationManage(await api.emulationManage())
+  } catch {
+    // The pane keeps what it last showed.
+  }
+}
+
+function showEmulationNote(message) {
+  if (!emuNote) return
+  emuNote.hidden = !message
+  emuNote.textContent = message || ''
+}
+
+function renderEmulationManage(state) {
+  if (!state) return
+  if (emuBiosPath) {
+    emuBiosPath.textContent = state.biosRoot || '—'
+    emuBiosPath.classList.toggle('missing', state.biosExists === false)
+  }
+  if (!emuPlatforms) return
+  emuPlatforms.textContent = ''
+  for (const platform of state.platforms || []) {
+    const row = document.createElement('li')
+    row.className = 'emu-platform'
+
+    const name = document.createElement('span')
+    name.className = 'emu-platform-name'
+    name.textContent = `${platform.name} · ${platform.games}`
+
+    const select = document.createElement('select')
+    select.className = 'menu-select emu-platform-select'
+    select.setAttribute('aria-label', `Emulator for ${platform.name}`)
+    select.add(new Option('Automatic', ''))
+    for (const emulator of state.detected || []) select.add(new Option(emulator.name, emulator.id))
+    // A path picked by hand that is no longer installed still shows what it was, rather than
+    // silently reading as Automatic.
+    if (platform.manual && !Array.from(select.options).some((option) => option.value === platform.manual)) {
+      select.add(new Option('Not installed', platform.manual))
+    }
+    select.value = platform.manual || ''
+    select.addEventListener('change', async () => {
+      const result = await api.wireEmulation(platform.slug, select.value)
+      if (result && result.ok === false) {
+        showEmulationNote(result.error || 'That emulator could not be wired.')
+        return
+      }
+      // The shelf that was read before the wiring changed is read again on its next open.
+      emulation.loaded = false
+      const chosen = select.value ? select.selectedOptions[0].textContent : "Batocera's table"
+      showEmulationNote(`${platform.name} opens in ${chosen}.`)
+      refreshEmulationManage()
+    })
+
+    row.append(name, select)
+    emuPlatforms.append(row)
+  }
+}
+
+if (emuBiosChange) {
+  emuBiosChange.addEventListener('click', async () => {
+    if (!api || typeof api.chooseEmulationBios !== 'function') return
+    const result = await api.chooseEmulationBios()
+    if (!result || result.cancelled) return
+    if (result.ok === false) {
+      showEmulationNote(result.error || 'That folder could not be used.')
+      return
+    }
+    emulation.loaded = false
+    showEmulationNote('')
+    refreshEmulationManage()
+  })
 }
 
 async function refreshGamingPaths() {
@@ -2152,8 +4237,6 @@ async function changeGamingPath(action, folder) {
     if (result.paths) renderGamingPaths(result.paths)
     gamingPathsNote.hidden = false
     gamingPathsNote.textContent = 'Saved. The game library is being read again.'
-    await loadRoms()
-    if (tab === 'gaming' && gameFilter === 'rom') applyFilter()
   } catch {
     gamingPathsNote.hidden = false
     gamingPathsNote.textContent = 'That folder could not be used.'
@@ -2179,8 +4262,10 @@ async function loadInfo() {
   if (!api) return
   try {
     const info = await api.info()
+    aboutInfo = info || null
     if (info && info.version) aboutVersion.textContent = info.version
     if (info && info.electron) aboutElectron.textContent = info.electron
+    renderAbout()
     const nextWindowed = Boolean(info && info.windowed)
     if (nextWindowed !== windowedMode) {
       windowedMode = nextWindowed
@@ -2196,6 +4281,163 @@ async function loadInfo() {
   } catch {
     // these are labels only
   }
+}
+
+function renderAbout() {
+  if (!aboutBuild) return
+  const build = (aboutInfo && aboutInfo.build) || {}
+  if (!build.build || build.build === 'dev') {
+    aboutBuild.textContent = 'Development checkout — no release build number.'
+    return
+  }
+  const commit = build.commit ? ` · ${String(build.commit).slice(0, 7)}` : ''
+  aboutBuild.textContent = `Build ${build.build}${commit}`
+}
+
+// The About pane's numbers. Bytes are shown in the unit a person reads at that size, and anything the
+// PC will not answer stays a dash rather than a zero, which would be a lie about what is used.
+function formatBytes(bytes) {
+  const value = Number(bytes)
+  if (!Number.isFinite(value) || value <= 0) return '—'
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  let size = value
+  let unit = 0
+  while (size >= 1024 && unit < units.length - 1) {
+    size /= 1024
+    unit += 1
+  }
+  return `${unit === 0 || size >= 100 ? Math.round(size) : size.toFixed(1)} ${units[unit]}`
+}
+
+function formatUptime(seconds) {
+  const value = Number(seconds)
+  if (!Number.isFinite(value) || value < 0) return '—'
+  const minutes = Math.floor(value / 60)
+  if (minutes < 1) return `${Math.round(value)} s`
+  if (minutes < 60) return `${minutes} min`
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
+}
+
+function renderAboutStats(stats) {
+  if (!aboutRamUsed) return
+  const memory = (stats && stats.memory) || {}
+  const processes = Number(memory.processes) || 0
+  aboutRamUsed.textContent = memory.used
+    ? `${formatBytes(memory.used)}${processes ? ` in ${processes} processes` : ''}`
+    : '—'
+  aboutRamFree.textContent = formatBytes(memory.free)
+  aboutRamTotal.textContent = formatBytes(memory.total)
+  const gpu = stats && stats.gpu
+  aboutVramUsed.textContent = gpu && gpu.own ? formatBytes(gpu.own) : '—'
+  aboutVramPc.textContent = gpu && gpu.all ? formatBytes(gpu.all) : '—'
+  aboutGpu.textContent = gpu && gpu.name ? `${gpu.name}${gpu.driver ? ` · driver ${gpu.driver}` : ''}` : '—'
+  aboutWindows.textContent = stats && stats.windows ? `Windows ${stats.windows}` : '—'
+  aboutUptime.textContent = stats ? formatUptime(stats.uptime) : '—'
+}
+
+// Read while the pane is open, once every three seconds: the numbers are worth watching, and nothing
+// is asked for a pane nobody is looking at.
+let aboutStatsTimer = 0
+
+async function refreshAboutStats() {
+  if (!api || typeof api.aboutStats !== 'function') return
+  if (document.hidden) return
+  try {
+    renderAboutStats(await api.aboutStats())
+  } catch {
+    // A read that fails leaves the last numbers in place.
+  }
+}
+
+function startAboutStats() {
+  stopAboutStats()
+  refreshAboutStats()
+  aboutStatsTimer = setInterval(refreshAboutStats, 3000)
+}
+
+function stopAboutStats() {
+  if (!aboutStatsTimer) return
+  clearInterval(aboutStatsTimer)
+  aboutStatsTimer = 0
+}
+
+async function refreshDisplays() {
+  if (!netshellDisplay || !api || typeof api.displays !== 'function') return
+  try {
+    displayChoices = (await api.displays()) || []
+  } catch {
+    displayChoices = []
+  }
+  netshellDisplay.textContent = ''
+  if (!displayChoices.length) {
+    const option = document.createElement('option')
+    option.value = ''
+    option.textContent = 'Windows is not reporting a display'
+    netshellDisplay.append(option)
+    netshellDisplay.disabled = true
+    return
+  }
+  netshellDisplay.disabled = false
+  for (const choice of displayChoices) {
+    const option = document.createElement('option')
+    option.value = String(choice.id)
+    option.textContent = `${choice.label} — ${choice.width}×${choice.height} @ ${choice.scale}×${choice.primary ? ' · Windows primary' : ''}`
+    if (choice.current) option.selected = true
+    netshellDisplay.append(option)
+  }
+  if (prefs.displayId && displayChoices.some((choice) => String(choice.id) === String(prefs.displayId))) {
+    netshellDisplay.value = String(prefs.displayId)
+  }
+}
+
+async function refreshAutostart() {
+  if (!autostartToggle || !api || typeof api.autostart !== 'function') return
+  let state
+  try {
+    state = await api.autostart()
+  } catch {
+    state = { supported: false, enabled: false, error: 'Windows would not report the startup entry.' }
+  }
+  const supported = Boolean(state && state.supported)
+  autostartToggle.disabled = !supported
+  autostartToggle.textContent = !supported ? 'Not available here' : state.enabled ? 'Turn off' : 'Turn on'
+  autostartNote.hidden = !(state && state.error)
+  autostartNote.textContent = (state && state.error) || ''
+  autostartToggle.dataset.enabled = state && state.enabled ? '1' : '0'
+}
+
+// A newer build is installed from here: the launcher downloads that release's installer, closes
+// itself, and the setup starts the new copy when it is done (see electron/update.js). The release
+// page stays one button away for a PC where the install itself fails.
+async function checkForUpdates() {
+  if (!updateCheck || !api || typeof api.checkUpdate !== 'function') return
+  updateCheck.disabled = true
+  updateCheck.textContent = 'Checking…'
+  updateNote.textContent = 'Asking GitHub for the newest build…'
+  updateOpen.hidden = true
+  updatePage.hidden = true
+  let result
+  try {
+    result = await api.checkUpdate()
+  } catch {
+    result = { ok: false, error: 'The update check could not reach GitHub.' }
+  }
+  updateCheck.disabled = false
+  updateCheck.textContent = 'Check for updates'
+  if (!result || result.ok === false) {
+    updateNote.textContent = (result && result.error) || 'The update check could not reach GitHub.'
+    return
+  }
+  if (result.newer && result.latest && result.latest.url) {
+    updateNote.textContent = result.latest.setup
+      ? `${result.latest.name} is newer than this build. Installing it closes NetShell and starts it again when the setup is done.`
+      : `${result.latest.name} is newer than this build, but that release carries no installer.`
+    updateOpen.hidden = !result.latest.setup
+    updatePage.hidden = false
+    updatePage.dataset.url = result.latest.url
+    return
+  }
+  updateNote.textContent = 'This is the newest build on the release page.'
 }
 
 // Wi-Fi and the other system panes are read only when their pane is open, so a launcher that
@@ -2832,14 +5074,18 @@ function buildPowerActions() {
   }
 }
 
-// Esc steps out of the sheet first; the launcher itself closes on the next one.
+// Esc steps back one level: a section's controls return to the section list, then the list closes the sheet.
 document.addEventListener(
   'keydown',
   (event) => {
     if (!settingsVisible || event.key !== 'Escape') return
     event.preventDefault()
     event.stopPropagation()
-    leaveSettings()
+    if (pinDialog && !pinDialog.hidden) {
+      closePin(false)
+      return
+    }
+    settingsBackStep()
   },
   true,
 )
@@ -2910,7 +5156,8 @@ function renderEditIcon() {
 
 function openEdit(kind, item) {
   if (!api || (kind !== 'site' && kind !== 'app' && kind !== 'game')) return
-  editing = { kind, id: item.id, item, icon: String(item.icon || ''), iconChanged: false }
+  const guardable = kind === 'game' && item.kind === 'pc'
+  editing = { kind, id: item.id, item, icon: String(item.icon || ''), iconChanged: false, guardable }
   clearAddErrors()
   showEditError('')
   appForm.hidden = true
@@ -2945,10 +5192,25 @@ function openEdit(kind, item) {
   if (kind === 'site') editSiteKind.value = item.kind || 'video'
   if (kind === 'site') editSiteType.value = item.type || 'other'
   syncTypeSelects()
+  // A hand-added program, a web application, a standalone game and a web game are filed by
+  // category; a website, an Adult game and a game added as a ROM are not, and the shipped entries
+  // have no Edit button to open this form with.
+  const gameCategorized =
+    kind === 'game' && (item.kind === 'web' || (item.kind === 'pc' && !item.adult))
+  const categorizable = kind === 'app' || (kind === 'site' && tab === 'apps') || gameCategorized
+  editCategoryRow.hidden = !categorizable
+  if (categorizable) {
+    if (gameCategorized) fillGameCategoryOptions(editCategorySelect, item.category || 'other')
+    else fillCategoryOptions(editCategorySelect, APP_CATEGORIES, item.category || 'other')
+  }
   editTargetRow.hidden = kind !== 'app' && !isPc
   editTarget.value = kind === 'app' ? item.target : isPc ? item.target : ''
   editPlatformRow.hidden = !isRom
   if (isRom) fillPlatformOptions(editPlatform, item.platform)
+  // A game can ask for the pad guard: while it runs, NetShell's virtual pad stays out of its way.
+  editGuardRow.hidden = !guardable
+  editPadGuard.checked = item.padGuard !== false
+  // Box art is looked up from a title and maybe a romset, so the row is for a game added by hand.
   artRow.hidden = kind !== 'game'
   // Retrying the automatic lookup is only offered where there is nothing to replace.
   editArtLookup.hidden = kind !== 'game' || Boolean(item.art)
@@ -2964,15 +5226,17 @@ async function saveEditedEntry() {
   if (!api || !editing) return
   const current = editing
   const payload = { name: editName.value }
+  const categorizable = !editCategoryRow.hidden
+  if (categorizable) payload.category = editCategorySelect.value
   if (current.kind === 'site') {
     payload.url = editUrl.value
     payload.kind = editSiteKind.value
     if (editSiteKind.value === 'xrated') payload.type = editSiteType.value || 'other'
-  }
-  else if (current.kind === 'game') {
+  } else if (current.kind === 'game') {
     if (!editUrl.hidden) payload.url = editUrl.value
     if (!editTargetRow.hidden) payload.target = editTarget.value
     if (!editPlatformRow.hidden) payload.platform = editPlatform.value
+    if (current.guardable) payload.padGuard = editPadGuard.checked
   } else payload.target = editTarget.value
   if (current.iconChanged) payload.icon = current.icon
   try {
@@ -2986,9 +5250,20 @@ async function saveEditedEntry() {
       showEditError((result && result.error) || 'That entry could not be saved.')
       return
     }
-    if (current.kind === 'site') setSites(result)
-    else if (current.kind === 'game') setMyGames(result)
-    else setApps(result)
+    if (current.kind === 'site') {
+      // Follow a web application to the category it was moved to, so the saved tile stays in view.
+      if (categorizable) webAppsCategory = payload.category
+      setSites(result)
+    } else if (current.kind === 'game') {
+      if (categorizable) {
+        if (current.item.kind === 'web') webGameCategory = payload.category
+        else standaloneCategory = payload.category
+      }
+      setMyGames(result)
+    } else {
+      if (categorizable) nativeCategory = payload.category
+      setApps(result)
+    }
     closeAddMenu()
     input.focus()
   } catch {
@@ -2996,9 +5271,8 @@ async function saveEditedEntry() {
   }
 }
 
-// The Games + offers three kinds, one at a time: a PC game opens its picker straight away; an
-// emulated game asks for the platform first (a .chd is eighteen platforms, a .zip every arcade
-// board), a web game asks for its address.
+// The Games + offers two kinds, one at a time: a PC game opens its picker straight away, and a web
+// game asks for its address.
 // The Applications + picks a kind first, like the Games +: one small form at a time, with Back
 // returning to the two choices.
 function resetAppMenu() {
@@ -3024,23 +5298,29 @@ function showAppPanel(kind) {
 function resetGameMenu() {
   gameKinds.hidden = false
   gamePanel.hidden = true
-  gameRomPanel.hidden = true
+  gamePcForm.hidden = true
   gameWebForm.hidden = true
   gameError.hidden = true
 }
 
-function showGamePanel(kind) {
+function showGamePcForm() {
   gameKinds.hidden = true
   gamePanel.hidden = false
-  gameRomPanel.hidden = kind !== 'rom'
-  gameWebForm.hidden = kind !== 'web'
+  gamePcForm.hidden = false
+  gameWebForm.hidden = true
+  gamePcCategorySelect.value = standaloneCategory
   gameError.hidden = true
-  if (kind === 'rom') {
-    fillPlatformOptions(addRomPlatform, addRomPlatform.value || preferredPlatformSlug())
-    addRomGame.focus()
-  } else {
-    gameWebUrl.focus()
-  }
+  gamePcCategorySelect.focus()
+}
+
+function showGameWebForm() {
+  gameKinds.hidden = true
+  gamePanel.hidden = false
+  gamePcForm.hidden = true
+  gameWebForm.hidden = false
+  gameWebCategorySelect.value = webGameCategory
+  gameError.hidden = true
+  gameWebUrl.focus()
 }
 
 // Each tab adds its own kind of thing: a program asks for an optional name before the picker, a
@@ -3056,24 +5336,19 @@ addButton.addEventListener('click', (event) => {
   editForm.hidden = true
   addMenu.classList.remove('editing')
   appForm.hidden = tab !== 'apps'
-  gameForm.hidden = tab !== 'gaming'
+  gameForm.hidden = tab !== 'gaming' && tab !== 'emulation'
   siteForm.hidden = tab !== 'web'
   gameError.hidden = true
-  // The Games + adds what the chip in view adds, the way the Applications one does: a PC game opens
-  // the program picker, an emulated game asks for its platform, a web game asks for its address.
-  // Stores and Recomps are not an add target of their own, so they keep the three kinds.
-  if (tab === 'gaming') {
-    if (gameFilter === 'pc') {
-      addMenu.hidden = true
-      addPcGameNow(true)
-      return
-    }
-    if (gameFilter === 'rom') showGamePanel('rom')
-    else if (gameFilter === 'web') showGamePanel('web')
-    else resetGameMenu()
-  }
+  // The Games + offers the two kinds, the way the Applications one does: a standalone game asks for
+  // its category before the program picker, and a web game asks for its address and category.
+  if (tab === 'gaming') resetGameMenu()
+  // The Titles + adds a standalone game: the emulated ones arrive with their own files.
+  if (tab === 'emulation') showGamePcForm()
   if (tab === 'apps') {
-    // The chip in view is the kind the + adds, so there is no kind to pick first.
+    // The chip in view is the kind the + adds, so there is no kind to pick first. The category the
+    // chip's strip is showing is what a new tile is filed under unless the form says otherwise.
+    appCategorySelect.value = nativeCategory
+    webappCategorySelect.value = webAppsCategory
     resetAppMenu()
     showAppPanel(appsFilter === 'web' ? 'web' : 'program')
   }
@@ -3089,9 +5364,13 @@ addButton.addEventListener('click', (event) => {
 programForm.addEventListener('submit', async (event) => {
   event.preventDefault()
   if (!api) return
-  const result = await api.addProgram(appName.value)
+  const category = appCategorySelect.value || nativeCategory
+  const result = await api.addProgram(appName.value, category)
   if (result && result.ok) {
     appName.value = ''
+    // Land on the category the program was filed under, so its tile is in front of the person who
+    // added it instead of behind another category.
+    nativeCategory = category
     closeAddMenu()
     setApps(result)
     input.focus()
@@ -3152,12 +5431,15 @@ editRemove.addEventListener('click', async () => {
     const result =
       current.kind === 'site'
         ? await api.removeSite(current.id)
-        : await api.removeProgram(current.id)
+        : current.kind === 'game'
+          ? await api.removeGame(current.id)
+          : await api.removeProgram(current.id)
     if (!result || !result.ok) {
       showEditError((result && result.error) || 'That entry could not be removed.')
       return
     }
     if (current.kind === 'site') setSites(result)
+    else if (current.kind === 'game') setMyGames(result)
     else setApps(result)
     closeAddMenu()
     input.focus()
@@ -3166,22 +5448,68 @@ editRemove.addEventListener('click', async () => {
   }
 })
 
-// What the Games + adds, in the words of the chip pressed. Stores and Recomps are where games sit
-// once added rather than where one is added, so their + offers all three kinds.
+// What the Games + adds, in the words of the chip pressed. Stores is where games sit once added
+// rather than where one is added, so its + offers both kinds.
 const GAME_ADD_LABELS = {
   store: 'Add a game',
-  recomp: 'Add a game',
   xrated: 'Add an M+ game for PC',
-  pc: 'Add a PC game',
-  rom: 'Add an emulated game',
-  web: 'Add a web game',
+  titles: 'Add a title',
 }
 
 function gamesAddLabel() {
   return GAME_ADD_LABELS[gameFilter] || 'Add a game'
 }
 
-// What the + offers on what is in view. The X-Rated section is for M+ games on PC, so its button says
+function categoryOption(entry, selected) {
+  const option = document.createElement('option')
+  option.value = entry.id
+  option.textContent = entry.label
+  if (selected !== undefined) option.selected = entry.id === selected
+  return option
+}
+
+// Every add and edit form offers the same categories as its strip, so a hand-added entry lands
+// where the form says it does.
+function fillCategoryOptions(select, categories, selected) {
+  select.textContent = ''
+  for (const entry of categories) select.append(categoryOption(entry, selected))
+}
+
+// The Games pickers draw the same categories under the section headings above; the Applications
+// pickers keep their short flat list.
+function fillGameCategoryOptions(select, selected) {
+  select.textContent = ''
+  const placed = new Set()
+  for (const group of GAME_CATEGORY_GROUPS) {
+    const section = document.createElement('optgroup')
+    section.label = group.label
+    for (const id of group.ids) {
+      const entry = GAME_CATEGORIES.find((category) => category.id === id)
+      if (!entry || placed.has(id)) continue
+      section.append(categoryOption(entry, selected))
+      placed.add(id)
+    }
+    if (section.children.length) select.append(section)
+  }
+  // Nothing should fall through, but a category missing from a section is still offered.
+  const leftover = GAME_CATEGORIES.filter((entry) => !placed.has(entry.id))
+  if (leftover.length) {
+    const section = document.createElement('optgroup')
+    section.label = 'More'
+    for (const entry of leftover) section.append(categoryOption(entry, selected))
+    select.append(section)
+  }
+}
+
+function fillCategorySelects() {
+  fillCategoryOptions(appCategorySelect, APP_CATEGORIES)
+  fillCategoryOptions(webappCategorySelect, APP_CATEGORIES)
+  fillCategoryOptions(editCategorySelect, APP_CATEGORIES)
+  fillGameCategoryOptions(gamePcCategorySelect)
+  fillGameCategoryOptions(gameWebCategorySelect)
+}
+
+// What the + offers on what is in view. The Adult chip is for M+ games on PC, so its button says
 // that and its menu offers the one kind with a line saying what belongs there, rather than listing
 // every way to add a game.
 function syncAddLabel() {
@@ -3193,52 +5521,226 @@ function syncAddLabel() {
         : 'Add a program'
       : tab === 'gaming'
         ? gamesAddLabel()
-        : 'Add a website'
-  addButton.title = label
+        : tab === 'emulation'
+          ? 'Add a title'
+          : 'Add a website'
   addButton.setAttribute('aria-label', label)
   addPcGame.textContent = xrated ? 'Add an M+ game for PC…' : 'Add a PC game…'
-  addRomKind.hidden = xrated
   addWebKind.hidden = xrated
   gameKindNote.hidden = !xrated
   gameKindNote.textContent = xrated ? 'This section is for M+ games on PC.' : ''
 }
 
-function switchTab(next) {
-  if (tab === next) return
-  tab = next
+// The place the launcher was left: the tab that was open and the chip pressed on it. It is read once
+// as the page starts, so a restart comes back to the shelf that was on screen, and written as the
+// launcher redraws. A chip is only taken when a chip of that name is on the strip now, and the Adult
+// shelf is never opened this way: the PIN is what opens it.
+const PLACE_TABS = ['apps', 'gaming', 'web', 'media', 'shop', 'emulation']
+let placeReady = false
+let placeSaved = ''
+
+function rememberPlace() {
+  if (!placeReady || !api || typeof api.setLauncherPlace !== 'function') return
+  const place = {
+    tab,
+    filters: { apps: appsFilter, gaming: gameFilter, web: webFilter, shop: shopFilter },
+  }
+  const text = JSON.stringify(place)
+  if (text === placeSaved) return
+  placeSaved = text
+  api.setLauncherPlace(place).catch(() => {})
+}
+
+function placeChip(value, buttons, key, fallback) {
+  if (typeof value !== 'string' || !value || value === 'xrated') return fallback
+  return buttons.some((button) => button.dataset[key] === value) ? value : fallback
+}
+
+async function restorePlace() {
+  if (!api || typeof api.launcherPlace !== 'function') {
+    placeReady = true
+    return
+  }
+  let saved = null
+  try {
+    saved = await api.launcherPlace()
+  } catch {
+    saved = null
+  }
+  const filters = (saved && saved.filters) || {}
+  appsFilter = placeChip(filters.apps, appsKindButtons, 'apps', appsFilter)
+  gameFilter = placeChip(filters.gaming, gameFilterButtons, 'filter', gameFilter)
+  webFilter = placeChip(filters.web, webKindButtons, 'kind', webFilter)
+  placeReady = true
+  // A tab is opened the way a press opens it, so a restored Media tab reads its folders and the
+  // search field says what is being searched. A tab this view hides is refused there.
+  const wanted = saved && typeof saved.tab === 'string' ? saved.tab : ''
+  if (PLACE_TABS.includes(wanted) && wanted !== tab) {
+    switchTab(wanted)
+    if (tab !== wanted) applyFilter()
+  } else {
+    applyFilter()
+  }
+  // The Shopping chips are drawn from the shops that are there, so they only exist after that draw:
+  // the saved kind is taken once they are on screen, and the tab is drawn again for it.
+  const shop = filters.shop
+  if (tab === 'shop' && typeof shop === 'string' && shop && shop !== 'xrated' && shop !== shopFilter) {
+    if (shopChipButtons.some((button) => button.dataset.shop === shop)) {
+      shopFilter = shop
+      applyFilter()
+    }
+  }
+  // The chips' own marks are written where they are pressed, so the ones the restore moved are set
+  // here. The Games chips follow the tab that is drawn, so renderTabs already has them.
+  for (const button of appsKindButtons) {
+    button.setAttribute('aria-pressed', String(button.dataset.apps === appsFilter))
+  }
+  for (const button of webKindButtons) {
+    button.setAttribute('aria-pressed', String(button.dataset.kind === webFilter))
+  }
+  rememberPlace()
+}
+
+// The tabs' buttons say which tab is drawn, however it was chosen: a click of their own, the menu's
+// kind, or the gate putting the launcher back. The lists are grouped by the same state, so the buttons
+// are written where the lists are drawn instead of only where they are clicked.
+function renderTabs() {
   tabApps.setAttribute('aria-selected', String(tab === 'apps'))
   tabWeb.setAttribute('aria-selected', String(tab === 'web'))
+  tabShop.setAttribute('aria-selected', String(tab === 'shop'))
   tabGaming.setAttribute('aria-selected', String(tab === 'gaming'))
-  input.placeholder = tab === 'apps' ? 'Search applications' : tab === 'web' ? 'Search entertainment' : 'Search games'
-  // Every tab adds something now: programs, websites, and games (PC, emulated or web).
-  addWrap.hidden = false
-  if (tab === 'gaming' && !romsLoaded) loadRoms()
+  tabEmulation.setAttribute('aria-selected', String(tab === 'emulation'))
+  tabMedia.setAttribute('aria-selected', String(tab === 'media'))
+  // Titles is a chip of the Games row, so that row says where the launcher is: the chip is pressed
+  // while the titles list is drawn, and the shelf chips beside it are pressed while Games is.
+  const emulationChip = gameFilterButtons.find((button) => button.dataset.filter === 'titles')
+  for (const chip of gameFilterButtons) {
+    if (chip === emulationChip) chip.setAttribute('aria-pressed', String(tab === 'emulation'))
+    else if (tab === 'emulation') chip.setAttribute('aria-pressed', 'false')
+    else chip.setAttribute('aria-pressed', String(chip.dataset.filter === gameFilter))
+  }
+  // The console view names the section over its rows, so the sheet's heading is the pressed tab's
+  // own word rather than a second table of names to keep in step.
+  const active = [tabApps, tabGaming, tabWeb, tabMedia, tabShop, tabEmulation].find(
+    (button) => button.getAttribute('aria-selected') === 'true',
+  )
+  if (homeEl && active) homeEl.dataset.section = active.textContent.trim()
+  // The console view's heading carries the section's name above its rows.
+  if (homeTitleSection) homeTitleSection.textContent = active ? active.textContent.trim() : ''
+  // A plate's name belongs to the shelf it was on.
+  setHomeTitleTile(null)
+  // Every redraw is a chance for the place to have moved, and the store writes only when it has.
+  rememberPlace()
+}
+
+// The Adult chip's shelf is open only while that chip is the one pressed: any other chip, tab or
+// kind closes it again, so the PIN is asked for the one look and not for the session.
+function lockAdultShelf() {
+  if (!xratedUnlocked) return
+  xratedUnlocked = false
+  if (api && typeof api.lockParental === 'function') api.lockParental()
+}
+
+function adultChipPressed() {
+  return (tab === 'gaming' && gameFilter === 'xrated') || (tab === 'web' && webFilter === 'xrated')
+}
+
+function switchTab(next) {
+  // A hidden section cannot be opened: its button is off the console's tab row, and a shortcut or a
+  // shoulder press must not land on it either.
+  if (consoleView() && CONSOLE_HIDDEN_TABS.includes(next)) return
+  if (tab === next) return
+  // Leaving the tab whose Adult chip is pressed locks that shelf again.
+  if (adultChipPressed()) lockAdultShelf()
+  tab = next
+  renderTabs()
+  input.placeholder =
+    tab === 'apps'
+      ? 'Search applications'
+      : tab === 'web'
+        ? 'Search hubs'
+        : tab === 'shop'
+          ? 'Search shopping'
+          : tab === 'media'
+            ? 'Search films'
+                          : tab === 'emulation'
+                ? 'Search emulation'
+                : 'Search games'
+  // Every tab but Media adds something: a film arrives by putting it in a folder.
+  addWrap.hidden = tab === 'media'
   syncAddLabel()
   input.value = ''
   closeAddMenu()
   // The note belongs to the tab that raised it.
   showGamesNote('')
+  // The Media tab reads its folders on the first open, and uses what it read after that.
+  if (tab === 'media' && !mediaLoaded) loadMedia()
   applyFilter()
   input.focus()
 }
 
 settingsButton.addEventListener('click', () => openSettings())
-settingsBack.addEventListener('click', () => leaveSettings())
+// Kodi is a Windows application, not a NetShell program, so it has no tile to click: this button
+// starts it straight from the header. Before the Store has installed it there is nothing to start,
+// and the note says where it comes from rather than leaving the click unanswered.
+kodiButton.addEventListener('click', async () => {
+  if (!api || typeof api.launchKodi !== 'function') return
+  const result = await api.launchKodi()
+  showGamesNote(result && result.ok ? '' : (result && result.error) || 'Kodi could not start.')
+})
+// The button opens NetShell's own file manager, which is a window of its own.
+explorerButton.addEventListener('click', async () => {
+  if (!api || typeof api.openFiles !== 'function') return
+  const result = await api.openFiles()
+  if (result && result.ok) return
+  showGamesNote((result && result.error) || 'Files could not open.')
+})
+settingsBack.addEventListener('click', () => settingsBackStep())
 
 apiForm.addEventListener('submit', async (event) => {
   event.preventDefault()
   if (!api || typeof api.setApiKeys !== 'function') return
   try {
+    // One object holds every service, and RetroAchievements is saved from the Emulation pane, so its
+    // pair is read back and carried over rather than dropped by this pane's save.
+    const keys = (await api.apiKeys()) || {}
     const result = await api.setApiKeys({
+      ...keys,
       igdb: { clientId: apiIgdbId.value, clientSecret: apiIgdbSecret.value },
       realdebrid: { token: apiRealDebridToken.value },
-      retroachievements: { username: apiRetroUsername.value, key: apiRetroKey.value },
+      github: { token: apiGithubToken.value },
+      tmdb: { key: apiTmdbKey.value, token: apiTmdbToken.value },
+      tvdb: { key: apiTvdbKey.value },
+      anilist: { token: apiAnilistToken.value },
+      stashdb: { key: apiStashdbKey.value },
+      theporndb: { token: apiTheporndbToken.value },
     })
     apiNote.textContent = result && result.ok ? 'Saved.' : (result && result.error) || 'Those keys could not be saved.'
   } catch {
     apiNote.textContent = 'Those keys could not be saved.'
   }
   apiNote.hidden = false
+})
+
+// RetroAchievements' pair, saved from the Emulation pane. The store keeps one object for every
+// service, so the rest are read back first rather than saved as whatever the other pane last had.
+retroForm.addEventListener('submit', async (event) => {
+  event.preventDefault()
+  if (!api || typeof api.setApiKeys !== 'function') return
+  const note = (message) => {
+    retroNote.textContent = message
+    retroNote.hidden = false
+  }
+  try {
+    const keys = (await api.apiKeys()) || {}
+    const result = await api.setApiKeys({
+      ...keys,
+      retroachievements: { username: apiRetroUsername.value.trim(), key: apiRetroKey.value.trim() },
+    })
+    note(result && result.ok ? 'Saved.' : (result && result.error) || 'Those keys could not be saved.')
+  } catch {
+    note('Those keys could not be saved.')
+  }
 })
 
 // Parental controls are read from the main process whenever the pane opens: it says whether the
@@ -3250,14 +5752,28 @@ async function refreshParental() {
   if (!api || typeof api.parental !== 'function') return
   try {
     const state = await api.parental()
-    parentalSaved = { pinSet: Boolean(state && state.pinSet), hidden: Boolean(state && state.hidden) }
+    parentalSaved = {
+      pinSet: Boolean(state && state.pinSet),
+      hidden: Boolean(state && state.hidden),
+      unlocked: Boolean(state && state.unlocked),
+    }
   } catch {
-    parentalSaved = { pinSet: false, hidden: false }
+    parentalSaved = { pinSet: false, hidden: false, unlocked: false }
   }
   renderParental()
 }
 
-// The Games tab's X-Rated chip follows the saved state, not the click: it is there only while a PIN is
+// The two lists the gate sorts — the sites on Entertainment and the games on Games — read again for
+// the gate as it is now. `open` is that state, written down so the next pass of the gate knows which
+// state the lists it holds were built under.
+async function reloadGatedLists(open) {
+  await loadSites()
+  await loadGames()
+  loadMyGames()
+  listsGate = Boolean(open)
+}
+
+// The Games tab's Adult chip follows the saved state, not the click: it is there only while a PIN is
 // set and the switch off, and a chip that is gone cannot leave its tiles on screen.
 async function refreshParentalGate() {
   if (!api || typeof api.parental !== 'function') return
@@ -3268,24 +5784,41 @@ async function refreshParentalGate() {
     state = null
   }
   xratedVisible = Boolean(state && state.pinSet && !state.hidden)
-  xratedChip.hidden = !xratedVisible
-  if (!xratedVisible && gameFilter === 'xrated') {
-    gameFilter = 'store'
-    for (const chip of gameFilterButtons) chip.setAttribute('aria-pressed', String(chip.dataset.filter === gameFilter))
-    syncAddLabel()
-    if (tab === 'gaming') applyFilter()
+  // Thirty minutes of access, entered at the chip. A PIN that is set is not the same as a shelf that is
+  // open: the chip can be on the strip while the tiles behind it stay away.
+  xratedUnlocked = Boolean(xratedVisible && state && state.unlocked)
+  // The lists are what the gate opens and closes, so a gate that changed anywhere — the PIN card
+  // here, a save in Settings, another window, the session running out while the launcher was away —
+  // reads them again before the shelf it changed is drawn. Without this the first unlock handed to
+  // the launcher by the main process left the Adult shelf standing over the locked list: the tab
+  // was open and its tiles were not.
+  if (xratedUnlocked !== listsGate) await reloadGatedLists(xratedUnlocked)
+  // The Adult chip is the launcher's way in: it stands on its strip only while a PIN is set, and
+  // the tiles behind it only while the shelf is unlocked.
+  if (xratedChip) xratedChip.hidden = !xratedVisible
+  if (!xratedVisible || !xratedUnlocked) {
+    if (gameFilter === 'xrated') {
+      gameFilter = 'store'
+      for (const chip of gameFilterButtons) chip.setAttribute('aria-pressed', String(chip.dataset.filter === gameFilter))
+      syncAddLabel()
+      if (tab === 'gaming') applyFilter()
+    }
   }
-  // The Entertainment tab has the same X-rated chip, and the add form's section list follows it.
-  webXratedChip.hidden = !xratedVisible
+  // The Hubs strip's Adult chip follows the gate the same way, and so does the add form's
+  // section list.
+  if (webXratedChip) webXratedChip.hidden = !xratedVisible
   siteXratedOption.hidden = !xratedVisible
   siteXratedOption.disabled = !xratedVisible
   editXratedOption.hidden = !xratedVisible
   editXratedOption.disabled = !xratedVisible
-  if (!xratedVisible && webFilter === 'xrated') {
+  if ((!xratedVisible || !xratedUnlocked) && webFilter === 'xrated') {
     webFilter = 'video'
     for (const chip of webKindButtons) chip.setAttribute('aria-pressed', String(chip.dataset.kind === webFilter))
     if (tab === 'web') applyFilter()
   }
+  // The Adult chip comes and goes with the PIN, so the pane's rows are read again.
+  renderMenu()
+  if (settingsVisible && section === 'credentials') renderParental()
 }
 
 function renderParental() {
@@ -3299,11 +5832,17 @@ function renderParental() {
   parentalNewPin.hidden = !parentalSaved.pinSet
   parentalRemove.hidden = !parentalSaved.pinSet
   parentalPin.placeholder = parentalSaved.pinSet ? 'Current PIN' : '4 to 8 digits'
-  parentalStatus.textContent = !parentalSaved.pinSet ? 'No PIN' : parentalSaved.hidden ? 'Hidden' : 'Shown'
-  parentalStatus.classList.toggle('online', parentalSaved.pinSet && !parentalSaved.hidden)
+  parentalStatus.textContent = !parentalSaved.pinSet
+    ? 'No PIN'
+    : parentalSaved.hidden
+      ? 'Hidden'
+      : parentalSaved.unlocked
+        ? 'Shown — unlocked'
+        : 'Shown — locked'
+  parentalStatus.classList.toggle('online', parentalSaved.pinSet && !parentalSaved.hidden && parentalSaved.unlocked)
   parentalNote.hidden = false
   parentalNote.textContent = !parentalSaved.pinSet
-    ? 'Choose a PIN to bring the X-rated section to the Games tab. Without one it never appears.'
+    ? 'Choose a PIN to bring the Adult section to the Games tab. Without one it never appears.'
     : parentalSaved.hidden
       ? 'Enter the PIN to change any of this. The section stays off the Games tab while this switch is off.'
       : 'Enter the PIN to change any of this, or a new one below to change the PIN.'
@@ -3336,16 +5875,123 @@ async function applyParental(input) {
   parentalSaved = { pinSet: false, hidden: false, ...(result.state || {}) }
   renderParental()
   parentalNote.textContent = !parentalSaved.pinSet
-    ? 'Removed. The X-rated section is away from the Games tab.'
+    ? 'Removed. The Adult chip is away from the tabs.'
     : parentalSaved.hidden
-      ? 'Saved. The X-rated section is off the Games tab while this switch is off.'
-      : 'Saved. The X-rated section is on the Games tab.'
-  // The stores and the X-rated sites are filtered where those lists are built, so both are read
+      ? 'Saved. The Adult chip is off the tabs while this switch is off.'
+      : 'Saved. The Adult chip is on the Games and Hubs tabs.'
+  // The stores and the Adult sites are filtered where those lists are built, so both are read
   // again, and the chips follow the saved state as it is now.
   loadGames()
   loadSites()
   refreshParentalGate()
 }
+
+// The one PIN prompt, used by the Adult chips and by kiosk mode. `mode: 'check'` checks the digits
+// without opening the shelf; the default opens the shelf and reloads the games, because
+// the adult entries were left out of the list while it was locked.
+function askPin({ title = 'Enter PIN', note = '', mode = 'unlock' }) {
+  if (!pinDialog) return Promise.resolve(false)
+  if (pinResolve) {
+    pinInput.focus()
+    return Promise.resolve(false)
+  }
+  pinTitle.textContent = title
+  pinNote.textContent = note
+  pinNote.hidden = !note
+  pinError.hidden = true
+  pinError.textContent = ''
+  pinInput.value = ''
+  pinInput.dataset.mode = mode
+  pinDialog.hidden = false
+  pinInput.focus()
+  // A drop-down that asked for this card is still open for a moment after its change, and it takes
+  // the keyboard back when it closes, so the field asks for it again once that has gone instead of
+  // leaving the digits to type into the select.
+  const takeFocus = () => {
+    if (!pinDialog.hidden) pinInput.focus()
+  }
+  requestAnimationFrame(takeFocus)
+  setTimeout(takeFocus, 160)
+  // The card takes the d-pad from the grid behind it, so A and B reach the prompt rather than a
+  // tile: without this the controller had no way into a PIN asked for at the chip.
+  if (api && typeof api.setPinVisible === 'function') api.setPinVisible(true)
+  return new Promise((resolve) => {
+    pinResolve = resolve
+  })
+}
+
+function closePin(result) {
+  if (!pinDialog) return
+  pinDialog.hidden = true
+  if (api && typeof api.setPinVisible === 'function') api.setPinVisible(false)
+  pinInput.value = ''
+  pinError.hidden = true
+  pinBusy = false
+  const resolve = pinResolve
+  pinResolve = null
+  if (resolve) resolve(Boolean(result))
+}
+
+async function submitPin() {
+  if (pinBusy || !api) return
+  const pin = pinInput.value.trim()
+  if (!pin) {
+    pinError.textContent = 'Enter the PIN.'
+    pinError.hidden = false
+    return
+  }
+  const mode = pinInput.dataset.mode === 'check' ? 'check' : 'unlock'
+  pinBusy = true
+  pinError.hidden = true
+  let result
+  try {
+    result = mode === 'check' ? await api.checkParental(pin) : await api.unlockParental(pin)
+  } catch {
+    result = { ok: false, error: 'That PIN could not be checked.' }
+  }
+  pinBusy = false
+  if (!result || result.ok === false) {
+    pinError.textContent = (result && result.error) || 'That PIN is not right.'
+    pinError.hidden = false
+    pinInput.select()
+    return
+  }
+  if (mode === 'unlock') {
+    // The adult entries were left out of both lists while the gate was shut — the games, and on the
+    // Entertainment tab the sites as well. Both are read again before the prompt closes, so the chip
+    // that asked finds a grid with tiles in it rather than one that fills in a moment later.
+    await reloadGatedLists(true)
+  }
+  closePin(true)
+  await refreshParentalGate()
+  if (mode === 'unlock') {
+    if (settingsVisible && section === 'family') refreshParental()
+    // Every tab can be the one behind the prompt — Adult above all, whose whole shelf the gate is —
+    // so the grid under it is drawn again whichever tab that was.
+    applyFilter()
+  }
+}
+
+pinForm.addEventListener('submit', (event) => {
+  event.preventDefault()
+  submitPin()
+})
+pinCancel.addEventListener('click', () => closePin(false))
+pinDialog.addEventListener('click', (event) => {
+  if (event.target === pinDialog) closePin(false)
+})
+pinDialog.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    closePin(false)
+  }
+})
+pinInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    submitPin()
+  }
+})
 
 parentalSave.addEventListener('click', () =>
   applyParental({
@@ -3359,14 +6005,15 @@ parentalRemove.addEventListener('click', () =>
   applyParental({ remove: true, pin: parentalPin.value.trim() }),
 )
 
-for (const tab of settingsTabs) tab.addEventListener('click', () => showSection(tab.dataset.section))
+for (const tab of settingsTabs) {
+  tab.addEventListener('click', () => selectSettingsSection(tab.dataset.section))
+}
 
 gamingRomsChange.addEventListener('click', () => changeGamingPath('roms'))
 gamingEmulatorsChange.addEventListener('click', () => changeGamingPath('emulators'))
 gamingPoolAdd.addEventListener('click', () => changeGamingPath('pool'))
 backdropDim.addEventListener('input', () => savePrefsSoon({ dim: Number(backdropDim.value) / 100 }))
 backdropBlur.addEventListener('input', () => savePrefsSoon({ backdropBlur: Number(backdropBlur.value) }))
-ringSpeed.addEventListener('input', () => savePrefsSoon({ ringSpeed: Number(ringSpeed.value) }))
 
 backdropImageBrowse.addEventListener('click', async () => {
   if (!api || typeof api.pickBackdrop !== 'function') return
@@ -3383,6 +6030,51 @@ backdropImageClear.addEventListener('click', () => {
 })
 
 uiFontSelect.addEventListener('change', () => savePrefs({ uiFont: uiFontSelect.value }))
+
+// The launcher tab a menu kind draws: Games hands over to the library while its Titles category is
+// the one pressed, the way the Games row's Titles chip opens that shelf.
+function kindTab(kind) {
+  if (kind === 'shopping') return 'shop'
+  if (kind === 'gaming') return tab === 'emulation' ? 'emulation' : 'gaming'
+  return kind
+}
+
+// The menu's first screen: a kind opens its panes, and the two selects that follow switch the kind
+// and the category without going back.
+for (const button of menuStartEl.querySelectorAll('.menu-kind')) {
+  button.addEventListener('click', () => {
+    const kind = button.dataset.kind
+    if (adultChipPressed()) lockAdultShelf()
+    tab = kindTab(kind)
+    menuKind = kind
+    applyFilter()
+  })
+}
+
+// Back goes from the panes to the first screen of kinds, with the kind it left still selected.
+menuBack.addEventListener('click', () => {
+  menuKind = ''
+  renderMenu()
+})
+
+menuKindSelect.addEventListener('change', () => {
+  const kind = menuKindSelect.value
+  if (adultChipPressed()) lockAdultShelf()
+  tab = kindTab(kind)
+  menuKind = kind
+  applyFilter()
+})
+
+menuCategorySelect.addEventListener('change', () => {
+  setMenuFilter(menuKind, menuCategorySelect.value)
+  applyFilter()
+})
+
+menuSortSelect.addEventListener('change', () => {
+  setMenuSort(menuKind, menuSortSelect.value)
+  applyFilter()
+})
+
 
 startImageBrowse.addEventListener('click', async () => {
   if (!api || typeof api.pickStartIcon !== 'function') return
@@ -3418,11 +6110,18 @@ audioInputVolume.addEventListener('input', () => setAudioVolumeSoon(1, audioInpu
 audioOutputMute.addEventListener('click', () => toggleAudioMute(0))
 audioInputMute.addEventListener('click', () => toggleAudioMute(1))
 
-ledColour.addEventListener('input', () => {
-  leds.colour = ledColour.value
-  renderLeds()
-  applyLedsSoon()
-})
+for (const [input, index] of [
+  [ledRed, 0],
+  [ledGreen, 1],
+  [ledBlue, 2],
+]) {
+  if (!input) continue
+  input.addEventListener('input', () => {
+    const parts = rgbParts(leds.colour) || rgbParts(DEFAULT_LEDS.colour)
+    parts[index] = Number(input.value)
+    setLedColour(rgbHex(parts))
+  })
+}
 
 ledReset.addEventListener('click', async () => {
   leds = { ...DEFAULT_LEDS }
@@ -3430,8 +6129,8 @@ ledReset.addEventListener('click', async () => {
   await applyLeds()
 })
 
-// Only the X-rated kind is split further, so its type select is only on screen for that kind — in the
-// add form when X-rated is picked, and in the edit form when the site being edited is already one.
+// Only the Adult kind is split further, so its type select is only on screen for that kind — in the
+// add form when Adult is picked, and in the edit form when the site being edited is already one.
 function syncTypeSelects() {
   siteType.hidden = siteKind.value !== 'xrated'
   editSiteType.hidden = editKindRow.hidden || editSiteKind.value !== 'xrated'
@@ -3460,9 +6159,10 @@ siteForm.addEventListener('submit', async (event) => {
     closeAddMenu()
     if (tab === 'gaming') setMyGames(result)
     else {
-      // Land on the tab the new site belongs to, so a site added to X-rated is in front of the person
+      // Land on the tab the new site belongs to, so a site added to Adult is in front of the person
       // who added it instead of behind another tab.
-      if (siteKind.value === 'xrated' && webFilter === 'xrated') xratedType = siteType.value || 'other'
+      if (siteKind.value === 'xrated' && webFilter === 'xrated') webSort = siteType.value || 'other'
+      else if (siteKind.value === webFilter && sortTable(webFilter).length) webSort = sortOf({ kind: webFilter, type: '' })
       setSites(result)
     }
     input.focus()
@@ -3479,10 +6179,18 @@ addWebappKind.addEventListener('click', () => showAppPanel('web'))
 webappForm.addEventListener('submit', async (event) => {
   event.preventDefault()
   if (!api) return
-  const result = await api.addSite({ url: webappUrl.value, name: webappName.value, section: 'apps' })
+  const category = webappCategorySelect.value || webAppsCategory
+  const result = await api.addSite({
+    url: webappUrl.value,
+    name: webappName.value,
+    section: 'apps',
+    category,
+  })
   if (result && result.ok) {
     webappUrl.value = ''
     webappName.value = ''
+    // The new web application is already in the category that was picked, so show that one.
+    webAppsCategory = category
     closeAddMenu()
     setSites(result)
     input.focus()
@@ -3492,64 +6200,56 @@ webappForm.addEventListener('submit', async (event) => {
 })
 
 // The two pickers behind the Games tab's +. A cancelled dialog comes back as null, which is not an
-// error: the menu simply stays where it was.
-// A PC game is chosen with the program dialog, so there is no small form for it: the kind button and
-// the Games + under the PC chip both come straight here.
-async function addPcGameNow(fromChip) {
+// error: the menu simply stays where it was. A PC game is chosen with the program dialog, but its
+// category is picked in the small form first; the Adult chip keeps its direct picker because that
+// section has no categories.
+async function addPcGameNow(category) {
   if (!api) return
   gameError.hidden = true
-  const result = await api.addPcGame('')
+  const adult = tab === 'gaming' && gameFilter === 'xrated'
+  const chosen = adult ? 'other' : category || standaloneCategory
+  // A game added under the Adult chip belongs to that section, wherever its file lives.
+  const result = await api.addPcGame('', { adult, category: chosen })
   if (!result) return
   if (!result.ok) {
-    const message = result.error || 'That game could not be added.'
-    // From the chip there is no form open to put the message in, so the grid's own note carries it.
-    if (fromChip) {
-      closeAddMenu()
-      showGamesNote(message)
-      return
-    }
-    gameError.textContent = message
+    gameError.textContent = result.error || 'That game could not be added.'
     gameError.hidden = false
     addMenu.hidden = false
     return
   }
+  // Land on the category the game was filed under, so its tile is in view once the menu closes.
+  if (!adult) standaloneCategory = chosen
   setMyGames(result)
   closeAddMenu()
   input.focus()
 }
 
-addPcGame.addEventListener('click', addPcGameNow)
-
-addRomGame.addEventListener('click', async () => {
-  if (!api) return
-  gameError.hidden = true
-  const result = await api.addRomGame(addRomPlatform.value)
-  if (!result) return
-  if (!result.ok) {
-    gameError.textContent = result.error || 'That game could not be added.'
-    gameError.hidden = false
-    return
-  }
-  setMyGames(result)
-  closeAddMenu()
-  input.focus()
+addPcGame.addEventListener('click', () => {
+  if (tab === 'gaming' && gameFilter === 'xrated') addPcGameNow('other')
+  else showGamePcForm()
 })
 
-addRomKind.addEventListener('click', () => showGamePanel('rom'))
-addWebKind.addEventListener('click', () => showGamePanel('web'))
+gamePcForm.addEventListener('submit', async (event) => {
+  event.preventDefault()
+  await addPcGameNow(gamePcCategorySelect.value)
+})
+
+addWebKind.addEventListener('click', showGameWebForm)
 gameBack.addEventListener('click', resetGameMenu)
 
 gameWebForm.addEventListener('submit', async (event) => {
   event.preventDefault()
   if (!api) return
   gameError.hidden = true
-  const result = await api.addWebGame({ url: gameWebUrl.value, name: gameWebName.value })
+  const category = gameWebCategorySelect.value || webGameCategory
+  const result = await api.addWebGame({ url: gameWebUrl.value, name: gameWebName.value, category })
   if (!result) return
   if (!result.ok) {
     gameError.textContent = result.error || 'That web game could not be added.'
     gameError.hidden = false
     return
   }
+  webGameCategory = category
   setMyGames(result)
   closeAddMenu()
   input.focus()
@@ -3563,7 +6263,6 @@ function renderScrapeCandidates(candidates) {
     const button = document.createElement('button')
     button.type = 'button'
     button.className = 'scrape-candidate'
-    button.title = candidate.title
 
     const thumb = document.createElement('span')
     thumb.className = 'scrape-thumb'
@@ -3687,9 +6386,13 @@ input.addEventListener('keydown', (event) => {
   // First Escape drops the filter (or an open panel), a second one puts the launcher away.
   if (!addMenu.hidden) {
     closeAddMenu()
+  } else if (webSortsOpen) {
+    setWebSorts(false)
   } else if (input.value) {
     input.value = ''
     applyFilter()
+  } else if (searchOpen) {
+    closeSearch()
   } else if (api && api.hide) {
     api.hide()
   }
@@ -3707,23 +6410,48 @@ document.addEventListener('click', (event) => {
   if (!addMenu.hidden && !addMenu.contains(event.target) && !addButton.contains(event.target)) {
     closeAddMenu()
   }
+  if (webSortsOpen && webCategoryEl && !webCategoryEl.contains(event.target)) {
+    setWebSorts(false)
+  }
 })
 
 // Typing should reach the search box as soon as the launcher has focus, unless the settings
 // sheet is the thing being used.
 window.addEventListener('focus', () => {
-  if (!settingsVisible) input.focus()
+  // The PIN card is a real modal: the search box behind it must not take focus back.
+  if (!settingsVisible && (!pinDialog || pinDialog.hidden)) input.focus()
 })
 
 for (const button of gameFilterButtons) {
-  button.addEventListener('click', () => {
-    gameFilter = button.dataset.filter || 'store'
+  button.addEventListener('click', async () => {
+    const wanted = button.dataset.filter || 'store'
+    // Titles is a section rather than a filter of the Games grid: its chip opens the list.
+    if (wanted === 'titles') {
+      switchTab('emulation')
+      return
+    }
+    if (wanted === 'xrated') {
+      if (!xratedVisible) return
+      if (!xratedUnlocked) {
+        const ok = await askPin({
+          title: 'Unlock Adult',
+          note: 'Enter the parental PIN — Confirm opens the keypad. The shelf then opens and instantly locks itself upon unfocus.',
+        })
+        if (!ok) return
+      }
+    }
+    const wasAdult = gameFilter === 'xrated'
+    gameFilter = wanted
     for (const chip of gameFilterButtons) chip.setAttribute('aria-pressed', String(chip === button))
     // A note outlives its chip otherwise: the + on the new chip reports in the same place.
     showGamesNote('')
-    if (gameFilter === 'recomp' && !recompsLoaded) loadRecomps()
     syncAddLabel()
-    applyFilter()
+    // The shelf chips are the Games row's own: one pressed while the library is drawn goes back to
+    // the Games grid it belongs to.
+    if (tab === 'emulation') switchTab('gaming')
+    else applyFilter()
+    // Moving off the Adult chip locks the shelf it opened.
+    if (wasAdult && wanted !== 'xrated') lockAdultShelf()
   })
 }
 
@@ -3741,36 +6469,216 @@ for (const button of appsKindButtons) {
 
 // The Entertainment chips work the same way: one is always pressed, and it is what the grid holds.
 for (const button of webKindButtons) {
-  button.addEventListener('click', () => {
-    webFilter = button.dataset.kind || 'video'
-    // Pressing X-Rated starts at the first sort rather than remembering the last one: a filter nobody
-    // can see themselves setting is a filter that hides tiles for no visible reason.
-    if (webFilter === 'xrated') xratedType = firstXratedType()
+  button.addEventListener('click', async () => {
+    const wanted = button.dataset.kind || 'video'
+    if (wanted === 'xrated') {
+      if (!xratedVisible) return
+      if (!xratedUnlocked) {
+        const ok = await askPin({
+          title: 'Unlock Adult',
+          note: 'Enter the parental PIN — Confirm opens the keypad. The shelf then opens and instantly locks itself upon unfocus.',
+        })
+        if (!ok) return
+      }
+    }
+    const wasAdult = webFilter === 'xrated'
+    webFilter = wanted
+    // Pressing a chip starts at its first sort rather than remembering the last one: a filter nobody
+    // can see themselves setting is a filter that hides tiles for no visible reason. The list's own
+    // highlight is set to it too, or it would keep pointing at the sort from before.
+    if (sortTable(webFilter).length) {
+      webSort = firstWebSort()
+      for (const sort of webSortButtons) {
+        sort.setAttribute('aria-selected', String(sort.dataset.type === webSort))
+      }
+    }
     for (const chip of webKindButtons) chip.setAttribute('aria-pressed', String(chip === button))
     applyFilter()
+    // Moving off the Adult chip locks the shelf it opened.
+    if (wasAdult && wanted !== 'xrated') lockAdultShelf()
   })
 }
 
+if (webCategoryButton) {
+  webCategoryButton.addEventListener('click', () => setWebSorts(!webSortsOpen))
+}
+
 tabApps.addEventListener('click', () => switchTab('apps'))
+tabMedia.addEventListener('click', () => switchTab('media'))
 tabWeb.addEventListener('click', () => switchTab('web'))
 tabGaming.addEventListener('click', () => switchTab('gaming'))
+// The Emulation level reads the library on its first open; later opens use what it read.
+tabEmulation.addEventListener('click', () => switchTab('emulation'))
+tabShop.addEventListener('click', () => {
+  switchTab('shop')
+})
 
 // A controller's shoulders step along the same strip, left to right as the tabs are drawn:
-// Applications, Games, Entertainment, wrapping at either end. L1 arrives as 'left', R1 as 'right'.
-const TAB_ORDER = ['apps', 'gaming', 'web']
+// Applications, Games, Hubs, Media and Shopping, wrapping at either end. L1 arrives as 'left', R1
+// as 'right'. The library is not in this list: it is a shelf of Games, opened by its chip.
+const TAB_ORDER = ['apps', 'gaming', 'web', 'media', 'shop']
 function stepTab(step) {
   // The settings sheet covers the tabs, so a shoulder press there belongs to whatever it has open.
   if (settingsVisible) return
-  const index = TAB_ORDER.indexOf(tab)
-  switchTab(TAB_ORDER[(index + step + TAB_ORDER.length) % TAB_ORDER.length])
+  // Adult joins the strip while the PIN is set; stepping onto it asks the PIN like a click does. The
+  // sections the console view leaves off its tab row are stepped over there.
+  const order = TAB_ORDER.filter((name) => !(consoleView() && CONSOLE_HIDDEN_TABS.includes(name)))
+  if (!order.length) return
+  // The Titles shelf belongs to Games, so the strip counts it as standing where Games stands: a press
+  // forward lands on the next section and a press back on the one before it.
+  const index = order.indexOf(tab === 'emulation' ? 'gaming' : tab)
+  if (index < 0) return
+  const next = order[(index + step + order.length) % order.length]
+  switchTab(next)
 }
 if (api && typeof api.onTabStep === 'function') {
   api.onTabStep((direction) => stepTab(direction === 'left' ? -1 : 1))
 }
 
+// A controller's triggers step along the kind chips under the tabs: Stores, Standalone, Adult and
+// Web in Games, and the row the current tab shows. The strips down the left are left to the
+// pointer: the triggers only move along the pills at the top. Whatever is chosen is clicked rather
+// than set here, so the filter, its note and the + label all go through the one path a click takes.
+// L2 arrives as 'left', R2 as 'right', and a hidden chip is stepped over rather than selected.
+const KIND_ROWS = {
+  apps: appsKindButtons,
+  gaming: gameFilterButtons,
+  // The Titles shelf is drawn beside the Games row, and its chip stands in that row: the triggers
+  // step out of it onto Stores or Web, the same as any other shelf.
+  emulation: gameFilterButtons,
+  web: webKindButtons,
+  shop: shopChipButtons,
+}
+// The triggers move along the pills at the top only. The library's platforms are a carousel down
+// the left, reached with the pointer, so the Emulation section has no row for them.
+function kindChips() {
+  return KIND_ROWS[tab] || []
+}
+function stepKind(step) {
+  if (settingsVisible) return
+  const chips = kindChips().filter((chip) => !chip.hidden)
+  if (!chips.length) return
+  const pressed = chips.findIndex((chip) => chip.getAttribute('aria-pressed') === 'true')
+  const index = pressed < 0 ? 0 : (pressed + step + chips.length) % chips.length
+  chips[index].click()
+}
+// The details column follows the game the pointer rests on or the pad stands on. Both move the focus,
+// so one pass over the two events covers them.
+for (const shelf of [defaultGridEl, gridEl]) {
+  if (!shelf) continue
+  const showDetails = (event) => {
+    if (!detailsAllowed()) return
+    const tile = event.target && event.target.closest ? event.target.closest('.tile') : null
+    if (tile && shelf.contains(tile)) renderDetails(tile)
+  }
+  shelf.addEventListener('mouseover', showDetails)
+  shelf.addEventListener('focusin', showDetails)
+}
+
+// A library row's name keeps its size, so a name longer than the row runs on past its edge: the row
+// that is lit scrolls it sideways, a little slower than reading speed, and puts it back when the
+// pointer or the pad leaves.
+let slidingName = null
+let slideFrame = 0
+
+function slideName(name, on) {
+  if (!name) return
+  if (!on) {
+    if (slidingName !== name) return
+    slidingName = null
+    if (slideFrame) cancelAnimationFrame(slideFrame)
+    slideFrame = 0
+    name.scrollLeft = 0
+    return
+  }
+  if (slidingName === name) return
+  if (slidingName) slidingName.scrollLeft = 0
+  if (slideFrame) cancelAnimationFrame(slideFrame)
+  slideFrame = 0
+  slidingName = name
+  const room = name.scrollWidth - name.clientWidth
+  if (room <= 0) return
+  // The row is read for a moment before the slide starts, and the slide keeps a steady pace, so a
+  // long title is read while it moves rather than raced past.
+  const started = performance.now()
+  const wait = 350
+  const span = Math.max(1200, (room / 48) * 1000)
+  const step = (now) => {
+    if (slidingName !== name) return
+    const at = now - started - wait
+    if (at > 0) name.scrollLeft = room * Math.min(1, at / span)
+    if (at < span) slideFrame = requestAnimationFrame(step)
+  }
+  slideFrame = requestAnimationFrame(step)
+}
+
+function rowOf(target) {
+  if (!document.body.classList.contains('has-emulation-platforms')) return null
+  return target && target.closest ? target.closest('.grid .tile, .menu-entries .tile') : null
+}
+
+function rowNameOf(target) {
+  const row = rowOf(target)
+  return row ? row.querySelector('.tile-name') : null
+}
+
+// A move from one part of a row to another is still the same row: the slide carries on until the
+// pointer leaves the row itself, so a pass over the name and then the pads does not start it again.
+function sameRow(event, row) {
+  const from = event.relatedTarget && event.relatedTarget.closest ? event.relatedTarget : null
+  return Boolean(from) && rowOf(from) === row
+}
+
+// The shelves the names slide on: the launcher's own grids, and the Desktop pane's list of rows.
+for (const shelf of [defaultGridEl, gridEl, menuEntriesEl]) {
+  if (!shelf) continue
+  shelf.addEventListener('mouseover', (event) => {
+    const row = rowOf(event.target)
+    if (!row || sameRow(event, row)) return
+    slideName(rowNameOf(event.target), true)
+  })
+  shelf.addEventListener('mouseout', (event) => {
+    const row = rowOf(event.target)
+    if (!row || sameRow(event, row)) return
+    slideName(rowNameOf(event.target), false)
+  })
+  shelf.addEventListener('focusin', (event) => slideName(rowNameOf(event.target), true))
+  shelf.addEventListener('focusout', (event) => slideName(rowNameOf(event.target), false))
+}
+
+// The on-screen keyboard brings the global search up. Closing the keyboard leaves the search where
+// it is — the results are still there to read, or to walk on the pad — and Escape, or the launcher
+// going away, is what puts it away.
+if (api && typeof api.onKeyboard === 'function') {
+  api.onKeyboard((open) => {
+    if (open) openSearch()
+  })
+}
+
+// A key pressed on the keyboard does the same. The press that brings the well up is the first letter
+// of the query, since it opens the field rather than landing in it.
+document.addEventListener('keydown', (event) => {
+  if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return
+  if (event.key !== 'Backspace' && event.key.length !== 1) return
+  if (settingsVisible || !pinDialog.hidden) return
+  const target = event.target
+  if (target && target.closest && target.closest('input, textarea, select')) return
+  openSearch()
+  input.value = event.key === 'Backspace' ? input.value.slice(0, -1) : input.value + event.key
+  applyFilter()
+  event.preventDefault()
+})
+
+if (api && typeof api.onKindStep === 'function') {
+  api.onKindStep((direction) => stepKind(direction === 'left' ? -1 : 1))
+}
+
+fillCategorySelects()
 buildPowerMenu()
 buildPowerActions()
 loadPrefs()
+  .then(restorePlace)
+  .catch(() => {})
 loadInfo()
 loadLeds()
 loadPointer()
@@ -3778,13 +6686,25 @@ loadTriggerEffects()
 loadPrograms()
 loadSites()
 loadGames()
-loadRoms()
-loadRecomps()
 syncAddLabel()
 refreshParentalGate()
 if (api && typeof api.onSites === 'function') api.onSites((payload) => mergeIcons(payload))
+// A newer FMHY harvest arrived while the launcher is up: the Hubs shelves are read again from the
+// main process, so a site that left the wiki leaves the tab and the sorts follow it.
+if (api && typeof api.onSitesReload === 'function') api.onSitesReload(() => loadSites())
+if (api && typeof api.onGameIcons === 'function') api.onGameIcons((payload) => mergeGameIcons(payload))
 // A cover looked up in the background after a game was added.
 if (api && typeof api.onGames === 'function') api.onGames((payload) => setMyGames(payload))
+// The pause card picks the view, and it can do that while the launcher is open behind it. The style
+// that comes back is the one being drawn, so the page swaps to it instead of waiting to be reloaded.
+if (api && typeof api.onPrefs === 'function') {
+  api.onPrefs((saved) => {
+    if (!saved || !saved.menuStyle || saved.menuStyle === prefs.menuStyle) return
+    prefs = { ...prefs, menuStyle: saved.menuStyle }
+    applyMenuStyle()
+  })
+}
+
 let motionFrame = 0
 if (api && typeof api.onShown === 'function') {
   api.onShown(() => {
@@ -3793,8 +6713,20 @@ if (api && typeof api.onShown === 'function') {
     cancelAnimationFrame(motionFrame)
     motionFrame = requestAnimationFrame(() => {
       document.body.classList.remove('booting', 'closing')
-      // Every open starts on Games, wherever the launcher was left.
-      switchTab('gaming')
+      // The gate is read before the landing tab is picked, because the shelf that was open when the
+      // launcher was put away has locked itself since; the chip it leaves behind goes with it.
+      if (searchOpen) closeSearch()
+      refreshParentalGate()
+        .catch(() => {})
+        .finally(() => {
+          switchTab('gaming')
+        })
+      // The Start 7 menu's first screen is its five kinds: it comes back there, rather than open in
+      // the pane the game was started from.
+      if (prefs.menuStyle === 'menu') {
+        menuKind = ''
+        renderMenu()
+      }
       loadInfo()
       loadGames()
     })
@@ -3809,9 +6741,18 @@ if (api && typeof api.onClosing === 'function') {
 if (api && typeof api.onOpenSettings === 'function') {
   api.onOpenSettings((name, origin) => openSettings(SECTIONS[name] ? name : undefined, origin || 'tray'))
 }
-if (api && typeof api.onHidden === 'function') api.onHidden(() => closeSettings())
+// Hiding the launcher closes what was open over it, the PIN card among them: a card left standing
+// is a question the next open would be asking before anyone pressed anything.
+if (api && typeof api.onHidden === 'function') {
+  api.onHidden(() => {
+    if (pinDialog && !pinDialog.hidden) closePin(false)
+    closeSettings()
+  })
+}
 
-// --- Devices: NetConnect, the phone app this computer serves on the network --------------------
+
+
+// --- Devices: NetShell Connect, the phone app this computer serves on the network --------------------
 
 let linkList = []
 let linkInfo = { address: '', port: 0, code: '' }
@@ -3823,6 +6764,13 @@ function showQr(image, source) {
 }
 
 function renderLinkInfo() {
+  // Bound to this computer alone: the pane says so plainly instead of showing an address and a code
+  // a phone has no way to use.
+  const localOnly = Boolean(linkInfo.localOnly)
+  if (netLocalNote) netLocalNote.hidden = !localOnly
+  if (netCopy) netCopy.disabled = localOnly
+  if (netAppCopy) netAppCopy.disabled = localOnly
+  if (netNewCode) netNewCode.disabled = localOnly
   if (netAddress) netAddress.value = linkInfo.address ? `http://${linkInfo.address}:${linkInfo.port}/` : ''
   // The download address is typed or pasted when the phone's camera cannot scan the code. It points
   // at this computer rather than GitHub, so the phone only needs the network it is already on.
@@ -3853,7 +6801,7 @@ function linkAgo(iso) {
 // Which build this computer would hand a phone, when it last looked for a newer one, and whether the
 // look after that failed — an old check and a failed one are different things to see.
 function describeAppBuild(info) {
-  const build = info.appBuild ? `Serving NetConnect ${info.appBuild}` : 'No build of NetConnect downloaded yet'
+  const build = info.appBuild ? `Serving NetShell Connect ${info.appBuild}` : 'No build of NetShell Connect downloaded yet'
   // A successful check rewrites the note without the failure, so anything left here is the last word.
   const parts = []
   if (info.appCheckedAt) parts.push(`last checked for a newer one ${linkAgo(new Date(info.appCheckedAt).toISOString())}`)
@@ -3880,11 +6828,11 @@ function describeLinkDevice(device) {
 
   let reason = ''
   if (device.reachable && device.native === false) {
-    reason = 'It is the page in a browser, which cannot read notifications — install and open the NetConnect app once so it can relay them.'
+    reason = 'It is the page in a browser, which cannot read notifications — install and open the NetShell Connect app once so it can relay them.'
   } else if (device.reachable && device.notifications === false) {
     reason = 'The phone has not allowed notification access, so nothing is being forwarded.'
   } else if (device.reachable && device.native === null) {
-    reason = 'It connected without saying whether it is the app or a browser — reopen NetConnect on the phone so it reports itself.'
+    reason = 'It connected without saying whether it is the app or a browser — reopen NetShell Connect on the phone so it reports itself.'
   } else if (device.reachable && device.native === true && device.notifications !== true) {
     reason = 'The app is here but did not say whether it may read notifications; open its Phone notifications card on the phone.'
   } else if (!device.reachable) {
@@ -4019,6 +6967,150 @@ if (api && typeof api.linkDevices === 'function') {
   }
   api.onOpenSettings(() => refreshLinkDevices())
   refreshLinkDevices()
+}
+
+// --- Display, startup, profile, updates and the PIN-gated shelves -------------------------------
+
+netshellDisplay.addEventListener('change', async () => {
+  await savePrefs({ displayId: netshellDisplay.value })
+  refreshDisplays()
+})
+
+pointerSize.addEventListener('change', () => savePrefs({ pointerSize: Number(pointerSize.value) }))
+pointerMotion.addEventListener('change', () => savePrefs({ pointerMotion: pointerMotion.value }))
+pointerShapes.addEventListener('change', () =>
+  savePrefs({ pointerShapes: pointerShapes.checked ? 'all' : 'arrow' }),
+)
+
+autostartToggle.addEventListener('click', async () => {
+  if (!api || typeof api.setAutostart !== 'function') return
+  autostartToggle.disabled = true
+  const result = await api.setAutostart(autostartToggle.dataset.enabled !== '1')
+  if (result && result.ok === false) {
+    autostartNote.hidden = false
+    autostartNote.textContent = result.error || 'Windows would not change the startup entry.'
+  }
+  await refreshAutostart()
+})
+
+profileExport.addEventListener('click', async () => {
+  if (!api || typeof api.exportProfile !== 'function') return
+  profileExport.disabled = true
+  const result = await api.exportProfile()
+  profileExport.disabled = false
+  if (!result || result.cancelled) return
+  profileNote.hidden = false
+  profileNote.textContent = result.ok ? `Saved to ${result.path}` : result.error || 'The profile could not be saved.'
+})
+
+profileImport.addEventListener('click', async () => {
+  if (!api || typeof api.importProfile !== 'function') return
+  profileImport.disabled = true
+  const result = await api.importProfile()
+  profileImport.disabled = false
+  if (!result || result.cancelled) return
+  profileNote.hidden = false
+  profileNote.textContent = result.ok
+    ? 'Profile restored. NetShell is restarting to read it.'
+    : result.error || 'The profile could not be restored.'
+})
+
+updateCheck.addEventListener('click', () => checkForUpdates())
+// The note follows the download as it runs, so a 130 MB installer does not look like a click that
+// did nothing.
+if (api && typeof api.onUpdateStatus === 'function') {
+  api.onUpdateStatus((message) => {
+    if (!message) return
+    if (message.phase === 'download') {
+      const mb = (bytes) => (Number(bytes || 0) / (1024 * 1024)).toFixed(1)
+      updateNote.textContent = Number(message.total)
+        ? `Downloading ${message.name || 'the installer'} — ${mb(message.received)} of ${mb(message.total)} MB…`
+        : `Downloading ${message.name || 'the installer'}…`
+      return
+    }
+    if (message.phase === 'install') updateNote.textContent = 'Downloaded. Closing NetShell to install…'
+  })
+}
+
+updateOpen.addEventListener('click', async () => {
+  if (!api || typeof api.installUpdate !== 'function') return
+  updateOpen.disabled = true
+  updateCheck.disabled = true
+  updateNote.textContent = 'Starting the download…'
+  let result
+  try {
+    result = await api.installUpdate()
+  } catch {
+    result = { ok: false, error: 'The update could not be installed.' }
+  }
+  updateOpen.disabled = false
+  updateCheck.disabled = false
+  if (!result || result.ok === false) {
+    updateNote.textContent = (result && result.error) || 'The update could not be installed.'
+    return
+  }
+  updateOpen.hidden = true
+  updatePage.hidden = true
+  updateNote.textContent = 'Installing. NetShell closes now and comes back when the setup is done.'
+})
+
+updatePage.addEventListener('click', () => {
+  if (api && typeof api.openExternal === 'function' && updatePage.dataset.url) {
+    api.openExternal(updatePage.dataset.url)
+  }
+})
+
+logsOpen.addEventListener('click', async () => {
+  if (!api || typeof api.openLogs !== 'function') return
+  const result = await api.openLogs()
+  diagnosticsNote.hidden = false
+  diagnosticsNote.textContent = result && result.error ? result.error : 'The log folder is open.'
+})
+
+diagnosticsCopy.addEventListener('click', async () => {
+  if (!api || typeof api.copyDiagnostics !== 'function') return
+  const result = await api.copyDiagnostics()
+  diagnosticsNote.hidden = false
+  diagnosticsNote.textContent = result && result.ok
+    ? 'Diagnostics copied to the clipboard.'
+    : (result && result.error) || 'Diagnostics could not be copied.'
+})
+
+// Tab follows the same two-level rule as the d-pad: the sections on the left, a section's controls
+// on the right. Back leaves the right pane for the left one, and only leaves the left for good.
+settingsView.addEventListener('keydown', (event) => {
+  if (!settingsVisible || event.key !== 'Tab') return
+  const nodes =
+    settingsStage === 'nav'
+      ? settingsTabs.filter((tabButton) => tabButton.offsetParent !== null)
+      : settingsPaneFocusables()
+  if (!nodes.length) return
+  event.preventDefault()
+  const current = nodes.indexOf(document.activeElement)
+  const advance = current === -1
+    ? (event.shiftKey ? nodes.length - 1 : 0)
+    : (current + (event.shiftKey ? -1 : 1) + nodes.length) % nodes.length
+  setPadFocus(nodes[advance])
+})
+
+settingsView.addEventListener('focusin', (event) => {
+  if (settingsVisible && event.target && event.target !== padFocus && event.target.classList) {
+    setPadFocus(event.target)
+  }
+})
+
+if (api && typeof api.onPadNav === 'function') api.onPadNav((action) => handlePadNav(action))
+if (api && typeof api.onDisplayChanged === 'function') {
+  api.onDisplayChanged(() => {
+    refreshDisplays()
+    loadInfo()
+  })
+}
+if (api && typeof api.onParental === 'function') {
+  api.onParental(() => {
+    refreshParentalGate()
+    if (settingsVisible && section === 'family') refreshParental()
+  })
 }
 
 input.focus()

@@ -9,19 +9,20 @@
 // desktop behind is covered and no click is swallowed outside a card.
 //
 // Every card is also kept in a short history, which the bar's notifications button reads: a card is
-// on screen for three seconds, and what it said should still be there when the screen was busy.
+// on screen for five seconds, and what it said should still be there when the screen was busy.
 
 const path = require('node:path')
 const { BrowserWindow, ipcMain, screen } = require('electron')
 const ui = require('./ui')
 
-// The card is read from across a room, so it is roomier than a desktop notification: 380 by 84
-// points, with the icon and both lines of text scaled to match (src/toast/toast.css).
-const CARD_WIDTH = 380
-const CARD_HEIGHT = 84
-const GAP = 10
-const MARGIN = 20
-const VISIBLE_MS = 3000
+// The card is read from a sofa, so it is sized for a television rather than a desktop notification:
+// 480 by 112 points, with the icon and both lines of text scaled to match (src/toast/toast.css), and
+// it stays up long enough to be read from that distance.
+const CARD_WIDTH = 480
+const CARD_HEIGHT = 112
+const GAP = 14
+const MARGIN = 28
+const VISIBLE_MS = 5000
 const LEAVE_MS = 220
 const MAX_CARDS = 3
 const HISTORY_MAX = 40
@@ -74,6 +75,8 @@ function snapshot() {
       text: entry.text,
       icon: entry.icon,
       at: entry.at,
+      seen: entry.seen,
+      replyTo: entry.replyTo,
     })),
   }
 }
@@ -173,10 +176,20 @@ function remove(id) {
   }, LEAVE_MS)
 }
 
+// A card raised by something that can be answered carries where the answer goes: the phone that sent
+// it, named for the panel and identified for the reply. Anything else has nothing to reply to.
+function replyTarget(input) {
+  if (!input || typeof input !== 'object') return null
+  const id = String(input.id || '').slice(0, 80)
+  if (!id) return null
+  return { id, name: String(input.name || '').slice(0, 80) }
+}
+
 /**
- * Raises a notification: a title, a line of text, a Material icon name, and an action to run when
- * the card is clicked. It goes on top of any others and disappears after three seconds unless the
- * caller asks for longer. The card stays in the notifications list after it leaves the screen.
+ * Raises a notification: a title, a line of text, a Material icon name, an action to run when the
+ * card is clicked, and the phone to answer when there is one. It goes on top of any others and
+ * disappears after five seconds unless the caller asks for longer. The card stays in the
+ * notifications list after it leaves the screen.
  */
 function show(input) {
   const source = input || {}
@@ -187,6 +200,7 @@ function show(input) {
     text: String(source.text || '').slice(0, 300),
     icon: String(source.icon || 'notifications').slice(0, 40),
     action: typeof source.action === 'function' ? source.action : null,
+    replyTo: replyTarget(source.replyTo),
   }
   cards.push(card)
   while (cards.length > MAX_CARDS) {
@@ -202,6 +216,7 @@ function show(input) {
     icon: card.icon,
     at: Date.now(),
     action: card.action,
+    replyTo: card.replyTo,
     seen: false,
   })
   if (history.length > HISTORY_MAX) history.length = HISTORY_MAX
@@ -221,6 +236,13 @@ function show(input) {
 /** The list and the unread count, for the bar's notifications panel. */
 function state() {
   return snapshot()
+}
+
+/** One entry as it is stored, for the panel's reply route: the title gives the answer its context. */
+function find(id) {
+  const entry = history.find((item) => item.id === Number(id))
+  if (!entry) return null
+  return { id: entry.id, title: entry.title, replyTo: entry.replyTo }
 }
 
 /** The list has been opened: nothing in it is new any more. */
@@ -281,4 +303,4 @@ ipcMain.on('toast:action', (_event, id) => activate(Number(id)))
 
 ipcMain.on('toast:ready', () => push())
 
-module.exports = { show, clear, state, unread, seen, dismiss, activate, clearHistory, onChange }
+module.exports = { show, clear, state, find, unread, seen, dismiss, activate, clearHistory, onChange }

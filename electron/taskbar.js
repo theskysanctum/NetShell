@@ -1,8 +1,10 @@
 'use strict'
 
+const fs = require('node:fs')
+const path = require('node:path')
 const koffi = require('koffi')
-const { screen } = require('electron')
-const trayHost = require('./tray')
+const { app, screen } = require('electron')
+const { backupPath, readJsonSync, writeJsonSync } = require('./store-file')
 
 // While NetShell runs Explorer's taskbar has its auto-hide trigger disabled and is hidden, so it
 // cannot wake up over NetShell's bar. On quit the original flags and window state are restored.
@@ -44,6 +46,53 @@ let api = null
 let restoreTo = null // the taskbar's own flags, from before the launcher changed them
 let announced = false
 let restoreArea = null // the work area from before it was widened to the display
+// Set by release(). A bar refresh already in flight can reach ensureHidden() after shutdown has
+// restored Windows' taskbar; without this it would hide it again and write a fresh crash marker,
+// which the next start would then "recover" from.
+let stopped = false
+
+// A crash cannot run release(), so the state that was there before the takeover is written beside
+// the other NetShell stores. The next start puts it back before taking the taskbar again; otherwise
+// the already-hidden state would be recorded as the user's own and auto-hide would stay off.
+function statePath() {
+  return path.join(app.getPath('userData'), 'taskbar-state.json')
+}
+
+function saveState() {
+  try {
+    writeJsonSync(statePath(), { restoreTo, restoreArea })
+  } catch {
+    // The next start can still read the taskbar as it finds it; this is only a safety net.
+  }
+}
+
+function clearState() {
+  // The crash marker is transient, unlike the other stores: its .bak copy must go with it, or the
+  // next start reads the backup and "recovers" a taskbar that was in fact restored cleanly.
+  for (const file of [statePath(), backupPath(statePath())]) {
+    try {
+      fs.unlinkSync(file)
+    } catch {
+      // that copy was not there
+    }
+  }
+}
+
+/** Puts back a taskbar left behind by a NetShell that did not reach will-quit. */
+function recover() {
+  if (restoreTo !== null || restoreArea !== null) return false
+  try {
+    const saved = readJsonSync(statePath())
+    restoreTo = saved && saved.restoreTo !== undefined ? saved.restoreTo : null
+    restoreArea = saved && saved.restoreArea ? saved.restoreArea : null
+  } catch {
+    return false
+  }
+  if (restoreTo === null && restoreArea === null) return false
+  release()
+  console.log('Taskbar: restored the state a previous run left behind')
+  return true
+}
 
 function load() {
   if (api) return api
@@ -57,6 +106,16 @@ function load() {
     settings: user32.func('int SystemParametersInfoW(uint32 action, uint32 param, _Inout_ NS_RECT *rect, uint32 winIni)'),
   }
   return api
+}
+
+// Explorer's own taskbar window: the one whose flags are read and whose state is put back. NetShell
+// no longer hosts a Shell_TrayWnd of its own, so the class name finds the real taskbar.
+function explorerTray() {
+  try {
+    return load().bar('Shell_TrayWnd', null)
+  } catch {
+    return 0n
+  }
 }
 
 function blank() {
@@ -74,10 +133,10 @@ function blank() {
 // the bottom edge by briefly showing the taskbar over NetShell's bar. Turning the edge trigger off
 // as well keeps it away, and release() restores the user's original setting.
 function ensureHidden() {
+  if (stopped) return
   try {
     const { message, visible, show } = load()
-    // NetShell hosts a second Shell_TrayWnd for the systray. Only Explorer's real one is touched.
-    const hWnd = trayHost.explorerTray()
+    const hWnd = explorerTray()
     if (!hWnd) return
     // A failed takeover has no original state to put back, so it must not change the setting.
     if (restoreTo !== null) {
@@ -118,19 +177,29 @@ function widenWorkArea() {
     current.right === full.right &&
     current.bottom === full.bottom
   if (same) return
-  if (restoreArea === null) restoreArea = { ...current }
+  if (restoreArea === null) {
+    restoreArea = { ...current }
+    saveState()
+  }
   settings(SPI_SETWORKAREA, 0, full, 0)
 }
 
 function takeOver() {
   try {
+    // A marker from a killed run is settled first, so the flags read below are the user's own.
+    // recover() releases, which stops further touches; taking over is what starts them again.
+    recover()
+    stopped = false
     const { message } = load()
-    const hWnd = trayHost.explorerTray()
+    const hWnd = explorerTray()
     if (!hWnd) return
     const data = blank()
     data.hWnd = hWnd
     const flags = Number(message(ABM_GETSTATE, data))
-    if (restoreTo === null) restoreTo = flags
+    if (restoreTo === null) {
+      restoreTo = flags
+      saveState()
+    }
     ensureHidden()
     if (!announced) {
       announced = true
@@ -152,6 +221,7 @@ function takeOver() {
 }
 
 function release() {
+  stopped = true
   if (restoreArea) {
     try {
       load().settings(SPI_SETWORKAREA, 0, restoreArea, 0)
@@ -160,22 +230,23 @@ function release() {
     }
     restoreArea = null
   }
-  if (restoreTo === null) return
-  try {
-    const { message, show } = load()
-    const hWnd = trayHost.explorerTray()
-    if (hWnd) {
-      show(hWnd, SW_SHOW)
-      const data = blank()
-      data.hWnd = hWnd
-      data.lParam = restoreTo
-      message(ABM_SETSTATE, data)
+  if (restoreTo !== null) {
+    try {
+      const { message, show } = load()
+      const hWnd = explorerTray()
+      if (hWnd) {
+        show(hWnd, SW_SHOW)
+        const data = blank()
+        data.hWnd = hWnd
+        data.lParam = restoreTo
+        message(ABM_SETSTATE, data)
+      }
+    } catch {
+      // The shell keeps its current state; this is not worth failing a quit over.
     }
-  } catch {
-    // The shell keeps its current state; this is not worth failing a quit over.
-  } finally {
-    restoreTo = null
   }
+  restoreTo = null
+  clearState()
 }
 
-module.exports = { takeOver, release, ensureHidden }
+module.exports = { takeOver, release, recover, ensureHidden }

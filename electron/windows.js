@@ -4,6 +4,7 @@
 // enumerates real top-level windows and focuses them on request.
 // One request line in, one JSON line out.
 
+const fs = require('node:fs')
 const path = require('node:path')
 const { spawn } = require('node:child_process')
 const { app } = require('electron')
@@ -91,6 +92,14 @@ function onStdout(chunk) {
 function startChild() {
   if (child || stopped || unavailable) return
   const script = path.join(app.getAppPath(), 'scripts', 'windows.ps1')
+  // An install that left the helper scripts out can never run this one. Saying so once beats a
+  // PowerShell every second and a half that only exits with "the argument does not exist".
+  if (!fs.existsSync(script)) {
+    unavailable = true
+    console.warn(`Windows list: ${script} is missing, so NetShell cannot list or focus windows`)
+    failPending(new Error('window helper missing'))
+    return
+  }
   const proc = spawn(
     'powershell.exe',
     // The helper's last argument is this app's pid: it puts the pointer back if the app vanishes.
@@ -102,6 +111,18 @@ function startChild() {
   proc.stderr.setEncoding('utf8')
   proc.stdout.on('data', onStdout)
   proc.stderr.on('data', () => {})
+  // A helper that has gone leaves the pipe closed, and the next write raises EPIPE as an event on
+  // the stream, not as a throw. An 'error' event with no handler is a main-process exception, which
+  // Windows shows as a JavaScript error dialog over the launcher. Here it means this helper is
+  // gone, so it is ended and the exit path below starts another one.
+  proc.stdin.on('error', () => {
+    failPending(new Error('window helper pipe closed'))
+    try {
+      proc.kill()
+    } catch {
+      // already gone
+    }
+  })
   proc.on('error', () => {
     unavailable = true
     child = null
@@ -216,9 +237,19 @@ async function focus(hwnd) {
   return maximize(handle)
 }
 
+// A window a click has just put away stays away. The watch reads a poll that can be a moment old, and
+// one taken just before a minimize still describes the window as up — putting it straight back up is
+// what "minimise and it re-maximises" looks like. Two watch ticks is long enough for the poll to catch
+// up, and short enough that restoring the window by hand still brings it back.
+const heldBack = new Map() // hwnd -> the time it may be put back up again
+const HOLD_MS = 2000
+
 async function minimize(hwnd) {
   const handle = String(hwnd || '')
-  return handle ? ack(`minimize:${handle}`) : { ok: false }
+  if (!handle) return { ok: false }
+  const result = await ack(`minimize:${handle}`)
+  if (result.ok) heldBack.set(handle, Date.now() + HOLD_MS)
+  return result
 }
 
 // A window that is up but not full screen goes straight back up: restored by hand, dragged down, or
@@ -238,14 +269,25 @@ async function watchOnce() {
     return
   }
   const live = new Set(list.items.map((item) => item.hwnd))
+  const now = Date.now()
+  for (const [hwnd, until] of heldBack) if (until <= now) heldBack.delete(hwnd)
   for (const item of list.items) {
     // NetShell's own bar, launcher and notifications are not apps on the screen; a put-away window
     // is where the user left it.
     if (item.pid === process.pid || item.minimized || item.maximized) continue
+    if ((heldBack.get(item.hwnd) || 0) > now) continue
+    // A window with an owner is a dialog or a save prompt hanging off another window, answered where
+    // it appears: putting it on screen full size is not the watch's business.
+    if (item.owned) continue
     if (refused.has(item.hwnd)) continue
     // Borderless fullscreen windows — most games, video players, emulators — are neither minimised
     // nor maximised, so without this the watch keeps maximising them and taking their focus away.
     if (fullscreen.fillsDisplay(item.hwnd)) continue
+    // The poll was taken when this pass began, and a window can be minimised while it runs: the
+    // state is asked for again right before the window is touched, so a click that lands in between
+    // is not undone.
+    const info = await state(item.hwnd)
+    if (info.minimized) continue
     await maximize(item.hwnd)
     const after = await state(item.hwnd)
     if (!after.maximized) refused.add(item.hwnd)
@@ -265,7 +307,9 @@ function stopWatch() {
   if (!watchTimer) return
   clearInterval(watchTimer)
   watchTimer = null
+  // A hold is only about the watch's next pass: nothing is left over for a watch started later.
   refused.clear()
+  heldBack.clear()
 }
 
 // Back and Forward in one named window, for the bar's arrows: the helper brings that window to the
@@ -280,6 +324,46 @@ async function navigate(hwnd, direction) {
 async function close(hwnd) {
   const handle = String(hwnd || '')
   return handle ? ack(`close:${handle}`) : { ok: false }
+}
+
+/**
+ * One function key (F2 saves a RetroArch state, F4 loads one) sent to a window, and only while that
+ * window is in front — a keystroke aimed at the wrong window would type into it instead.
+ */
+async function pressKey(hwnd, key) {
+  const handle = Number(hwnd)
+  const vk = Number(key)
+  if (!Number.isInteger(handle) || handle <= 0 || !Number.isInteger(vk) || vk <= 0) return { ok: false }
+  return ack(`key:${vk}:${handle}`)
+}
+
+/**
+ * The last resort for a game that answers Alt+F4 with a question of its own: the process is ended,
+ * and only ever the pid of the window that was in front. The helper refuses its own pid and the
+ * launcher's, so a bad number cannot take NetShell down.
+ */
+async function endProcess(pid) {
+  const target = Number(pid)
+  if (!Number.isInteger(target) || target <= 0) return { ok: false }
+  return ack(`end:${target}`, 6000)
+}
+
+/**
+ * One of the keyboard's media or volume keys (playpause, next, prev, mute, volup, voldown). Whatever
+ * is playing answers it, so no player has to be named.
+ */
+async function mediaKey(name) {
+  const key = String(name || '')
+  return key ? ack(`media:${key}`) : { ok: false }
+}
+
+/**
+ * The menu's way out of a game: Alt+F4 to the window in front, or a polite WM_CLOSE when it has
+ * already lost the foreground. The helper decides, because it is the one looking at the screen.
+ */
+async function exitGame(hwnd) {
+  const handle = String(hwnd || '')
+  return handle ? ack(`exit:${handle}`) : { ok: false }
 }
 
 // The icon the window itself shows, as a PNG data URL ('' when it has none). Better than the .exe's
@@ -350,6 +434,10 @@ module.exports = {
   startWatch,
   stopWatch,
   close,
+  exitGame,
+  endProcess,
+  pressKey,
+  mediaKey,
   navigate,
   state,
   icon,
