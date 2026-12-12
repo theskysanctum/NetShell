@@ -2408,6 +2408,19 @@ body.has-emulation-platforms {
   opacity: 0.65;
 }
 
+/* Renaming a phone happens in its own row, so the field takes the name's place rather than opening a
+   dialog over the list. */
+.link-device-input {
+  flex: 1;
+  min-width: 120px;
+  padding: 6px 9px;
+  font: inherit;
+  color: var(--ink, #fff);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+}
+
 /* Settings → Devices: the NetShell Connect address and its one-time pairing code. */
 .link-inline {
   display: flex;

@@ -25,6 +25,14 @@ const host = {
     read: () => '',
     write: () => {},
   },
+  // The launcher's colours and typeface, so the phone wears the same theme as the computer it talks
+  // to. A theme is not a secret: it is served before pairing, so the page never flashes its own
+  // colours first and then changes.
+  theme: null,
+}
+
+function setTheme(read) {
+  host.theme = typeof read === 'function' ? read : null
 }
 
 function configure(options) {
@@ -799,6 +807,15 @@ function clipboardText() {
   return String(host.clipboard.read() ?? '')
 }
 
+// The launcher's own answers, handed in by the shell: a name, and the function behind it. Empty
+// until the shell says what it offers, so a server started on its own (npm run connect) answers
+// "not offered" rather than pretending.
+let api = {}
+
+function setApi(map) {
+  api = map && typeof map === 'object' ? map : {}
+}
+
 function handle(peer, message) {
   if (message.t === 'pair') {
     const wait = pairWait(peer)
@@ -852,6 +869,28 @@ function handle(peer, message) {
 
   if (!peer.device) {
     peer.send({ t: 'denied', reason: 'Pair with the computer first.' })
+    return
+  }
+
+  // Everything the launcher itself can do, by name: the shell hands in a small map when it starts
+  // (library.shelves, library.tiles, library.launch, pad.set), and a phone asks for one of them
+  // rather than the server growing a message for every shelf and every control. Only a paired phone
+  // gets here, so the map is the computer's own, not the network's.
+  if (message.t === 'call') {
+    const id = String(message.id || '')
+    const method = String(message.method || '')
+    const fn = Object.prototype.hasOwnProperty.call(api, method) ? api[method] : null
+    if (typeof fn !== 'function') {
+      peer.send({ t: 'result', id, ok: false, error: 'That request is not offered.' })
+      return
+    }
+    const args = Array.isArray(message.args) ? message.args : []
+    Promise.resolve()
+      .then(() => fn(...args))
+      .then((value) => peer.send({ t: 'result', id, ok: true, value: value === undefined ? null : value }))
+      .catch((error) =>
+        peer.send({ t: 'result', id, ok: false, error: String((error && error.message) || error || 'It failed.') }),
+      )
     return
   }
 
@@ -1033,6 +1072,22 @@ function serve(request, response) {
   }
 
   // The installed app's background listener posts here; everything else is the page.
+  // The phone's colours, before it has paired: the launcher's accent, palette and typeface, as the
+  // computer has them now. A failure here is an empty theme, and the page keeps its own colours.
+  if (url.pathname === '/theme.json') {
+    let theme = {}
+    try {
+      theme = (typeof host.theme === 'function' ? host.theme() : null) || {}
+    } catch {
+      theme = {}
+    }
+    response.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    })
+    response.end(JSON.stringify(theme))
+    return
+  }
   if (url.pathname === '/notify') {
     receiveNotification(request, response)
     return
@@ -1168,6 +1223,42 @@ function removeDevice(id) {
   return state()
 }
 
+// A phone is named when it pairs, and "Android phone" says nothing once there are two of them.
+// Renaming keeps the pairing: the token, the history and the open connection stay as they are.
+function renameDevice(id, name) {
+  const device = devices.find((item) => item.id === String(id || ''))
+  if (!device) return state()
+  const wanted = String(name || '')
+    .replace(/[\u0000-\u001f]/g, '')
+    .trim()
+    .slice(0, 40)
+  if (!wanted) return state()
+  device.name = wanted
+  const peer = live.get(device.id)
+  if (peer) peer.send({ t: 'renamed', name: wanted })
+  save()
+  events.emit('devices', list())
+  return state()
+}
+
+// Every phone at once: each is told it expired before its entry goes, so a phone still open pairs
+// again instead of retrying a token the computer has dropped.
+function removeAllDevices() {
+  for (const device of devices) {
+    const peer = live.get(device.id)
+    if (peer) {
+      peer.send({ t: 'expired' })
+      peer.device = null
+      peer.drop()
+    }
+    live.delete(device.id)
+  }
+  devices = []
+  save()
+  events.emit('devices', list())
+  return state()
+}
+
 // An answer to a notification, sent back to the phone that raised it. It carries the notification's
 // title so the phone can say what is being answered.
 function reply(deviceId, title, text) {
@@ -1213,12 +1304,16 @@ function ping() {
 
 module.exports = {
   configure,
+  setApi,
+  setTheme,
   start,
   stop,
   state,
   list,
   rotateCode,
   removeDevice,
+  removeAllDevices,
+  renameDevice,
   sendClipboard,
   reply,
   ping,

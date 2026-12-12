@@ -57,6 +57,8 @@ contextBridge.exposeInMainWorld('netshell', {
   linkNewCode: () => ipcRenderer.invoke('shell:link-new-code'),
   linkCheckApp: () => ipcRenderer.invoke('shell:link-check-app'),
   linkRemove: (id) => ipcRenderer.invoke('shell:link-remove', id),
+  linkRemoveAll: () => ipcRenderer.invoke('shell:link-remove-all'),
+  linkRename: (id, name) => ipcRenderer.invoke('shell:link-rename', id, name),
   linkClipboard: (text) => ipcRenderer.invoke('shell:link-clipboard', text || ''),
   linkPing: () => ipcRenderer.invoke('shell:link-ping'),
   onLinkDevices: (callback) => ipcRenderer.on('shell:link-devices', (_event, devices) => callback(devices)),

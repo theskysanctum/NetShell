@@ -163,6 +163,7 @@ const apiAnilistToken = document.getElementById('api-anilist-token')
 const apiStashdbKey = document.getElementById('api-stashdb-key')
 const apiTheporndbToken = document.getElementById('api-theporndb-token')
 const linkDevices = document.getElementById('link-devices')
+const linkRemoveAll = document.getElementById('link-remove-all')
 const linkNote = document.getElementById('link-note')
 const linkCopy = document.getElementById('link-copy')
 const linkPing = document.getElementById('link-ping')
@@ -6846,12 +6847,55 @@ function describeLinkDevice(device) {
   return reason ? `${sentence} ${reason}` : sentence
 }
 
+// Renaming happens in the row itself. A dialog would cover the list it belongs to, and the name is
+// one short word; Enter saves it and Escape gives the old one back.
+function startRenameDevice(row, name, device) {
+  const input = document.createElement('input')
+  input.className = 'link-device-input'
+  input.type = 'text'
+  input.maxLength = 40
+  input.value = device.name || ''
+  input.setAttribute('aria-label', 'Name of this phone')
+  const save = document.createElement('button')
+  save.type = 'button'
+  save.className = 'site-secondary'
+  save.textContent = 'Save'
+  const cancel = document.createElement('button')
+  cancel.type = 'button'
+  cancel.className = 'site-secondary'
+  cancel.textContent = 'Cancel'
+  const finish = () => {
+    renderLinkInfo()
+    renderLinkDevices()
+  }
+  save.addEventListener('click', async () => {
+    const wanted = input.value.trim()
+    if (!wanted) {
+      input.focus()
+      return
+    }
+    linkInfo = (await api.linkRename(device.id, wanted)) || linkInfo
+    linkList = linkInfo.devices || []
+    finish()
+  })
+  cancel.addEventListener('click', finish)
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') save.click()
+    if (event.key === 'Escape') finish()
+  })
+  name.replaceWith(input)
+  row.append(save, cancel)
+  input.focus()
+  input.select()
+}
+
 function renderLinkDevices() {
   if (!linkDevices) return
   linkDevices.textContent = ''
   linkNote.textContent = linkList.length
     ? ''
     : 'No phones paired yet. Open the address above on a phone and type the code.'
+  if (linkRemoveAll) linkRemoveAll.hidden = linkList.length === 0
   for (const device of linkList) {
     const row = document.createElement('div')
     row.className = 'link-device'
@@ -6862,6 +6906,11 @@ function renderLinkDevices() {
     state.className = 'link-device-state'
     state.textContent = device.reachable ? 'Connected' : 'Paired, away'
     row.append(name, state)
+    const rename = document.createElement('button')
+    rename.type = 'button'
+    rename.className = 'site-secondary'
+    rename.textContent = 'Rename'
+    rename.addEventListener('click', () => startRenameDevice(row, name, device))
     const button = document.createElement('button')
     button.type = 'button'
     button.className = 'site-secondary'
@@ -6872,7 +6921,7 @@ function renderLinkDevices() {
       renderLinkInfo()
       renderLinkDevices()
     })
-    row.append(button)
+    row.append(rename, button)
     const detail = document.createElement('span')
     detail.className = 'link-device-detail'
     detail.textContent = describeLinkDevice(device)
@@ -6891,6 +6940,19 @@ async function refreshLinkDevices() {
   }
   renderLinkInfo()
   renderLinkDevices()
+}
+
+if (linkRemoveAll) {
+  linkRemoveAll.addEventListener('click', async () => {
+    if (!linkList.length) return
+    // One press cannot undo this, so it names what is about to happen and how many phones it costs.
+    const count = linkList.length
+    if (!window.confirm(`Remove all ${count} paired phone(s)? Each one must pair again with the code on this screen.`)) return
+    linkInfo = (await api.linkRemoveAll()) || linkInfo
+    linkList = linkInfo.devices || []
+    renderLinkInfo()
+    renderLinkDevices()
+  })
 }
 
 if (api && typeof api.linkDevices === 'function') {

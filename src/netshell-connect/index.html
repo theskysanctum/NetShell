@@ -130,16 +130,66 @@
           </div>
           <button id="forget" class="ghost" type="button">Forget this computer</button>
         </section>
+
+        <!-- Tiles: the launcher's own shelves, read from the computer, with a tap to start one. -->
+        <section class="screen" data-screen="tiles" hidden>
+          <p id="tiles-note" class="note">Loading…</p>
+          <div id="tiles-grid" class="tiles" role="list" aria-label="Tiles"></div>
+        </section>
+
+        <!-- Pad: the phone as a controller, driving the Xbox pad the computer exposes to games. The
+             controls are one grid rather than rows, so a phone held sideways puts the sticks at the
+             two ends and the d-pad and face buttons between them. -->
+        <section class="screen" data-screen="gamepad" hidden>
+          <div id="gamepad" class="gamepad" aria-label="Gamepad">
+            <button class="gp-bumper lb" type="button" data-pad-button="lb">LB</button>
+            <button class="gp-bumper rb" type="button" data-pad-button="rb">RB</button>
+            <div class="gp-stick" id="stick-left" data-stick="left" role="slider" aria-label="Left stick" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0">
+              <span class="gp-knob"></span>
+            </div>
+            <div class="gp-dpad" role="group" aria-label="D-pad">
+              <button class="gp-dir up" type="button" data-pad-button="up" aria-label="Up">▲</button>
+              <button class="gp-dir left" type="button" data-pad-button="left" aria-label="Left">◀</button>
+              <button class="gp-dir right" type="button" data-pad-button="right" aria-label="Right">▶</button>
+              <button class="gp-dir down" type="button" data-pad-button="down" aria-label="Down">▼</button>
+            </div>
+            <div class="gp-face" role="group" aria-label="Face buttons">
+              <button class="gp-face-button y" type="button" data-pad-button="y">Y</button>
+              <button class="gp-face-button x" type="button" data-pad-button="x">X</button>
+              <button class="gp-face-button b" type="button" data-pad-button="b">B</button>
+              <button class="gp-face-button a" type="button" data-pad-button="a">A</button>
+            </div>
+            <div class="gp-stick" id="stick-right" data-stick="right" role="slider" aria-label="Right stick" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0">
+              <span class="gp-knob"></span>
+            </div>
+            <div class="gp-small-row">
+              <button class="gp-small" type="button" data-pad-button="back">Back</button>
+              <button class="gp-small" type="button" data-pad-button="ls">L3</button>
+              <button class="gp-small" type="button" data-pad-button="rs">R3</button>
+              <button class="gp-small" type="button" data-pad-button="start">Start</button>
+            </div>
+          </div>
+          <p class="note">Sticks and buttons drive the computer's Xbox pad, whose triggers stay at rest.</p>
+        </section>
       </div>
     </main>
 
-    <nav id="tabs" class="tabs" hidden aria-label="Screens">
-      <button class="tab on" type="button" data-tab="mouse">Mouse</button>
-      <button class="tab" type="button" data-tab="keys">Keys</button>
-      <button class="tab" type="button" data-tab="clipboard">Clipboard</button>
-      <button class="tab" type="button" data-tab="computer">Computer</button>
-      <button class="tab" type="button" data-tab="phone">Phone</button>
-    </nav>
+    <!-- One dock along the bottom, where the thumb rests: the kinds, categories and genres of the
+         shelf in view, then the shelves, then the controls. Everything else sits above it. -->
+    <footer id="dock" class="dock" hidden>
+      <div id="chips" class="chips" role="tablist" aria-label="Kinds" hidden></div>
+      <nav id="tabs" class="tabs" hidden aria-label="Shelves">
+        <div id="shelves" class="shelves" role="tablist" aria-label="Shelves"></div>
+      </nav>
+      <nav id="tools" class="tools" hidden aria-label="Computer controls">
+        <button class="key" type="button" data-tool="mouse">Trackpad</button>
+        <button class="key" type="button" data-tool="keys">Keys</button>
+        <button class="key" type="button" data-tool="clipboard">Paste</button>
+        <button class="key" type="button" data-tool="computer">Computer</button>
+        <button class="key" type="button" data-tool="phone">Phone</button>
+        <button class="key" type="button" data-tool="gamepad">Pad</button>
+      </nav>
+    </footer>
 
     <script src="app.js"></script>
   </body>

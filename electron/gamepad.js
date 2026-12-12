@@ -38,6 +38,7 @@ const REFRESH_AFTER_MS = 1000 // wait this long after a controller is lost befor
 const REFRESH_EVERY_MS = 3000 // then reset it this often while none is attached
 const SNAPSHOT_MS = 5000 // how long to wait for the bridge's own pad to appear
 const SLOT_CHECK_MS = 600 // how long the new pad is given to turn up in an XInput slot
+const PHONE_RELEASE_MS = 1500 // a phone that stops sending lets go of the pad after this long
 
 // DualSense output reports, as used by the Linux hid-playstation driver and DS4Windows. USB is
 // report 0x02 with a 47-byte common block starting at byte 1. Bluetooth is report 0x31 with a
@@ -108,6 +109,25 @@ const BUTTON_FLAGS = [
 // never handed to the virtual pad: RetroArch reads this pad and binds a guide press to its own menu
 // through its controller profiles, which it applies after the kiosk config has turned that off.
 const GUIDE_INDEX = 5
+
+// The buttons a phone's pad may press, by the index the virtual pad expects. GUIDE is left out for
+// the same reason the physical path leaves it out: the shell owns that key.
+const PHONE_BUTTONS = {
+  a: 0,
+  b: 1,
+  x: 2,
+  y: 3,
+  back: 4,
+  start: 6,
+  ls: 7,
+  rs: 8,
+  lb: 9,
+  rb: 10,
+  up: 11,
+  down: 12,
+  left: 13,
+  right: 14,
+}
 
 const AXIS = { leftX: 0, leftY: 1, rightX: 2, rightY: 3, leftTrigger: 4, rightTrigger: 5 }
 
@@ -461,6 +481,82 @@ function detachTarget() {
     runtime.target = null
     runtime.last = null
   }
+}
+
+// --- The phone's pad --------------------------------------------------------------------------
+
+// A phone can drive the same virtual pad the bridge already plugs in for a controller, so a game
+// sees one ordinary Xbox pad whether the input came from a controller or a fingertip. The pad is
+// plugged in on the first phone state and taken away again shortly after the last, so nothing is
+// left behind on the machine when the phone is put down.
+
+let phoneTimer = null
+
+// Whether the phone is the one holding the pad right now: the scans below read this so they leave
+// the pad alone while it does, and do not restart SDL underneath it.
+function phoneHolding() {
+  return phoneTimer !== null
+}
+
+/**
+ * The phone's sticks, triggers and buttons as one XUSB report. The phone counts stick Y down as
+ * positive and so does SDL, so the sample is built the way SDL reports one and toReport() does the
+ * flipping the pad needs, rather than a second mapping living here.
+ */
+function phoneReport(state) {
+  const input = state && typeof state === 'object' ? state : {}
+  const buttons = BUTTON_FLAGS.map(() => 0)
+  const wanted = Array.isArray(input.buttons) ? input.buttons : []
+  for (const name of wanted) {
+    const index = PHONE_BUTTONS[String(name || '').toLowerCase()]
+    if (index !== undefined) buttons[index] = 1
+  }
+  // A stick arrives as -1..1 and a trigger as 0..1; SDL's own scale is what the mapper expects.
+  const stick = (value) => clamp(Number(value) * 32767, -32768, 32767)
+  const pull = (value) => clamp(Number(value) * 32767, 0, 32767)
+  return toReport({
+    buttons,
+    axes: [stick(input.leftX), stick(input.leftY), stick(input.rightX), stick(input.rightY), pull(input.leftTrigger), pull(input.rightTrigger)],
+  })
+}
+
+function releasePhonePad() {
+  phoneTimer = null
+  if (!runtime.api || !runtime.target) return
+  // A report that lets go of every button first: a button held when the phone slipped away would
+  // otherwise stay down on the pad for as long as it is plugged in.
+  try {
+    runtime.api.vigem_target_x360_update(runtime.client, runtime.target, phoneReport({}))
+  } catch {
+    // the driver may already be gone
+  }
+  // A controller that arrived in the meantime keeps the pad; it is the physical path's now.
+  if (!runtime.gamepad) detachTarget()
+}
+
+/**
+ * One state from the phone. Every call also postpones the release, so a phone that keeps sending is
+ * the only thing that keeps the pad plugged in.
+ */
+function phonePad(state) {
+  if (!runtime.started) {
+    const started = start()
+    if (!started.running) return { ok: false, error: runtime.failure || 'The controller bridge could not start.' }
+  }
+  // A controller plugged in here does not block the phone: the phone takes the pad while it sends and
+  // hands it back a moment after its last state (see tick()).
+  if (runtime.suspended) return { ok: false, error: 'An emulator is reading the controller, so the phone pad is off.' }
+  if (!runtime.target) attachTarget()
+  if (!runtime.target) return { ok: false, error: runtime.failure || 'The virtual pad could not be plugged in.' }
+  const report = phoneReport(state)
+  try {
+    runtime.api.vigem_target_x360_update(runtime.client, runtime.target, report)
+  } catch (error) {
+    return { ok: false, error: `The phone pad could not send its state: ${String((error && error.message) || error)}` }
+  }
+  if (phoneTimer) clearTimeout(phoneTimer)
+  phoneTimer = setTimeout(releasePhonePad, PHONE_RELEASE_MS)
+  return { ok: true }
 }
 
 // Whatever appears in SDL after the virtual pad was plugged in is the virtual pad itself. Without
@@ -833,7 +929,11 @@ function scan(now) {
 
   const pick = pickGamepad(ids)
   if (!pick) {
-    if (runtime.gamepad || runtime.target) {
+    // While the phone holds the pad there was no controller to lose: it is not unplugged, nothing is
+    // told a controller went away, and SDL is not restarted underneath it either — a restart drops the
+    // list of the bridge's own pads, and the virtual pad would come back as a controller.
+    const phone = phoneHolding()
+    if (!phone && (runtime.gamepad || runtime.target)) {
       console.log('Controller: disconnected')
       if (runtime.onDisconnect) {
         try {
@@ -844,8 +944,10 @@ function scan(now) {
       }
     }
     closeGamepad()
-    detachTarget()
-    restartInput(now)
+    if (!phone) {
+      detachTarget()
+      restartInput(now)
+    }
     return
   }
 
@@ -947,6 +1049,10 @@ function tick() {
   try {
     scan(Date.now())
     if (!runtime.gamepad || !runtime.target) return
+    // While the phone is sending, the pad belongs to it: a real controller plugged in beside it would
+    // otherwise overwrite every report the phone writes, and the two would fight for the pad. The
+    // phone's own release timer hands it back.
+    if (phoneHolding()) return
     runtime.api.SDL_UpdateJoysticks()
     const report = toReport(readSample())
     if (runtime.last && sameReport(report, runtime.last)) return
@@ -1013,6 +1119,10 @@ function stop() {
     clearInterval(runtime.timer)
     runtime.timer = null
   }
+  if (phoneTimer) {
+    clearTimeout(phoneTimer)
+    phoneTimer = null
+  }
   try {
     clearTriggers()
   } catch {
@@ -1071,6 +1181,8 @@ function status() {
     // A controller is plugged in and open here. The bridge's own pad is a different question: it is
     // taken away while an emulator reads the controller itself, so it cannot say whether one is here.
     attached: Boolean(runtime.gamepad),
+    // The phone is driving the virtual pad, so there is a pad even with no controller plugged in.
+    phone: phoneHolding(),
     failure: runtime.failure,
   }
 }
@@ -1092,6 +1204,7 @@ module.exports = {
   onController,
   onDisconnect,
   toReport,
+  phonePad,
   read,
   buildDualsenseReport,
   ownPadIndex,
