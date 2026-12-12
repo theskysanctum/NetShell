@@ -68,6 +68,49 @@ const phoneLibrary = require('./phone-library')
 const progman = require('./progman')
 const taskbar = require('./taskbar')
 const toast = require('./toast')
+
+// The charge levels a controller's own battery is called out at, and the level each pad was last
+// told about, so one drop raises one toast and not one every half minute.
+const PAD_CHARGE_LEVELS = [15, 10, 5]
+const padChargeSaid = new Map()
+let padChargeTimer = null
+
+// The strip in the launcher's corner is a quiet note; a pad at 15, 10 or 5 percent deserves a word.
+// SDL reports the charge, and a pad on the cable, charging or full starts the levels over, as does a
+// pad that leaves. A pad whose state SDL does not name still counts, since the percentage is what
+// matters here.
+function watchPadCharge() {
+  let pads = []
+  try {
+    pads = gamepad.batteries()
+  } catch {
+    return
+  }
+  const here = new Set()
+  for (const pad of pads) {
+    here.add(pad.name)
+    const percent = pad.percent
+    if (percent === null || percent === undefined) continue
+    if (pad.state === 'charging' || pad.state === 'full' || pad.state === 'wired') {
+      padChargeSaid.delete(pad.name)
+      continue
+    }
+    const level = PAD_CHARGE_LEVELS.find((limit) => percent <= limit)
+    if (!level) {
+      padChargeSaid.delete(pad.name)
+      continue
+    }
+    const said = padChargeSaid.get(pad.name)
+    if (said !== undefined && level >= said) continue
+    padChargeSaid.set(pad.name, level)
+    toast.show({
+      title: 'Controller battery low',
+      text: `${pad.name}: ${Math.round(percent)}% left.`,
+      icon: 'battery_alert',
+    })
+  }
+  for (const name of [...padChargeSaid.keys()]) if (!here.has(name)) padChargeSaid.delete(name)
+}
 const sfx = require('./sfx')
 const ui = require('./ui')
 const windowList = require('./windows')
@@ -1547,6 +1590,13 @@ if (!app.requestSingleInstanceLock()) {
     // NetShell is the only process that can read the pad, so it hands the samples on to programs
     // like NetShell Play (pad-feed.js). Nothing listens most of the time, which costs a sample a tick.
     padFeed.start()
+    // A pad's own charge falls out of sight on the strip's corner, so the three low levels below say
+    // so in a toast. A look every 30 seconds is enough for a meter that moves this slowly.
+    watchPadCharge()
+    // SDL has just started scanning, so the first look can find nothing yet; a pad that is already
+    // low gets a second look once the list has filled in.
+    setTimeout(watchPadCharge, 10000)
+    padChargeTimer = setInterval(watchPadCharge, 30000)
     // The stick, triggers and shoulders drive the desktop mouse and shortcuts from the same pad
     // state (pointer.js). A fullscreen game in front, or the launcher's own switch, turns it off.
     const mapped = pointer.start({
@@ -1846,6 +1896,8 @@ if (!app.requestSingleInstanceLock()) {
     pointer.stop()
     controller.stop()
     padFeed.stop()
+    clearInterval(padChargeTimer)
+    padChargeTimer = null
     gamepad.stop()
     releaseTaskbar()
     windowList.stop()

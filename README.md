@@ -67,6 +67,11 @@ TV: a 1920 screen gets 30px numbers and 40px glyphs. The strip is read when the 
 then every 15 seconds. In the small menu style, where the header is the bottom bar, the strip rides
 at that bar's left end.
 
+**A low controller speaks up.** The main process reads the pads every 30 seconds, and a pad at 15,
+10 or 5 percent raises one toast each time it reaches a level: *Controller battery low — DualSense
+Wireless Controller: 15% left.* One level, one toast: the same 15 percent does not repeat. Charging,
+full, on the cable or gone starts the levels over, so the next run down is called out again.
+
 ### Add and edit
 
 The `+` button hides on Media and Shopping, and on the menu view it appears once a kind is open. It
