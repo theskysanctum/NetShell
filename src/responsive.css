@@ -1472,6 +1472,13 @@ body.menu-console .tab-stack {
   align-items: center;
 }
 
+/* A search is not about one shelf, and the well takes the line the section's name sits on: while
+   the search is up the name would be under it, so it leaves the screen with the keyboard. */
+body.menu-console.search-open .home-title,
+body.menu-console.searching .home-title {
+  display: none;
+}
+
 /* A long row of chips wraps well before the system keys, so no chip ever runs under them. */
 body.menu-console .game-filters {
   max-width: calc(100vw - 640px);
