@@ -1505,6 +1505,30 @@ body.menu-console .home-title-tile {
   white-space: nowrap;
 }
 
+/* A search brings the well up to the top of the header, where the plate's name would be under it.
+   While the results are up the name moves to the bottom of the screen, so the well has the top to
+   itself and the press still says which plate it stands on. */
+/* The stack is centred with a transform, which a fixed child would be measured against. While the
+   search is up the stack holds nothing else, so its centring comes off and the name can take the
+   screen's own bottom. */
+body.menu-console.search-open .tab-stack,
+body.menu-console.searching .tab-stack {
+  left: auto;
+  transform: none;
+}
+
+body.menu-console.search-open .home-title-tile,
+body.menu-console.searching .home-title-tile {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--bar-height, 0px) + clamp(14px, 1.6vw, 24px));
+  z-index: 4;
+  max-width: min(80vw, 900px);
+  margin: 0;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
 body.menu-console .home-title {
   display: flex;
   flex: none;
