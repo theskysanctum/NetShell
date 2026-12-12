@@ -180,7 +180,9 @@ async function save() {
   for (const [origin, entry] of cache) {
     if (entry && Number.isFinite(entry.at)) data[origin] = { icon: entry.icon || '', at: entry.at }
   }
-  await writeJson(file, data).catch(() => {})
+  // No backup copy: a lost or unreadable cache is filled again from the sites, so a second 46 MB
+  // file beside it buys nothing.
+  await writeJson(file, data, { backup: false }).catch(() => {})
 }
 
 // A batch of icons used to rewrite the whole cache once per icon; the write is now one per few

@@ -39,7 +39,10 @@ function tmpPath(file) {
   return path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.tmp`)
 }
 
-async function writeJson(file, value) {
+// A store that can be built again — the site icons, fetched from the sites themselves — passes
+// `{ backup: false }`: the write already lands whole or not at all, and a second full copy on disk
+// buys nothing when the file can simply be filled again.
+async function writeJson(file, value, options = {}) {
   const text = `${JSON.stringify(value, null, 2)}\n`
   const temp = tmpPath(file)
   await fsp.mkdir(path.dirname(file), { recursive: true })
@@ -47,10 +50,12 @@ async function writeJson(file, value) {
     await fsp.writeFile(temp, text, 'utf8')
     // The old file becomes the backup before the new one takes its place. A crash between these two
     // steps leaves the old file intact; a crash during the rename leaves one of the two complete.
-    try {
-      await fsp.copyFile(file, backupPath(file))
-    } catch {
-      // no previous file yet
+    if (options.backup !== false) {
+      try {
+        await fsp.copyFile(file, backupPath(file))
+      } catch {
+        // no previous file yet
+      }
     }
     await fsp.rename(temp, file)
   } finally {
