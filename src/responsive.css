@@ -1551,7 +1551,9 @@ body.menu-console.searching .search {
   width: auto;
   max-width: none;
   flex: 1 1 0;
-  margin-left: calc(var(--pad-strip) + clamp(12px, 1.2vw, 24px));
+  /* The well begins at the strip's own right edge, the row's own gap taken off, and runs to the
+     system keys. */
+  margin-left: calc(var(--pad-strip) - var(--gap));
 }
 
 body.menu-console.search-open .settings-wrap,
