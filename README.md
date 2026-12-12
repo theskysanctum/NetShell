@@ -98,6 +98,23 @@ tries are free; after that the wait grows. The unlock lasts while the launcher i
 Everything adult is held back while it is locked: the tiles, their names, their addresses, their
 icons and their searches.
 
+The block follows the shelf out of NetShell. While a PIN is set, NetShell runs a small proxy on
+`127.0.0.1:8931` and makes it this user's proxy setting: with the shelf shut it answers the adult
+hosts with a refusal, so they do not open in Brave either, and with the PIN's shelf open they pass
+straight through. Brave reads that setting while it runs, so the PIN takes effect on the next page
+with nothing restarted. Quitting NetShell puts the earlier proxy setting back, and the values it
+replaced are kept on disk so a crash is put right at the next start. A small keeper process runs
+beside NetShell and puts the setting back within a second if NetShell is killed outright, so the PC
+is never left pointing at a port nobody listens on. The proxy serves the browsers of this Windows
+user only: another account, or a program that is not a browser, is refused at the door. It judges
+addresses, never pages: a program that ignores the system proxy, or adult material on a general
+site, is out of its reach.
+
+Behind the catalog's own hosts sits a community list, as a just-in-case layer: Steven Black's
+porn-only hosts file, about 77,000 names, shipped as a snapshot in `electron/data/adult-community.txt`
+rather than downloaded at start. Three general sites it catches — `theindex.moe`, `kawaiifu.com` and
+`limetorrents.lol` — stay open, listed in `electron/adult-community.js`.
+
 Kiosk mode lives in **Settings → Advanced**. It only hides *Exit NetShell* from the power menu, and
 turning it on asks for the PIN when one is set.
 

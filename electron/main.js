@@ -63,6 +63,7 @@ const emulation = require('./emulation')
 const files = require('./files')
 const launching = require('./launch-maximized')
 const parental = require('./parental')
+const adultProxy = require('./adult-proxy')
 const netshellConnect = require('./netshell-connect')
 const phoneLibrary = require('./phone-library')
 const progman = require('./progman')
@@ -1007,6 +1008,15 @@ async function diagnostics() {
   return lines.join('\n')
 }
 
+// The Adult shelf's block sits in the proxy setting, so it is wired up while a PIN is set — with no
+// PIN there is no shelf to keep shut, and the user's own proxy setting is left alone. The proxy asks
+// the shelf for its state on every request, so opening it with the PIN needs nothing here.
+async function syncAdultBlock() {
+  const state = await parental.state().catch(() => ({ pinSet: false }))
+  if (state.pinSet) await adultProxy.start({ open: () => parental.isUnlocked() })
+  else await adultProxy.stop()
+}
+
 function registerIpc() {
   ipcMain.handle('shell:sites', () => appList.getSites())
   // Site icons are fetched in the background; the launcher is told when one turns up.
@@ -1179,7 +1189,12 @@ function registerIpc() {
   // Parental controls keep their own file (see parental.js): the pane can learn whether a PIN is set,
   // and only that PIN turns the controls off.
   ipcMain.handle('shell:parental', () => parental.state())
-  ipcMain.handle('shell:set-parental', (_event, input) => parental.save(input || {}))
+  ipcMain.handle('shell:set-parental', async (_event, input) => {
+    const result = await parental.save(input || {})
+    // A PIN that was just set puts the block in place; one that was removed takes it away.
+    syncAdultBlock()
+    return result
+  })
   ipcMain.handle('shell:pick-start-icon', () => pickStartIcon())
   ipcMain.handle('shell:pick-icon', () => pickIcon())
   ipcMain.handle('shell:pick-backdrop', () => pickBackdrop())
@@ -1487,6 +1502,10 @@ if (!app.requestSingleInstanceLock()) {
     parental.onChange(() => {
       if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:parental-changed')
     })
+    // The Adult shelf's block: a proxy on loopback, set as this user's proxy, that answers for the
+    // adult hosts while the shelf is shut. It is only wired up once a PIN has been set, since with
+    // no PIN there is no shelf to keep shut, and the setting is put back when NetShell quits.
+    syncAdultBlock()
     createOverlay()
     // Escapes is the desktop wallpaper: it comes up with the launcher and stays windowless, so the
     // desktop is dressed before anyone opens its panel. Missing or packaged out, this is a no-op.
@@ -1903,5 +1922,12 @@ if (!app.requestSingleInstanceLock()) {
     windowList.stop()
     netshellConnect.stop()
     toast.clear()
+    // A PC left pointing at a proxy that is no longer there would have no web at all, so the setting
+    // is put back before the process goes. stopNow is the same restoring as stop, without the await
+    // this last handler cannot use.
+    adultProxy.stopNow()
   })
+
+  // The paths that never reach will-quit — a closed console, a failed load — put the setting back too.
+  process.on('exit', () => adultProxy.stopNow())
 }
