@@ -116,8 +116,10 @@ image), one button per window, then volume, battery, Wi-Fi, Bluetooth, notificat
   hides or comes back.
 - It steps aside while a fullscreen window is in front — a game, a video, `F11` — once the
   foreground has stayed fullscreen across a second check.
-- The battery button shows the charge and opens Settings → Power. A machine without a battery shows
-  no battery button.
+- The battery button shows the charge and opens Settings → Power. Hover it and the tooltip adds the
+  controller's own battery while a pad is attached: a Bluetooth pad reports a percentage, and a
+  cabled one says it runs from the cable. A machine without a battery shows no battery button,
+  unless a pad that reports a charge is attached.
 - The notifications button carries an unread badge; the cards stack in the top right, and the
   history panel lists what was missed.
 

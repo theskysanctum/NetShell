@@ -295,6 +295,9 @@ function load() {
     SDL_GetGamepadAxis: sdl.func('int16 SDL_GetGamepadAxis(void *gamepad, int axis)'),
     SDL_GetGamepadButton: sdl.func('uint8 SDL_GetGamepadButton(void *gamepad, int button)'),
     SDL_GetGamepadConnectionState: sdl.func('int SDL_GetGamepadConnectionState(void *gamepad)'),
+    SDL_GetGamepadPowerInfo: sdl.func(
+      'int SDL_GetGamepadPowerInfo(void *gamepad, int *percent, int *state)',
+    ),
     SDL_GetGamepadJoystick: sdl.func('void *SDL_GetGamepadJoystick(void *gamepad)'),
     ...guidFunctions(sdl),
     SDL_GetNumGamepadTouchpads: sdl.func('int SDL_GetNumGamepadTouchpads(void *gamepad)'),
@@ -1165,6 +1168,30 @@ function read() {
   }
 }
 
+// SDL's own battery reading for the pad it holds: a Bluetooth controller reports a percentage and
+// whether it is charging, and a cabled one reports that it runs from the cable. SDL_PowerState: 0
+// unknown, 1 on battery, 2 no battery, 3 charging, 4 charged, with -1 for a failure.
+const POWER_STATES = ['unknown', 'discharging', 'wired', 'charging', 'full']
+
+function battery() {
+  if (!runtime.started || !runtime.api || !runtime.gamepad) return null
+  const percent = koffi.alloc('int', 1)
+  const state = koffi.alloc('int', 1)
+  try {
+    if (runtime.api.SDL_GetGamepadPowerInfo(runtime.gamepad, percent, state) < 0) return null
+    const reading = koffi.decode(percent, 'int')
+    const code = koffi.decode(state, 'int')
+    return {
+      name: runtime.name || 'Controller',
+      // A pad with no reading of its own (a cabled one, or one SDL does not know) comes back as -1.
+      percent: reading >= 0 ? Math.min(100, reading) : null,
+      state: POWER_STATES[code] || 'unknown',
+    }
+  } catch {
+    return null
+  }
+}
+
 function status() {
   return {
     running: runtime.started,
@@ -1196,6 +1223,7 @@ module.exports = {
   start,
   stop,
   status,
+  battery,
   setBridgeSuspended,
   setLeds,
   setTriggers,

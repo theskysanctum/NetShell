@@ -1160,7 +1160,9 @@ function registerIpc() {
   ipcMain.handle('shell:audio-level', () => audio.level(0))
   // The bar's battery: the same reading the Power pane shows, without the power plans the pane also
   // needs — this is asked again every few seconds.
-  ipcMain.handle('shell:battery', () => power.battery())
+  // The bar's battery button carries both readings: this PC's own meter, and the controller's
+  // battery from SDL while a pad is attached.
+  ipcMain.handle('shell:battery', () => ({ ...(power.battery() || {}), controller: gamepad.battery() }))
   ipcMain.handle('shell:audio-default', (_event, flow, id) => audio.setDefault(Number(flow), String(id || '')))
   ipcMain.handle('shell:audio-volume', (_event, flow, value) => audio.setVolume(Number(flow), Number(value)))
   ipcMain.handle('shell:audio-mute', (_event, flow, mute) => audio.setMute(Number(flow), Boolean(mute)))
