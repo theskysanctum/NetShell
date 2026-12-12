@@ -1978,23 +1978,27 @@ function appTile(program) {
     })
     tile.append(remove)
   }
-  tile.addEventListener('click', () => {
+  tile.addEventListener('click', async () => {
     // A program whose file is gone cannot start. The family's own three are installed from the
-    // Store, so a faded one opens the Store; anything else says what is wrong.
-    if (program.missing) {
-      if (program.installable) {
-        showGamesNote(`${label} is not installed — the Store installs it.`)
+    // Store, so a faded one opens the Store; anything else says what is wrong. The tile can be older
+    // than the folder — the Store installs a program while the launcher waits behind it — so a faded
+    // tile looks once more before it gives up on the program.
+    const entry = program.missing ? (await readProgram(program.id)) || program : program
+    if (entry.missing) {
+      const name = entry.label || entry.name
+      if (entry.installable) {
+        showGamesNote(`${name} is not installed — the Store installs it.`)
         launchProgram({ id: 'netshell-store', name: 'NetShell Store', label: 'Store' })
         return
       }
       showGamesNote(
-        program.permanent
-          ? `${label} is not on this PC.`
-          : `${label} is not on this PC any more — use Edit to point it at the program.`,
+        entry.permanent
+          ? `${name} is not on this PC.`
+          : `${name} is not on this PC any more — use Edit to point it at the program.`,
       )
       return
     }
-    launchProgram(program)
+    launchProgram(entry)
   })
   return tile
 }
@@ -2353,6 +2357,20 @@ function nameInitial(title) {
   initial.className = 'tile-initial'
   initial.textContent = (String(title || '').trim().charAt(0) || '?').toUpperCase()
   return initial
+}
+
+// One program as the shell sees it at this moment, with the rail redrawn if it changed, or null when
+// the list cannot be read. A faded tile asks this before it sends the click to the Store.
+async function readProgram(id) {
+  try {
+    const result = await api.programs()
+    const list = Array.isArray(result && result.programs) ? result.programs : []
+    const found = list.find((entry) => entry.id === id) || null
+    if (found) setApps(result)
+    return found
+  } catch {
+    return null
+  }
 }
 
 async function launchProgram(program) {
@@ -2824,7 +2842,14 @@ async function refreshProgramsIfChanged() {
   try {
     const result = await api.programs()
     const next = Array.isArray(result && result.programs) ? result.programs : []
-    const key = (list) => list.map((program) => program.id).sort().join('|')
+    // The missing flag belongs in the key: when the Store installs a program the list keeps the same
+    // ids, and only the flag turns from missing to present. Comparing ids alone left Escapes faded
+    // and sent its click to the Store long after it was installed.
+    const key = (list) =>
+      list
+        .map((program) => `${program.id}:${program.missing ? 'missing' : 'here'}`)
+        .sort()
+        .join('|')
     if (key(next) !== key(apps)) setApps(result)
   } catch {
     // the rail keeps what it has; the next focus tries again
