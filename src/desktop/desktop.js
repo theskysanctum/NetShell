@@ -5970,6 +5970,8 @@ for (const button of menuStartEl.querySelectorAll('.menu-kind')) {
     if (adultChipPressed()) lockAdultShelf()
     tab = kindTab(kind)
     menuKind = kind
+    // A kind opens on its first chip, never on Adult: that shelf is for a press of its own.
+    leaveAdultShelf()
     applyFilter()
   })
 }
@@ -5985,6 +5987,7 @@ menuKindSelect.addEventListener('change', () => {
   if (adultChipPressed()) lockAdultShelf()
   tab = kindTab(kind)
   menuKind = kind
+  leaveAdultShelf()
   applyFilter()
 })
 
