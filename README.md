@@ -122,9 +122,9 @@ turning it on asks for the PIN when one is set.
 
 ### What it carries
 
-- **Hubs**: 337 sites NetShell ships, 1,304 from [FMHY](https://fmhy.net/), 209 from
+- **Hubs**: 337 sites NetShell ships, 1,304 from [FMHY](https://fmhy.net/), 208 from
   [The Index](https://theindex.moe/) and 113 from r/Piracy's
-  [megathread](https://rentry.co/5sahc) — 1,963 sites, filed under the same shelves and sorts.
+  [megathread](https://rentry.co/5sahc) — 1,962 sites, filed under the same shelves and sorts.
   257 of those sites sit behind the Adult chip, in 18 kinds, and the total counts them.
 - **Games**: 12 launchers and stores (Steam, Heroic, RecompLauncher, Epic Games, GOG Galaxy,
   Ubisoft Connect, EA app, Amazon Games, itch.io, Flashpoint, Battle.net, Rockstar), 517 browser
