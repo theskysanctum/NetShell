@@ -20,6 +20,16 @@ starts hidden: the tray icon, the Windows key or `Ctrl` + `Alt` + `Space` brings
 The controller bridge needs the ViGEmBus 1.22.0 driver. It is a kernel driver, so NetShell does not
 ship or install it. Without it the launcher still runs, and it logs that the bridge is off.
 
+## Where it runs
+
+NetShell is built for Windows 10 and 11 today, and this build runs nowhere else. The parts that
+are Windows are the shell around the screens: the bar in place of the taskbar, the tray icon, the
+power controls and the pad bridge. The screens themselves are Electron and plain web files.
+
+A **Linux version** and an **Android home screen version** are planned. Neither exists yet, so
+there is nothing to install for them and no date to promise. Until then, this README and the site
+describe the Windows build only.
+
 ## The launcher
 
 Five tabs sit beside the search box. Each tab has chips under it, and each chip shows one shelf.
