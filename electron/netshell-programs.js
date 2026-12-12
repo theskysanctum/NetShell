@@ -40,15 +40,6 @@ const PROGRAMS = [
     tint: 25,
   },
   {
-    id: 'netshell-rgsx',
-    name: 'NetShell RGSX',
-    label: 'RGSX',
-    folder: 'netshell-rgsx',
-    description: 'Retro Game Sets Xtra: the RGSX catalogue of platforms and games, downloaded into the platform folders',
-    installable: true,
-    glyph: 'cloud_download',
-  },
-  {
     id: 'netshell-escapes',
     name: 'NetShell Escapes',
     label: 'Escapes',
@@ -117,7 +108,7 @@ function available(base, { packaged = isPackaged() } = {}) {
     const directory = locate(program, base)
     // A program the Store installs keeps its tile when it is not on this PC: faded, and a click on
     // it opens the Store. The rail then says what the launcher can have instead of hiding it, which
-    // is the only way to find out that Downloads, RGSX or Escapes exist before installing one.
+    // is the only way to find out that Downloads or Escapes exist before installing one.
     if (!directory && program.installable !== true) continue
     present.push({
       id: program.id,
@@ -176,8 +167,8 @@ function runtime({ execPath = process.execPath, packaged = isPackaged() } = {}) 
 /**
  * Which program a window belongs to, when it is one of ours.
  *
- * All four run on the launcher's own Electron, so every window's executable is electron.exe and no
- * path in it names the program. The window title does: each program sets its window to its own
+ * All of them run on the launcher's own Electron, so every window's executable is electron.exe and
+ * no path in it names the program. The window title does: each program sets its window to its own
  * name, which is how the bar can wear the same glyph as the program's tile.
  */
 function matchWindow({ title, exe } = {}) {
@@ -187,10 +178,16 @@ function matchWindow({ title, exe } = {}) {
   const wanted = String(title || '').trim().toLowerCase()
   if (wanted.length === 0) return null
 
-  return PROGRAMS.find((program) => {
-    const full = program.name.toLowerCase()
+  const program = PROGRAMS.find((candidate) => {
+    const full = candidate.name.toLowerCase()
     return wanted === full || wanted.startsWith(`${full} —`) || wanted.startsWith(`${full} -`)
-  }) || null
+  })
+  if (program) return program
+
+  // Not one of the programs listed here, so it may be an extension: RGSX and the like carry their
+  // own manifest in their own folder. They run on this same Electron too, so the title is again the
+  // only thing that names one.
+  return require('./extensions').forWindow({ title, exe })
 }
 
 /** The program the rail started as this pid, or null when that process is not one of ours. */

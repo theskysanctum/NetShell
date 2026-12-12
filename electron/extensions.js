@@ -6,7 +6,7 @@ const { spawn, spawnSync } = require('node:child_process')
 
 // Extensions: programs people write for the launcher, kept out of its repository.
 //
-// Each extension is a folder under %APPDATA%\NetShell\Extensions\<id>\ with an extension.json in it:
+// An extension is a folder with an extension.json in it:
 //
 //   {
 //     "name": "Hello",                  shown on the tile
@@ -19,13 +19,19 @@ const { spawn, spawnSync } = require('node:child_process')
 //
 // The folder draws a tile on the launcher's Extensions tab, one row per extension, A to Z.
 //
+// Two places hold extension folders: %APPDATA%\NetShell\Extensions\<id>\ for the ones people write,
+// and the NetShell program folders beside the launcher (netshell-rgsx and the like), which carry the
+// manifest in their own repository. So a program is a tile of its own folder, not an entry in a list
+// here. A folder in the Extensions folder wins over a checkout of the same name.
+//
 // A python extension is started with the Python on this PC, as a child process of its own, and the
-// launcher reads nothing back from it. An app extension is an Electron app folder, started with the launcher's own Electron the same way
-// the program rail starts NetShell's programs. Nothing of an extension is loaded in the launcher's
-// page or in its main process. A folder without a readable manifest is skipped, so a half-copied
-// extension leaves no broken tile behind.
+// launcher reads nothing back from it. An app extension is an Electron app folder, started with the
+// launcher's own Electron. Nothing of an extension is loaded in the launcher's page or in its main
+// process. A folder without a readable manifest is skipped, so a half-copied extension leaves no
+// broken tile behind.
 
-/** The folder extensions are read from, made when it is missing so a first drop has somewhere to go. */
+// The folders that may hold an extension of the user's own: made when missing, so a first drop has
+// somewhere to go.
 function folder() {
   const { app } = require('electron')
   const root = path.join(app.getPath('appData'), 'NetShell', 'Extensions')
@@ -42,13 +48,56 @@ function isId(name) {
   return /^[a-z0-9][a-z0-9_-]{0,63}$/.test(name)
 }
 
+/** A NetShell program folder: the manifest of its own is the only thing that makes it a tile. */
+function isProgramFolder(name) {
+  return /^netshell-[a-z0-9][a-z0-9_-]{0,63}$/.test(name)
+}
+
+function readDirectory(target) {
+  try {
+    return fs.readdirSync(target, { withFileTypes: true })
+  } catch {
+    return []
+  }
+}
+
+/** Where a program of the family may be checked out: inside the launcher's folder, then beside it. */
+function programBases() {
+  const netshellPrograms = require('./netshell-programs')
+  try {
+    return [netshellPrograms.appBase(), netshellPrograms.siblingBase()]
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Every extension folder on this PC, by id. The user's own folder comes first, so it wins over a
+ * checkout of a program with the same name; beside the launcher only the family's own folders are
+ * read, so a manifest in any other folder is not a tile.
+ */
+function directories() {
+  const found = new Map()
+  for (const entry of readDirectory(folder())) {
+    if (entry.isDirectory() && isId(entry.name)) found.set(entry.name, path.join(folder(), entry.name))
+  }
+  for (const base of programBases()) {
+    for (const entry of readDirectory(base)) {
+      if (!entry.isDirectory() || !isProgramFolder(entry.name) || found.has(entry.name)) continue
+      const directory = path.join(base, entry.name)
+      if (!isFile(path.join(directory, 'extension.json'))) continue
+      found.set(entry.name, directory)
+    }
+  }
+  return found
+}
+
 /**
  * What an extension declares about itself, with the defaults its folder implies, or null when the
  * folder is not an extension at all.
  */
-function describe(id) {
-  if (!isId(id)) return null
-  const directory = path.join(folder(), id)
+function describe(id, directory) {
+  if (!isId(id) || !directory) return null
   let manifest = null
   try {
     manifest = JSON.parse(fs.readFileSync(path.join(directory, 'extension.json'), 'utf8'))
@@ -89,24 +138,34 @@ function isFile(target) {
 
 /** Every extension on this PC, A to Z by name. */
 function list() {
-  let names = []
-  try {
-    names = fs.readdirSync(folder(), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-  } catch {
-    return []
-  }
-
-  return names
-    .filter(isId)
-    .map(describe)
+  return [...directories()]
+    .map(([id, directory]) => describe(id, directory))
     .filter(Boolean)
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
 function read(id) {
-  return describe(String(id || ''))
+  const name = String(id || '')
+  return describe(name, directories().get(name))
+}
+
+/**
+ * The extension behind a window, when the window's title carries its name. Every one runs on the
+ * launcher's own Electron, so no path in a window names it and the title is all there is. The
+ * extension's own mark rides along, so the bar wears the same one its tile does.
+ */
+function forWindow({ title, exe } = {}) {
+  const binary = path.basename(String(exe || '')).toLowerCase().replace(/\.exe$/, '')
+  if (binary !== 'electron') return null
+
+  const wanted = String(title || '').trim().toLowerCase()
+  if (wanted.length === 0) return null
+
+  const found = list().find((extension) => {
+    const name = extension.name.toLowerCase()
+    return wanted === name || wanted.startsWith(`${name} —`) || wanted.startsWith(`${name} -`)
+  })
+  return found ? { name: found.name, glyph: found.glyph || 'extension', extension: true } : null
 }
 
 /** The Python on this PC: the Windows launcher first, then the plain name on the PATH. */
@@ -162,6 +221,7 @@ module.exports = {
   folder,
   list,
   read,
+  forWindow,
   python,
   launch,
 }
