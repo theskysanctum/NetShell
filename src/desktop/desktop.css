@@ -2438,9 +2438,11 @@ body.has-emulation-platforms {
   color: var(--accent);
 }
 
-/* Settings → Devices: one QR downloads the app, one opens it with the address and the code. */
+/* Settings → Devices: one QR downloads the app, one opens it with the address and the code. The two
+   sit at the ends of the row, so the pairing code is at the far right where the eye looks for it. */
 .net-qr-row {
   display: flex;
+  justify-content: space-between;
   gap: 64px;
   margin-top: 16px;
   margin-bottom: 4px;
