@@ -55,6 +55,12 @@ function useElectronHost() {
 }
 
 const PORT = 8787
+// The phone app can find this computer without an address typed into it: it sends one small UDP
+// probe to the network and every NetShell on it answers with its name and port. Nothing secret is in
+// the answer — the pairing code is still needed — so another device on the network learns only that
+// a computer here runs NetShell.
+const DISCOVERY_PORT = 8786
+const DISCOVERY_PROBE = 'NETSHELL-CONNECT/1'
 const WEB_ROOT = path.join(__dirname, '..', 'src', 'netshell-connect')
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 const MAX_TEXT = 64 * 1024
@@ -1154,6 +1160,45 @@ function upgrade(request, socket) {
 
 // --- Lifecycle --------------------------------------------------------------------------------
 
+// The search listener. It sits on its own port, apart from the web server, and it answers only the
+// probe. A network that refuses the listener costs only the search: the app still works by address.
+let discovery = null
+
+function startDiscovery() {
+  if (discovery) return
+  const socket = dgram.createSocket({ type: 'udp4', reuseAddr: true })
+  discovery = socket
+  socket.on('error', (error) => {
+    events.emit('warn', `the phone search is off: ${error.message}`)
+    try {
+      socket.close()
+    } catch {}
+    if (discovery === socket) discovery = null
+  })
+  socket.on('message', (message, remote) => {
+    const text = message.toString('utf8').trim()
+    if (text !== DISCOVERY_PROBE && text !== `${DISCOVERY_PROBE} FIND`) return
+    // The address the phone reached is the address to open: the reply says the port and the name,
+    // and the app shows that address beside them.
+    const reply = JSON.stringify({ t: 'netshell-connect', name: os.hostname(), port: PORT })
+    socket.send(reply, remote.port, remote.address, () => {})
+  })
+  socket.bind(DISCOVERY_PORT, '0.0.0.0', () => {
+    try {
+      socket.setBroadcast(true)
+    } catch {}
+  })
+}
+
+function stopDiscovery() {
+  const socket = discovery
+  discovery = null
+  if (!socket) return
+  try {
+    socket.close()
+  } catch {}
+}
+
 function start() {
   if (server) return { ok: true, port: PORT }
   useElectronHost()
@@ -1185,11 +1230,14 @@ function start() {
     }
     events.emit('devices', list())
     if (!addressTimer) addressTimer = setInterval(refreshAddress, ADDRESS_CHECK_MS)
+    // A phone with no address can look for this computer instead of being told where it is.
+    startDiscovery()
   })
   return { ok: true, port: PORT }
 }
 
 function stop() {
+  stopDiscovery()
   clearInterval(addressTimer)
   addressTimer = null
   for (const peer of [...peers]) peer.drop()
