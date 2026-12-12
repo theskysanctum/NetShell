@@ -1517,6 +1517,14 @@ body.menu-console.searching .tab-stack {
   transform: none;
 }
 
+/* The strip and the four system keys read as one line: the strip is centred in the row the keys sit
+   on, not in the taller header, so its glyphs and their glyphs share a centre. */
+body.menu-console .pad-battery {
+  /* The keys' row centre: the header's own centre, moved by the uneven padding and their 6px step. */
+  top: calc(50% + (clamp(16px, 2.6vh, 32px) - var(--gap) * 0.35) / 2 + 3px);
+  translate: 0 -50%;
+}
+
 /* The well shares the top row with the controller strip and the four system keys. It starts after
    the strip and stops before the keys, so neither is ever covered: the strip's own width, then the
    header's left padding and a gap, then the keys' corner. */
