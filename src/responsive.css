@@ -1517,6 +1517,22 @@ body.menu-console.searching .tab-stack {
   transform: none;
 }
 
+/* The well shares the top row with the controller strip and the four system keys. It starts after
+   the strip and stops before the keys, so neither is ever covered: the strip's own width, then the
+   header's left padding and a gap, then the keys' corner. */
+body.menu-console.search-open .search,
+body.menu-console.searching .search {
+  width: auto;
+  max-width: none;
+  flex: 1 1 0;
+  margin-left: calc(var(--pad-strip) + clamp(12px, 1.2vw, 24px));
+}
+
+body.menu-console.search-open .settings-wrap,
+body.menu-console.searching .settings-wrap {
+  margin-left: 0;
+}
+
 body.menu-console.search-open .home-title-tile,
 body.menu-console.searching .home-title-tile {
   position: fixed;
