@@ -1347,6 +1347,36 @@ body.menu-menu :is(.menu-entries, .search-grid) .tile-name {
   line-height: 1.2;
 }
 
+/* An entry is a line of text, not a plate, so its pads take the row's own size: a couch's 44px pad
+   would stand outside the row's edge. Both sit at the row's end, edit first. */
+body.menu-menu :is(.menu-entries, .search-grid) .tile-edit,
+body.menu-menu :is(.menu-entries, .search-grid) .tile-remove {
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  transform: translateY(-50%);
+}
+
+body.menu-menu :is(.menu-entries, .search-grid) .tile-edit {
+  left: auto;
+  right: 30px;
+}
+
+body.menu-menu :is(.menu-entries, .search-grid) .tile-remove {
+  right: 6px;
+}
+
+body.menu-menu :is(.menu-entries, .search-grid) .tile-edit .icon,
+body.menu-menu :is(.menu-entries, .search-grid) .tile-remove .icon {
+  font-size: 13px;
+}
+
+/* A row that holds the pads leaves them its end, so a long name stops before them. */
+body.menu-menu :is(.menu-entries, .search-grid) .tile:has(.tile-edit) {
+  padding-right: 62px;
+}
+
 /* A result's shelf takes the row's end, where the panel puts a plate's cost mark. */
 body.menu-menu.searching .search-grid .tile-source {
   position: static;
