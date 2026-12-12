@@ -2400,7 +2400,10 @@ function showGamesNote(message) {
 // How many games still have no cover, with one button to retry them all: this is the way
 // back for a library added before IGDB was set up.
 function renderArtNote() {
-  const missing = tab === 'gaming' && loaded ? myGames.filter((game) => game.kind !== 'web' && !game.art).length : 0
+  // The note belongs to the Titles shelf, which is where the hand-added games are drawn; Stores is
+  // a shelf of launchers and web games that carry no box art of their own.
+  const onTitles = tab === 'emulation' || (tab === 'gaming' && gameFilter === 'titles')
+  const missing = onTitles && loaded ? myGames.filter((game) => game.kind !== 'web' && !game.art).length : 0
   artNote.hidden = missing === 0
   if (missing === 0) return
   artNoteText.textContent = missing === 1 ? '1 game has no box art.' : `${missing} games have no box art.`
