@@ -1533,6 +1533,12 @@ body.menu-console.searching .settings-wrap {
   margin-left: 0;
 }
 
+/* A breath between the well and the first result, so the row is not glued to the chrome above it. */
+body.menu-console.search-open .home .search-grid,
+body.menu-console.searching .home .search-grid {
+  margin-top: clamp(12px, 1.6vh, 26px);
+}
+
 body.menu-console.search-open .home-title-tile,
 body.menu-console.searching .home-title-tile {
   position: fixed;
