@@ -13,6 +13,7 @@
 //   node scripts/shots.mjs --out C:/some/folder --port 9445
 //   node scripts/shots.mjs --only console   only the console view's pictures
 //   node scripts/shots.mjs --only menu      only the desktop view's pictures
+//   node scripts/shots.mjs --only bar       only the bar's picture
 //
 // Force view is put back the way it was found when the script is done, and the launcher is left
 // hidden.
@@ -123,7 +124,7 @@ let up = false
 for (let attempt = 0; attempt < 5 && !up; attempt += 1) {
   await showLauncher()
   await wait(900)
-  await setView(SHOTS[0].view)
+  await setView(SHOTS[0]?.view || 'console')
   up = await shoot(launcher, scratch)
   if (!up) await wait(400)
 }
@@ -170,12 +171,46 @@ await bar.send('Emulation.setDeviceMetricsOverride', {
   mobile: false,
 })
 await wait(800)
+// The bar lists the windows open on this computer, so a picture of it for the site must not show
+// anyone's programs. Each button keeps its place and size, and takes a plain name and the letter
+// badge the bar draws when it has no picture for a program.
+const examples = ['Notepad', 'Calculator']
+const relabeled = await bar.value(`(() => {
+  const names = ${JSON.stringify(examples)}
+  const buttons = [...document.querySelectorAll('#items .bar-item')]
+  for (const [at, button] of buttons.entries()) {
+    const name = names[at] || 'Program'
+    const img = button.querySelector('.bar-icon')
+    const glyph = button.querySelector('.bar-glyph')
+    const letter = button.querySelector('.bar-letter')
+    const label = button.querySelector('.bar-title')
+    if (img) img.hidden = true
+    if (glyph) glyph.hidden = true
+    if (letter) { letter.textContent = name[0]; letter.hidden = false }
+    if (label) label.textContent = name
+  }
+  // One window open gives one button, and a strip with one button does not show what the caption
+  // says. A second button of the same shape is added for the picture, and taken away after it.
+  if (buttons.length === 1) {
+    const extra = buttons[0].cloneNode(true)
+    extra.dataset.shotExample = 'true'
+    extra.className = 'bar-item'
+    const label = extra.querySelector('.bar-title')
+    const letter = extra.querySelector('.bar-letter')
+    if (label) label.textContent = names[1]
+    if (letter) letter.textContent = names[1][0]
+    document.getElementById('items').append(extra)
+  }
+  return buttons.length
+})()`)
+console.log(`bar.png              ${relabeled} windows open, plain names for the picture`)
 const barFile = path.join(out, 'bar.png')
 console.log(
   (await shoot(bar, barFile))
     ? `bar.png              ${barWidth}x${barHeight}, ${(fs.statSync(barFile).size / 1024).toFixed(0)} KB`
     : 'bar.png              failed: the page did not paint',
 )
+await bar.value("document.querySelectorAll('#items [data-shot-example]').forEach((button) => button.remove())")
 await bar.send('Emulation.clearDeviceMetricsOverride')
 
 await launcher.value("document.documentElement.style.background = ''")

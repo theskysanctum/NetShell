@@ -50,7 +50,6 @@ module.exports = [
   { id: 'bpg-attack-on-moe-h', name: 'Attack On Moe H', url: 'http://playporngame.click/attackonmoeh', category: 'idle', adult: true },
   { id: 'bpg-aylias-story', name: 'Aylia\'s Story', url: 'https://incestgames.net/aylias-story-version-0-01/', category: 'rpg', adult: true },
   { id: 'bpg-babysitter', name: 'Babysitter', url: 'https://fap-nation.com/babysitter/', category: 'visual-novel', adult: true },
-  { id: 'bpg-babysitting-cream', name: 'Babysitting Cream', url: 'https://www.sexyfuckgames.com/adult-sex-games/babysitting-cream.php', category: 'other', adult: true },
   { id: 'bpg-basemental-drugs-sims-4', name: 'Basemental Drugs Sims 4', url: 'https://basementalcc.com/', category: 'other', adult: true },
   { id: 'bpg-battle-hentai', name: 'Battle Hentai', url: 'https://battlehentai.com/', category: 'fighting', adult: true },
   { id: 'bpg-become-someone', name: 'Become Someone', url: 'https://bestporngames.com/play/become-someone', category: 'simulation', adult: true },

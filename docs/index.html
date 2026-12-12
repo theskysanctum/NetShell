@@ -38,7 +38,7 @@ img{max-width:100%}
 .bar nav a:hover{border-color:var(--accent);color:var(--text)}
 .bar nav a.dl{background:var(--accent);color:#171b20;border:2px solid #171b20;padding:.5rem .95rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;clip-path:polygon(0 0,calc(100% - .7rem) 0,100% .7rem,100% 100%,.7rem 100%,0 calc(100% - .7rem));box-shadow:4px 4px 0 rgba(0,0,0,.4)}
 .bar nav a.dl:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 rgba(0,0,0,.4)}
-.hero .wrap{display:grid;grid-template-columns:1fr 1.2fr;gap:2.5rem 3.5rem;align-items:center;padding:4.6rem 0 3.8rem}
+.hero .wrap{padding:4.6rem 0 3.8rem}
 .kicker{display:inline-flex;align-items:center;gap:.5rem;padding:.35rem .7rem;background:rgba(167,139,250,.12);color:#CDBCFF;font-size:.72rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;border:1px solid rgba(167,139,250,.4);clip-path:polygon(0 0,calc(100% - .5rem) 0,100% .5rem,100% 100%,.5rem 100%,0 calc(100% - .5rem))}
 .kicker::before{content:"";width:.5rem;height:.5rem;background:var(--accent);box-shadow:0 0 6px var(--accent)}
 h1{margin:1rem 0 0;font:700 clamp(2.5rem,5vw,4rem)/1 var(--display-font);letter-spacing:-.01em;text-transform:uppercase}
@@ -152,18 +152,12 @@ footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
 <li>Linux and Android planned</li>
 </ul>
 </div>
-<div>
-<div class="screen">
-<img src="img/console-games.png" width="1536" height="864" alt="The NetShell launcher in its console view: Games open on the Stores shelf, the Stores and Titles chips under the name, the store plates across the middle, and the settings, files and power buttons at the top right.">
-</div>
-<p class="cap">The console view, on Games.</p>
-</div>
 </div></header>
 
 <section id="bar" class="alt"><div class="wrap">
 <div class="head">
 <h2>The bar, along the bottom edge</h2>
-<p>A picture from a real NetShell: two windows open, and the controls at the right.</p>
+<p>A picture of the bar: the arrows, the launcher, a button per window, and the controls at the right.</p>
 </div>
 <div class="shots">
 <figure class="shot bar-shot"><div class="screen"><img src="img/bar.png" width="1536" height="124" alt="NetShell's bar: back and forward arrows and the launcher button at the left, two window buttons, then volume, battery, Wi-Fi, Bluetooth, notifications and the clock at the right."></div><figcaption><b>The bar.</b> Back and forward, the launcher, one button per window, then volume, battery, Wi-Fi, Bluetooth, notifications and the clock. A left click brings a window up; a second click puts it away.</figcaption></figure>
@@ -211,7 +205,7 @@ footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
 <p>NetShell is a launcher first. The bar, the keyboard, the film player, the settings and the phone app come with it, so the desktop can stay out of the way.</p>
 </div>
 <div class="kpi">
-<div class="box"><b>1,804</b><span>sites on the Hubs shelves, from NetShell, FMHY, The Index and the r/Piracy megathread</span></div>
+<div class="box"><b>1,963</b><span>sites on the Hubs shelves, from NetShell, FMHY, The Index and the r/Piracy megathread, the Adult ones behind the chip included</span></div>
 <div class="box"><b>5</b><span>tabs: Applications, Games, Hubs, Media and Shopping</span></div>
 <div class="box"><b>0</b><span>accounts, subscriptions or sign-ins</span></div>
 </div>
@@ -251,7 +245,7 @@ footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
 </ul></div>
 
 <div class="cat"><h3>Sites and games</h3><ul>
-<li><b>Hubs</b> — 178 sites NetShell ships, 1,304 from FMHY, 209 from The Index and 113 from the megathread, under one set of sorts.</li>
+<li><b>Hubs</b> — 337 sites NetShell ships, 1,304 from FMHY, 209 from The Index and 113 from the megathread, under one set of sorts.</li>
 <li><b>Games</b> — 12 launchers and stores, 517 browser games, and the games this computer already holds.</li>
 <li><b>Emulation</b> — 195 platforms and 61 cores in the shipped core, with the emulator each platform opens in chosen in Settings.</li>
 <li><b>Box art</b> — lookup and search from the edit form, so a hand-added game still shows a cover.</li>
@@ -263,7 +257,7 @@ footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
 <li><b>One PIN</b> — 4 to 8 digits, set in Settings, then Family Management.</li>
 <li><b>Attempt backoff</b> — five wrong tries are free, then the wait grows.</li>
 <li><b>Blocked outside too</b> — while the shelf is shut, a proxy NetShell runs answers the adult addresses in Brave as well. The PIN lets them through, and quitting NetShell puts the PC's earlier proxy setting back. A small helper does the same if NetShell is killed, and the proxy serves this PC's browsers only. Shipped community lists of about 77,000 adult names and 6,800 gambling names cover sites the catalog does not have, and both follow the PIN.</li>
-<li><b>Counted</b> — 222 adult sites in 18 kinds on Hubs, and 601 adult games on the Games shelf.</li>
+<li><b>Counted</b> — 257 adult sites in 18 kinds on Hubs, and 600 adult games on the Games shelf.</li>
 </ul></div>
 
 <div class="cat"><h3>Settings and display</h3><ul>
