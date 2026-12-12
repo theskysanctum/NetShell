@@ -179,36 +179,6 @@ const netAppCopy = document.getElementById('net-app-copy')
 const netCode = document.getElementById('net-code')
 const netNewCode = document.getElementById('net-new-code')
 const netLocalNote = document.getElementById('net-local-note')
-const ledColourGrid = document.getElementById('led-colour-grid')
-const ledColourValue = document.getElementById('led-colour-value')
-const ledColourPreview = document.getElementById('led-colour-preview')
-const ledRed = document.getElementById('led-red')
-const ledGreen = document.getElementById('led-green')
-const ledBlue = document.getElementById('led-blue')
-const ledRedValue = document.getElementById('led-red-value')
-const ledGreenValue = document.getElementById('led-green-value')
-const ledBlueValue = document.getElementById('led-blue-value')
-const ledDots = document.getElementById('led-dots')
-const ledNote = document.getElementById('led-note')
-const ledProfileNote = document.getElementById('led-profile-note')
-const ledReset = document.getElementById('led-reset')
-const pointerEnabled = document.getElementById('pointer-enabled')
-const pointerSpeed = document.getElementById('pointer-speed')
-const pointerSpeedValue = document.getElementById('pointer-speed-value')
-const pointerDeadzone = document.getElementById('pointer-deadzone')
-const pointerDeadzoneValue = document.getElementById('pointer-deadzone-value')
-const pointerCurve = document.getElementById('pointer-curve')
-const pointerCurveValue = document.getElementById('pointer-curve-value')
-const pointerScroll = document.getElementById('pointer-scroll')
-const pointerScrollValue = document.getElementById('pointer-scroll-value')
-const pointerSpin = document.getElementById('pointer-spin')
-const pointerSpinValue = document.getElementById('pointer-spin-value')
-const triggerModeLeft = document.getElementById('trigger-mode-left')
-const triggerStrengthLeft = document.getElementById('trigger-strength-left')
-const triggerStrengthLeftValue = document.getElementById('trigger-strength-left-value')
-const triggerModeRight = document.getElementById('trigger-mode-right')
-const triggerStrengthRight = document.getElementById('trigger-strength-right')
-const triggerStrengthRightValue = document.getElementById('trigger-strength-right-value')
 const uiFontSelect = document.getElementById('ui-font')
 const menuEl = document.getElementById('menu')
 const menuStartEl = document.getElementById('menu-start')
@@ -232,7 +202,6 @@ const backdropImageBrowse = document.getElementById('backdrop-image-browse')
 const backdropImageClear = document.getElementById('backdrop-image-clear')
 const backdropBlur = document.getElementById('backdrop-blur')
 const backdropBlurValue = document.getElementById('backdrop-blur-value')
-const controllerStatus = document.getElementById('controller-status')
 const aboutVersion = document.getElementById('about-version')
 const aboutElectron = document.getElementById('about-electron')
 const gamingRomsRoot = document.getElementById('gaming-roms-root')
@@ -300,9 +269,6 @@ const kioskNote = document.getElementById('kiosk-note')
 const soundsToggle = document.getElementById('sounds-toggle')
 const gameViewToggle = document.getElementById('game-view-toggle')
 const netshellDisplay = document.getElementById('netshell-display')
-const pointerSize = document.getElementById('pointer-size')
-const pointerMotion = document.getElementById('pointer-motion')
-const pointerShapes = document.getElementById('pointer-shapes')
 const searchGrid = document.getElementById('search-grid')
 const mediaGrid = document.getElementById('media-grid')
 const pinDialog = document.getElementById('pin-dialog')
@@ -536,42 +502,6 @@ let editing = null
 let tab = 'gaming' // Games is the launcher's front page
 // The menu's kind: empty on its first screen of kinds, then the kind whose panes are open.
 let menuKind = ''
-
-// The pad's lights: a lightbar colour and a five-bit dot pattern, matching electron/leds.js.
-const DEFAULT_LEDS = { colour: '#0000ff', pattern: 0x04 }
-// The lightbar picker is swatches and three sliders rather than an OS colour dialog, so a pad can
-// work it. The presets cover the usual controller colours; the sliders give any value.
-const LED_PRESETS = [
-  '#ffffff',
-  '#ff3b30',
-  '#ff9500',
-  '#ffd60a',
-  '#a3e635',
-  '#34c759',
-  '#00e5d0',
-  '#32ade6',
-  '#0000ff',
-  '#5856d6',
-  '#af52de',
-  '#ff2d55',
-  '#ff5c8a',
-  '#ffb3c7',
-  '#8e8e93',
-  '#000000',
-]
-let leds = { ...DEFAULT_LEDS }
-let ledTimer = null
-let ledsMirrored = false
-
-// The controller pointer: the left stick and triggers driving the desktop mouse, and its feel.
-// The mapping itself lives in electron/pointer.js; this only holds the saved choices.
-let pointer = { enabled: true, speed: 18, deadzone: 0.15, curve: 1.3, scroll: 6, spin: 0.22 }
-let pointerTimer = null
-
-// The DualSense trigger motors use a fixed preset each; the virtual Xbox pad cannot forward game
-// effects.
-let triggerEffects = { left: { mode: 'off', strength: 60 }, right: { mode: 'off', strength: 60 } }
-let triggerTimer = null
 
 function matches(item, query) {
   // NetShell's own programs ride on this tab too and have no address to search, so only their name
@@ -2915,313 +2845,10 @@ async function loadSites() {
   }
 }
 
-// Newer DualSense revisions wire the outer two LEDs together and the inner two together, so only
-// symmetrical patterns can light. Mirroring a mask shows what the pad will actually do.
-function mirroredBits(pattern) {
-  return (
-    ((pattern & 0x01) << 4) |
-    ((pattern & 0x10) >> 4) |
-    ((pattern & 0x02) << 2) |
-    ((pattern & 0x08) >> 2) |
-    (pattern & 0x04)
-  )
-}
-
-// The pad decides which selections are possible, so its capabilities are read with the settings.
-async function syncLedCaps() {
-  if (api) {
-    try {
-      const caps = await api.ledCaps()
-      ledsMirrored = Boolean(caps && caps.mirrored)
-    } catch {
-      ledsMirrored = false
-    }
-  }
-  ledNote.hidden = !ledsMirrored
-  ledNote.textContent = ledsMirrored ? 'This pad lights its dots in mirror pairs, so patterns stay symmetrical.' : ''
-  if (ledsMirrored) {
-    const mirrored = mirroredBits(leds.pattern)
-    if (mirrored !== leds.pattern) {
-      leds.pattern = mirrored
-      await applyLeds()
-      return
-    }
-  }
-  renderLeds()
-}
-
-function buildLeds() {
-  for (let bit = 0; bit < 5; bit += 1) {
-    const dot = document.createElement('button')
-    dot.type = 'button'
-    dot.className = 'led-dot'
-    dot.dataset.bit = String(bit)
-    dot.setAttribute('aria-pressed', 'false')
-    dot.setAttribute('aria-label', `Player dot ${bit + 1}`)
-    dot.addEventListener('click', () => {
-      // On a mirrored pad a click picks the pair, since an odd selection could never be shown.
-      leds.pattern ^= ledsMirrored ? (1 << bit) | (1 << (4 - bit)) : 1 << bit
-      renderLeds()
-      applyLeds()
-    })
-    ledDots.append(dot)
-  }
-}
-
-function rgbParts(colour) {
-  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(colour || ''))
-  return match ? [parseInt(match[1], 16), parseInt(match[2], 16), parseInt(match[3], 16)] : null
-}
-
-function rgbHex(parts) {
-  return `#${parts
-    .map((value) => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, '0'))
-    .join('')}`
-}
-
-function buildLedColours() {
-  if (!ledColourGrid || ledColourGrid.children.length) return
-  for (const colour of LED_PRESETS) {
-    const swatch = document.createElement('button')
-    swatch.type = 'button'
-    swatch.className = 'led-swatch'
-    swatch.dataset.colour = colour
-    swatch.style.setProperty('--swatch', colour)
-    swatch.setAttribute('aria-label', `Lightbar colour ${colour}`)
-    swatch.setAttribute('aria-pressed', 'false')
-    swatch.addEventListener('click', () => setLedColour(colour))
-    ledColourGrid.append(swatch)
-  }
-}
-
-function renderLeds() {
-  const colour = String(leds.colour || DEFAULT_LEDS.colour).toLowerCase()
-  const parts = rgbParts(colour) || rgbParts(DEFAULT_LEDS.colour)
-  if (ledColourValue) ledColourValue.textContent = colour
-  if (ledColourPreview) ledColourPreview.style.setProperty('--led-colour', colour)
-  if (ledColourGrid) {
-    for (const swatch of ledColourGrid.querySelectorAll('.led-swatch')) {
-      swatch.setAttribute('aria-pressed', String(swatch.dataset.colour === colour))
-    }
-  }
-  for (const [input, label, index] of [
-    [ledRed, ledRedValue, 0],
-    [ledGreen, ledGreenValue, 1],
-    [ledBlue, ledBlueValue, 2],
-  ]) {
-    if (!input) continue
-    input.value = String(parts[index])
-    if (label) label.textContent = String(parts[index])
-  }
-  ledDots.querySelectorAll('.led-dot').forEach((dot) => {
-    dot.setAttribute('aria-pressed', String(Boolean(leds.pattern & (1 << Number(dot.dataset.bit)))))
-  })
-}
-
-function setLedColour(colour) {
-  leds.colour = colour
-  renderLeds()
-  applyLedsSoon()
-}
-
-async function applyLeds() {
-  clearTimeout(ledTimer)
-  if (!api) return
-  const saved = await api.setLeds({ colour: leds.colour, pattern: leds.pattern })
-  if (saved) leds = { colour: saved.colour, pattern: saved.pattern }
-  renderLeds()
-}
-
-// The colour sliders fire on every step of a drag; the pad only needs the settled value.
-function applyLedsSoon() {
-  clearTimeout(ledTimer)
-  ledTimer = setTimeout(applyLeds, 150)
-}
-
-// A different controller has its own saved values, so they are read whenever the Controller pane
-// is opened rather than only once at start-up.
-async function refreshLeds() {
-  if (api) {
-    try {
-      const saved = await api.leds()
-      if (saved) leds = { colour: saved.colour, pattern: saved.pattern }
-    } catch {
-      // keep the current values
-    }
-  }
-  await syncLedCaps()
-}
-
-async function loadLeds() {
-  buildLeds()
-  buildLedColours()
-  renderLeds()
-  await refreshLeds()
-}
-
-function renderPointerAppearance() {
-  if (!pointerSize) return
-  pointerSize.value = String(prefs.pointerSize || 32)
-  pointerMotion.value = prefs.pointerMotion || 'spin'
-  pointerShapes.checked = prefs.pointerShapes !== 'arrow'
-}
-
-function renderPointer() {
-  pointerEnabled.checked = pointer.enabled
-  pointerSpeed.value = String(pointer.speed)
-  pointerSpeed.disabled = !pointer.enabled
-  pointerSpeedValue.textContent = String(pointer.speed)
-  pointerDeadzone.value = String(Math.round(pointer.deadzone * 100))
-  pointerDeadzone.disabled = !pointer.enabled
-  pointerDeadzoneValue.textContent = `${Math.round(pointer.deadzone * 100)}%`
-  pointerCurve.value = String(pointer.curve)
-  pointerCurve.disabled = !pointer.enabled
-  pointerCurveValue.textContent = `${Number(pointer.curve).toFixed(2)}×`
-  pointerScroll.value = String(pointer.scroll)
-  pointerScroll.disabled = !pointer.enabled
-  pointerScrollValue.textContent = String(pointer.scroll)
-  pointerSpin.value = String(Math.round(pointer.spin * 100))
-  pointerSpin.disabled = !pointer.enabled
-  pointerSpinValue.textContent = `${Math.round(pointer.spin * 100)}%`
-}
-
-async function applyPointer() {
-  if (!api) return
-  // The values here are what was asked for; the reply is only the store's clamped copy, so it is
-  // not written back over a change made while the request was in flight.
-  await api.setPointer({
-    enabled: pointer.enabled,
-    speed: pointer.speed,
-    deadzone: pointer.deadzone,
-    curve: pointer.curve,
-    scroll: pointer.scroll,
-    spin: pointer.spin,
-  })
-  renderPointer()
-}
-
-// A slider fires on every step of a drag; the mapping only needs the settled value.
-function applyPointerSoon() {
-  clearTimeout(pointerTimer)
-  pointerTimer = setTimeout(applyPointer, 150)
-}
-
-async function loadPointer() {
-  renderPointer()
-  if (!api) return
-  try {
-    const saved = await api.pointer()
-    if (saved) pointer = { ...pointer, ...saved }
-  } catch {
-    // keep the defaults
-  }
-  renderPointer()
-}
-
-function renderTriggerEffects() {
-  for (const [mode, strength, label, effect] of [
-    [triggerModeLeft, triggerStrengthLeft, triggerStrengthLeftValue, triggerEffects.left],
-    [triggerModeRight, triggerStrengthRight, triggerStrengthRightValue, triggerEffects.right],
-  ]) {
-    mode.value = effect.mode
-    strength.value = String(effect.strength)
-    label.textContent = `${effect.strength}%`
-    strength.disabled = effect.mode === 'off'
-  }
-}
-
-async function applyTriggerEffects() {
-  if (!api) return
-  const saved = await api.setTriggers({ left: triggerEffects.left, right: triggerEffects.right })
-  if (saved && saved.left && saved.right) {
-    triggerEffects = { left: { ...saved.left }, right: { ...saved.right } }
-  }
-  renderTriggerEffects()
-}
-
-// The slider fires on every step of a drag; the saved preset only needs the settled value.
-function applyTriggerEffectsSoon() {
-  clearTimeout(triggerTimer)
-  triggerTimer = setTimeout(applyTriggerEffects, 150)
-}
-
-async function loadTriggerEffects() {
-  renderTriggerEffects()
-  if (!api) return
-  try {
-    const saved = await api.triggers()
-    if (saved && saved.left && saved.right) {
-      triggerEffects = { left: { ...saved.left }, right: { ...saved.right } }
-    }
-  } catch {
-    // keep the defaults
-  }
-  renderTriggerEffects()
-}
-
-pointerEnabled.addEventListener('change', () => {
-  pointer.enabled = pointerEnabled.checked
-  renderPointer()
-  applyPointer()
-})
-
-pointerSpeed.addEventListener('input', () => {
-  pointer.speed = Number(pointerSpeed.value)
-  pointerSpeedValue.textContent = String(pointer.speed)
-  applyPointerSoon()
-})
-
-pointerDeadzone.addEventListener('input', () => {
-  pointer.deadzone = Number(pointerDeadzone.value) / 100
-  pointerDeadzoneValue.textContent = `${Math.round(pointer.deadzone * 100)}%`
-  applyPointerSoon()
-})
-
-pointerCurve.addEventListener('input', () => {
-  pointer.curve = Number(pointerCurve.value)
-  pointerCurveValue.textContent = `${Number(pointer.curve).toFixed(2)}×`
-  applyPointerSoon()
-})
-
-pointerScroll.addEventListener('input', () => {
-  pointer.scroll = Number(pointerScroll.value)
-  pointerScrollValue.textContent = String(pointer.scroll)
-  applyPointerSoon()
-})
-
-pointerSpin.addEventListener('input', () => {
-  pointer.spin = Number(pointerSpin.value) / 100
-  pointerSpinValue.textContent = `${Math.round(pointer.spin * 100)}%`
-  applyPointerSoon()
-})
-
-for (const [side, mode] of [
-  ['left', triggerModeLeft],
-  ['right', triggerModeRight],
-]) {
-  mode.addEventListener('change', () => {
-    triggerEffects[side].mode = mode.value
-    renderTriggerEffects()
-    applyTriggerEffects()
-  })
-}
-
-for (const [side, strength, label] of [
-  ['left', triggerStrengthLeft, triggerStrengthLeftValue],
-  ['right', triggerStrengthRight, triggerStrengthRightValue],
-]) {
-  strength.addEventListener('input', () => {
-    triggerEffects[side].strength = Number(strength.value)
-    label.textContent = `${triggerEffects[side].strength}%`
-    applyTriggerEffectsSoon()
-  })
-}
-
 // The settings sheet's sections. Only the title and subtitle change with the section; the
 // controls stay in the page, so their ids keep working with the code that already knows them.
 const SYSTEM_PANES = new Set(['audio', 'wifi', 'bluetooth'])
 const SECTIONS = {
-  input: { title: 'Input', subtitle: 'How the controller drives the desktop, and its triggers and lights.' },
   theme: { title: 'Theme', subtitle: 'Font, accent colour, start button and backdrop dimming.' },
   wifi: { title: 'Wi-Fi', subtitle: 'Wireless networks, radio and saved profiles.' },
   bluetooth: { title: 'Bluetooth', subtitle: 'Radio, paired devices and pairing.' },
@@ -3248,7 +2875,7 @@ const SECTIONS = {
   about: { title: 'About', subtitle: 'Version and shortcuts.' },
 }
 let settingsVisible = false
-let section = 'input'
+let section = 'theme'
 let settingsOrigin = 'launcher'
 let settingsStage = 'nav'
 
@@ -3288,11 +2915,6 @@ function showSection(name) {
   const closeLauncher = settingsOrigin === 'bar' && SYSTEM_PANES.has(name)
   const backLabel = closeLauncher ? 'Close the launcher' : 'Back to the launcher'
   settingsBack.setAttribute('aria-label', backLabel)
-  if (name === 'input') {
-    // A different pad may be attached since the settings were last opened, with its own lights.
-    refreshLeds()
-    refreshController()
-  }
   if (name === 'wifi') {
     refreshWifi().then(() => {
       if (wifiState.radioOn && !wifiScanning) scanNetworks()
@@ -3600,29 +3222,6 @@ function leaveSettings() {
     return
   }
   closeSettings()
-}
-
-async function refreshController() {
-  if (!api) return
-  try {
-    const status = await api.controller()
-    if (status && status.controller) {
-      controllerStatus.textContent = `${status.controller} over ${status.transport || 'USB'}`
-      controllerStatus.classList.add('online')
-      ledProfileNote.textContent = 'Lights are saved separately for this controller.'
-      ledReset.disabled = false
-    } else {
-      controllerStatus.textContent = (status && status.failure) || 'No controller connected'
-      controllerStatus.classList.remove('online')
-      ledProfileNote.textContent = 'Connect a controller to give it its own lights.'
-      ledReset.disabled = true
-    }
-  } catch {
-    controllerStatus.textContent = 'No controller connected'
-    controllerStatus.classList.remove('online')
-    ledProfileNote.textContent = 'Connect a controller to give it its own lights.'
-    ledReset.disabled = true
-  }
 }
 
 function applyTheme() {
@@ -6112,25 +5711,6 @@ audioInputVolume.addEventListener('input', () => setAudioVolumeSoon(1, audioInpu
 audioOutputMute.addEventListener('click', () => toggleAudioMute(0))
 audioInputMute.addEventListener('click', () => toggleAudioMute(1))
 
-for (const [input, index] of [
-  [ledRed, 0],
-  [ledGreen, 1],
-  [ledBlue, 2],
-]) {
-  if (!input) continue
-  input.addEventListener('input', () => {
-    const parts = rgbParts(leds.colour) || rgbParts(DEFAULT_LEDS.colour)
-    parts[index] = Number(input.value)
-    setLedColour(rgbHex(parts))
-  })
-}
-
-ledReset.addEventListener('click', async () => {
-  leds = { ...DEFAULT_LEDS }
-  renderLeds()
-  await applyLeds()
-})
-
 // Only the Adult kind is split further, so its type select is only on screen for that kind — in the
 // add form when Adult is picked, and in the edit form when the site being edited is already one.
 function syncTypeSelects() {
@@ -6682,9 +6262,6 @@ loadPrefs()
   .then(restorePlace)
   .catch(() => {})
 loadInfo()
-loadLeds()
-loadPointer()
-loadTriggerEffects()
 loadPrograms()
 loadSites()
 loadGames()
@@ -7038,12 +6615,6 @@ netshellDisplay.addEventListener('change', async () => {
   await savePrefs({ displayId: netshellDisplay.value })
   refreshDisplays()
 })
-
-pointerSize.addEventListener('change', () => savePrefs({ pointerSize: Number(pointerSize.value) }))
-pointerMotion.addEventListener('change', () => savePrefs({ pointerMotion: pointerMotion.value }))
-pointerShapes.addEventListener('change', () =>
-  savePrefs({ pointerShapes: pointerShapes.checked ? 'all' : 'arrow' }),
-)
 
 autostartToggle.addEventListener('click', async () => {
   if (!api || typeof api.setAutostart !== 'function') return
