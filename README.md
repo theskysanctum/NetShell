@@ -59,10 +59,13 @@ start on this launcher's Electron, so they need no install of their own.
 button** opens Lock, Sleep, Sign out, Restart and Shut down, plus *Exit NetShell* unless kiosk mode
 is on.
 
-**The controller slots** sit at the right end of that top row, beside the gear: four pads, each with
-its own charge. SDL reads the charge, so a wireless pad shows a percentage and a cabled one shows a
-dash and a green pad glyph. A free slot stays faint; the strip leaves the row while no pad is
-attached. It is read when the launcher opens and then every 15 seconds.
+**The controller slots** sit in the top left corner of the launcher, in every shelf and at every
+size: four places, each with its own charge. SDL reads the charge, so a wireless pad shows a
+percentage and a cabled one shows a dash and a green pad glyph. A free place stays faint, and the
+four are always drawn, so the strip holds still as pads come and go. Sizes follow the window, up to a
+TV: a 1920 screen gets 30px numbers and 40px glyphs. The strip is read when the launcher opens and
+then every 15 seconds. In the small menu style, where the header is the bottom bar, the strip rides
+at that bar's left end.
 
 ### Add and edit
 

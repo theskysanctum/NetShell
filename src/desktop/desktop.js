@@ -381,18 +381,16 @@ function renderForceView() {
   forceViewSelect.value = prefs.viewStyle || 'auto'
 }
 
-// Four controller slots at the header's right end: the charge each pad reports through SDL. A pad
-// that reports nothing keeps its place with a dash, a cabled pad is marked, and a free slot stays
-// faint. The whole strip leaves the header while no pad is attached, the way the battery button
-// leaves the bar on a machine with no battery.
+// Four controller slots at the header's top left corner: the charge each pad reports through SDL. A
+// pad that reports nothing keeps its place with a dash, a cabled pad is marked, and a free slot stays
+// faint. The four spots are always drawn, so the strip holds still as pads come and go.
 const PAD_SLOTS = 4
 
 function renderPadBattery(pads) {
   if (!padBatteryEl) return
   const list = Array.isArray(pads) ? pads.slice(0, PAD_SLOTS) : []
   padBatteryEl.textContent = ''
-  padBatteryEl.hidden = list.length === 0
-  if (list.length === 0) return
+  padBatteryEl.hidden = false
   for (let index = 0; index < PAD_SLOTS; index += 1) {
     const pad = list[index]
     const slot = document.createElement('span')

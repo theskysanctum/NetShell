@@ -977,40 +977,46 @@ body.has-emulation-platforms .home {
 
 /* Settings and Files share one plate row at the right end of the header: Settings first, Files
    right beside it. */
-/* The controller slots: each pad's own charge, read through SDL, at the header's right end. A slot
-   with no pad stays faint, so four controllers always read as four places rather than one badge. */
+/* The controller strip: each pad's own charge, read through SDL. It is pinned to the header's top
+   left corner, so it holds one place on a TV whatever the shelf or the pads attached: four spots,
+   always drawn, faint while no pad fills them. The row itself keeps clear of it. Sizes follow the
+   window, so a 4K set gets a strip that reads from the couch. */
+:root {
+  --pad-strip: clamp(260px, 27vw, 520px);
+}
+
 .pad-battery {
+  position: absolute;
+  left: clamp(24px, 3vw, 64px);
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 3;
   display: flex;
   align-items: center;
-  gap: 4px;
-  order: 2;
-  margin-left: auto;
-  margin-top: 6px;
+  gap: clamp(5px, 0.5vw, 12px);
+  width: var(--pad-strip);
 }
 
 .pad-battery[hidden] {
   display: none;
 }
 
-/* One auto margin, not two: the strip takes the free space, and the gear beside it sits still. */
-.pad-battery:not([hidden]) + .settings-wrap {
-  margin-left: 0;
-}
-
 .pad-slot {
+  flex: 1 1 0;
   display: flex;
   align-items: center;
-  gap: 3px;
-  padding: 4px 7px;
+  justify-content: center;
+  gap: clamp(5px, 0.5vw, 11px);
+  padding: clamp(6px, 0.8vh, 14px) clamp(8px, 0.6vw, 16px);
   border: 1px solid var(--stroke);
   border-radius: 999px;
   color: var(--ink, #ededed);
-  font-size: 12px;
+  font-size: clamp(15px, 1.45vw, 30px);
   line-height: 1;
 }
 
 .pad-slot .icon {
-  font-size: 15px;
+  font-size: clamp(20px, 1.9vw, 40px);
   color: #a3a3a3;
 }
 
@@ -1025,6 +1031,27 @@ body.has-emulation-platforms .home {
 
 .pad-slot.wired .icon {
   color: #9ad6a2;
+}
+
+/* The small menu window draws its header as the bottom bar, with no corner to spare: there the strip
+   rides at that bar's left end, at the bar's own size. */
+body.menu-menu .pad-battery {
+  position: static;
+  translate: none;
+  width: auto;
+  margin-right: auto;
+  gap: 6px;
+}
+
+body.menu-menu .pad-slot {
+  flex: 0 0 auto;
+  gap: 4px;
+  padding: 4px 7px;
+  font-size: 11px;
+}
+
+body.menu-menu .pad-slot .icon {
+  font-size: 14px;
 }
 
 .settings-wrap {
