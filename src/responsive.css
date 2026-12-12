@@ -196,7 +196,7 @@ body {
 
 .tile-edit {
   top: calc(var(--gap) * 0.3);
-  left: calc(var(--gap) * 0.3);
+  right: calc(var(--gap) * 0.3 + var(--touch) + 6px);
   width: var(--touch);
   height: var(--touch);
   border-radius: calc(var(--radius) - 4px);
@@ -1073,8 +1073,10 @@ body.menu-menu .programs .tile-remove {
   border-radius: 5px;
 }
 
+/* Both pads share the tile's top right corner, edit first, so a hover finds them together. */
 body.menu-menu .programs .tile-edit {
-  left: 1px;
+  left: auto;
+  right: 21px;
 }
 
 body.menu-menu .programs .tile-remove {

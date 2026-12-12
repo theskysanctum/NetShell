@@ -921,8 +921,10 @@ body.has-emulation-platforms .home {
   transition: opacity 110ms ease, background 110ms ease;
 }
 
+/* Both buttons share the top right corner, edit first: a tile's own name and icon take the left
+   side, so the pair sits where the eye already is on a hover, not across the tile from each other. */
 .tile-edit {
-  left: 5px;
+  right: 29px;
 }
 
 .tile-remove {
