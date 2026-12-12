@@ -16,10 +16,12 @@ test('the list holds the adult hosts and leaves the general ones alone', () => {
   assert.ok(!list.has('example.com'))
 })
 
-test('the community list adds adult sites the catalog does not list, and keeps its allowed ones open', () => {
+test('the community lists add adult and gambling sites the catalog does not list, and keep their allowed ones open', () => {
   const list = new Set(adultProxy.blockedHosts())
-  assert.ok(list.size > 70000, `expected the community list in the block, got ${list.size} names`)
+  assert.ok(list.size > 80000, `expected the community lists in the block, got ${list.size} names`)
   assert.equal(adultProxy.isBlocked('xhamster.com', list), true)
+  assert.equal(adultProxy.isBlocked('bet365.com', list), true)
+  assert.equal(adultProxy.isBlocked('www.1xbet.com', list), true)
   assert.equal(adultProxy.isBlocked('www.spankbang.com', list), true)
   assert.equal(adultProxy.isBlocked('pornhub.com', list), true)
   assert.equal(adultProxy.isBlocked('limetorrents.lol', list), false)

@@ -110,10 +110,12 @@ user only: another account, or a program that is not a browser, is refused at th
 addresses, never pages: a program that ignores the system proxy, or adult material on a general
 site, is out of its reach.
 
-Behind the catalog's own hosts sits a community list, as a just-in-case layer: Steven Black's
-porn-only hosts file, about 77,000 names, shipped as a snapshot in `electron/data/adult-community.txt`
-rather than downloaded at start. Three general sites it catches — `theindex.moe`, `kawaiifu.com` and
-`limetorrents.lol` — stay open, listed in `electron/adult-community.js`.
+Behind the catalog's own hosts sit two community lists, as a just-in-case layer: Steven Black's
+porn-only hosts file, about 77,000 names, and his gambling-only file, about 6,800 names. Both are
+shipped as snapshots in `electron/data/adult-community.txt` and `electron/data/gambling-community.txt`
+rather than downloaded at start. Gambling is held to the adult rule: a betting or casino site is
+behind the PIN like the rest. Three general sites the lists catch — `theindex.moe`, `kawaiifu.com`
+and `limetorrents.lol` — stay open, listed in `electron/adult-community.js`.
 
 Kiosk mode lives in **Settings → Advanced**. It only hides *Exit NetShell* from the power menu, and
 turning it on asks for the PIN when one is set.
