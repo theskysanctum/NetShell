@@ -1332,16 +1332,17 @@
             </div>
 
             <div class="setting-field">
-              <span class="setting-label">Game View</span>
+              <label class="setting-label" for="force-view">Force view</label>
+              <select id="force-view" class="setting-select">
+                <option value="auto">Automatic</option>
+                <option value="menu">Desktop</option>
+                <option value="consoleui">Console</option>
+              </select>
               <p class="setting-note">
-                With a controller connected, NetShell draws the console view; without one it draws the
-                desktop. Turning Game View off keeps the desktop, whatever is plugged in.
+                Automatic lets the controller choose: a connected gamepad draws the console view,
+                and no gamepad draws the desktop. Desktop or Console holds that view instead,
+                whatever is plugged in, and Automatic gives the choice back to the controller.
               </p>
-              <div class="setting-actions">
-                <button id="game-view-toggle" class="setting-button" type="button">
-                  Turn Game View off
-                </button>
-              </div>
             </div>
 
             <div class="setting-field">

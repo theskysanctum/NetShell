@@ -110,7 +110,7 @@ let sessionEnding = false
 // Read from the saved preferences: whether the menus offer a way out of NetShell at all.
 let kioskMode = false
 // Read from the saved preferences: whether the controller picks the launcher's view.
-let gameView = true
+let viewStyle = 'auto'
 // The theme the phone draws with: the accent, the palette and the typeface the launcher has now. It
 // lives out here so the phone's theme file can answer at any time, not only inside one function.
 let phoneTheme = { accent: '#38bdf8', palette: '', font: 'gaming' }
@@ -232,11 +232,11 @@ function menuBounds() {
   }
 }
 
-// What the launcher draws. With Game View on, the controller decides: a pad brings the console
-// screen, and no pad brings the desktop. With it off the launcher stays on the desktop, whatever is
-// plugged in.
+// What the launcher draws. A forced view wins: the launcher stays in the one picked, whatever is
+// plugged in. Automatic hands the choice to the controller: a pad brings the console screen, and no
+// pad brings the desktop.
 function styleChoice() {
-  if (!gameView) return 'menu'
+  if (viewStyle !== 'auto') return viewStyle
   return gamepad.status().attached ? 'consoleui' : 'menu'
 }
 
@@ -1046,7 +1046,7 @@ function registerIpc() {
     const saved = await preferences.set(input || {})
     phoneTheme = phoneThemeOf(saved)
     kioskMode = Boolean(saved.kiosk)
-    gameView = Boolean(saved.gameView)
+    viewStyle = saved.viewStyle
     applyTrayMenu()
     broadcastPrefs(saved)
     // The menu is the Start menu's panel and every other style fills the display, so a change
@@ -1412,7 +1412,7 @@ if (!app.requestSingleInstanceLock()) {
     // rather than appearing on the primary screen for a frame and then moving.
     const startupPrefs = await preferences.get().catch(() => ({ ...preferences.DEFAULTS }))
     kioskMode = Boolean(startupPrefs.kiosk)
-    gameView = Boolean(startupPrefs.gameView)
+    viewStyle = startupPrefs.viewStyle
     overlayStyle = styleChoice()
     // The style was chosen before this run began, so the bar is born on the strip it asks for and
     // Start 7's windows behave from the first launch.

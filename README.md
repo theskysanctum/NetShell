@@ -36,9 +36,10 @@ Five tabs sit beside the search box. Each tab has chips under it, and each chip 
 
 **Two views.** The Windows 7 style menu is the default: a first screen of the five kinds, then a
 panel with Kind, Category and, where the kind has them, Sort on the left and the entries on the
-right. With **Game View** on and a controller attached, NetShell draws the console home screen
-instead: shelves of square plates, with the section name at the top. The console view leaves
-Applications and Shopping out, since neither is worth reaching from a sofa.
+right. By default the controller chooses: with a pad attached NetShell draws the console home
+screen instead, shelves of square plates with the section name at the top. The console view leaves
+Applications and Shopping out, since neither is worth reaching from a sofa. **Force view** in
+Settings, then Advanced, holds the launcher in Desktop or Console instead, whatever is plugged in.
 
 **The rail** beside the grid holds NetShell's own programs, one tile each, and only while that
 program's folder is beside the launcher: **Store**, **Downloads**, **RGSX** and **Escapes**. They
@@ -227,7 +228,7 @@ the section list, and Back from the list closes the sheet.
 | **Family Management** | The Adult section switch (only with a PIN) and the PIN. |
 | **API** | Every key the family's programs read from one file (below). |
 | **Emulation** | Games folder, emulators folder, drive pools, BIOS folder, RetroAchievements, the emulator each platform opens in. |
-| **Advanced** | Sounds, Game View, media folders, kiosk mode, Start with Windows, profile export and import. |
+| **Advanced** | Sounds, Force view, media folders, kiosk mode, Start with Windows, profile export and import. |
 | **About** | Version, PC stats, the build and its update check, the log folder and a diagnostics copy, the shortcut list. |
 
 The theme, the pointer values, the display and the two switches are saved in `settings.json` beside

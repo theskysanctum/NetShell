@@ -296,7 +296,7 @@ const powerActions = document.getElementById('power-actions')
 const kioskToggle = document.getElementById('kiosk-toggle')
 const kioskNote = document.getElementById('kiosk-note')
 const soundsToggle = document.getElementById('sounds-toggle')
-const gameViewToggle = document.getElementById('game-view-toggle')
+const forceViewSelect = document.getElementById('force-view')
 const netshellDisplay = document.getElementById('netshell-display')
 const pointerSize = document.getElementById('pointer-size')
 const pointerMotion = document.getElementById('pointer-motion')
@@ -375,9 +375,9 @@ function renderSounds() {
   soundsToggle.textContent = prefs.sounds ? 'Turn sounds off' : 'Turn on sounds'
 }
 
-function renderGameView() {
-  if (!gameViewToggle) return
-  gameViewToggle.textContent = prefs.gameView ? 'Turn Game View off' : 'Turn Game View on'
+function renderForceView() {
+  if (!forceViewSelect) return
+  forceViewSelect.value = prefs.viewStyle || 'auto'
 }
 
 // A library result lands in one place, whether it came from a scan, an added folder or a removed one.
@@ -471,10 +471,11 @@ soundsToggle.addEventListener('click', async () => {
   await savePrefs({ sounds: !prefs.sounds })
 })
 
-// Game View hands the launcher's view to the controller. The launcher asks the shell for its view on
-// the next preferences broadcast, so turning it off or on moves it straight away.
-gameViewToggle.addEventListener('click', async () => {
-  await savePrefs({ gameView: !prefs.gameView })
+// A forced view holds the launcher in the one picked; Automatic gives the choice back to the
+// controller. The launcher asks the shell for its view on the next preferences broadcast, so a pick
+// moves it straight away.
+forceViewSelect.addEventListener('change', async () => {
+  await savePrefs({ viewStyle: forceViewSelect.value })
 })
 
 let sites = []
@@ -3212,7 +3213,7 @@ let settingsStage = 'nav'
 const DEFAULT_PREFS = {
   kiosk: false,
   sounds: true,
-  gameView: true,
+  viewStyle: 'auto',
   uiFont: 'gaming',
   menuStyle: 'menu',
   palette: '',
@@ -3756,7 +3757,7 @@ async function savePrefs(patch) {
   renderTheme()
   renderKiosk()
   renderSounds()
-  renderGameView()
+  renderForceView()
   if (!api) return
   try {
     // The store clamps to the same ranges these controls allow, so its reply is not written back
@@ -3900,7 +3901,7 @@ async function loadPrefs() {
   renderTheme()
   renderKiosk()
   renderSounds()
-  renderGameView()
+  renderForceView()
   // The menu was drawn from the defaults before the saved preferences arrived, so kiosk mode only
   // takes Exit NetShell away here.
   refreshPowerActions()
