@@ -1210,25 +1210,38 @@
                 <span class="setting-title"><span class="icon" aria-hidden="true">key</span>PIN</span>
                 <span id="parental-status" class="setting-status">Checking…</span>
               </span>
-              <input
-                id="parental-pin"
-                class="setting-input"
-                type="password"
-                inputmode="numeric"
-                maxlength="8"
-                placeholder="4 to 8 digits"
-                autocomplete="off"
-              />
-              <input
-                id="parental-new-pin"
-                class="setting-input"
-                type="password"
-                inputmode="numeric"
-                maxlength="8"
-                placeholder="New PIN"
-                autocomplete="off"
-                hidden
-              />
+              <!-- The PIN is typed on the digits pad, so there is no box to look at: a press on the row
+                   opens the pad, the dots say how many digits are in, and the field behind the row only
+                   takes what the pad sends. -->
+              <div class="pin-rows">
+                <button id="parental-pin-entry" class="pin-entry" type="button" aria-label="Enter the PIN">
+                  <span id="parental-pin-dots" class="pin-dots empty" aria-hidden="true">Press A to enter the PIN</span>
+                </button>
+                <button id="parental-new-pin-entry" class="pin-entry" type="button" aria-label="Enter a new PIN" hidden>
+                  <span id="parental-new-pin-dots" class="pin-dots empty" aria-hidden="true">Press A to enter a new PIN</span>
+                </button>
+                <input
+                  id="parental-pin"
+                  class="pin-capture"
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="8"
+                  autocomplete="off"
+                  tabindex="-1"
+                  aria-hidden="true"
+                />
+                <input
+                  id="parental-new-pin"
+                  class="pin-capture"
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="8"
+                  autocomplete="off"
+                  tabindex="-1"
+                  aria-hidden="true"
+                  hidden
+                />
+              </div>
               <p id="parental-note" class="setting-note">Choose a PIN to turn the controls on.</p>
               <div class="setting-actions">
                 <button id="parental-save" class="setting-button primary" type="button">Set PIN</button>

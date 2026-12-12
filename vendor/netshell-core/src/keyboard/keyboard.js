@@ -17,6 +17,7 @@ const api = window.keyboard
 const beforeEl = document.getElementById('before')
 const afterEl = document.getElementById('after')
 const rowsEl = document.getElementById('rows')
+const padEl = document.getElementById('pad')
 const hintEl = document.getElementById('hint')
 const predictionsEl = document.getElementById('predictions')
 const predictionEl = document.getElementById('prediction')
@@ -40,8 +41,12 @@ const NORMAL_HINT =
   'D-pad move · R-stick move window · L2/R2 size · A type · X backspace · Y space · L1/R1 words · R3 shift · B close'
 const NINTENDO_HINT =
   'D-pad move · R-stick move window · L2/R2 size · B type · Y backspace · X space · L1/R1 words · R3 shift · A close'
-const PIN_HINT = 'D-pad move · L2/R2 size · A type · X backspace · B close'
-const PIN_NINTENDO_HINT = 'D-pad move · L2/R2 size · B type · Y backspace · A close'
+// The PIN pad follows the keypad Windows 11 draws when a controller is plugged in at sign-in: each
+// button types its own digit, so there is no key to walk to and no highlight.
+const PIN_HINT =
+  'The buttons type their digits · View backspace · A enter · B close · R-stick move window'
+const PIN_NINTENDO_HINT =
+  'The buttons type their digits · Minus backspace · A enter · B close · R-stick move window'
 
 // The dictionary sits beside this page in words.js: the 20,000 most common English words, in the
 // order they are used. The short list below is only a fallback for a host that ships the grid without
@@ -168,6 +173,17 @@ const keyEls = []
 function applyHint() {
   if (mode === 'pin') hintEl.textContent = nintendo ? PIN_NINTENDO_HINT : PIN_HINT
   else hintEl.textContent = nintendo ? NINTENDO_HINT : NORMAL_HINT
+  // The pad's own button names follow the controller that is plugged in.
+  for (const name of document.querySelectorAll('.pad-name[data-xbox]')) {
+    name.textContent = nintendo ? name.dataset.nintendo : name.dataset.xbox
+  }
+}
+
+// The PIN mode swaps the letter grid for the controller pad. The grid is kept in the page, so coming
+// back to it draws the same keys rather than rebuilding them.
+function showPad(on) {
+  padEl.hidden = !on
+  rowsEl.hidden = on
 }
 
 function buildRows() {
@@ -232,8 +248,9 @@ function render() {
       }
     })
   })
-  beforeEl.textContent = text.slice(0, cursor)
-  afterEl.textContent = text.slice(cursor)
+  // A PIN is never drawn: the message line shows one dot per digit, and so much after the caret.
+  beforeEl.textContent = mode === 'pin' ? '•'.repeat(cursor) : text.slice(0, cursor)
+  afterEl.textContent = mode === 'pin' ? '•'.repeat(text.length - cursor) : text.slice(cursor)
   // The right column shows the key under the selection at a size that reads across a room, and the
   // word being typed beside it — or the word it is about to become.
   renderPredictions()
@@ -455,6 +472,8 @@ const ACTIONS = {
   left: () => move(0, -1),
   right: () => move(0, 1),
   accept: () => (focus === 'predictions' ? acceptPrediction() : press(layout[selectedRow].keys[selectedCol])),
+  // With the controller pad up there is no selected key, so A is the submit instead.
+  enter: () => press({ action: 'key', vk: VK.ENTER }),
   backspace: () => press({ action: 'backspace' }),
   space: () => press({ action: 'space' }),
   shift: () => {
@@ -499,12 +518,19 @@ if (api) {
       if (next === mode) return
       mode = next
       document.body.classList.toggle('pin', mode === 'pin')
+      showPad(mode === 'pin')
       setLayout(mode === 'pin' ? PIN_LAYOUT : TEXT_LAYOUT)
       reset()
       applyHint()
     })
   }
   api.onAction((action) => {
+    // The controller pad names the digit its button types, since there is no key to walk to.
+    const digit = /^type:(\d)$/.exec(action)
+    if (digit) {
+      press({ action: 'char', char: digit[1] })
+      return
+    }
     const run = ACTIONS[action]
     if (run) run()
   })

@@ -144,6 +144,27 @@ const xratedChip = document.querySelector('.game-filter[data-filter="xrated"]')
 const parentalEnabled = document.getElementById('parental-enabled')
 const parentalPin = document.getElementById('parental-pin')
 const parentalNewPin = document.getElementById('parental-new-pin')
+const parentalPinEntry = document.getElementById('parental-pin-entry')
+const parentalPinDots = document.getElementById('parental-pin-dots')
+const parentalNewPinEntry = document.getElementById('parental-new-pin-entry')
+const parentalNewPinDots = document.getElementById('parental-new-pin-dots')
+
+// The PIN has no box: the row is a button that opens the digits pad, and the dots are all it shows. The
+// field behind it is off screen and only takes the digits the pad sends, so a PIN is never drawn.
+function renderPinRow(row, input, dots, empty) {
+  const count = input.value.length
+  dots.textContent = count ? '•'.repeat(count) : empty
+  dots.classList.toggle('empty', !count)
+  row.setAttribute('aria-label', count ? `${count} digits entered` : empty)
+}
+
+// The row lights while its pad is up, since the focus itself sits in the field that is off screen.
+function focusPinPad(row, input) {
+  for (const other of [parentalPinEntry, parentalNewPinEntry]) other.classList.remove('active')
+  row.classList.add('active')
+  input.focus()
+  if (api && typeof api.showKeyboard === 'function') api.showKeyboard('pin')
+}
 const parentalNote = document.getElementById('parental-note')
 const parentalStatus = document.getElementById('parental-status')
 const parentalSave = document.getElementById('parental-save')
@@ -5685,8 +5706,10 @@ function renderParental() {
   parentalNewPin.value = ''
   // A new PIN and a removal only mean something once a PIN is in use.
   parentalNewPin.hidden = !parentalSaved.pinSet
+  parentalNewPinEntry.hidden = !parentalSaved.pinSet
   parentalRemove.hidden = !parentalSaved.pinSet
-  parentalPin.placeholder = parentalSaved.pinSet ? 'Current PIN' : '4 to 8 digits'
+  renderPinRow(parentalPinEntry, parentalPin, parentalPinDots, parentalSaved.pinSet ? 'Press A to enter the PIN' : 'Press A to choose a PIN')
+  renderPinRow(parentalNewPinEntry, parentalNewPin, parentalNewPinDots, 'Press A to enter a new PIN')
   parentalStatus.textContent = !parentalSaved.pinSet
     ? 'No PIN'
     : parentalSaved.hidden
@@ -5724,7 +5747,8 @@ async function applyParental(input) {
     parentalSave.disabled = false
     parentalRemove.disabled = false
     parentalNote.textContent = (result && result.error) || 'That PIN could not be saved.'
-    parentalPin.select()
+    parentalPin.value = ''
+    renderPinRow(parentalPinEntry, parentalPin, parentalPinDots, parentalSaved.pinSet ? 'Press A to enter the PIN' : 'Press A to choose a PIN')
     return
   }
   parentalSaved = { pinSet: false, hidden: false, ...(result.state || {}) }
@@ -5847,6 +5871,28 @@ pinInput.addEventListener('keydown', (event) => {
     submitPin()
   }
 })
+
+// A press on a PIN row opens the digits pad, which types into the row's own field. The dots follow
+// every digit the pad sends, so the row is the whole of what the PIN shows.
+parentalPinEntry.addEventListener('click', () => focusPinPad(parentalPinEntry, parentalPin))
+parentalNewPinEntry.addEventListener('click', () => focusPinPad(parentalNewPinEntry, parentalNewPin))
+// A presses Enter on the pad, which saves the pane: the row has no button of its own for the pad to
+// reach, and the same Enter submits the PIN card.
+for (const field of [parentalPin, parentalNewPin]) {
+  field.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    parentalSave.click()
+  })
+}
+parentalPin.addEventListener('blur', () => parentalPinEntry.classList.remove('active'))
+parentalNewPin.addEventListener('blur', () => parentalNewPinEntry.classList.remove('active'))
+parentalPin.addEventListener('input', () =>
+  renderPinRow(parentalPinEntry, parentalPin, parentalPinDots, parentalSaved.pinSet ? 'Press A to enter the PIN' : 'Press A to choose a PIN'),
+)
+parentalNewPin.addEventListener('input', () =>
+  renderPinRow(parentalNewPinEntry, parentalNewPin, parentalNewPinDots, 'Press A to enter a new PIN'),
+)
 
 parentalSave.addEventListener('click', () =>
   applyParental({
@@ -6494,6 +6540,22 @@ for (const shelf of [defaultGridEl, gridEl, menuEntriesEl]) {
   })
   shelf.addEventListener('focusin', (event) => slideName(rowNameOf(event.target), true))
   shelf.addEventListener('focusout', (event) => slideName(rowNameOf(event.target), false))
+}
+
+// The field with the focus decides which pad the on-screen keyboard opens: a PIN box, or any field
+// that takes digits only, asks for the digits pad, and every other field asks for the full grid, so
+// the next field never inherits the pad. L3 and the keyboard shortcut both follow this.
+function asksForDigitsPad(node) {
+  return Boolean(node && node.tagName === 'INPUT' && node.inputMode === 'numeric')
+}
+
+if (api && typeof api.askKeyboardPad === 'function') {
+  document.addEventListener('focusin', (event) => {
+    api.askKeyboardPad(asksForDigitsPad(event.target) ? 'pin' : 'text')
+  })
+  // A field that loses the focus leaves the full grid behind it, so L3 on the next press opens
+  // nothing narrower than it should.
+  document.addEventListener('focusout', () => api.askKeyboardPad('text'))
 }
 
 // The on-screen keyboard brings the global search up. Closing the keyboard leaves the search where

@@ -100,6 +100,111 @@ body {
   flex-direction: column;
 }
 
+/* The grid keeps a display rule of its own, so the hidden attribute needs one too. */
+.rows[hidden] {
+  display: none;
+}
+
+/* The controller PIN pad: the buttons in the shape a pad is held, each cap carrying the digit it
+   types. Nothing is selected or walked here, so no ring is drawn. */
+.pad {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(12px * var(--ui, 1)) calc(28px * var(--ui, 1));
+  justify-items: center;
+  padding: calc(4px * var(--ui, 1)) 0;
+}
+
+.pad[hidden] {
+  display: none;
+}
+
+.pad-side {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: calc(10px * var(--ui, 1));
+  justify-items: center;
+}
+
+.pad-triggers {
+  display: flex;
+  gap: calc(14px * var(--ui, 1));
+}
+
+.pad-cross {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: calc(4px * var(--ui, 1));
+  place-items: center;
+}
+
+.pad-blank {
+  width: calc(56px * var(--ui, 1));
+  height: calc(56px * var(--ui, 1));
+}
+
+.pad-hub {
+  width: calc(22px * var(--ui, 1));
+  height: calc(22px * var(--ui, 1));
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.pad-faces {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: calc(14px * var(--ui, 1));
+  align-content: center;
+  place-items: center;
+}
+
+.pad-key {
+  display: flex;
+  flex-direction: column;
+  gap: calc(2px * var(--ui, 1));
+  width: calc(56px * var(--ui, 1));
+  height: calc(56px * var(--ui, 1));
+}
+
+.pad-key b {
+  font-size: calc(20px * var(--ui, 1));
+  line-height: 1;
+}
+
+.pad-name {
+  font-size: calc(10px * var(--ui, 1));
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  opacity: 0.75;
+}
+
+.pad-key-wide {
+  width: calc(104px * var(--ui, 1));
+}
+
+.pad-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: calc(14px * var(--ui, 1));
+}
+
+.pad-note {
+  color: var(--muted);
+  font-size: calc(11px * var(--ui, 1));
+}
+
+/* A PIN is never drawn, so the column of word predictions has nothing to offer with the pad up. */
+body.pin .side {
+  display: none;
+}
+
+/* A button press leaves the pad as it was: no character appears on it and no cap lights up. The
+   digits go to the field, which shows its own dots, the way Windows 11's sign-in pad does. */
+body.pin .message {
+  display: none;
+}
+
 /* The PIN pad: twelve keys, so they are centred and made larger, the way a number pad reads. */
 .rows.pin {
   align-items: center;

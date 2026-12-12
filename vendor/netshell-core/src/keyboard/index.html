@@ -19,6 +19,43 @@
           </div>
         </div>
         <div id="rows" class="rows"></div>
+        <!-- The controller PIN pad, in the shape Windows 11 draws at sign-in: a digit on every
+             button that types one, the triggers and bumpers at the top, the D-pad at the left, the
+             face buttons at the right, and View for backspace. It replaces the grid while the
+             keyboard is in its PIN mode. -->
+        <div id="pad" class="pad" hidden>
+          <div class="pad-side">
+            <div class="pad-triggers">
+              <span class="key pad-key"><b>5</b><span class="pad-name" data-xbox="LT" data-nintendo="ZL">LT</span></span>
+              <span class="key pad-key"><b>7</b><span class="pad-name" data-xbox="LB" data-nintendo="L">LB</span></span>
+            </div>
+            <div class="pad-cross">
+              <span class="pad-blank"></span>
+              <span class="key pad-key"><b>1</b><span class="pad-name">▲</span></span>
+              <span class="pad-blank"></span>
+              <span class="key pad-key"><b>2</b><span class="pad-name">◀</span></span>
+              <span class="pad-hub"></span>
+              <span class="key pad-key"><b>4</b><span class="pad-name">▶</span></span>
+              <span class="pad-blank"></span>
+              <span class="key pad-key"><b>3</b><span class="pad-name">▼</span></span>
+              <span class="pad-blank"></span>
+            </div>
+          </div>
+          <div class="pad-side">
+            <div class="pad-triggers">
+              <span class="key pad-key"><b>6</b><span class="pad-name" data-xbox="RT" data-nintendo="ZR">RT</span></span>
+              <span class="key pad-key"><b>8</b><span class="pad-name" data-xbox="RB" data-nintendo="R">RB</span></span>
+            </div>
+            <div class="pad-faces">
+              <span class="key pad-key"><b>9</b><span class="pad-name" data-xbox="Y" data-nintendo="X">Y</span></span>
+              <span class="key pad-key"><b>0</b><span class="pad-name" data-xbox="X" data-nintendo="Y">X</span></span>
+            </div>
+          </div>
+          <div class="pad-foot">
+            <span class="key pad-key pad-key-wide"><b>⌫</b><span class="pad-name" data-xbox="View" data-nintendo="Minus">View</span></span>
+            <span class="pad-note">A enter · B close · the buttons type their digit</span>
+          </div>
+        </div>
       </div>
       <aside class="side">
         <div class="predictions" id="predictions" aria-hidden="true"></div>

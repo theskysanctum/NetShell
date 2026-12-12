@@ -1186,6 +1186,11 @@ function registerIpc() {
   ipcMain.on('shell:show-keyboard', (_event, mode) => {
     keyboard.open(mode === 'pin' ? 'pin' : 'text')
   })
+  // The launcher reports the field with the focus, so L3 and the keyboard shortcut open the pad that
+  // field takes: the digits-only one for a PIN box, the full grid for everything else.
+  ipcMain.on('shell:keyboard-ask', (_event, mode) => {
+    keyboard.ask(mode === 'pin' ? 'pin' : 'text')
+  })
   // Parental controls keep their own file (see parental.js): the pane can learn whether a PIN is set,
   // and only that PIN turns the controls off.
   ipcMain.handle('shell:parental', () => parental.state())

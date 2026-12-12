@@ -10,6 +10,10 @@
 // shift (tap for one key, double-tap to lock), the right stick moves the window around, and B closes
 // it. L3, the left stick's click, opens it from anywhere and closes it again, the same toggle
 // Ctrl+Alt+K is; B closes it too.
+//
+// In PIN mode there is no key to walk to: the pad is drawn like the keypad Windows 11 shows when a
+// controller is plugged in at sign-in, and each button types the digit on its cap. View is backspace,
+// A is Enter, and B closes it.
 
 const path = require('node:path')
 const { BrowserWindow, ipcMain, screen } = require('electron')
@@ -68,6 +72,9 @@ const runtime = {
   navAt: 0,
   nintendo: null, // whether the hint labels need Nintendo's swapped face buttons
   mode: 'text', // 'text' for the full grid, 'pin' for the digits-only pad
+  // What the field with the focus asks for. L3 and the shortcut open this pad, so a PIN box gets the
+  // digits-only pad and every other field the full grid, without the player choosing it.
+  ask: 'text',
   zoom: 1, // the size the player last set with L2 and R2, kept from one open to the next
   l2: false, // the triggers are read on their edge, so a held one zooms once
   r2: false,
@@ -160,9 +167,20 @@ function create() {
   })
 }
 
-function open(mode) {
-  // A PIN field asks for the digits-only pad; every other caller gets the full keyboard.
+// The launcher says which pad the focused field wants each time the focus moves. A PIN box asks for
+// the digits-only pad; everything else asks for the full grid.
+function ask(mode) {
   const wanted = mode === 'pin' ? 'pin' : 'text'
+  runtime.ask = wanted
+  // Already up: a PIN box taking the focus switches the pad in place rather than needing a second
+  // press, and the digits it holds are the ones for the field now being typed into.
+  if (runtime.open && runtime.mode !== wanted) open(wanted)
+}
+
+function open(mode) {
+  // A caller that names a pad gets it; L3 and the shortcut name none, so the field's own wish wins.
+  const asked = mode === 'pin' || mode === 'text' ? mode : runtime.ask
+  const wanted = asked === 'pin' ? 'pin' : 'text'
   if (runtime.open) {
     // Already up: a different pad is the only news, and switching starts the new one fresh.
     if (runtime.mode !== wanted) {
@@ -284,32 +302,53 @@ function poll() {
     return
   }
 
-  const held = DIRECTIONS.find(([button]) => buttons[button])
-  if (held) {
-    if (runtime.nav !== held[1]) {
-      runtime.nav = held[1]
-      runtime.navAt = now + NAV_FIRST_MS
-      sendAction(held[1])
-    } else if (now >= runtime.navAt) {
-      runtime.navAt = now + NAV_REPEAT_MS
-      sendAction(held[1])
-    }
-  } else {
-    runtime.nav = null
-  }
-
-  if (pressed(BUTTON.A)) sendAction('accept')
-  if (pressed(BUTTON.X)) sendAction('backspace')
-  if (pressed(BUTTON.Y)) sendAction('space')
-  if (pressed(BUTTON.R3)) sendAction('shift')
-  // The shoulders work the prediction list: L1 walks down it, R1 takes the marked word.
-  if (pressed(BUTTON.L1)) sendAction('nextWord')
-  if (pressed(BUTTON.R1)) sendAction('predict')
   const axes = (sample && sample.axes) || []
   const l2 = Number(axes[TRIGGER_AXIS.L2] || 0) > TRIGGER_ON
   const r2 = Number(axes[TRIGGER_AXIS.R2] || 0) > TRIGGER_ON
-  if (l2 && !runtime.l2) zoomBy(-ZOOM_STEP)
-  if (r2 && !runtime.r2) zoomBy(ZOOM_STEP)
+
+  if (runtime.mode === 'pin') {
+    // Windows 11's controller keypad: every button types the digit printed on it, so none of the
+    // D-pad's walk or the shoulders' word pick belongs here. The face buttons keep their places,
+    // not their letters: 9 is the top one, 0 the left, whichever pad is plugged in.
+    const top = nintendo ? BUTTON.X : BUTTON.Y
+    const left = nintendo ? BUTTON.Y : BUTTON.X
+    if (pressed(BUTTON.UP)) sendAction('type:1')
+    if (pressed(BUTTON.LEFT)) sendAction('type:2')
+    if (pressed(BUTTON.DOWN)) sendAction('type:3')
+    if (pressed(BUTTON.RIGHT)) sendAction('type:4')
+    if (l2 && !runtime.l2) sendAction('type:5')
+    if (r2 && !runtime.r2) sendAction('type:6')
+    if (pressed(BUTTON.L1)) sendAction('type:7')
+    if (pressed(BUTTON.R1)) sendAction('type:8')
+    if (pressed(top)) sendAction('type:9')
+    if (pressed(left)) sendAction('type:0')
+    if (pressed(BUTTON.BACK)) sendAction('backspace')
+    if (pressed(BUTTON.A)) sendAction('enter')
+  } else {
+    const held = DIRECTIONS.find(([button]) => buttons[button])
+    if (held) {
+      if (runtime.nav !== held[1]) {
+        runtime.nav = held[1]
+        runtime.navAt = now + NAV_FIRST_MS
+        sendAction(held[1])
+      } else if (now >= runtime.navAt) {
+        runtime.navAt = now + NAV_REPEAT_MS
+        sendAction(held[1])
+      }
+    } else {
+      runtime.nav = null
+    }
+
+    if (pressed(BUTTON.A)) sendAction('accept')
+    if (pressed(BUTTON.X)) sendAction('backspace')
+    if (pressed(BUTTON.Y)) sendAction('space')
+    if (pressed(BUTTON.R3)) sendAction('shift')
+    // The shoulders work the prediction list: L1 walks down it, R1 takes the marked word.
+    if (pressed(BUTTON.L1)) sendAction('nextWord')
+    if (pressed(BUTTON.R1)) sendAction('predict')
+    if (l2 && !runtime.l2) zoomBy(-ZOOM_STEP)
+    if (r2 && !runtime.r2) zoomBy(ZOOM_STEP)
+  }
   runtime.l2 = l2
   runtime.r2 = r2
   if (pressed(BUTTON.B)) close()
@@ -356,4 +395,4 @@ function stop() {
   runtime.win = null
 }
 
-module.exports = { start, stop, open, toggle, isOpen, setPadOwner, relayout: relayoutKeyboard }
+module.exports = { start, stop, open, ask, toggle, isOpen, setPadOwner, relayout: relayoutKeyboard }
