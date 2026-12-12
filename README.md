@@ -431,18 +431,17 @@ the clipboard sent to one; **Credentials** is every API key the family uses (bel
 PIN; **Advanced** is the games folder, the emulators folder, the drive pools, *Start with Windows*,
 and profile export/import; **About** shows the version, the build number, an update check that can
 install the newer build for you (NetShell closes and the setup starts it again), the log folder and
-a diagnostics copy. The sheet opens on its section list; choosing a section with A or a
-click moves focus to that section's controls on the right, and Back returns to the list. Back from
+a diagnostics copy. The sheet opens on its section list; choosing a section with a click moves
+focus to that section's controls on the right, and Back returns to the list. Back from
 the list closes the sheet, as does hiding the launcher, and the tray's *Settings…* item opens it
 directly. Audio, Wi-Fi and Bluetooth opened from the bar close the launcher when Back is pressed
 from the list; opened from Settings or the tray they return to the grid. The theme is saved to
 `settings.json` beside the other NetShell stores.
 
-A controller can use the sheet on its own: the d-pad moves focus within the current level — the
-section list, then the selected section's controls — A selects a section or presses the focused
-control, and on a text field it opens the on-screen keyboard. Left/right change a picker or slider,
-holding one repeats, B goes back one level (to the list, then out), and L1/R1 move between sections.
-The PIN prompt opens with its field focused, ready for the on-screen keyboard (L3).
+The sheet is a mouse and keyboard surface. The controller works it the way it works the desktop: the
+left stick moves the pointer and the face buttons click, and L3 opens the on-screen keyboard to type
+into whichever field was clicked. The d-pad does not walk the sheet, and no button of the pad moves
+focus inside it.
 
 ### API keys
 

@@ -3363,102 +3363,6 @@ function setPadFocus(element) {
   padFocus.focus({ preventScroll: false })
 }
 
-function currentPadFocus() {
-  if (padFocus && document.activeElement === padFocus && padFocus.offsetParent !== null) return padFocus
-  const active = document.activeElement
-  if (active && settingsView.contains(active) && active.offsetParent !== null) return active
-  return null
-}
-
-// Spatial, not tab order: a d-pad press goes to the nearest control in that direction, which is how
-// the sheet reads on a television. Distance along the pressed axis counts most; drift across it is
-// only a tie-breaker, so a wide slider does not steal a press meant for the button below it.
-// A d-pad press on a slider or a picker changes it rather than walking away from it. Without this
-// the spatial move would hop off the control, and a controller could see a setting but not alter it.
-function adjustPadControl(element, direction) {
-  if (!element || (direction !== 'left' && direction !== 'right')) return false
-  const step = direction === 'right' ? 1 : -1
-  if (element.tagName === 'SELECT') {
-    const count = element.options.length
-    if (!count) return false
-    element.selectedIndex = (element.selectedIndex + step + count) % count
-    element.dispatchEvent(new Event('change', { bubbles: true }))
-    return true
-  }
-  if (element.tagName === 'INPUT' && element.type === 'range') {
-    const min = Number(element.min || 0)
-    const max = Number(element.max || 100)
-    const amount = Number(element.step || 1)
-    const next = Math.max(min, Math.min(max, Number(element.value || 0) + step * amount))
-    if (next === Number(element.value)) return true
-    element.value = String(next)
-    element.dispatchEvent(new Event('input', { bubbles: true }))
-    element.dispatchEvent(new Event('change', { bubbles: true }))
-    return true
-  }
-  return false
-}
-
-function movePadFocus(direction) {
-  const nodes =
-    settingsStage === 'nav'
-      ? settingsTabs.filter((tabButton) => tabButton.offsetParent !== null)
-      : settingsPaneFocusables()
-  if (!nodes.length) return
-  const current = currentPadFocus() || nodes[0]
-  if (adjustPadControl(current, direction)) return
-  const box = current.getBoundingClientRect()
-  const cx = box.left + box.width / 2
-  const cy = box.top + box.height / 2
-  const horizontal = direction === 'left' || direction === 'right'
-  let best = null
-  let bestScore = Infinity
-  for (const node of nodes) {
-    if (node === current) continue
-    const rect = node.getBoundingClientRect()
-    const dx = rect.left + rect.width / 2 - cx
-    const dy = rect.top + rect.height / 2 - cy
-    if (horizontal) {
-      if (direction === 'left' ? dx >= -4 : dx <= 4) continue
-    } else if (direction === 'up' ? dy >= -4 : dy <= 4) {
-      continue
-    }
-    const primary = Math.abs(horizontal ? dx : dy)
-    const secondary = Math.abs(horizontal ? dy : dx)
-    const score = primary + secondary * 0.65
-    if (score < bestScore) {
-      bestScore = score
-      best = node
-    }
-  }
-  if (best) setPadFocus(best)
-}
-
-function confirmPadFocus() {
-  const element = currentPadFocus()
-  if (!element) return
-  // A select's own picker is the browser's; opening it from a synthetic click is unreliable, so the
-  // d-pad lands on it and the on-screen keyboard/pointer takes it from there.
-  if (element.tagName === 'SELECT') {
-    // The picker is the browser's, so A steps through the options; left and right do the same.
-    adjustPadControl(element, 'right')
-    return
-  }
-  // A on a text field is a request to type into it: open the on-screen keyboard, which types into
-  // the field that already has the focus.
-  if (
-    !element.readOnly &&
-    (element.tagName === 'TEXTAREA' ||
-      (element.tagName === 'INPUT' &&
-        /^(text|password|search|number|email|url|tel)$/.test(element.type)))
-  ) {
-    element.focus()
-    if (api && typeof api.showKeyboard === 'function') api.showKeyboard()
-    return
-  }
-  element.click()
-}
-
 // The sheet is two levels: the section list on the left, then the section's controls on the
 // right. Back is the only way between them, and only the left level closes the sheet.
 function syncSettingsBackLabel() {
@@ -3515,49 +3419,6 @@ function settingsBackStep() {
     return
   }
   leaveSettings()
-}
-
-function stepSettingsTab(step) {
-  const tabs = settingsTabs.filter((tabButton) => tabButton.offsetParent !== null)
-  if (!tabs.length) return
-  const index = tabs.findIndex((tabButton) => tabButton.dataset.section === section)
-  const next = tabs[(index + step + tabs.length) % tabs.length]
-  showSection(next.dataset.section)
-  if (settingsStage === 'pane') focusSettingsPane()
-  else setPadFocus(next)
-}
-
-function handlePadNav(action) {
-  // The PIN card is on top of the sheet and owns the pad while it is up.
-  if (pinDialog && !pinDialog.hidden) {
-    if (action === 'back') closePin(false)
-    else if (action === 'confirm') {
-      // A controller cannot type a digit, so A on a PIN that is not long enough asks for the keypad,
-      // which types into the field that already has the focus. A PIN already in the field is
-      // submitted instead, so the last press unlocks rather than opening the keys again.
-      if (pinInput.value.trim().length >= 4 || !api || typeof api.showKeyboard !== 'function') {
-        pinForm.requestSubmit()
-      } else {
-        api.showKeyboard('pin')
-      }
-    }
-    return
-  }
-  if (!settingsVisible) return
-  if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
-    movePadFocus(action)
-    return
-  }
-  if (action === 'confirm') {
-    confirmPadFocus()
-    return
-  }
-  if (action === 'back') {
-    settingsBackStep()
-    return
-  }
-  if (action === 'tab-left') stepSettingsTab(-1)
-  if (action === 'tab-right') stepSettingsTab(1)
 }
 
 function openSettings(name, origin = 'launcher') {
@@ -7162,7 +7023,6 @@ settingsView.addEventListener('focusin', (event) => {
   }
 })
 
-if (api && typeof api.onPadNav === 'function') api.onPadNav((action) => handlePadNav(action))
 if (api && typeof api.onDisplayChanged === 'function') {
   api.onDisplayChanged(() => {
     refreshDisplays()

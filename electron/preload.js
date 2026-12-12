@@ -95,7 +95,6 @@ contextBridge.exposeInMainWorld('netshell', {
   // settings pane, so it says so in its own right rather than borrowing the sheet's flag.
   setPinVisible: (visible) => ipcRenderer.send('shell:pin-visible', Boolean(visible)),
   showKeyboard: (mode) => ipcRenderer.send('shell:show-keyboard', mode),
-  onPadNav: (callback) => ipcRenderer.on('shell:pad-nav', (_event, action) => callback(action)),
   pickStartIcon: () => ipcRenderer.invoke('shell:pick-start-icon'),
   pickBackdrop: () => ipcRenderer.invoke('shell:pick-backdrop'),
   systemStatus: () => ipcRenderer.invoke('shell:system-status'),
