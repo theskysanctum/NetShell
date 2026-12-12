@@ -953,8 +953,8 @@ body:has(.dialog) {
 /* ------------------------------------------------------------------ the menu view */
 
 /* The menu the setting names is the Windows 7 Start menu's panel: the rail across the top, the
-   kinds' first screen or the two panes in the middle, and Settings, Kodi, Add and Power along the
-   bottom. The window is the panel's own rectangle, so everything inside is the panel's layout. */
+   kinds' first screen or the two panes in the middle, and Settings, Files, Add and Power along
+   the bottom. The window is the panel's own rectangle, so everything inside is the panel's layout. */
 
 body.menu-menu {
   display: flex;

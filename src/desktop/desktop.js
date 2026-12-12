@@ -132,7 +132,6 @@ const emulationFiltersEl = document.getElementById('emulation-filters')
 // The library's third column: the cover and the file facts of the game that is in focus.
 const retroDetailsEl = document.getElementById('retro-details')
 const settingsButton = document.getElementById('settings-button')
-const kodiButton = document.getElementById('kodi-button')
 const explorerButton = document.getElementById('explorer-button')
 const settingsView = document.getElementById('settings')
 const settingsBack = document.getElementById('settings-back')
@@ -2201,9 +2200,7 @@ function render() {
   // with none of them gets no chip.
   shopFiltersEl.hidden = tab !== 'shop'
   if (tab === 'shop') renderShopChips()
-  // The shops are the list NetShell ships: the + would add a site to another shelf, so it stays off
-  // this one.
-  addWrap.hidden = tab === 'shop'
+  addWrap.hidden = !addAllowed()
   // The library's games are a list in the console view, with the cover and the facts on the right.
   document.body.classList.toggle('library-list', tab === 'emulation' && consoleView())
   // The platforms are the library's own carousel down the left, so the grid steps aside for it.
@@ -3811,6 +3808,9 @@ function renderMenu() {
   const kind = menuKind
   menuStartEl.hidden = Boolean(kind)
   menuPanesEl.hidden = !kind
+  // The kind screen lists the shelves rather than showing one, so there is nothing for the + to add
+  // to until a kind is opened.
+  addWrap.hidden = !addAllowed()
   // Adult is a kind of its own, so it stands on the first screen while a PIN is set, and the Kind
   // row is drawn with the same kinds the screen offers.
   fillOptions(
@@ -5327,6 +5327,7 @@ function showGameWebForm() {
 // website asks for its address.
 addButton.addEventListener('click', (event) => {
   event.stopPropagation()
+  if (!addAllowed()) return
   if (!addMenu.hidden) {
     closeAddMenu()
     return
@@ -5509,6 +5510,15 @@ function fillCategorySelects() {
   fillGameCategoryOptions(gameWebCategorySelect)
 }
 
+// The + adds to a shelf, so it only works where a shelf is in view and that shelf takes additions.
+// The menu style's first screen lists the shelves themselves, Media arrives by folder rather than by
+// form, and Shopping is the list NetShell ships, so none of the three has anything to add.
+function addAllowed() {
+  if (tab === 'media' || tab === 'shop') return false
+  if (prefs.menuStyle === 'menu' && !menuKind) return false
+  return true
+}
+
 // What the + offers on what is in view. The Adult chip is for M+ games on PC, so its button says
 // that and its menu offers the one kind with a line saying what belongs there, rather than listing
 // every way to add a game.
@@ -5666,8 +5676,7 @@ function switchTab(next) {
                           : tab === 'emulation'
                 ? 'Search emulation'
                 : 'Search games'
-  // Every tab but Media adds something: a film arrives by putting it in a folder.
-  addWrap.hidden = tab === 'media'
+  addWrap.hidden = !addAllowed()
   syncAddLabel()
   input.value = ''
   closeAddMenu()
@@ -5680,14 +5689,6 @@ function switchTab(next) {
 }
 
 settingsButton.addEventListener('click', () => openSettings())
-// Kodi is a Windows application, not a NetShell program, so it has no tile to click: this button
-// starts it straight from the header. Before the Store has installed it there is nothing to start,
-// and the note says where it comes from rather than leaving the click unanswered.
-kodiButton.addEventListener('click', async () => {
-  if (!api || typeof api.launchKodi !== 'function') return
-  const result = await api.launchKodi()
-  showGamesNote(result && result.ok ? '' : (result && result.error) || 'Kodi could not start.')
-})
 // The button opens NetShell's own file manager, which is a window of its own.
 explorerButton.addEventListener('click', async () => {
   if (!api || typeof api.openFiles !== 'function') return
