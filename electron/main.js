@@ -1004,6 +1004,23 @@ function registerIpc() {
   ipcMain.handle('shell:add-site', (_event, input) => appList.addSite(input || {}))
   ipcMain.handle('shell:edit-site', (_event, id, input) => appList.editSite(String(id), input || {}))
   ipcMain.handle('shell:remove-site', (_event, id) => appList.removeSite(String(id)))
+  ipcMain.handle('shell:leds', () => leds.get(gamepad.status().key))
+  ipcMain.handle('shell:led-caps', () => gamepad.ledCaps())
+  ipcMain.handle('shell:set-leds', async (_event, input) => {
+    const key = gamepad.status().key
+    const saved = await leds.set(input || {}, key)
+    // Do not put the old pad's saved profile on a pad that arrived while the write was pending.
+    if (gamepad.status().key === key) gamepad.setLeds(saved)
+    return saved
+  })
+  ipcMain.handle('shell:pointer', () => pointer.get())
+  ipcMain.handle('shell:set-pointer', async (_event, input) => pointer.set(input || {}))
+  ipcMain.handle('shell:triggers', () => triggers.get())
+  ipcMain.handle('shell:set-triggers', async (_event, input) => {
+    const saved = await triggers.set(input || {})
+    gamepad.setTriggers(saved)
+    return saved
+  })
   ipcMain.handle('shell:api-keys', () => apiKeys.get())
   ipcMain.handle('shell:set-api-keys', (_event, input) => apiKeys.set(input || {}))
   ipcMain.handle('shell:link-state', () => netshellConnect.state())
@@ -1525,14 +1542,6 @@ if (!app.requestSingleInstanceLock()) {
     const bridge = gamepad.start()
     if (bridge.failure) console.warn(`Controller bridge off: ${bridge.failure}`)
     else console.log('Controller bridge ready')
-    // The lightbar colour, dot pattern and trigger presets are no longer edited in Settings, but the
-    // values saved then still go to the pad when it arrives.
-    Promise.all([leds.get(gamepad.status().key), triggers.get()])
-      .then(([savedLeds, savedTriggers]) => {
-        gamepad.setLeds(savedLeds)
-        gamepad.setTriggers(savedTriggers)
-      })
-      .catch(() => {})
     // NetShell is the only process that can read the pad, so it hands the samples on to programs
     // like NetShell Play (pad-feed.js). Nothing listens most of the time, which costs a sample a tick.
     padFeed.start()
