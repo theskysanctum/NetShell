@@ -1119,6 +1119,16 @@ body.menu-menu .power-button .icon {
   font-size: calc(var(--icon) * 0.8);
 }
 
+/* The system keys sit in a bar along the bottom in this layout, so their menus open upward into the
+   panel. Opened downward they fell outside the window, which read as the button doing nothing. */
+body.menu-menu .power-menu,
+body.menu-menu .add-menu {
+  top: auto;
+  bottom: calc(100% + var(--gap) * 0.5);
+  max-height: calc(100vh - var(--touch) * 2 - var(--gap) * 2);
+  overflow-y: auto;
+}
+
 body.menu-menu .menu {
   position: relative;
   inset: auto;
