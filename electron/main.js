@@ -64,6 +64,7 @@ const files = require('./files')
 const launching = require('./launch-maximized')
 const parental = require('./parental')
 const netshellConnect = require('./netshell-connect')
+const phoneLibrary = require('./phone-library')
 const progman = require('./progman')
 const taskbar = require('./taskbar')
 const toast = require('./toast')
@@ -110,6 +111,18 @@ let sessionEnding = false
 let kioskMode = false
 // Read from the saved preferences: whether the controller picks the launcher's view.
 let gameView = true
+// The theme the phone draws with: the accent, the palette and the typeface the launcher has now. It
+// lives out here so the phone's theme file can answer at any time, not only inside one function.
+let phoneTheme = { accent: '#38bdf8', palette: '', font: 'gaming' }
+
+function phoneThemeOf(saved) {
+  const prefs = saved || {}
+  return {
+    accent: prefs.accent || '#38bdf8',
+    palette: prefs.palette || '',
+    font: prefs.uiFont || 'gaming',
+  }
+}
 // A quit asked for by the installer's handshake (--quit) is not the user's Exit item. An upgrade or a
 // reinstall has to replace these files whether or not kiosk mode is holding the shell up, so this flag
 // lets that one request past the refusal in before-quit. Nothing else sets it: the Exit item and every
@@ -1015,6 +1028,10 @@ function registerIpc() {
   ipcMain.handle('shell:link-new-code', () => netshellConnect.rotateCode())
   ipcMain.handle('shell:link-check-app', () => netshellConnect.checkApp())
   ipcMain.handle('shell:link-remove', (_event, id) => netshellConnect.removeDevice(String(id || '')))
+  ipcMain.handle('shell:link-remove-all', () => netshellConnect.removeAllDevices())
+  ipcMain.handle('shell:link-rename', (_event, id, name) =>
+    netshellConnect.renameDevice(String(id || ''), String(name || '')),
+  )
   // With no text the computer's own clipboard goes, which is what the Devices button offers.
   ipcMain.handle('shell:link-clipboard', (_event, text) =>
     netshellConnect.sendClipboard(typeof text === 'string' ? text : ''),
@@ -1027,6 +1044,7 @@ function registerIpc() {
   ipcMain.handle('shell:set-prefs', async (_event, input) => {
     const before = await preferences.get()
     const saved = await preferences.set(input || {})
+    phoneTheme = phoneThemeOf(saved)
     kioskMode = Boolean(saved.kiosk)
     gameView = Boolean(saved.gameView)
     applyTrayMenu()
@@ -1462,6 +1480,23 @@ if (!app.requestSingleInstanceLock()) {
       sfx.play('notify')
     })
     netshellConnect.on('warn', (message) => console.warn(`NetShell Connect: ${message}`))
+    // What a paired phone may ask the launcher for. It is the launcher's own data and the launcher's
+    // own launches, by name, rather than a second copy of either; pad.set feeds the same virtual pad
+    // a controller drives, so a phone can play.
+    // The phone wears the launcher's colours, so the theme is read once here and again whenever the
+      // preferences change. Keeping the last read means the page can ask before pairing and paint
+      // itself in the right colours at once.
+    netshellConnect.setTheme(() => phoneTheme)
+    preferences.get().then((saved) => { phoneTheme = phoneThemeOf(saved) }).catch(() => {})
+    netshellConnect.setApi({
+      'library.shelves': () => phoneLibrary.shelves(),
+      // The second argument is the shelf's sub-menu: the same chips the launcher draws under its
+      // tabs. An old phone that sends only the shelf gets that shelf's first chip.
+      'library.tiles': (shelf, chip) => phoneLibrary.tiles(shelf, chip),
+      'library.launch': (shelf, id) => phoneLibrary.launch(shelf, id),
+      'pad.set': (state) => gamepad.phonePad(state || {}),
+      'link.state': () => netshellConnect.state(),
+    })
     netshellConnect.start()
     // In windowed mode Windows' own taskbar is left alone, so NetShell keeps a tray icon to reach the
     // launcher from its corner. createTray() also applies the kiosk state the startup read settled.

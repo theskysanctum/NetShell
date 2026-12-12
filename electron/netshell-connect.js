@@ -25,6 +25,14 @@ const host = {
     read: () => '',
     write: () => {},
   },
+  // The launcher's colours and typeface, so the phone wears the same theme as the computer it talks
+  // to. A theme is not a secret: it is served before pairing, so the page never flashes its own
+  // colours first and then changes.
+  theme: null,
+}
+
+function setTheme(read) {
+  host.theme = typeof read === 'function' ? read : null
 }
 
 function configure(options) {
@@ -47,6 +55,12 @@ function useElectronHost() {
 }
 
 const PORT = 8787
+// The phone app can find this computer without an address typed into it: it sends one small UDP
+// probe to the network and every NetShell on it answers with its name and port. Nothing secret is in
+// the answer — the pairing code is still needed — so another device on the network learns only that
+// a computer here runs NetShell.
+const DISCOVERY_PORT = 8786
+const DISCOVERY_PROBE = 'NETSHELL-CONNECT/1'
 const WEB_ROOT = path.join(__dirname, '..', 'src', 'netshell-connect')
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 const MAX_TEXT = 64 * 1024
@@ -799,6 +813,15 @@ function clipboardText() {
   return String(host.clipboard.read() ?? '')
 }
 
+// The launcher's own answers, handed in by the shell: a name, and the function behind it. Empty
+// until the shell says what it offers, so a server started on its own (npm run connect) answers
+// "not offered" rather than pretending.
+let api = {}
+
+function setApi(map) {
+  api = map && typeof map === 'object' ? map : {}
+}
+
 function handle(peer, message) {
   if (message.t === 'pair') {
     const wait = pairWait(peer)
@@ -852,6 +875,28 @@ function handle(peer, message) {
 
   if (!peer.device) {
     peer.send({ t: 'denied', reason: 'Pair with the computer first.' })
+    return
+  }
+
+  // Everything the launcher itself can do, by name: the shell hands in a small map when it starts
+  // (library.shelves, library.tiles, library.launch, pad.set), and a phone asks for one of them
+  // rather than the server growing a message for every shelf and every control. Only a paired phone
+  // gets here, so the map is the computer's own, not the network's.
+  if (message.t === 'call') {
+    const id = String(message.id || '')
+    const method = String(message.method || '')
+    const fn = Object.prototype.hasOwnProperty.call(api, method) ? api[method] : null
+    if (typeof fn !== 'function') {
+      peer.send({ t: 'result', id, ok: false, error: 'That request is not offered.' })
+      return
+    }
+    const args = Array.isArray(message.args) ? message.args : []
+    Promise.resolve()
+      .then(() => fn(...args))
+      .then((value) => peer.send({ t: 'result', id, ok: true, value: value === undefined ? null : value }))
+      .catch((error) =>
+        peer.send({ t: 'result', id, ok: false, error: String((error && error.message) || error || 'It failed.') }),
+      )
     return
   }
 
@@ -1033,6 +1078,22 @@ function serve(request, response) {
   }
 
   // The installed app's background listener posts here; everything else is the page.
+  // The phone's colours, before it has paired: the launcher's accent, palette and typeface, as the
+  // computer has them now. A failure here is an empty theme, and the page keeps its own colours.
+  if (url.pathname === '/theme.json') {
+    let theme = {}
+    try {
+      theme = (typeof host.theme === 'function' ? host.theme() : null) || {}
+    } catch {
+      theme = {}
+    }
+    response.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    })
+    response.end(JSON.stringify(theme))
+    return
+  }
   if (url.pathname === '/notify') {
     receiveNotification(request, response)
     return
@@ -1099,6 +1160,45 @@ function upgrade(request, socket) {
 
 // --- Lifecycle --------------------------------------------------------------------------------
 
+// The search listener. It sits on its own port, apart from the web server, and it answers only the
+// probe. A network that refuses the listener costs only the search: the app still works by address.
+let discovery = null
+
+function startDiscovery() {
+  if (discovery) return
+  const socket = dgram.createSocket({ type: 'udp4', reuseAddr: true })
+  discovery = socket
+  socket.on('error', (error) => {
+    events.emit('warn', `the phone search is off: ${error.message}`)
+    try {
+      socket.close()
+    } catch {}
+    if (discovery === socket) discovery = null
+  })
+  socket.on('message', (message, remote) => {
+    const text = message.toString('utf8').trim()
+    if (text !== DISCOVERY_PROBE && text !== `${DISCOVERY_PROBE} FIND`) return
+    // The address the phone reached is the address to open: the reply says the port and the name,
+    // and the app shows that address beside them.
+    const reply = JSON.stringify({ t: 'netshell-connect', name: os.hostname(), port: PORT })
+    socket.send(reply, remote.port, remote.address, () => {})
+  })
+  socket.bind(DISCOVERY_PORT, '0.0.0.0', () => {
+    try {
+      socket.setBroadcast(true)
+    } catch {}
+  })
+}
+
+function stopDiscovery() {
+  const socket = discovery
+  discovery = null
+  if (!socket) return
+  try {
+    socket.close()
+  } catch {}
+}
+
 function start() {
   if (server) return { ok: true, port: PORT }
   useElectronHost()
@@ -1130,11 +1230,14 @@ function start() {
     }
     events.emit('devices', list())
     if (!addressTimer) addressTimer = setInterval(refreshAddress, ADDRESS_CHECK_MS)
+    // A phone with no address can look for this computer instead of being told where it is.
+    startDiscovery()
   })
   return { ok: true, port: PORT }
 }
 
 function stop() {
+  stopDiscovery()
   clearInterval(addressTimer)
   addressTimer = null
   for (const peer of [...peers]) peer.drop()
@@ -1163,6 +1266,42 @@ function removeDevice(id) {
     peer.drop()
   }
   live.delete(device.id)
+  save()
+  events.emit('devices', list())
+  return state()
+}
+
+// A phone is named when it pairs, and "Android phone" says nothing once there are two of them.
+// Renaming keeps the pairing: the token, the history and the open connection stay as they are.
+function renameDevice(id, name) {
+  const device = devices.find((item) => item.id === String(id || ''))
+  if (!device) return state()
+  const wanted = String(name || '')
+    .replace(/[\u0000-\u001f]/g, '')
+    .trim()
+    .slice(0, 40)
+  if (!wanted) return state()
+  device.name = wanted
+  const peer = live.get(device.id)
+  if (peer) peer.send({ t: 'renamed', name: wanted })
+  save()
+  events.emit('devices', list())
+  return state()
+}
+
+// Every phone at once: each is told it expired before its entry goes, so a phone still open pairs
+// again instead of retrying a token the computer has dropped.
+function removeAllDevices() {
+  for (const device of devices) {
+    const peer = live.get(device.id)
+    if (peer) {
+      peer.send({ t: 'expired' })
+      peer.device = null
+      peer.drop()
+    }
+    live.delete(device.id)
+  }
+  devices = []
   save()
   events.emit('devices', list())
   return state()
@@ -1213,12 +1352,16 @@ function ping() {
 
 module.exports = {
   configure,
+  setApi,
+  setTheme,
   start,
   stop,
   state,
   list,
   rotateCode,
   removeDevice,
+  removeAllDevices,
+  renameDevice,
   sendClipboard,
   reply,
   ping,

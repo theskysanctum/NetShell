@@ -131,6 +131,7 @@ footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
 <p class="sub">NetShell puts your apps, your websites and your games in one launcher. It draws its own bar at the bottom edge in place of the taskbar. Drive it with a controller from the couch, or with the keyboard at the desk.</p>
 <div class="acts" id="downloads">
 <a class="btn main release-link" id="stable-download" href="https://github.com/theskysanctum/NetShell/releases/latest/download/Netshell-Setup-0.1.0.exe">Stable — checking latest release</a>
+<a class="btn alt" id="app-download" href="https://github.com/theskysanctum/netshell-connect/releases/latest/download/netconnect.apk">Phone app — download the APK</a>
 <a class="btn alt" href="#features">See what it does</a>
 <p class="release-status" id="release-status" aria-live="polite">Checking the latest release…</p>
 </div>
@@ -316,6 +317,25 @@ stableLink.setAttribute('aria-label','Download NetShell '+label);
 var size=(asset.size/1048576).toFixed(0);
 status.textContent='Latest release: '+label+', '+size+' MB, published '+new Date(release.published_at).toLocaleDateString()+'.';
 }
+
+// The companion app lives in its own repository, so it has its own release. The button carries the
+// direct APK address even when this never runs; reading the release only names the build it gives.
+var appLink=document.getElementById('app-download');
+
+async function loadCompanion(){
+var response=await fetch('https://api.github.com/repos/theskysanctum/netshell-connect/releases/latest',{headers:{Accept:'application/vnd.github+json'}});
+if(!response.ok)throw new Error('GitHub API returned HTTP '+response.status);
+var release=await response.json();
+var assets=Array.isArray(release.assets)?release.assets:[];
+var asset=assets.find(function(item){return /\.apk$/i.test(item.name)});
+if(!asset)throw new Error('no APK asset on the latest release');
+appLink.href=asset.browser_download_url;
+var appSize=asset.size>=1048576?(asset.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(asset.size/1024))+' KB';
+appLink.textContent='Phone app — '+release.tag_name+', '+appSize;
+appLink.setAttribute('aria-label','Download the NetShell Connect phone app '+release.tag_name);
+}
+
+loadCompanion().catch(function(){});
 
 loadLatestRelease().catch(function(error){
 stableLink.textContent='Stable — latest release';

@@ -6,15 +6,25 @@
   --line: rgba(255, 255, 255, 0.09);
   --ink: #ffffff;
   --muted: #ffffff;
-  /* The phone app keeps its own sky accent, expanded into the family's six shades. */
+  /* The accent and its shades are written by the page from the computer's own theme (see
+     applyTheme in app.js). These values are what the app wears before that answer arrives, and
+     every accent in this file reads them, so the whole app moves when the computer's colour does. */
   --accent: #38bdf8;
   --accent-ink: #ffffff;
+  --accent-soft: rgba(56, 189, 248, 0.08);
+  --accent-line: rgba(56, 189, 248, 0.45);
+  --accent-glow: rgba(56, 189, 248, 0.85);
+  --blend-fill: linear-gradient(180deg, var(--accent), var(--shade-500));
+  --blend-fill-reverse: linear-gradient(180deg, var(--shade-400), var(--shade-500));
   --shade-100: #d6f1fe;
   --shade-200: #a6e4fd;
   --shade-300: #6ed1fb;
   --shade-400: #38bdf8;
   --shade-500: #2787b0;
   --shade-600: #18526b;
+  /* The launcher's three font choices, as stacks: the phone has no copy of the launcher's files, so
+     each name falls through to what the phone already has. */
+  --font-stack: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --radius-lg: 18px;
   --radius: 14px;
   --radius-sm: 11px;
@@ -35,7 +45,7 @@ body {
   min-height: 100%;
   background: var(--bg);
   color: var(--ink);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-stack);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
@@ -52,6 +62,9 @@ body {
 
 .head {
   display: flex;
+  /* The keys take the second line under the title, so a narrow phone never pushes them off the
+     right edge. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: calc(12px + env(safe-area-inset-top)) 16px 6px;
@@ -198,7 +211,7 @@ button.primary {
   border-color: transparent;
   background: var(--blend-fill);
   color: var(--accent-ink);
-  box-shadow: 0 12px 26px -16px rgba(56, 189, 248, 0.8);
+  box-shadow: 0 12px 26px -16px var(--accent-glow);
 }
 
 button.ghost {
@@ -235,7 +248,7 @@ input:focus,
 textarea:focus {
   outline: none;
   border-color: var(--shade-400);
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .code-input {
@@ -264,7 +277,7 @@ body.pinged {
     background: var(--bg);
   }
   30% {
-    background: #10202b;
+    background: var(--accent-soft);
   }
   100% {
     background: var(--bg);
@@ -335,32 +348,92 @@ body.pinged {
   padding: 4px;
 }
 
+/* The dock along the bottom, where the thumb rests: the kinds, the shelves and the controls in one
+   column, everything else above them. It takes its own height and never scrolls with the grid. */
+.dock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: none;
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(8, 9, 11, 0.82), var(--bg) 60%);
+}
+
+/* The chip row belongs to the tiles, so no other screen carries it. */
+body:not([data-screen='tiles']) .chips {
+  display: none;
+}
+
+/* The shelf row: one plate holding the tabs, exactly the plate the launcher draws under its title
+   bar. Five names share a phone's width, so the plate scrolls sideways rather than squeezing a label
+   into a sliver. */
 .tabs {
   display: flex;
-  gap: 6px;
-  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--line);
-  background: rgba(6, 7, 9, 0.96);
-  backdrop-filter: blur(12px);
+  padding: 3px;
+  gap: 2px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--elev);
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: none;
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .tab {
-  flex: 1;
-  padding: 11px 2px;
-  /* Five tabs have to share the width of a phone, so the label size follows the window. */
-  font-size: clamp(10px, 3.1vw, 12px);
-  letter-spacing: 0.02em;
-  border: 1px solid transparent;
+  flex: 1 0 auto;
+  padding: 9px 14px;
+  /* The label size follows the window, so a narrow phone keeps whole words. */
+  font-size: clamp(11px, 3.1vw, 12.5px);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  border: 0;
   border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* The lit tab is filled with the accent, the way the launcher marks the shelf in view. */
+.tab.on {
+  background: var(--blend-fill);
+  color: var(--accent-ink);
+  box-shadow: 0 6px 18px -12px var(--accent-glow);
+}
+
+/* The controls, under the shelves in the same dock: small keys, one line, scrolling sideways on a
+   narrow phone so they never stack into a second band. */
+.tools {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tools::-webkit-scrollbar {
+  display: none;
+}
+
+.key {
+  flex: 0 0 auto;
+  padding: 6px 11px;
+  font-size: 11.5px;
+  font-weight: 500;
+  border: 1px solid var(--line);
+  border-radius: 999px;
   background: transparent;
   color: var(--muted);
 }
 
-.tab.on {
-  background: linear-gradient(170deg, var(--card-2), var(--card));
-  border-color: var(--line);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+.key.on {
+  background: var(--blend-fill);
+  border-color: transparent;
+  color: var(--accent-ink);
 }
 
 .pad-buttons {
@@ -385,7 +458,7 @@ body.pinged {
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background:
-    radial-gradient(circle at 50% 40%, rgb(56 189 248 / 7%), transparent 65%),
+    radial-gradient(circle at 50% 40%, var(--accent-soft), transparent 65%),
     linear-gradient(180deg, var(--card-2), var(--card));
   box-shadow: var(--elev);
   /* The finger is the pointer here: the browser must not pan or zoom the page instead. */
@@ -396,7 +469,7 @@ body.pinged {
 }
 
 .pad:active {
-  border-color: rgb(56 189 248 / 45%);
+  border-color: var(--accent-line);
 }
 
 .pad-hint {
@@ -418,7 +491,7 @@ button.on {
   background: var(--blend-fill-reverse);
   color: var(--accent-ink);
   border-color: transparent;
-  box-shadow: 0 10px 22px -14px rgba(56, 189, 248, 0.9);
+  box-shadow: 0 10px 22px -14px var(--accent-glow);
 }
 
 .keys-grid {
@@ -435,4 +508,345 @@ button.on {
 
 body {
   overscroll-behavior: none;
+}
+
+/* The sub-menus under the shelf in view: the same plate as the tab row, one size down, so the two
+   read as the same kind of control. */
+.chips {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: none;
+}
+
+.chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  flex: 0 0 auto;
+  padding: 6px 11px;
+  font-size: clamp(11px, 2.9vw, 12px);
+  font-weight: 500;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.chip.on {
+  background: var(--blend-fill);
+  color: var(--accent-ink);
+}
+
+/* A shelf the computer's console view leaves to the desktop view: still readable, plainly off. */
+.tab.off {
+  opacity: 0.55;
+}
+
+/* --- Shelves: the launcher's tabs, in the plate along the bottom -------------------------------- */
+
+.shelves {
+  display: flex;
+  gap: 2px;
+  align-items: stretch;
+}
+
+/* --- Tiles: the grid under the shelves ---------------------------------------------------------- */
+
+.screen[data-screen='tiles'] {
+  gap: 10px;
+  padding-bottom: 8px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(102px, 1fr));
+  gap: 8px;
+  align-content: start;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: flex-start;
+  padding: 12px;
+  min-height: 68px;
+  text-align: left;
+  border-radius: var(--radius);
+  background: linear-gradient(170deg, var(--card-2), var(--card));
+}
+
+.tile:active {
+  border-color: var(--accent-line);
+}
+
+.tile-name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.tile-detail {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* --- Pad: the phone as a controller -------------------------------------------------------------- */
+
+.screen[data-screen='gamepad'] {
+  gap: 10px;
+  padding-bottom: 8px;
+}
+
+/* One grid for both ways up. In a hand it is four rows; sideways, the two sticks take the ends and
+   the d-pad and face buttons sit between them, so the whole pad is a thumb away from either hand. */
+.gamepad {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto auto auto auto;
+  grid-template-areas:
+    'lb rb'
+    'ls rs'
+    'dpad face'
+    'small small';
+  justify-items: center;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(circle at 50% 15%, var(--accent-soft), transparent 62%),
+    linear-gradient(180deg, var(--card-2), var(--card));
+  box-shadow: var(--elev);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.gp-bumper.lb {
+  grid-area: lb;
+}
+
+.gp-bumper.rb {
+  grid-area: rb;
+}
+
+#stick-left {
+  grid-area: ls;
+}
+
+#stick-right {
+  grid-area: rs;
+}
+
+.gp-dpad {
+  grid-area: dpad;
+}
+
+.gp-face {
+  grid-area: face;
+}
+
+.gp-small-row {
+  grid-area: small;
+}
+
+.gp-bumper,
+.gp-small {
+  flex: 1;
+  padding: 11px 6px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  border-radius: 12px;
+}
+
+.gp-bumper {
+  width: 100%;
+  max-width: 160px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02)), var(--card-2);
+}
+
+.gp-small-row {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  justify-content: center;
+}
+
+.gp-small {
+  min-width: 62px;
+}
+
+/* Both sticks are the same well: a dark circle with a knob the finger drags, and no image anywhere. */
+.gp-stick {
+  position: relative;
+  width: 106px;
+  height: 106px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: radial-gradient(circle at 50% 38%, #16191e, #0a0c0f 70%);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.65);
+  touch-action: none;
+}
+
+.gp-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #303741, #14171c);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+
+.gp-dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 4px;
+  width: 106px;
+  height: 106px;
+  flex: none;
+}
+
+.gp-dir {
+  padding: 0;
+  font-size: 11px;
+  line-height: 1;
+  border-radius: 9px;
+}
+
+.gp-dir.up {
+  grid-area: 1 / 2;
+}
+
+.gp-dir.left {
+  grid-area: 2 / 1;
+}
+
+.gp-dir.right {
+  grid-area: 2 / 3;
+}
+
+.gp-dir.down {
+  grid-area: 3 / 2;
+}
+
+.gp-face {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 8px;
+  width: 106px;
+  height: 106px;
+  flex: none;
+}
+
+.gp-face-button {
+  padding: 0;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 700;
+  background: linear-gradient(180deg, #22272e, #12151a);
+}
+
+.gp-face-button.a {
+  color: #4ade80;
+}
+
+.gp-face-button.b {
+  color: #f87171;
+}
+
+.gp-face-button.x {
+  color: #60a5fa;
+}
+
+.gp-face-button.y {
+  color: #fbbf24;
+}
+
+/* A key that is held says so, the way the modifier keys on the keyboard screen do. */
+.gp-bumper.on,
+.gp-small.on,
+.gp-dir.on,
+.gp-face-button.on {
+  background: linear-gradient(180deg, var(--shade-400), var(--shade-500));
+  border-color: transparent;
+  color: var(--accent-ink);
+}
+
+/* --- The pad, sideways and full screen ---------------------------------------------------------- */
+
+/* While the pad owns the screen, the header and the nav are not on it: every pixel is a control,
+   and the way out is the phone's own Back. */
+body.pad-full .head,
+body.pad-full .log,
+body.pad-full .dock {
+  display: none;
+}
+
+body.pad-full main {
+  padding: 0;
+}
+
+body.pad-full .screen[data-screen='gamepad'] {
+  gap: 0;
+  padding: 0;
+}
+
+body.pad-full .screen[data-screen='gamepad'] > .note {
+  display: none;
+}
+
+@media (orientation: landscape) {
+  body.pad-full .gamepad {
+    padding: calc(10px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right))
+      calc(10px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
+    gap: 8px;
+    /* The ends are the sticks, the middle is everything a thumb reaches across. */
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      'lb small small rb'
+      'ls dpad face rs';
+    border: 0;
+    border-radius: 0;
+  }
+
+  body.pad-full .gp-bumper {
+    max-width: none;
+  }
+
+  body.pad-full .gp-stick,
+  body.pad-full .gp-dpad,
+  body.pad-full .gp-face {
+    /* Bigger wells, still inside the height of the phone held sideways. */
+    width: min(38vh, 132px);
+    height: min(38vh, 132px);
+  }
+
+  body.pad-full .gp-small-row {
+    align-self: center;
+    justify-content: center;
+  }
 }
