@@ -1555,11 +1555,6 @@ if (!app.requestSingleInstanceLock()) {
       // what walks it, so the mouse mapping stands down while it is open rather than moving the
       // cursor underneath and clicking whatever is behind the card.
       panelOpen: () => menu.isOpen(),
-      // Settings is driven from the pad: d-pad, A/B and the shoulders go to the page as focus moves.
-      settingsOpen: () => settingsShown || pinShown,
-      onPadNav: (action) => {
-        if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:pad-nav', action)
-      },
       // L1/R1 move along the launcher's own tab strip while it is open; the page does the switching.
       onLauncherNav: (direction) => {
         if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:tab-step', direction)
