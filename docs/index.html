@@ -105,9 +105,17 @@ pre{margin:1rem 0 0;padding:1rem 1.2rem;background:rgba(255,255,255,.015);border
 .shot figcaption{margin-top:.8rem;color:var(--muted);font-size:.85rem}
 .shot figcaption b{color:var(--text);font-weight:700}
 .bar-shot .screen{padding:.3rem}
+.gallery-head{display:flex;align-items:center;gap:.7rem;margin:2.6rem 0 1.1rem;font:700 1.3rem var(--display-font);letter-spacing:.02em;text-transform:uppercase}
+.gallery{display:grid;gap:1.8rem}
+.gallery.wide{grid-template-columns:1fr}
+.gallery.panel{grid-template-columns:repeat(4,1fr);gap:1.4rem}
+.gallery .shot .screen{padding:.35rem;border-radius:.9rem}
+.gallery figcaption{margin-top:.65rem;font-size:.82rem;line-height:1.5}
+.gallery.panel figcaption{font-size:.78rem}
 footer{border-top:1px solid rgba(255,255,255,.06);padding:2rem 0 3rem;color:var(--muted);font-size:.95rem}
 footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
-@media (max-width:60rem){.hero .wrap{grid-template-columns:1fr}.kpi{grid-template-columns:1fr}.modes,.steps,.req,.catgrid{grid-template-columns:1fr}.bar nav a:not(.dl){display:none}}
+@media (max-width:60rem){.hero .wrap{grid-template-columns:1fr}.kpi{grid-template-columns:1fr}.modes,.steps,.req,.catgrid{grid-template-columns:1fr}.bar nav a:not(.dl){display:none}.gallery.wide{grid-template-columns:1fr}.gallery.panel{grid-template-columns:1fr 1fr}}
+@media (max-width:38rem){.gallery.panel{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.bar nav a{transition:none}}
 </style>
 </head>
@@ -117,6 +125,7 @@ footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
 <nav aria-label="Main">
 <a href="#bar">The bar</a>
 <a href="#console">Console view</a>
+<a href="#gallery">Gallery</a>
 <a href="#features">Features</a>
 <a href="#start">Get started</a>
 <a href="#faq">FAQ</a>
@@ -145,7 +154,7 @@ footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
 </div>
 <div>
 <div class="screen">
-<img src="img/launcher.png" width="1220" height="610" alt="The NetShell launcher in its console view: Games open on the Stores shelf, the Stores and Titles chips under the name, the store plates across the middle, and the settings, files and power buttons at the top right.">
+<img src="img/console-games.png" width="1536" height="864" alt="The NetShell launcher in its console view: Games open on the Stores shelf, the Stores and Titles chips under the name, the store plates across the middle, and the settings, files and power buttons at the top right.">
 </div>
 <p class="cap">The console view, on Games.</p>
 </div>
@@ -157,7 +166,7 @@ footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
 <p>A picture from a real NetShell: two windows open, and the controls at the right.</p>
 </div>
 <div class="shots">
-<figure class="shot bar-shot"><div class="screen"><img src="img/bar.png" width="1920" height="155" alt="NetShell's bar: back and forward arrows and the launcher button at the left, two window buttons, then volume, battery, Wi-Fi, Bluetooth, notifications and the clock at the right."></div><figcaption><b>The bar.</b> Back and forward, the launcher, one button per window, then volume, battery, Wi-Fi, Bluetooth, notifications and the clock. A left click brings a window up; a second click puts it away.</figcaption></figure>
+<figure class="shot bar-shot"><div class="screen"><img src="img/bar.png" width="1536" height="124" alt="NetShell's bar: back and forward arrows and the launcher button at the left, two window buttons, then volume, battery, Wi-Fi, Bluetooth, notifications and the clock at the right."></div><figcaption><b>The bar.</b> Back and forward, the launcher, one button per window, then volume, battery, Wi-Fi, Bluetooth, notifications and the clock. A left click brings a window up; a second click puts it away.</figcaption></figure>
 </div>
 </div></section>
 
@@ -171,6 +180,29 @@ footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
 <div class="mode"><h3>Desktop view <span class="tag warn">Keyboard and mouse</span></h3><p>The Windows 7 style menu: the five kinds, then kind, category and sort beside the entries. Hover a plate to name it, and the pointer or the pad marks what it is on.</p></div>
 </div>
 <p class="cap">Force view is in Settings, then Advanced. Automatic lets the controller choose; Desktop or Console holds that view instead.</p>
+</div></section>
+
+<section id="gallery"><div class="wrap">
+<div class="head">
+<h2>The gallery</h2>
+<p>Both views, from a real NetShell. The console screen fills the display; the desktop's panel stands at the bottom left, over the bar.</p>
+</div>
+
+<h3 class="gallery-head">Console view <span class="tag">Pad</span></h3>
+<div class="gallery wide">
+<figure class="shot"><div class="screen"><img src="img/console-games.png" width="1536" height="864" alt="The console view on Games: the Stores and Titles chips under the heading, square store plates across the middle, the Store, Downloads, RGSX and Escapes programs below them, and the four pad slots at the top left."></div><figcaption><b>Games, on Stores.</b> Square plates across the screen, the section's name above them, and the four pad slots at the top left.</figcaption></figure>
+<figure class="shot"><div class="screen"><img src="img/console-hubs.png" width="1536" height="864" alt="The console view on Hubs: the Video chip pressed under the heading, the sorts down the left, and the video sites as square plates."></div><figcaption><b>Hubs, on Video.</b> The chips step with L2 and R2, the sorts stand down the left, and every site is a plate.</figcaption></figure>
+<figure class="shot"><div class="screen"><img src="img/console-music.png" width="1536" height="864" alt="The console view on Hubs, with the Music chip pressed and the music sites as square plates."></div><figcaption><b>Hubs, on Music.</b> The same shelf, one chip along. The badge on a plate says whether the site is paid.</figcaption></figure>
+</div>
+
+<h3 class="gallery-head">Desktop view <span class="tag warn">Keyboard and mouse</span></h3>
+<div class="gallery panel">
+<figure class="shot"><div class="screen"><img src="img/menu-home.png" width="460" height="571" alt="The desktop view's first screen: the NetShell button and the five kinds — Applications, Games, Hubs, Media and Shopping — with the pad slots and the settings, files, add and power keys along the bottom."></div><figcaption><b>The first screen.</b> The five kinds, with the keys along the bottom.</figcaption></figure>
+<figure class="shot"><div class="screen"><img src="img/menu-games.png" width="460" height="571" alt="The desktop view on Games: Kind and Category beside the list of stores, from Amazon Games to Ubisoft Connect."></div><figcaption><b>Games, on Stores.</b> Kind, Category and Sort beside the entries.</figcaption></figure>
+<figure class="shot"><div class="screen"><img src="img/menu-hubs.png" width="460" height="571" alt="The desktop view on Hubs, Video: Kind, Category and Sort beside the video services, each paid one carrying a dollar badge."></div><figcaption><b>Hubs, on Video.</b> The paid services carry a dollar badge.</figcaption></figure>
+<figure class="shot"><div class="screen"><img src="img/menu-shopping.png" width="460" height="571" alt="The desktop view on Shopping: Kind and Category beside the marketplaces, from Alibaba to Walmart."></div><figcaption><b>Shopping, on Marketplaces.</b> 106 shops in 17 kinds, one kind at a time.</figcaption></figure>
+</div>
+<p class="cap">Force view is in Settings, then Advanced. These pictures were taken in both views on one computer.</p>
 </div></section>
 
 <section id="features" class="alt"><div class="wrap">
