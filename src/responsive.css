@@ -1273,6 +1273,9 @@ body.menu-menu .menu-body {
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
+  /* Another platform is another list, and it opens at its top: the browser's scroll anchoring would
+     put the old offset back once the new rows are laid out. */
+  overflow-anchor: none;
 }
 
 body.menu-menu :is(.menu-entries, .search-grid) {

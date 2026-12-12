@@ -136,6 +136,7 @@ const settingsBack = document.getElementById('settings-back')
 const settingsNav = settingsView.querySelector('.settings-nav')
 const settingsTabs = Array.from(document.querySelectorAll('.settings-tab'))
 const settingsPanes = Array.from(document.querySelectorAll('.settings-pane'))
+const settingsBody = document.querySelector('.settings-body')
 const settingsHeading = document.getElementById('settings-heading')
 const settingsSubtitle = document.getElementById('settings-subtitle')
 const apiForm = document.getElementById('api-form')
@@ -238,6 +239,8 @@ const menuCategorySelect = document.getElementById('menu-category-select')
 const menuSortsEl = document.getElementById('menu-sorts')
 const menuSortSelect = document.getElementById('menu-sort-select')
 const menuEntriesEl = document.getElementById('menu-entries')
+// The column the menu's entries scroll in: the menu view's shelf, where the grid view's .home is.
+const menuBody = menuEntriesEl ? menuEntriesEl.closest('.menu-body') : null
 const menuEmpty = document.getElementById('menu-empty')
 // Theme → Theme colour: one hundred and twenty-eight swatches, each one colour blended through three
 // tones of itself.
@@ -1503,6 +1506,34 @@ function gameKind(item) {
   return item.kind || 'store'
 }
 
+// Where the launcher stands: the tab, the strips' chips, the platform and the category. A change of
+// it draws another list, and another list opens at its top; a redraw in the same place — an icon
+// arriving, the library finishing its read — keeps the scroll the reader set.
+let shelfPlace = ''
+
+function settleShelfScroll() {
+  const slug = emulationFiltersEl.hidden ? PC_PLATFORM.slug : emulation.slug
+  const place = [
+    tab,
+    webFilter,
+    gameFilter,
+    appsFilter,
+    shopFilter,
+    slug,
+    selectedGameCategory(),
+    nativeCategory,
+    webAppsCategory,
+    webSort,
+    // A search is a list of its own, and each thing typed into it is another one.
+    input ? input.value.trim() : '',
+  ].join('|')
+  if (place === shelfPlace) return
+  shelfPlace = place
+  if (homeEl) homeEl.scrollTop = 0
+  // The Start 7 menu draws the same shelf in a column of its own, so that column is set back too.
+  if (menuBody) menuBody.scrollTop = 0
+}
+
 function applyFilter() {
   // The Adult chip comes off its strip when the gate closes, so a menu pane or a launcher tab left on
   // that shelf falls back to its first category before the lists are grouped.
@@ -1530,6 +1561,7 @@ function applyFilter() {
     webVisible = []
     addedVisible = []
     programsVisible = []
+    settleShelfScroll()
     render()
     // The column follows the list: the game under the pointer, or nothing when the shelf is empty.
     syncDetailsColumn()
@@ -1574,6 +1606,7 @@ function applyFilter() {
   // under the Web chip, which is only about web applications.
   programsVisible =
     view === 'apps' && appsFilter === 'web' ? [] : pick(apps.filter((program) => program.shipped))
+  settleShelfScroll()
   render()
 }
 
@@ -3334,6 +3367,8 @@ function showSection(name) {
   section = name
   for (const tab of settingsTabs) tab.setAttribute('aria-selected', String(tab.dataset.section === name))
   for (const pane of settingsPanes) pane.hidden = pane.dataset.pane !== name
+  // A section opens at its top: About is long, and its heading is what says where the reader is.
+  if (settingsBody) settingsBody.scrollTop = 0
   settingsHeading.textContent = SECTIONS[name].title
   settingsSubtitle.textContent = SECTIONS[name].subtitle
   const closeLauncher = settingsOrigin === 'bar' && SYSTEM_PANES.has(name)
@@ -3456,6 +3491,9 @@ function focusSettingsPane() {
 function selectSettingsSection(name) {
   showSection(name)
   focusSettingsPane()
+  // The pane's first control is focused for the pad, and focusing it scrolls it into view. The
+  // section still opens on its heading.
+  if (settingsBody) settingsBody.scrollTop = 0
 }
 
 function settingsBackStep() {
