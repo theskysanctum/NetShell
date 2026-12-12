@@ -1517,12 +1517,30 @@ body.menu-console.searching .tab-stack {
   transform: none;
 }
 
-/* The strip and the four system keys read as one line: the strip is centred in the row the keys sit
-   on, not in the taller header, so its glyphs and their glyphs share a centre. */
+/* The strip and the four system keys hold the screen's top edge. Their place comes from the header's
+   padding, which never changes with the shelf, and not from the height of the title block beside
+   them, which does. So the corner stays still while the rows under it come and go. */
+body.menu-console .home-header {
+  align-items: flex-start;
+}
+
 body.menu-console .pad-battery {
-  /* The keys' row centre: the header's own centre, moved by the uneven padding and their 6px step. */
-  top: calc(50% + (clamp(16px, 2.6vh, 32px) - var(--gap) * 0.35) / 2 + 3px);
-  translate: 0 -50%;
+  top: clamp(16px, 2.6vh, 32px);
+  align-items: flex-start;
+  translate: none;
+}
+
+body.menu-console .settings-wrap,
+body.menu-console .add-wrap,
+body.menu-console .power-wrap {
+  margin-top: 0;
+}
+
+/* The add key has nothing to offer on Media and Shopping, but its place is kept empty: the three keys
+   beside it stay where they are instead of sliding along the row when it goes. */
+body.menu-console .add-wrap[hidden] {
+  display: block;
+  visibility: hidden;
 }
 
 /* The well shares the top row with the controller strip and the four system keys. It starts after
