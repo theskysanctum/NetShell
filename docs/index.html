@@ -278,7 +278,8 @@ footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
 
 <div class="cat"><h3>Install, update, remove</h3><ul>
 <li><b>One installer</b> — it lays the launcher down with the Store that installs the rest.</li>
-<li><b>Optional extras</b> — a Ninite bundle of usual programs, and RecompLauncher, as tick boxes.</li>
+<li><b>The Ninite bundle</b> — the usual Windows programs (7-Zip, Brave, Discord, Steam, VLC and more) run in the same pass. It is part of the install, not an extra, because Brave Browser comes from it.</li>
+<li><b>RecompLauncher</b> — its setup is fetched too, as a tick box.</li>
 <li><b>Your settings</b> — kept in <code>%APPDATA%\netshell</code>. The uninstaller leaves that folder in place.</li>
 <li><b>Easy to undo</b> — NetShell starts with Windows only if you switch it on, and the taskbar comes back when it quits.</li>
 <li><b>Built from stable</b> — every commit on <code>stable</code> publishes a fresh installer.</li>
@@ -294,7 +295,7 @@ footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
 </div>
 <ol class="steps">
 <li><b>Download the installer</b><span>The button above always gives the newest release, about 128 MB.</span></li>
-<li><b>Run it</b><span>It asks for administrator rights and installs for all users. Two extra tick boxes are yours to turn off, but leave the Ninite bundle on if you have no Brave Browser: NetShell needs it.</span></li>
+<li><b>Run it</b><span>It asks for administrator rights and installs for all users. It also runs the Ninite bundle of usual programs. That part is required, not an extra: Brave Browser comes from it, and NetShell needs Brave.</span></li>
 <li><b>Open NetShell</b><span>It starts in the notification area. Press the Windows key, or <code>Ctrl</code> + <code>Alt</code> + <code>Space</code>, or click the tray icon.</span></li>
 </ol>
 <dl class="req">
@@ -328,7 +329,7 @@ footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
 <details><summary>Do I need a controller?</summary><p>No. The keyboard and mouse work everywhere. The launcher, the bar, the on-screen keyboard and the controller pointer all take a pad as well.</p></details>
 <details><summary>Do I need administrator rights?</summary><p>For the installer, yes, because it installs for all users under Program Files. NetShell itself runs as your own user.</p></details>
 <details><summary>Which controllers work?</summary><p>Any controller Windows sees as a game pad. DualSense, DualShock and Switch pads also drive the games you start, through NetShell's pad bridge, which needs the ViGEmBus driver.</p></details>
-<details><summary>What does the installer add besides NetShell?</summary><p>Its own folder, a Start menu entry and an optional desktop shortcut. Two extras are tick boxes: a Ninite bundle of usual programs (7-Zip, Brave, Discord, Steam, VLC and others), and RecompLauncher.</p></details>
+<details><summary>What does the installer add besides NetShell?</summary><p>Its own folder, a Start menu entry and an optional desktop shortcut. It also runs the Ninite bundle of usual programs (7-Zip, Brave, Discord, Steam, VLC and others), which is not optional, and offers RecompLauncher as a tick box.</p></details>
 <details><summary>Does it come with games or emulators?</summary><p>No games. The emulators folder and the games folder are set in Settings, then Emulation, and the Titles shelf reads them. NetShell Store installs emulators into that same folder.</p></details>
 <details><summary>Where do my films come from?</summary><p>The Media tab plays the films in the folders you add in Settings, then Advanced. A film in one of those folders, or up to three folders deep inside one, appears on the shelf.</p></details>
 <details><summary>How do I remove it?</summary><p>Windows Settings, then Apps, then NetShell. The Start menu carries an Uninstall entry as well. Your settings folder stays in <code>%APPDATA%\netshell</code>, unless you delete it.</p></details>

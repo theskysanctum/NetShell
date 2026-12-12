@@ -19,8 +19,8 @@ starts hidden: the tray icon, the Windows key or `Ctrl` + `Alt` + `Space` brings
 
 **Brave Browser is required.** Every web app and every web site opens in a Brave app window, and
 NetShell has no other browser to fall back on. Without Brave those tiles do not open, and a press
-says Brave is missing. The installer's Ninite bundle carries Brave, and `requires.txt` marks it as
-the one required program.
+says Brave is missing. The Ninite bundle the installer runs is part of the install rather than an
+extra, because it carries Brave, and `requires.txt` marks Brave as the one required program.
 
 The controller bridge needs the ViGEmBus 1.22.0 driver. It is a kernel driver, so NetShell does not
 ship or install it. Without it the launcher still runs, and it logs that the bridge is off.
