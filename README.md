@@ -17,6 +17,11 @@ npm start
 `npm run dev` opens the launcher in a small normal window, which is easier while working on it. It
 starts hidden: the tray icon, the Windows key or `Ctrl` + `Alt` + `Space` brings it up.
 
+**Brave Browser is required.** Every web app and every web site opens in a Brave app window, and
+NetShell has no other browser to fall back on. Without Brave those tiles do not open, and a press
+says Brave is missing. The installer's Ninite bundle carries Brave, and `requires.txt` marks it as
+the one required program.
+
 The controller bridge needs the ViGEmBus 1.22.0 driver. It is a kernel driver, so NetShell does not
 ship or install it. Without it the launcher still runs, and it logs that the bridge is off.
 
