@@ -135,6 +135,8 @@ turning it on asks for the PIN when one is set.
 
 `npm run fmhy`, `npm run index`, `npm run megathread`, `npm run webgames` and `npm run adultgames`
 read those pages again and rewrite their file in `electron/`; each takes `--dry-run` to look first.
+Each one then writes the new figures into this file and the site: the counts come from the lists, and
+`npm run counts` does that step on its own after a list is edited by hand.
 The checked-in list is what the launcher starts with. The Hubs list also reads a newer FMHY copy once
 a day when one is available, and keeps the checked-in one as the floor.
 

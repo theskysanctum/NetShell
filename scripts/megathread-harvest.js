@@ -20,6 +20,7 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
+const siteCounts = require('./site-counts')
 
 const root = path.join(__dirname, '..')
 const target = path.join(root, 'electron', 'megathread-sites.js')
@@ -347,6 +348,10 @@ async function main() {
   }
   fs.writeFileSync(target, moduleText(rows))
   console.log('wrote ' + path.relative(root, target))
+  // A new list changes the figures the README and the site print, so they are put in step here rather
+  // than left for someone to remember.
+  siteCounts.write(siteCounts.counts())
+  console.log('docs/index.html and README.md now say the new figures.')
 }
 
 main().catch((error) => {

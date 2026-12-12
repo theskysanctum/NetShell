@@ -17,8 +17,12 @@ const readme = path.join(root, 'README.md')
 
 // A harvest file holds either the rows on their own or the rows with their section labels, so both
 // shapes are read here the way the launcher reads them.
+// The file is read from disk each time, not from the module cache: a harvest has just rewritten it in
+// the same process, and the counts have to follow the new rows rather than the ones it read earlier.
 function readList(file) {
-  const list = require(path.join(root, 'electron', file))
+  const full = path.join(root, 'electron', file)
+  delete require.cache[require.resolve(full)]
+  const list = require(full)
   return Array.isArray(list) ? list : list.sites || []
 }
 
