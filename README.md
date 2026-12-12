@@ -238,7 +238,7 @@ left stick moves the cursor, the face buttons click, and L3 opens the on-screen 
 the field you clicked. No button of the pad walks the sheet.
 
 **Stepping aside.** NetShell unplugs the virtual pad and pauses the pointer while a program that
-reads the pad itself has a window open: NetShell Play's emulators, PCSX2, DuckStation, melonDS, MAME,
+reads the pad itself has a window open: the emulators NetShell starts itself, PCSX2, DuckStation, melonDS, MAME,
 Dolphin, RPCS3, shadPS4, Cemu, Vita3K, xemu, Xenia, Ruffle, Azahar, PPSSPP, Supermodel and Visual
 Pinball. A PC game launched from the launcher can ask for the same guard with **Hold NetShell's pad
 back**. The real pad stays open to NetShell, and the saved lights are written again after the program
@@ -421,7 +421,6 @@ it, and a commit there publishes `build-<run>` with `netconnect.apk` attached.
 | `theskysanctum/netshell-downloads` | An aria2c queue for links, magnets and torrents |
 | `theskysanctum/netshell-rgsx` | The RGSX catalogue of platforms and games |
 | `theskysanctum/netshell-escapes` | Animated desktop wallpapers |
-| `theskysanctum/netshell-play` | The emulated library as a frontend of its own; the launcher no longer starts it, and the emulated shelf is in the launcher |
 
 The core travels by being **vendored**: `netshell-core/tools/sync-to-app.sh <app>` copies it into the
 program at `vendor/netshell-core`, writes `CORE_VERSION` and gives `--check` to report drift. Each

@@ -703,8 +703,8 @@ function groupsForTab(view = tab) {
 // What the Games tab says with nothing to show, in the words of the category its strip is showing
 // once the strip has drawn.
 // The Emulation top level is the emulated library: a platform ribbon, and the games one platform
-// holds. It was NetShell Play's own program, so the library is read from the same files its window
-// read, and a game starts in the same emulator.
+// holds. It was a program of its own once, so the library is read from the same files that program
+// kept, and a game starts in the same emulator.
 let emulation = { platforms: [], slug: '', loaded: false, busy: false }
 
 // The Titles shelf holds every game this PC runs: the standalone ones added by hand, then all the

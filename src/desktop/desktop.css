@@ -357,7 +357,7 @@ body:not(.search-open) .search {
 .programs .tile-icon .app-icon {
   width: 100%;
   height: 100%;
-  /* Play's tile art is drawn eleven pixels wide to eight tall, so it keeps its proportions on the
+  /* The tile art is drawn eleven pixels wide to eight tall, so it keeps its proportions on the
      square plate instead of being stretched to fill it. */
   object-fit: contain;
 }

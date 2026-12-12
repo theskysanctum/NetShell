@@ -2,7 +2,7 @@
 
 // A PC game NetShell starts can be guarded for as long as it runs: while one of its windows is open
 // the bridge's virtual pad stays unplugged and the pointer mapping stands aside, the way both do for
-// NetShell Play and the emulators.
+// the emulators.
 //
 // The game is held by the program it runs, not by whatever opens next. A tile's target is resolved
 // to the program behind it — a shortcut's own target for a .lnk — and only windows running an

@@ -1302,7 +1302,7 @@ function registerIpc() {
     return gamingPaths.removePool(String(folder || ''))
   })
   // The Games tab's own entries: PC and web games added by hand, and any emulated game added
-  // before NetShell Play took emulation over (see games.js). Each returns the whole list so the
+  // before emulation moved into the launcher (see games.js). Each returns the whole list so the
   // grid can be redrawn from one answer.
   ipcMain.handle('games:list', () => games.list())
   ipcMain.handle('games:platforms', () => games.platforms())
@@ -1338,16 +1338,16 @@ function registerIpc() {
   ipcMain.handle('shell:edit-program', (_event, id, input) => programs.update(String(id), input || {}))
   ipcMain.handle('shell:remove-program', (_event, id) => programs.remove(String(id)))
   ipcMain.handle('shell:launch-program', async (_event, id) => {
-    // Play is walked with the pad: with no controller it would open a screen nothing can be driven
-    // on, with the shell's bar and launcher held back behind it. It is not opened at all, and the
+    // A program walked with the pad would open a screen nothing can be driven on with no controller
+    // in hand, with the shell's bar and launcher held back behind it. It is not opened at all, and the
     // announcement says what to connect — the tile is a couch's way in, and it can say so.
     if (netshellPrograms.needsController(String(id)) && !gamepad.status().pad) {
       toast.show({
-        title: 'NetShell Play',
-        text: 'Connect a controller to open Play.',
+        title: 'Controller needed',
+        text: 'Connect a controller to open this program.',
         icon: 'sports_esports',
       })
-      return { ok: false, error: 'Connect a controller to open Play.' }
+      return { ok: false, error: 'Connect a controller to open this program.' }
     }
     const result = await programs.launch(String(id))
     if (result && result.ok) hideOverlay()
@@ -1483,7 +1483,7 @@ if (!app.requestSingleInstanceLock()) {
     // Start 7's windows behave from the first launch.
     applyStyle(overlayStyle)
     // A game started from the Emulation level takes the screen: the launcher steps out of the way and
-    // the bar stays down until that emulator is gone, the way Play's own window behaved.
+    // the bar stays down until that emulator is gone.
     emulation.setSessionHooks({
       start: () => {
         hideOverlay()
@@ -1611,8 +1611,9 @@ if (!app.requestSingleInstanceLock()) {
     const bridge = gamepad.start()
     if (bridge.failure) console.warn(`Controller bridge off: ${bridge.failure}`)
     else console.log('Controller bridge ready')
-    // NetShell is the only process that can read the pad, so it hands the samples on to programs
-    // like NetShell Play (pad-feed.js). Nothing listens most of the time, which costs a sample a tick.
+    // NetShell is the only process that can read the pad, so it hands the samples on to the
+    // programs that read it from here (pad-feed.js). Nothing listens most of the time, which costs a
+    // sample a tick.
     padFeed.start()
     // A pad's own charge falls out of sight on the strip's corner, so the three low levels below say
     // so in a toast. A look every 30 seconds is enough for a meter that moves this slowly.
@@ -1695,8 +1696,8 @@ if (!app.requestSingleInstanceLock()) {
 
       turnOffController: powerOffPad,
     })
-    // While a pad owner has a window open — NetShell Play, an emulator, or a PC game that asked for
-    // the guard — the virtual pad stays unplugged and the pointer stands aside, wherever the focus
+    // While a pad owner has a window open — an emulator, or a PC game that asked for the guard — the
+    // virtual pad stays unplugged and the pointer stands aside, wherever the focus
     // goes: alt-tabbing away from a game must not put a second pad back in its port list. The window list is a request to the helper that is already running, so a
     // poll costs nothing beyond the question.
     const PAD_OWNER_WATCH_MS = 700

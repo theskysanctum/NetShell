@@ -3,9 +3,9 @@
 // The family's API keys, read from and written to the one store in the profile. Settings → API is
 // the only editor; this file is how the launcher reaches it.
 //
-// The store itself lives in NetShell Core, so every program reads the same file: NetShell Play hands
-// RetroAchievements credentials to an emulator, NetShell Store reads the GitHub token for its
-// downloads, and neither keeps a copy of its own. Nothing here is committed or shipped.
+// The store itself lives in NetShell Core, so every program reads the same file: an emulator started
+// from NetShell gets RetroAchievements credentials from it, NetShell Store reads the GitHub token for
+// its downloads, and neither keeps a copy of its own. Nothing here is committed or shipped.
 
 const { app } = require('electron')
 const core = require('../vendor/netshell-core')

@@ -2,8 +2,8 @@
 
 // The controller belongs to NetShell: SDL3 has it open here, and HidHide can hide it from every
 // other process on the machine. A second program therefore cannot read it at all, which is why
-// this feed exists. NetShell publishes the samples it already reads, and programs such as
-// NetShell Play navigate from those instead of opening a controller stack of their own.
+// this feed exists. NetShell publishes the samples it already reads, and a program that needs them
+// navigates from those instead of opening a controller stack of its own.
 //
 // The channel is a loopback socket, not a named pipe: creating a pipe is refused on this machine
 // (EACCES from both Node and Electron), and binding 127.0.0.1 needs no firewall rule and is not
@@ -35,7 +35,7 @@ let stopping = false
 const clients = new Set()
 let lastText = ''
 let lastSent = 0
-// Whether a program other than the frontend itself holds the pad. NetShell Play is a pad owner for the
+// Whether a program other than the frontend itself holds the pad. The frontend is a pad owner for the
 // virtual pad's sake, but it is the listener here: counting its own window would switch the navigation
 // it feeds off.
 let padOwner = false
