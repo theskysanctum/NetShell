@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://theskysanctum.com/NetShell/sitemap.xml
