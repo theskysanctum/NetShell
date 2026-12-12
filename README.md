@@ -59,6 +59,11 @@ start on this launcher's Electron, so they need no install of their own.
 button** opens Lock, Sleep, Sign out, Restart and Shut down, plus *Exit NetShell* unless kiosk mode
 is on.
 
+**The controller slots** sit at the right end of that top row, beside the gear: four pads, each with
+its own charge. SDL reads the charge, so a wireless pad shows a percentage and a cabled one shows a
+dash and a green pad glyph. A free slot stays faint; the strip leaves the row while no pad is
+attached. It is read when the launcher opens and then every 15 seconds.
+
 ### Add and edit
 
 The `+` button hides on Media and Shopping, and on the menu view it appears once a kind is open. It
@@ -126,10 +131,8 @@ image), one button per window, then volume, battery, Wi-Fi, Bluetooth, notificat
   hides or comes back.
 - It steps aside while a fullscreen window is in front — a game, a video, `F11` — once the
   foreground has stayed fullscreen across a second check.
-- The battery button shows the charge and opens Settings → Power. Hover it and the tooltip adds the
-  controller's own battery while a pad is attached: a Bluetooth pad reports a percentage, and a
-  cabled one says it runs from the cable. A machine without a battery shows no battery button,
-  unless a pad that reports a charge is attached.
+- The battery button shows the computer's charge and opens Settings → Power. A machine without a
+  battery shows no battery button.
 - The notifications button carries an unread badge; the cards stack in the top right, and the
   history panel lists what was missed.
 

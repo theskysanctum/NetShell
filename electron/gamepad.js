@@ -1168,28 +1168,52 @@ function read() {
   }
 }
 
-// SDL's own battery reading for the pad it holds: a Bluetooth controller reports a percentage and
-// whether it is charging, and a cabled one reports that it runs from the cable. SDL_PowerState: 0
-// unknown, 1 on battery, 2 no battery, 3 charging, 4 charged, with -1 for a failure.
+// SDL's own battery reading: a Bluetooth controller reports a percentage and whether it is charging,
+// and a cabled one reports that it runs from the cable. SDL_PowerState: 0 unknown, 1 on battery, 2 no
+// battery, 3 charging, 4 charged, with -1 for a failure.
 const POWER_STATES = ['unknown', 'discharging', 'wired', 'charging', 'full']
+const MAX_PADS = 4
 
-function battery() {
-  if (!runtime.started || !runtime.api || !runtime.gamepad) return null
-  const percent = koffi.alloc('int', 1)
-  const state = koffi.alloc('int', 1)
-  try {
-    if (runtime.api.SDL_GetGamepadPowerInfo(runtime.gamepad, percent, state) < 0) return null
-    const reading = koffi.decode(percent, 'int')
-    const code = koffi.decode(state, 'int')
+// The charge of up to four controllers, for the launcher's header. The pad the bridge holds is read on
+// its own handle; any other pad is opened for the reading and closed again, and the bridge's own
+// virtual pad is skipped the same way the bridge skips it.
+function batteries() {
+  if (!runtime.started || !runtime.api) return []
+  const api = runtime.api
+  const reading = (handle) => {
+    const percent = koffi.alloc('int', 1)
+    const state = koffi.alloc('int', 1)
+    if (api.SDL_GetGamepadPowerInfo(handle, percent, state) < 0) return { percent: null, state: 'unknown' }
+    const charge = koffi.decode(percent, 'int')
     return {
-      name: runtime.name || 'Controller',
       // A pad with no reading of its own (a cabled one, or one SDL does not know) comes back as -1.
-      percent: reading >= 0 ? Math.min(100, reading) : null,
-      state: POWER_STATES[code] || 'unknown',
+      percent: charge >= 0 ? Math.min(100, charge) : null,
+      state: POWER_STATES[koffi.decode(state, 'int')] || 'unknown',
+    }
+  }
+  const pads = []
+  try {
+    api.SDL_UpdateJoysticks()
+    for (const id of gamepadIds()) {
+      if (runtime.ours.has(id)) continue
+      if (id === runtime.gamepadId && runtime.gamepad) {
+        pads.push({ name: runtime.name || 'Controller', ...reading(runtime.gamepad) })
+      } else {
+        const handle = api.SDL_OpenGamepad(id)
+        if (!handle) continue
+        try {
+          const name = api.SDL_GetGamepadName(handle) || 'Controller'
+          pads.push({ name, ...reading(handle) })
+        } finally {
+          api.SDL_CloseGamepad(handle)
+        }
+      }
+      if (pads.length >= MAX_PADS) break
     }
   } catch {
-    return null
+    return pads
   }
+  return pads
 }
 
 function status() {
@@ -1223,7 +1247,7 @@ module.exports = {
   start,
   stop,
   status,
-  battery,
+  batteries,
   setBridgeSuspended,
   setLeds,
   setTriggers,

@@ -297,6 +297,7 @@ const kioskToggle = document.getElementById('kiosk-toggle')
 const kioskNote = document.getElementById('kiosk-note')
 const soundsToggle = document.getElementById('sounds-toggle')
 const forceViewSelect = document.getElementById('force-view')
+const padBatteryEl = document.getElementById('pad-battery')
 const netshellDisplay = document.getElementById('netshell-display')
 const pointerSize = document.getElementById('pointer-size')
 const pointerMotion = document.getElementById('pointer-motion')
@@ -378,6 +379,56 @@ function renderSounds() {
 function renderForceView() {
   if (!forceViewSelect) return
   forceViewSelect.value = prefs.viewStyle || 'auto'
+}
+
+// Four controller slots at the header's right end: the charge each pad reports through SDL. A pad
+// that reports nothing keeps its place with a dash, a cabled pad is marked, and a free slot stays
+// faint. The whole strip leaves the header while no pad is attached, the way the battery button
+// leaves the bar on a machine with no battery.
+const PAD_SLOTS = 4
+
+function renderPadBattery(pads) {
+  if (!padBatteryEl) return
+  const list = Array.isArray(pads) ? pads.slice(0, PAD_SLOTS) : []
+  padBatteryEl.textContent = ''
+  padBatteryEl.hidden = list.length === 0
+  if (list.length === 0) return
+  for (let index = 0; index < PAD_SLOTS; index += 1) {
+    const pad = list[index]
+    const slot = document.createElement('span')
+    slot.className = 'pad-slot'
+    slot.append(icon('sports_esports'))
+    if (!pad) {
+      slot.classList.add('empty')
+      slot.setAttribute('aria-hidden', 'true')
+    } else {
+      const value = document.createElement('span')
+      value.textContent = pad.percent === null || pad.percent === undefined ? '—' : `${Math.round(pad.percent)}%`
+      slot.append(value)
+      const words =
+        pad.percent === null || pad.percent === undefined
+          ? pad.state === 'wired'
+            ? 'on the cable'
+            : 'charge unknown'
+          : `${Math.round(pad.percent)}%${pad.state === 'charging' ? ', charging' : pad.state === 'full' ? ', full' : ''}`
+      slot.setAttribute('aria-label', `${pad.name}: ${words}`)
+      if (pad.state === 'wired') slot.classList.add('wired')
+      if (pad.percent !== null && pad.percent !== undefined && pad.percent <= 20 && pad.state !== 'charging') {
+        slot.classList.add('low')
+      }
+    }
+    padBatteryEl.append(slot)
+  }
+}
+
+async function refreshPadBattery() {
+  if (!padBatteryEl || !api || typeof api.controllerBattery !== 'function') return
+  if (document.visibilityState !== 'visible') return
+  try {
+    renderPadBattery(await api.controllerBattery())
+  } catch {
+    // the last reading stands until the next look
+  }
 }
 
 // A library result lands in one place, whether it came from a scan, an added folder or a removed one.
@@ -6464,6 +6515,11 @@ loadSites()
 loadGames()
 syncAddLabel()
 refreshParentalGate()
+// The controller slots are read when the launcher opens and then on a slow beat: a battery moves far
+// slower than anything else on this screen.
+refreshPadBattery()
+setInterval(refreshPadBattery, 15000)
+document.addEventListener('visibilitychange', refreshPadBattery)
 if (api && typeof api.onSites === 'function') api.onSites((payload) => mergeIcons(payload))
 // A newer FMHY harvest arrived while the launcher is up: the Hubs shelves are read again from the
 // main process, so a site that left the wiki leaves the tab and the sorts follow it.
@@ -6489,6 +6545,8 @@ if (api && typeof api.onShown === 'function') {
     cancelAnimationFrame(motionFrame)
     motionFrame = requestAnimationFrame(() => {
       document.body.classList.remove('booting', 'closing')
+      // A pad plugged in while the launcher was away shows its charge on the way back in.
+      refreshPadBattery()
       // The gate is read before the landing tab is picked, because the shelf that was open when the
       // launcher was put away has locked itself since; the chip it leaves behind goes with it.
       if (searchOpen) closeSearch()

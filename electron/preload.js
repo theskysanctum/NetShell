@@ -122,6 +122,7 @@ contextBridge.exposeInMainWorld('netshell', {
   powerStatus: () => ipcRenderer.invoke('shell:power-status'),
   setPowerPlan: (id) => ipcRenderer.invoke('shell:power-plan', id),
   controller: () => ipcRenderer.invoke('shell:controller'),
+  controllerBattery: () => ipcRenderer.invoke('shell:controller-battery'),
   // One emulated game's file, as the Retro view's details column reads it.
   emulationDetails: (filePath) => ipcRenderer.invoke('shell:emulation-details', filePath),
   info: () => ipcRenderer.invoke('shell:info'),

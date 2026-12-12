@@ -141,42 +141,27 @@ function batteryGlyph(percent) {
   return `battery_${step}_bar`
 }
 
-// The button shows this PC's meter when it has a battery. A controller's own battery from SDL is
-// said on the same button: the reading is the one the pad reports over Bluetooth, and a cabled pad
-// says so instead of a percentage. A PC with no battery still gets the button while a pad that
-// reports one is attached, so a desk can read its controller here.
-function padLine(pad) {
-  if (!pad) return ''
-  if (pad.percent === null || pad.percent === undefined) {
-    return `${pad.name}: ${pad.state === 'wired' ? 'on the cable' : 'charge unknown'}`
-  }
-  const detail = pad.state === 'charging' ? ', charging' : pad.state === 'full' ? ', full' : ''
-  return `${pad.name}: ${Math.round(pad.percent)}%${detail}`
-}
-
 function renderBattery(state = batteryState) {
   batteryState = state
-  const pc = Boolean(state && state.present)
-  const pad = (state && state.controller) || null
-  if (!pc && !pad) {
+  if (!state || !state.present) {
     batteryButton.hidden = true
     return
   }
   batteryButton.hidden = false
-  const reading = pc ? state.percent : pad.percent
   const percent =
-    reading === null || reading === undefined ? null : Math.max(0, Math.min(100, Math.round(reading)))
-  const charging = pc ? Boolean(state.charging) : pad.state === 'charging'
-  const low = percent !== null && percent <= 20 && !charging
-  batteryIcon.textContent = charging
+    state.percent === null || state.percent === undefined
+      ? null
+      : Math.max(0, Math.min(100, Math.round(state.percent)))
+  const low = percent !== null && percent <= 20 && !state.charging
+  batteryIcon.textContent = state.charging
     ? 'battery_charging_full'
     : percent === null
       ? 'battery_unknown'
       : batteryGlyph(percent)
   batteryLevel.textContent = percent === null ? '' : `${percent}%`
-  batteryButton.classList.toggle('on', charging)
+  batteryButton.classList.toggle('on', Boolean(state.charging))
   batteryButton.classList.toggle('low', low)
-  const minutes = Number(state && state.minutes)
+  const minutes = Number(state.minutes)
   // Under an hour the hours are noise, so it reads "47m left" rather than "0h 47m left".
   const left =
     Number.isFinite(minutes) && minutes > 0
@@ -184,17 +169,14 @@ function renderBattery(state = batteryState) {
         ? `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`
         : `${minutes}m`
       : ''
-  const countdown = pc && left ? ` — ${left} ${state.charging ? 'until full' : 'left'}` : ''
-  const pcPart = pc
-    ? percent === null
-      ? `Battery: ${state.ac ? 'on AC power' : 'charge unknown'}`
-      : `Battery: ${percent}%${state.charging ? ', charging' : low ? ', low' : ''}${countdown || (state.ac ? ' — on AC power' : '')}`
-    : ''
-  const title = [pcPart, padLine(pad)].filter(Boolean).join(' — ') + ' — click for power settings'
+  const countdown = left ? ` — ${left} ${state.charging ? 'until full' : 'left'}` : ''
+  const title =
+    percent === null
+      ? `Battery: ${state.ac ? 'on AC power' : 'charge unknown'} — click for power settings`
+      : `Battery: ${percent}%${state.charging ? ', charging' : low ? ', low' : ''}${countdown || (state.ac ? ' — on AC power' : '')} — click for power settings`
   batteryButton.setAttribute('aria-label', title)
-  // The same words as a native tooltip, so a hover over the button says the pad's charge too.
-  batteryButton.title = title
-  batteryButton.setAttribute('aria-pressed', String(charging))
+  batteryButton.removeAttribute('title')
+  batteryButton.setAttribute('aria-pressed', String(Boolean(state.charging)))
 }
 
 async function refreshBattery() {

@@ -977,6 +977,56 @@ body.has-emulation-platforms .home {
 
 /* Settings and Files share one plate row at the right end of the header: Settings first, Files
    right beside it. */
+/* The controller slots: each pad's own charge, read through SDL, at the header's right end. A slot
+   with no pad stays faint, so four controllers always read as four places rather than one badge. */
+.pad-battery {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  order: 2;
+  margin-left: auto;
+  margin-top: 6px;
+}
+
+.pad-battery[hidden] {
+  display: none;
+}
+
+/* One auto margin, not two: the strip takes the free space, and the gear beside it sits still. */
+.pad-battery:not([hidden]) + .settings-wrap {
+  margin-left: 0;
+}
+
+.pad-slot {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 7px;
+  border: 1px solid var(--stroke);
+  border-radius: 999px;
+  color: var(--ink, #ededed);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.pad-slot .icon {
+  font-size: 15px;
+  color: #a3a3a3;
+}
+
+.pad-slot.empty {
+  opacity: 0.35;
+}
+
+.pad-slot.low {
+  border-color: rgba(255, 120, 120, 0.45);
+  color: #ffb3b3;
+}
+
+.pad-slot.wired .icon {
+  color: #9ad6a2;
+}
+
 .settings-wrap {
   position: relative;
   display: flex;
