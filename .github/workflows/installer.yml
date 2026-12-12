@@ -3,12 +3,14 @@ name: Installer
 # Every commit on stable builds the installer and puts it on the releases page, so the download there
 # is always the current launcher rather than something hand-built on one machine.
 #
-# Pull requests build the installer too, but publish nothing: stable requires this job (the check is
-# called "installer") before a pull request may merge, and only a commit that has landed on stable is
-# allowed to become the download.
+# Nightly and staging build the installer too, to prove it still compiles from those branches, but
+# they publish nothing: only a commit that has landed on stable may become the download.
+#
+# Pull requests build the installer too, and publish nothing: stable requires this job (the check is
+# called "installer") before a pull request may merge.
 on:
   push:
-    branches: [stable]
+    branches: [stable, nightly, staging]
   pull_request:
     branches: [stable]
   workflow_dispatch:
@@ -104,8 +106,8 @@ jobs:
       # A setup that compiled but came out wrong must not become the download on the releases page,
       # and a missing file must not read as a green run. The real setup is around 130 MB because it
       # carries the Electron runtime and the programs beside the launcher; anything far below that is
-      # a stub or a half-written file, so the release stops here instead of publishing it.
-      - name: Check the installer before publishing it
+      # a stub or a half-written file, so the build stops here instead of being published.
+      - name: Check the installer
         shell: pwsh
         run: |
           $installers = @(Get-ChildItem dist -Filter 'Netshell-Setup-*.exe' -ErrorAction SilentlyContinue)
@@ -119,8 +121,10 @@ jobs:
             Write-Host "$($file.Name): $megabytes MB"
           }
 
+      # Only stable publishes. A push to nightly or staging stops after the check above: it has
+      # proved the installer compiles from that branch, and that is all those branches are for.
       - name: Publish the release
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/stable'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: build-${{ github.run_number }}
@@ -137,7 +141,7 @@ jobs:
       # downloads nobody wants. Only the newest few are kept: older ones go with their tags, and only
       # releases this workflow made, tagged build-N, are touched.
       - name: Keep only the newest few builds
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/stable'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
