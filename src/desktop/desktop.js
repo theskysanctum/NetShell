@@ -68,9 +68,7 @@ const gameBack = document.getElementById('game-back')
 const gameWebForm = document.getElementById('game-web-form')
 const gameWebUrl = document.getElementById('game-web-url')
 const gameWebName = document.getElementById('game-web-name')
-const gameWebCategorySelect = document.getElementById('game-web-category')
 const gamePcForm = document.getElementById('game-pc-form')
-const gamePcCategorySelect = document.getElementById('game-pc-category')
 const gameKindNote = document.getElementById('game-kind-note')
 const addWebKind = document.getElementById('add-web-kind')
 const artRow = document.getElementById('art-row')
@@ -138,6 +136,7 @@ const settingsBack = document.getElementById('settings-back')
 const settingsNav = settingsView.querySelector('.settings-nav')
 const settingsTabs = Array.from(document.querySelectorAll('.settings-tab'))
 const settingsPanes = Array.from(document.querySelectorAll('.settings-pane'))
+const settingsBody = document.querySelector('.settings-body')
 const settingsHeading = document.getElementById('settings-heading')
 const settingsSubtitle = document.getElementById('settings-subtitle')
 const apiForm = document.getElementById('api-form')
@@ -146,6 +145,27 @@ const xratedChip = document.querySelector('.game-filter[data-filter="xrated"]')
 const parentalEnabled = document.getElementById('parental-enabled')
 const parentalPin = document.getElementById('parental-pin')
 const parentalNewPin = document.getElementById('parental-new-pin')
+const parentalPinEntry = document.getElementById('parental-pin-entry')
+const parentalPinDots = document.getElementById('parental-pin-dots')
+const parentalNewPinEntry = document.getElementById('parental-new-pin-entry')
+const parentalNewPinDots = document.getElementById('parental-new-pin-dots')
+
+// The PIN has no box: the row is a button that opens the digits pad, and the dots are all it shows. The
+// field behind it is off screen and only takes the digits the pad sends, so a PIN is never drawn.
+function renderPinRow(row, input, dots, empty) {
+  const count = input.value.length
+  dots.textContent = count ? '•'.repeat(count) : empty
+  dots.classList.toggle('empty', !count)
+  row.setAttribute('aria-label', count ? `${count} digits entered` : empty)
+}
+
+// The row lights while its pad is up, since the focus itself sits in the field that is off screen.
+function focusPinPad(row, input) {
+  for (const other of [parentalPinEntry, parentalNewPinEntry]) other.classList.remove('active')
+  row.classList.add('active')
+  input.focus()
+  if (api && typeof api.showKeyboard === 'function') api.showKeyboard('pin')
+}
 const parentalNote = document.getElementById('parental-note')
 const parentalStatus = document.getElementById('parental-status')
 const parentalSave = document.getElementById('parental-save')
@@ -219,6 +239,8 @@ const menuCategorySelect = document.getElementById('menu-category-select')
 const menuSortsEl = document.getElementById('menu-sorts')
 const menuSortSelect = document.getElementById('menu-sort-select')
 const menuEntriesEl = document.getElementById('menu-entries')
+// The column the menu's entries scroll in: the menu view's shelf, where the grid view's .home is.
+const menuBody = menuEntriesEl ? menuEntriesEl.closest('.menu-body') : null
 const menuEmpty = document.getElementById('menu-empty')
 // Theme → Theme colour: one hundred and twenty-eight swatches, each one colour blended through three
 // tones of itself.
@@ -298,7 +320,8 @@ const powerActions = document.getElementById('power-actions')
 const kioskToggle = document.getElementById('kiosk-toggle')
 const kioskNote = document.getElementById('kiosk-note')
 const soundsToggle = document.getElementById('sounds-toggle')
-const gameViewToggle = document.getElementById('game-view-toggle')
+const forceViewSelect = document.getElementById('force-view')
+const padBatteryEl = document.getElementById('pad-battery')
 const netshellDisplay = document.getElementById('netshell-display')
 const pointerSize = document.getElementById('pointer-size')
 const pointerMotion = document.getElementById('pointer-motion')
@@ -377,9 +400,57 @@ function renderSounds() {
   soundsToggle.textContent = prefs.sounds ? 'Turn sounds off' : 'Turn on sounds'
 }
 
-function renderGameView() {
-  if (!gameViewToggle) return
-  gameViewToggle.textContent = prefs.gameView ? 'Turn Game View off' : 'Turn Game View on'
+function renderForceView() {
+  if (!forceViewSelect) return
+  forceViewSelect.value = prefs.viewStyle || 'auto'
+}
+
+// Four controller slots at the header's top left corner: the charge each pad reports through SDL. A
+// pad that reports nothing keeps its place with a dash, a cabled pad is marked, and a free slot stays
+// faint. The four spots are always drawn, so the strip holds still as pads come and go.
+const PAD_SLOTS = 4
+
+function renderPadBattery(pads) {
+  if (!padBatteryEl) return
+  const list = Array.isArray(pads) ? pads.slice(0, PAD_SLOTS) : []
+  padBatteryEl.textContent = ''
+  padBatteryEl.hidden = false
+  for (let index = 0; index < PAD_SLOTS; index += 1) {
+    const pad = list[index]
+    const slot = document.createElement('span')
+    slot.className = 'pad-slot'
+    slot.append(icon('sports_esports'))
+    if (!pad) {
+      slot.classList.add('empty')
+      slot.setAttribute('aria-hidden', 'true')
+    } else {
+      const value = document.createElement('span')
+      value.textContent = pad.percent === null || pad.percent === undefined ? '—' : `${Math.round(pad.percent)}%`
+      slot.append(value)
+      const words =
+        pad.percent === null || pad.percent === undefined
+          ? pad.state === 'wired'
+            ? 'on the cable'
+            : 'charge unknown'
+          : `${Math.round(pad.percent)}%${pad.state === 'charging' ? ', charging' : pad.state === 'full' ? ', full' : ''}`
+      slot.setAttribute('aria-label', `${pad.name}: ${words}`)
+      if (pad.state === 'wired') slot.classList.add('wired')
+      if (pad.percent !== null && pad.percent !== undefined && pad.percent <= 20 && pad.state !== 'charging') {
+        slot.classList.add('low')
+      }
+    }
+    padBatteryEl.append(slot)
+  }
+}
+
+async function refreshPadBattery() {
+  if (!padBatteryEl || !api || typeof api.controllerBattery !== 'function') return
+  if (document.visibilityState !== 'visible') return
+  try {
+    renderPadBattery(await api.controllerBattery())
+  } catch {
+    // the last reading stands until the next look
+  }
 }
 
 // A library result lands in one place, whether it came from a scan, an added folder or a removed one.
@@ -473,10 +544,11 @@ soundsToggle.addEventListener('click', async () => {
   await savePrefs({ sounds: !prefs.sounds })
 })
 
-// Game View hands the launcher's view to the controller. The launcher asks the shell for its view on
-// the next preferences broadcast, so turning it off or on moves it straight away.
-gameViewToggle.addEventListener('click', async () => {
-  await savePrefs({ gameView: !prefs.gameView })
+// A forced view holds the launcher in the one picked; Automatic gives the choice back to the
+// controller. The launcher asks the shell for its view on the next preferences broadcast, so a pick
+// moves it straight away.
+forceViewSelect.addEventListener('change', async () => {
+  await savePrefs({ viewStyle: forceViewSelect.value })
 })
 
 let sites = []
@@ -504,8 +576,6 @@ let searchOpen = false
 // The category the Games category strip is showing, kept so a return to the strip comes back to the
 // category it was left on.
 let standaloneCategory = 'action'
-// The category the web game form files a new game under, remembered between openings.
-let webGameCategory = 'arcade'
 // The chip pressed on the Hubs tab: video first, since that is most of what ships.
 let webFilter = 'video'
 // Which sort of the pressed Hubs kind the grid is showing, or '' for a kind that has no
@@ -636,8 +706,8 @@ function groupsForTab(view = tab) {
 // What the Games tab says with nothing to show, in the words of the category its strip is showing
 // once the strip has drawn.
 // The Emulation top level is the emulated library: a platform ribbon, and the games one platform
-// holds. It was NetShell Play's own program, so the library is read from the same files its window
-// read, and a game starts in the same emulator.
+// holds. It was a program of its own once, so the library is read from the same files that program
+// kept, and a game starts in the same emulator.
 let emulation = { platforms: [], slug: '', loaded: false, busy: false }
 
 // The Titles shelf holds every game this PC runs: the standalone ones added by hand, then all the
@@ -1286,50 +1356,6 @@ function gameCategoryTable(counts) {
   return entries
 }
 
-// The same categories gathered into the sections the add and edit pickers show, so the long list can
-// be scanned by kind instead of read top to bottom. A game is still filed, counted and drawn from
-// GAME_CATEGORIES above; these headings only decide where the picker places a category, and one left
-// out of a section is still offered under "More" rather than dropped from the form.
-const GAME_CATEGORY_GROUPS = [
-  {
-    label: 'Action & Adventure',
-    ids: [
-      'action',
-      'adventure',
-      'platformer',
-      'beat-em-up',
-      'hack-and-slash',
-      'stealth',
-      'metroidvania',
-      'open-world',
-    ],
-  },
-  {
-    label: 'Shooters & Fighting',
-    ids: ['shooter', 'fighting', 'bullet-hell', 'shoot-em-up', 'battle-royale'],
-  },
-  { label: 'RPG & Survival', ids: ['rpg', 'roguelike', 'survival', 'horror', 'mmo'] },
-  {
-    label: 'Strategy & Tactics',
-    ids: ['strategy', 'rts', 'turn-based', 'tactics', 'four-x', 'moba', 'tower-defense', 'auto-battler'],
-  },
-  {
-    label: 'Simulation & Building',
-    ids: ['simulation', 'management', 'tycoon', 'building', 'farming', 'life-sim', 'flight', 'sandbox'],
-  },
-  {
-    label: 'Puzzle & Learning',
-    ids: ['puzzle', 'trivia', 'word', 'escape-room', 'hidden-object', 'match-3', 'physics', 'educational'],
-  },
-  {
-    label: 'Arcade, Sports & Tabletop',
-    ids: ['arcade', 'retro', 'sports', 'tabletop', 'card', 'deckbuilder', 'casino'],
-  },
-  { label: 'Music, Story & Creative', ids: ['rhythm', 'music', 'creative', 'visual-novel', 'point-and-click'] },
-  { label: 'Casual & Hobbies', ids: ['casual', 'endless-runner', 'idle', 'typing', 'coding', 'fitness'] },
-  { label: 'Other', ids: ['other'] },
-]
-
 function gameCategoryOf(item) {
   const category = item && item.category
   if (category === ADULT_STORES_CATEGORY.id) return ADULT_STORES_CATEGORY.id
@@ -1480,6 +1506,34 @@ function gameKind(item) {
   return item.kind || 'store'
 }
 
+// Where the launcher stands: the tab, the strips' chips, the platform and the category. A change of
+// it draws another list, and another list opens at its top; a redraw in the same place — an icon
+// arriving, the library finishing its read — keeps the scroll the reader set.
+let shelfPlace = ''
+
+function settleShelfScroll() {
+  const slug = emulationFiltersEl.hidden ? PC_PLATFORM.slug : emulation.slug
+  const place = [
+    tab,
+    webFilter,
+    gameFilter,
+    appsFilter,
+    shopFilter,
+    slug,
+    selectedGameCategory(),
+    nativeCategory,
+    webAppsCategory,
+    webSort,
+    // A search is a list of its own, and each thing typed into it is another one.
+    input ? input.value.trim() : '',
+  ].join('|')
+  if (place === shelfPlace) return
+  shelfPlace = place
+  if (homeEl) homeEl.scrollTop = 0
+  // The Start 7 menu draws the same shelf in a column of its own, so that column is set back too.
+  if (menuBody) menuBody.scrollTop = 0
+}
+
 function applyFilter() {
   // The Adult chip comes off its strip when the gate closes, so a menu pane or a launcher tab left on
   // that shelf falls back to its first category before the lists are grouped.
@@ -1507,6 +1561,7 @@ function applyFilter() {
     webVisible = []
     addedVisible = []
     programsVisible = []
+    settleShelfScroll()
     render()
     // The column follows the list: the game under the pointer, or nothing when the shelf is empty.
     syncDetailsColumn()
@@ -1551,6 +1606,7 @@ function applyFilter() {
   // under the Web chip, which is only about web applications.
   programsVisible =
     view === 'apps' && appsFilter === 'web' ? [] : pick(apps.filter((program) => program.shipped))
+  settleShelfScroll()
   render()
 }
 
@@ -1976,23 +2032,27 @@ function appTile(program) {
     })
     tile.append(remove)
   }
-  tile.addEventListener('click', () => {
+  tile.addEventListener('click', async () => {
     // A program whose file is gone cannot start. The family's own three are installed from the
-    // Store, so a faded one opens the Store; anything else says what is wrong.
-    if (program.missing) {
-      if (program.installable) {
-        showGamesNote(`${label} is not installed — the Store installs it.`)
+    // Store, so a faded one opens the Store; anything else says what is wrong. The tile can be older
+    // than the folder — the Store installs a program while the launcher waits behind it — so a faded
+    // tile looks once more before it gives up on the program.
+    const entry = program.missing ? (await readProgram(program.id)) || program : program
+    if (entry.missing) {
+      const name = entry.label || entry.name
+      if (entry.installable) {
+        showGamesNote(`${name} is not installed — the Store installs it.`)
         launchProgram({ id: 'netshell-store', name: 'NetShell Store', label: 'Store' })
         return
       }
       showGamesNote(
-        program.permanent
-          ? `${label} is not on this PC.`
-          : `${label} is not on this PC any more — use Edit to point it at the program.`,
+        entry.permanent
+          ? `${name} is not on this PC.`
+          : `${name} is not on this PC any more — use Edit to point it at the program.`,
       )
       return
     }
-    launchProgram(program)
+    launchProgram(entry)
   })
   return tile
 }
@@ -2353,6 +2413,20 @@ function nameInitial(title) {
   return initial
 }
 
+// One program as the shell sees it at this moment, with the rail redrawn if it changed, or null when
+// the list cannot be read. A faded tile asks this before it sends the click to the Store.
+async function readProgram(id) {
+  try {
+    const result = await api.programs()
+    const list = Array.isArray(result && result.programs) ? result.programs : []
+    const found = list.find((entry) => entry.id === id) || null
+    if (found) setApps(result)
+    return found
+  } catch {
+    return null
+  }
+}
+
 async function launchProgram(program) {
   if (!api) return
   showGamesNote('')
@@ -2400,7 +2474,10 @@ function showGamesNote(message) {
 // How many games still have no cover, with one button to retry them all: this is the way
 // back for a library added before IGDB was set up.
 function renderArtNote() {
-  const missing = tab === 'gaming' && loaded ? myGames.filter((game) => game.kind !== 'web' && !game.art).length : 0
+  // The note belongs to the Titles shelf, which is where the hand-added games are drawn; Stores is
+  // a shelf of launchers and web games that carry no box art of their own.
+  const onTitles = tab === 'emulation' || (tab === 'gaming' && gameFilter === 'titles')
+  const missing = onTitles && loaded ? myGames.filter((game) => game.kind !== 'web' && !game.art).length : 0
   artNote.hidden = missing === 0
   if (missing === 0) return
   artNoteText.textContent = missing === 1 ? '1 game has no box art.' : `${missing} games have no box art.`
@@ -2819,7 +2896,14 @@ async function refreshProgramsIfChanged() {
   try {
     const result = await api.programs()
     const next = Array.isArray(result && result.programs) ? result.programs : []
-    const key = (list) => list.map((program) => program.id).sort().join('|')
+    // The missing flag belongs in the key: when the Store installs a program the list keeps the same
+    // ids, and only the flag turns from missing to present. Comparing ids alone left Escapes faded
+    // and sent its click to the Store long after it was installed.
+    const key = (list) =>
+      list
+        .map((program) => `${program.id}:${program.missing ? 'missing' : 'here'}`)
+        .sort()
+        .join('|')
     if (key(next) !== key(apps)) setApps(result)
   } catch {
     // the rail keeps what it has; the next focus tries again
@@ -3257,7 +3341,7 @@ let settingsStage = 'nav'
 const DEFAULT_PREFS = {
   kiosk: false,
   sounds: true,
-  gameView: true,
+  viewStyle: 'auto',
   uiFont: 'gaming',
   menuStyle: 'menu',
   palette: '',
@@ -3283,6 +3367,8 @@ function showSection(name) {
   section = name
   for (const tab of settingsTabs) tab.setAttribute('aria-selected', String(tab.dataset.section === name))
   for (const pane of settingsPanes) pane.hidden = pane.dataset.pane !== name
+  // A section opens at its top: About is long, and its heading is what says where the reader is.
+  if (settingsBody) settingsBody.scrollTop = 0
   settingsHeading.textContent = SECTIONS[name].title
   settingsSubtitle.textContent = SECTIONS[name].subtitle
   const closeLauncher = settingsOrigin === 'bar' && SYSTEM_PANES.has(name)
@@ -3405,6 +3491,9 @@ function focusSettingsPane() {
 function selectSettingsSection(name) {
   showSection(name)
   focusSettingsPane()
+  // The pane's first control is focused for the pad, and focusing it scrolls it into view. The
+  // section still opens on its heading.
+  if (settingsBody) settingsBody.scrollTop = 0
 }
 
 function settingsBackStep() {
@@ -3801,7 +3890,7 @@ async function savePrefs(patch) {
   renderTheme()
   renderKiosk()
   renderSounds()
-  renderGameView()
+  renderForceView()
   if (!api) return
   try {
     // The store clamps to the same ranges these controls allow, so its reply is not written back
@@ -3945,7 +4034,7 @@ async function loadPrefs() {
   renderTheme()
   renderKiosk()
   renderSounds()
-  renderGameView()
+  renderForceView()
   // The menu was drawn from the defaults before the saved preferences arrived, so kiosk mode only
   // takes Exit NetShell away here.
   refreshPowerActions()
@@ -5054,17 +5143,11 @@ function openEdit(kind, item) {
   if (kind === 'site') editSiteKind.value = item.kind || 'video'
   if (kind === 'site') editSiteType.value = item.type || 'other'
   syncTypeSelects()
-  // A hand-added program, a web application, a standalone game and a web game are filed by
-  // category; a website, an Adult game and a game added as a ROM are not, and the shipped entries
-  // have no Edit button to open this form with.
-  const gameCategorized =
-    kind === 'game' && (item.kind === 'web' || (item.kind === 'pc' && !item.adult))
-  const categorizable = kind === 'app' || (kind === 'site' && tab === 'apps') || gameCategorized
+  // A hand-added program and a web application are filed by category; a website is filed by its
+  // chip instead, and a game has no genre to edit: the Titles shelf files every game by platform.
+  const categorizable = kind === 'app' || (kind === 'site' && tab === 'apps')
   editCategoryRow.hidden = !categorizable
-  if (categorizable) {
-    if (gameCategorized) fillGameCategoryOptions(editCategorySelect, item.category || 'other')
-    else fillCategoryOptions(editCategorySelect, APP_CATEGORIES, item.category || 'other')
-  }
+  if (categorizable) fillCategoryOptions(editCategorySelect, APP_CATEGORIES, item.category || 'other')
   editTargetRow.hidden = kind !== 'app' && !isPc
   editTarget.value = kind === 'app' ? item.target : isPc ? item.target : ''
   editPlatformRow.hidden = !isRom
@@ -5117,10 +5200,6 @@ async function saveEditedEntry() {
       if (categorizable) webAppsCategory = payload.category
       setSites(result)
     } else if (current.kind === 'game') {
-      if (categorizable) {
-        if (current.item.kind === 'web') webGameCategory = payload.category
-        else standaloneCategory = payload.category
-      }
       setMyGames(result)
     } else {
       if (categorizable) nativeCategory = payload.category
@@ -5170,9 +5249,10 @@ function showGamePcForm() {
   gamePanel.hidden = false
   gamePcForm.hidden = false
   gameWebForm.hidden = true
-  gamePcCategorySelect.value = standaloneCategory
   gameError.hidden = true
-  gamePcCategorySelect.focus()
+  // The button that opened this panel is gone with the kind list, so the focus is put on the picker
+  // once the panel is drawn, not while its parent is still hidden.
+  requestAnimationFrame(() => gamePcForm.querySelector('button').focus())
 }
 
 function showGameWebForm() {
@@ -5180,9 +5260,8 @@ function showGameWebForm() {
   gamePanel.hidden = false
   gamePcForm.hidden = true
   gameWebForm.hidden = false
-  gameWebCategorySelect.value = webGameCategory
   gameError.hidden = true
-  gameWebUrl.focus()
+  requestAnimationFrame(() => gameWebUrl.focus())
 }
 
 // Each tab adds its own kind of thing: a program asks for an optional name before the picker, a
@@ -5202,8 +5281,8 @@ addButton.addEventListener('click', (event) => {
   gameForm.hidden = tab !== 'gaming' && tab !== 'emulation'
   siteForm.hidden = tab !== 'web'
   gameError.hidden = true
-  // The Games + offers the two kinds, the way the Applications one does: a standalone game asks for
-  // its category before the program picker, and a web game asks for its address and category.
+  // The Games + offers the two kinds, the way the Applications one does: a standalone game goes
+  // straight to the program picker, and a web game asks for its address.
   if (tab === 'gaming') resetGameMenu()
   // The Titles + adds a standalone game: the emulated ones arrive with their own files.
   if (tab === 'emulation') showGamePcForm()
@@ -5338,38 +5417,10 @@ function fillCategoryOptions(select, categories, selected) {
   for (const entry of categories) select.append(categoryOption(entry, selected))
 }
 
-// The Games pickers draw the same categories under the section headings above; the Applications
-// pickers keep their short flat list.
-function fillGameCategoryOptions(select, selected) {
-  select.textContent = ''
-  const placed = new Set()
-  for (const group of GAME_CATEGORY_GROUPS) {
-    const section = document.createElement('optgroup')
-    section.label = group.label
-    for (const id of group.ids) {
-      const entry = GAME_CATEGORIES.find((category) => category.id === id)
-      if (!entry || placed.has(id)) continue
-      section.append(categoryOption(entry, selected))
-      placed.add(id)
-    }
-    if (section.children.length) select.append(section)
-  }
-  // Nothing should fall through, but a category missing from a section is still offered.
-  const leftover = GAME_CATEGORIES.filter((entry) => !placed.has(entry.id))
-  if (leftover.length) {
-    const section = document.createElement('optgroup')
-    section.label = 'More'
-    for (const entry of leftover) section.append(categoryOption(entry, selected))
-    select.append(section)
-  }
-}
-
 function fillCategorySelects() {
   fillCategoryOptions(appCategorySelect, APP_CATEGORIES)
   fillCategoryOptions(webappCategorySelect, APP_CATEGORIES)
   fillCategoryOptions(editCategorySelect, APP_CATEGORIES)
-  fillGameCategoryOptions(gamePcCategorySelect)
-  fillGameCategoryOptions(gameWebCategorySelect)
 }
 
 // The + adds to a shelf, so it only works where a shelf is in view and that shelf takes additions.
@@ -5515,6 +5566,28 @@ function lockAdultShelf() {
 
 function adultChipPressed() {
   return (tab === 'gaming' && gameFilter === 'xrated') || (tab === 'web' && webFilter === 'xrated')
+}
+
+// The first chip of each shelf that carries an Adult chip, so leaving it lands on the one the section
+// opens with.
+const FIRST_HUB_KIND = 'video'
+const FIRST_GAME_KIND = 'store'
+
+// An open never lands on the Adult shelf, even while the section is shown: that chip is pressed on
+// purpose, and the launcher's first screen after an open is not the place for it. The shelf goes back
+// to its first chip, and the unlock the chip was holding is dropped with it.
+function leaveAdultShelf() {
+  if (tab === 'web' && webFilter === 'xrated') {
+    webFilter = FIRST_HUB_KIND
+    lockAdultShelf()
+    return true
+  }
+  if (tab === 'gaming' && gameFilter === 'xrated') {
+    gameFilter = FIRST_GAME_KIND
+    lockAdultShelf()
+    return true
+  }
+  return false
 }
 
 function switchTab(next) {
@@ -5693,8 +5766,10 @@ function renderParental() {
   parentalNewPin.value = ''
   // A new PIN and a removal only mean something once a PIN is in use.
   parentalNewPin.hidden = !parentalSaved.pinSet
+  parentalNewPinEntry.hidden = !parentalSaved.pinSet
   parentalRemove.hidden = !parentalSaved.pinSet
-  parentalPin.placeholder = parentalSaved.pinSet ? 'Current PIN' : '4 to 8 digits'
+  renderPinRow(parentalPinEntry, parentalPin, parentalPinDots, parentalSaved.pinSet ? 'Press A to enter the PIN' : 'Press A to choose a PIN')
+  renderPinRow(parentalNewPinEntry, parentalNewPin, parentalNewPinDots, 'Press A to enter a new PIN')
   parentalStatus.textContent = !parentalSaved.pinSet
     ? 'No PIN'
     : parentalSaved.hidden
@@ -5732,7 +5807,8 @@ async function applyParental(input) {
     parentalSave.disabled = false
     parentalRemove.disabled = false
     parentalNote.textContent = (result && result.error) || 'That PIN could not be saved.'
-    parentalPin.select()
+    parentalPin.value = ''
+    renderPinRow(parentalPinEntry, parentalPin, parentalPinDots, parentalSaved.pinSet ? 'Press A to enter the PIN' : 'Press A to choose a PIN')
     return
   }
   parentalSaved = { pinSet: false, hidden: false, ...(result.state || {}) }
@@ -5856,6 +5932,28 @@ pinInput.addEventListener('keydown', (event) => {
   }
 })
 
+// A press on a PIN row opens the digits pad, which types into the row's own field. The dots follow
+// every digit the pad sends, so the row is the whole of what the PIN shows.
+parentalPinEntry.addEventListener('click', () => focusPinPad(parentalPinEntry, parentalPin))
+parentalNewPinEntry.addEventListener('click', () => focusPinPad(parentalNewPinEntry, parentalNewPin))
+// A presses Enter on the pad, which saves the pane: the row has no button of its own for the pad to
+// reach, and the same Enter submits the PIN card.
+for (const field of [parentalPin, parentalNewPin]) {
+  field.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    parentalSave.click()
+  })
+}
+parentalPin.addEventListener('blur', () => parentalPinEntry.classList.remove('active'))
+parentalNewPin.addEventListener('blur', () => parentalNewPinEntry.classList.remove('active'))
+parentalPin.addEventListener('input', () =>
+  renderPinRow(parentalPinEntry, parentalPin, parentalPinDots, parentalSaved.pinSet ? 'Press A to enter the PIN' : 'Press A to choose a PIN'),
+)
+parentalNewPin.addEventListener('input', () =>
+  renderPinRow(parentalNewPinEntry, parentalNewPin, parentalNewPinDots, 'Press A to enter a new PIN'),
+)
+
 parentalSave.addEventListener('click', () =>
   applyParental({
     hidden: !parentalEnabled.checked,
@@ -5910,6 +6008,8 @@ for (const button of menuStartEl.querySelectorAll('.menu-kind')) {
     if (adultChipPressed()) lockAdultShelf()
     tab = kindTab(kind)
     menuKind = kind
+    // A kind opens on its first chip, never on Adult: that shelf is for a press of its own.
+    leaveAdultShelf()
     applyFilter()
   })
 }
@@ -5925,6 +6025,7 @@ menuKindSelect.addEventListener('change', () => {
   if (adultChipPressed()) lockAdultShelf()
   tab = kindTab(kind)
   menuKind = kind
+  leaveAdultShelf()
   applyFilter()
 })
 
@@ -6063,14 +6164,13 @@ webappForm.addEventListener('submit', async (event) => {
 })
 
 // The two pickers behind the Games tab's +. A cancelled dialog comes back as null, which is not an
-// error: the menu simply stays where it was. A PC game is chosen with the program dialog, but its
-// category is picked in the small form first; the Adult chip keeps its direct picker because that
-// section has no categories.
-async function addPcGameNow(category) {
+// error: the menu simply stays where it was. A game carries no genre of its own: the Titles shelf
+// files every game by the platform it runs on, so the picker asks for the file and nothing else.
+async function addPcGameNow() {
   if (!api) return
   gameError.hidden = true
   const adult = tab === 'gaming' && gameFilter === 'xrated'
-  const chosen = adult ? 'other' : category || standaloneCategory
+  const chosen = 'other'
   // A game added under the Adult chip belongs to that section, wherever its file lives.
   const result = await api.addPcGame('', { adult, category: chosen })
   if (!result) return
@@ -6080,21 +6180,19 @@ async function addPcGameNow(category) {
     addMenu.hidden = false
     return
   }
-  // Land on the category the game was filed under, so its tile is in view once the menu closes.
-  if (!adult) standaloneCategory = chosen
   setMyGames(result)
   closeAddMenu()
   input.focus()
 }
 
 addPcGame.addEventListener('click', () => {
-  if (tab === 'gaming' && gameFilter === 'xrated') addPcGameNow('other')
+  if (tab === 'gaming' && gameFilter === 'xrated') addPcGameNow()
   else showGamePcForm()
 })
 
 gamePcForm.addEventListener('submit', async (event) => {
   event.preventDefault()
-  await addPcGameNow(gamePcCategorySelect.value)
+  await addPcGameNow()
 })
 
 addWebKind.addEventListener('click', showGameWebForm)
@@ -6104,15 +6202,13 @@ gameWebForm.addEventListener('submit', async (event) => {
   event.preventDefault()
   if (!api) return
   gameError.hidden = true
-  const category = gameWebCategorySelect.value || webGameCategory
-  const result = await api.addWebGame({ url: gameWebUrl.value, name: gameWebName.value, category })
+  const result = await api.addWebGame({ url: gameWebUrl.value, name: gameWebName.value, category: 'other' })
   if (!result) return
   if (!result.ok) {
     gameError.textContent = result.error || 'That web game could not be added.'
     gameError.hidden = false
     return
   }
-  webGameCategory = category
   setMyGames(result)
   closeAddMenu()
   input.focus()
@@ -6509,6 +6605,22 @@ for (const shelf of [defaultGridEl, gridEl, menuEntriesEl]) {
   shelf.addEventListener('focusout', (event) => slideName(rowNameOf(event.target), false))
 }
 
+// The field with the focus decides which pad the on-screen keyboard opens: a PIN box, or any field
+// that takes digits only, asks for the digits pad, and every other field asks for the full grid, so
+// the next field never inherits the pad. L3 and the keyboard shortcut both follow this.
+function asksForDigitsPad(node) {
+  return Boolean(node && node.tagName === 'INPUT' && node.inputMode === 'numeric')
+}
+
+if (api && typeof api.askKeyboardPad === 'function') {
+  document.addEventListener('focusin', (event) => {
+    api.askKeyboardPad(asksForDigitsPad(event.target) ? 'pin' : 'text')
+  })
+  // A field that loses the focus leaves the full grid behind it, so L3 on the next press opens
+  // nothing narrower than it should.
+  document.addEventListener('focusout', () => api.askKeyboardPad('text'))
+}
+
 // The on-screen keyboard brings the global search up. Closing the keyboard leaves the search where
 // it is — the results are still there to read, or to walk on the pad — and Escape, or the launcher
 // going away, is what puts it away.
@@ -6551,6 +6663,11 @@ loadSites()
 loadGames()
 syncAddLabel()
 refreshParentalGate()
+// The controller slots are read when the launcher opens and then on a slow beat: a battery moves far
+// slower than anything else on this screen.
+refreshPadBattery()
+setInterval(refreshPadBattery, 15000)
+document.addEventListener('visibilitychange', refreshPadBattery)
 if (api && typeof api.onSites === 'function') api.onSites((payload) => mergeIcons(payload))
 // A newer FMHY harvest arrived while the launcher is up: the Hubs shelves are read again from the
 // main process, so a site that left the wiki leaves the tab and the sorts follow it.
@@ -6576,13 +6693,19 @@ if (api && typeof api.onShown === 'function') {
     cancelAnimationFrame(motionFrame)
     motionFrame = requestAnimationFrame(() => {
       document.body.classList.remove('booting', 'closing')
+      // A pad plugged in while the launcher was away shows its charge on the way back in.
+      refreshPadBattery()
       // The gate is read before the landing tab is picked, because the shelf that was open when the
       // launcher was put away has locked itself since; the chip it leaves behind goes with it.
       if (searchOpen) closeSearch()
       refreshParentalGate()
         .catch(() => {})
         .finally(() => {
+          // The Adult shelf is left before the landing tab: a launcher left on it must not come back
+          // to it, whether the section is shown or locked.
+          const leftAdult = leaveAdultShelf()
           switchTab('gaming')
+          if (leftAdult) applyFilter()
         })
       // The Start 7 menu's first screen is its five kinds: it comes back there, rather than open in
       // the pane the game was started from.

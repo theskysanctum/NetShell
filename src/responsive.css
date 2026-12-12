@@ -196,7 +196,7 @@ body {
 
 .tile-edit {
   top: calc(var(--gap) * 0.3);
-  left: calc(var(--gap) * 0.3);
+  right: calc(var(--gap) * 0.3 + var(--touch) + 6px);
   width: var(--touch);
   height: var(--touch);
   border-radius: calc(var(--radius) - 4px);
@@ -1073,8 +1073,10 @@ body.menu-menu .programs .tile-remove {
   border-radius: 5px;
 }
 
+/* Both pads share the tile's top right corner, edit first, so a hover finds them together. */
 body.menu-menu .programs .tile-edit {
-  left: 1px;
+  left: auto;
+  right: 21px;
 }
 
 body.menu-menu .programs .tile-remove {
@@ -1271,6 +1273,9 @@ body.menu-menu .menu-body {
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
+  /* Another platform is another list, and it opens at its top: the browser's scroll anchoring would
+     put the old offset back once the new rows are laid out. */
+  overflow-anchor: none;
 }
 
 body.menu-menu :is(.menu-entries, .search-grid) {
@@ -1343,6 +1348,36 @@ body.menu-menu :is(.menu-entries, .search-grid) .tile-initial {
 body.menu-menu :is(.menu-entries, .search-grid) .tile-name {
   font-size: calc(var(--text-xs) * 0.75);
   line-height: 1.2;
+}
+
+/* An entry is a line of text, not a plate, so its pads take the row's own size: a couch's 44px pad
+   would stand outside the row's edge. Both sit at the row's end, edit first. */
+body.menu-menu :is(.menu-entries, .search-grid) .tile-edit,
+body.menu-menu :is(.menu-entries, .search-grid) .tile-remove {
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  transform: translateY(-50%);
+}
+
+body.menu-menu :is(.menu-entries, .search-grid) .tile-edit {
+  left: auto;
+  right: 30px;
+}
+
+body.menu-menu :is(.menu-entries, .search-grid) .tile-remove {
+  right: 6px;
+}
+
+body.menu-menu :is(.menu-entries, .search-grid) .tile-edit .icon,
+body.menu-menu :is(.menu-entries, .search-grid) .tile-remove .icon {
+  font-size: 13px;
+}
+
+/* A row that holds the pads leaves them its end, so a long name stops before them. */
+body.menu-menu :is(.menu-entries, .search-grid) .tile:has(.tile-edit) {
+  padding-right: 62px;
 }
 
 /* A result's shelf takes the row's end, where the panel puts a plate's cost mark. */
@@ -1440,6 +1475,13 @@ body.menu-console .tab-stack {
   align-items: center;
 }
 
+/* A search is not about one shelf, and the well takes the line the section's name sits on: while
+   the search is up the name would be under it, so it leaves the screen with the keyboard. */
+body.menu-console.search-open .home-title,
+body.menu-console.searching .home-title {
+  display: none;
+}
+
 /* A long row of chips wraps well before the system keys, so no chip ever runs under them. */
 body.menu-console .game-filters {
   max-width: calc(100vw - 640px);
@@ -1464,6 +1506,80 @@ body.menu-console .home-title-tile {
   text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+/* A search brings the well up to the top of the header, where the plate's name would be under it.
+   While the results are up the name moves to the bottom of the screen, so the well has the top to
+   itself and the press still says which plate it stands on. */
+/* The stack is centred with a transform, which a fixed child would be measured against. While the
+   search is up the stack holds nothing else, so its centring comes off and the name can take the
+   screen's own bottom. */
+body.menu-console.search-open .tab-stack,
+body.menu-console.searching .tab-stack {
+  left: auto;
+  transform: none;
+}
+
+/* The strip and the four system keys hold the screen's top edge. Their place comes from the header's
+   padding, which never changes with the shelf, and not from the height of the title block beside
+   them, which does. So the corner stays still while the rows under it come and go. */
+body.menu-console .home-header {
+  align-items: flex-start;
+}
+
+body.menu-console .pad-battery {
+  top: clamp(16px, 2.6vh, 32px);
+  align-items: flex-start;
+  translate: none;
+}
+
+body.menu-console .settings-wrap,
+body.menu-console .add-wrap,
+body.menu-console .power-wrap {
+  margin-top: 0;
+}
+
+/* The add key has nothing to offer on Media and Shopping, but its place is kept empty: the three keys
+   beside it stay where they are instead of sliding along the row when it goes. */
+body.menu-console .add-wrap[hidden] {
+  display: block;
+  visibility: hidden;
+}
+
+/* The well shares the top row with the controller strip and the four system keys. It starts after
+   the strip and stops before the keys, so neither is ever covered: the strip's own width, then the
+   header's left padding and a gap, then the keys' corner. */
+body.menu-console.search-open .search,
+body.menu-console.searching .search {
+  width: auto;
+  max-width: none;
+  flex: 1 1 0;
+  /* The well begins at the strip's own right edge, the row's own gap taken off, and runs to the
+     system keys. */
+  margin-left: calc(var(--pad-strip) - var(--gap));
+}
+
+body.menu-console.search-open .settings-wrap,
+body.menu-console.searching .settings-wrap {
+  margin-left: 0;
+}
+
+/* A breath between the well and the first result, so the row is not glued to the chrome above it. */
+body.menu-console.search-open .home .search-grid,
+body.menu-console.searching .home .search-grid {
+  margin-top: clamp(12px, 1.6vh, 26px);
+}
+
+body.menu-console.search-open .home-title-tile,
+body.menu-console.searching .home-title-tile {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--bar-height, 0px) + clamp(14px, 1.6vw, 24px));
+  z-index: 4;
+  max-width: min(80vw, 900px);
+  margin: 0;
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 
 body.menu-console .home-title {

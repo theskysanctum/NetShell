@@ -15,11 +15,11 @@
 //
 // Regenerate with npm run index (scripts/index-harvest.js). Edits made here by hand are lost to it.
 //
-// 209 sites: Video 118, Books 55, Adult 36.
+// 208 sites: Video 116, Books 56, Adult 36.
 
 module.exports = [
-  // Video — 118
-  // anime-streaming — 118
+  // Video — 116
+  // anime-streaming — 116
   { id: 'index-animepahe-com', name: 'Animepahe', url: 'https://animepahe.com/', kind: 'video', type: 'anime-streaming', tier: 'free' },
   { id: 'index-anime8-ru', name: 'Anime8', url: 'https://anime8.ru/', kind: 'video', type: 'anime-streaming', tier: 'free' },
   { id: 'index-animehub-ac', name: 'AnimeHub', url: 'https://animehub.ac/', kind: 'video', type: 'anime-streaming', tier: 'free' },
@@ -71,7 +71,6 @@ module.exports = [
   { id: 'index-kazora-cc', name: 'Kazora', url: 'https://kazora.cc/', kind: 'video', type: 'anime-streaming', tier: 'free' },
   { id: 'index-anisnatch-to', name: 'Anisnatch', url: 'https://anisnatch.to/', kind: 'video', type: 'anime-streaming', tier: 'free' },
   { id: 'index-cortanime-eu', name: 'CortexAnime', url: 'https://www.cortanime.eu/', kind: 'video', type: 'anime-streaming', tier: 'free' },
-  { id: 'index-beta-0neko-cc', name: '0neko Beta', url: 'https://beta.0neko.cc/', kind: 'video', type: 'anime-streaming', tier: 'free' },
   { id: 'index-ani-pm', name: 'Anipm', url: 'https://ani.pm', kind: 'video', type: 'anime-streaming', tier: 'free' },
   { id: 'index-mikuanime-site', name: 'MikuAnime', url: 'https://mikuanime.site', kind: 'video', type: 'anime-streaming', tier: 'free' },
   { id: 'index-shiro-so', name: 'Shiro', url: 'https://shiro.so', kind: 'video', type: 'anime-streaming', tier: 'free' },
@@ -82,7 +81,6 @@ module.exports = [
   { id: 'index-jjba-lol', name: 'JJBA', url: 'https://jjba.lol', kind: 'video', type: 'anime-streaming', tier: 'free' },
   { id: 'index-pimpanime-nl', name: 'Pinpanime', url: 'https://pimpanime.nl', kind: 'video', type: 'anime-streaming', tier: 'free' },
   { id: 'index-kurono-nl', name: 'Kurono', url: 'https://kurono.nl/', kind: 'video', type: 'anime-streaming', tier: 'free' },
-  { id: 'index-0neko-cc', name: '0neko', url: 'https://0neko.cc', kind: 'video', type: 'anime-streaming', tier: 'free' },
   { id: 'index-animevyre-net', name: 'Animevyre', url: 'https://animevyre.net/', kind: 'video', type: 'anime-streaming', tier: 'free' },
   { id: 'index-an1me-nl', name: 'An1me', url: 'https://an1me.nl/', kind: 'video', type: 'anime-streaming', tier: 'free' },
   { id: 'index-anime-odcinki-pl', name: 'Anime-Odcinki', url: 'https://anime-odcinki.pl/', kind: 'video', type: 'anime-streaming', tier: 'free' },
@@ -138,8 +136,8 @@ module.exports = [
   { id: 'index-anidl-org', name: 'AniDL', url: 'https://anidl.org/', kind: 'video', type: 'anime-streaming', tier: 'free' },
   { id: 'index-nibl-co-uk', name: 'nibl [IRC]', url: 'https://nibl.co.uk/', kind: 'video', type: 'anime-streaming', tier: 'free' },
   { id: 'index-otakuness-top', name: 'Otakuness', url: 'https://otakuness.top/', kind: 'video', type: 'anime-streaming', tier: 'free' },
-  // Books — 55
-  // manga — 35
+  // Books — 56
+  // manga — 36
   { id: 'index-fanfox-net', name: 'FanFox', url: 'https://fanfox.net/', kind: 'books', type: 'manga', tier: 'free' },
   { id: 'index-mangaplus-shueisha-co-jp', name: 'MANGA Plus by SHUEISHA', url: 'https://mangaplus.shueisha.co.jp/updates', kind: 'books', type: 'manga', tier: 'free' },
   { id: 'index-mangafreak-me', name: 'MangaFreak', url: 'https://mangafreak.me', kind: 'books', type: 'manga', tier: 'free' },
@@ -152,6 +150,7 @@ module.exports = [
   { id: 'index-libgen-li', name: 'Library Genesis', url: 'https://libgen.li', kind: 'books', type: 'manga', tier: 'free' },
   { id: 'index-kagane-to', name: 'Kagane', url: 'https://kagane.to', kind: 'books', type: 'manga', tier: 'free' },
   { id: 'index-nyora-xyz', name: 'Nyora', url: 'https://nyora.xyz', kind: 'books', type: 'manga', tier: 'free' },
+  { id: 'index-comix-to', name: 'Comix', url: 'https://comix.to', kind: 'books', type: 'manga', tier: 'free' },
   { id: 'index-manko-app', name: 'Mango Reader', url: 'https://manko.app', kind: 'books', type: 'manga', tier: 'free' },
   { id: 'index-dlraw-net', name: 'DLVRAW [Download Only]', url: 'https://dlraw.net/', kind: 'books', type: 'manga', tier: 'free' },
   { id: 'index-mangapoisk-ru', name: 'MangaPoisk', url: 'https://mangapoisk.ru/', kind: 'books', type: 'manga', tier: 'free' },

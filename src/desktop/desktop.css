@@ -234,6 +234,10 @@ body:not(.search-open) .search {
   flex: 1;
   overflow-y: auto;
   padding: 4px 40px 24px;
+  /* Another tab or platform is a different list, and it opens at its top. The browser's scroll
+     anchoring would put the old offset back once the new list is laid out, so it is off here and the
+     page sets the top itself. */
+  overflow-anchor: none;
 }
 
 .grid {
@@ -357,7 +361,7 @@ body:not(.search-open) .search {
 .programs .tile-icon .app-icon {
   width: 100%;
   height: 100%;
-  /* Play's tile art is drawn eleven pixels wide to eight tall, so it keeps its proportions on the
+  /* The tile art is drawn eleven pixels wide to eight tall, so it keeps its proportions on the
      square plate instead of being stretched to fill it. */
   object-fit: contain;
 }
@@ -921,8 +925,10 @@ body.has-emulation-platforms .home {
   transition: opacity 110ms ease, background 110ms ease;
 }
 
+/* Both buttons share the top right corner, edit first: a tile's own name and icon take the left
+   side, so the pair sits where the eye already is on a hover, not across the tile from each other. */
 .tile-edit {
-  left: 5px;
+  right: 29px;
 }
 
 .tile-remove {
@@ -975,6 +981,83 @@ body.has-emulation-platforms .home {
 
 /* Settings and Files share one plate row at the right end of the header: Settings first, Files
    right beside it. */
+/* The controller strip: each pad's own charge, read through SDL. It is pinned to the header's top
+   left corner, so it holds one place on a TV whatever the shelf or the pads attached: four spots,
+   always drawn, faint while no pad fills them. The row itself keeps clear of it. Sizes follow the
+   window, so a 4K set gets a strip that reads from the couch. */
+:root {
+  --pad-strip: clamp(260px, 27vw, 520px);
+}
+
+.pad-battery {
+  position: absolute;
+  left: clamp(24px, 3vw, 64px);
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: clamp(5px, 0.5vw, 12px);
+  width: var(--pad-strip);
+}
+
+.pad-battery[hidden] {
+  display: none;
+}
+
+.pad-slot {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(5px, 0.5vw, 11px);
+  padding: clamp(6px, 0.8vh, 14px) clamp(8px, 0.6vw, 16px);
+  border: 1px solid var(--stroke);
+  border-radius: 999px;
+  color: var(--ink, #ededed);
+  font-size: clamp(15px, 1.45vw, 30px);
+  line-height: 1;
+}
+
+.pad-slot .icon {
+  font-size: clamp(20px, 1.9vw, 40px);
+  color: #a3a3a3;
+}
+
+.pad-slot.empty {
+  opacity: 0.35;
+}
+
+.pad-slot.low {
+  border-color: rgba(255, 120, 120, 0.45);
+  color: #ffb3b3;
+}
+
+.pad-slot.wired .icon {
+  color: #9ad6a2;
+}
+
+/* The small menu window draws its header as the bottom bar, with no corner to spare: there the strip
+   rides at that bar's left end, at the bar's own size. */
+body.menu-menu .pad-battery {
+  position: static;
+  translate: none;
+  width: auto;
+  margin-right: auto;
+  gap: 6px;
+}
+
+body.menu-menu .pad-slot {
+  flex: 0 0 auto;
+  gap: 4px;
+  padding: 4px 7px;
+  font-size: 11px;
+}
+
+body.menu-menu .pad-slot .icon {
+  font-size: 14px;
+}
+
 .settings-wrap {
   position: relative;
   display: flex;
@@ -1281,6 +1364,8 @@ body.settings-open .programs {
   overflow-y: auto;
   max-width: 780px;
   padding: 8px 34px 40px;
+  /* A section opens at its top, for the same reason a shelf does. */
+  overflow-anchor: none;
 }
 
 .settings-pane[hidden] {
@@ -2236,6 +2321,63 @@ kbd {
 .setting-input:focus {
   outline: none;
   border-color: var(--accent);
+}
+
+/* The PIN rows. There is no box to type into: a press on the row opens the digits pad, and the row
+   shows the digits it has taken as dots. The field behind it is off screen, so nothing it holds is
+   ever drawn. */
+.pin-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pin-entry {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 7px 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  border-radius: 8px;
+  color: #ededed;
+  font: inherit;
+  font-size: 15px;
+  letter-spacing: 0.32em;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pin-entry[hidden] {
+  display: none;
+}
+
+.pin-entry:hover,
+.pin-entry:focus-visible,
+.pin-entry.active {
+  border-color: var(--accent);
+  background: rgba(255, 255, 255, 0.07);
+  outline: none;
+}
+
+.pin-dots {
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.pin-dots.empty {
+  color: var(--muted);
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+}
+
+.pin-capture {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  border: 0;
 }
 
 /* The Games tab's kind chips, above the tiles. */

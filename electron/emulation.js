@@ -3,8 +3,8 @@
 // The emulated library: every platform folder that holds something playable, the emulator each one
 // opens in, and the launch that starts a game.
 //
-// This was NetShell Play's own program. Play is a view of the launcher now — the Emulation top level
-// — so the library, the wiring it reads and the launch that starts a game live here, and Play's own
+// Emulation is the launcher's own view now — the Emulation top level — so the library, the wiring it
+// reads and the launch that starts a game live here. It was a program of its own once, and that
 // window is no longer started.
 //
 // The files are the ones that program kept, in the same places: emulators.json and roms.json under
@@ -315,7 +315,8 @@ function rootFor(romPath) {
 
 /**
  * What the Emulation section of Settings shows: the library's folders, its BIOS, the emulators found
- * on this machine and which one each platform opens in. This was NetShell Play's Manage screen.
+ * on this machine and which one each platform opens in. This was the separate frontend's Manage
+ * screen.
  */
 function manage() {
   const found = detectedEmulators()

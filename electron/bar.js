@@ -59,10 +59,10 @@ let compact = false
 // Whether Start 7 reserves the bar's strip: it stays up in place rather than sliding away with the
 // pointer, so the screen under the panel has a taskbar at all times.
 let reserved = false
-// NetShell Play owns the screen while it is up. The bar steps aside for it the way it does for any
-// fullscreen app, but without the second poll that keeps an alt-tab from making it blink, and with
-// no way back from the bottom edge: the frontend's own start menu is the way out of it, and nothing
-// of NetShell's belongs over its shelf.
+// An emulator started from the Emulation level owns the screen while it runs. The bar steps aside
+// for it the way it does for any fullscreen app, but without the second poll that keeps an alt-tab
+// from making it blink, and with no way back from the bottom edge: the game's own menu is the way out
+// of it, and nothing of NetShell's belongs over the game.
 let playHold = false
 // The launcher's grid is open over the whole display; the bar belongs on top of it and stays up.
 let launcherOpenNow = false
@@ -302,9 +302,9 @@ function setLauncherOpen(open) {
 }
 
 /**
- * Whether NetShell Play is up. Down at once and down for as long as it is, so the bar never crosses
- * the frontend's shelf; when it goes, the bar waits below the edge for the pointer like it always
- * does rather than appearing by itself.
+ * Whether an emulation session has the screen. Down at once and down for as long as it lasts, so the
+ * bar never crosses the game; when it ends, the bar waits below the edge for the pointer like it
+ * always does rather than appearing by itself.
  */
 function setPlayHold(on) {
   const next = Boolean(on)
@@ -837,8 +837,8 @@ function syncVisibility() {
   if (!barWin || barWin.isDestroyed()) return
   // The launcher is a fullscreen window of NetShell's own: only another program's fullscreen window
   // makes the bar step aside.
-  // Play's window counts as the fullscreen app it is, from the moment it is known rather than after
-  // the second poll that keeps an alt-tab from making the bar blink.
+  // An emulation session counts as the fullscreen app it is, from the moment it is known rather than
+  // after the second poll that keeps an alt-tab from making the bar blink.
   const full = playHold || (!launcherOpenNow && fullscreen.isFullscreenOnPrimary())
   fullscreenPolls = full ? fullscreenPolls + 1 : 0
   const hide = full && (playHold || fullscreenPolls >= HIDE_AFTER_POLLS)

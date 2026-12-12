@@ -175,6 +175,7 @@ function renderBattery(state = batteryState) {
       ? `Battery: ${state.ac ? 'on AC power' : 'charge unknown'} — click for power settings`
       : `Battery: ${percent}%${state.charging ? ', charging' : low ? ', low' : ''}${countdown || (state.ac ? ' — on AC power' : '')} — click for power settings`
   batteryButton.setAttribute('aria-label', title)
+  batteryButton.removeAttribute('title')
   batteryButton.setAttribute('aria-pressed', String(Boolean(state.charging)))
 }
 

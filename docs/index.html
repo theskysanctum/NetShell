@@ -38,7 +38,7 @@ img{max-width:100%}
 .bar nav a:hover{border-color:var(--accent);color:var(--text)}
 .bar nav a.dl{background:var(--accent);color:#171b20;border:2px solid #171b20;padding:.5rem .95rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;clip-path:polygon(0 0,calc(100% - .7rem) 0,100% .7rem,100% 100%,.7rem 100%,0 calc(100% - .7rem));box-shadow:4px 4px 0 rgba(0,0,0,.4)}
 .bar nav a.dl:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 rgba(0,0,0,.4)}
-.hero .wrap{display:grid;grid-template-columns:1fr 1.2fr;gap:2.5rem 3.5rem;align-items:center;padding:4.6rem 0 3.8rem}
+.hero .wrap{padding:4.6rem 0 3.8rem}
 .kicker{display:inline-flex;align-items:center;gap:.5rem;padding:.35rem .7rem;background:rgba(167,139,250,.12);color:#CDBCFF;font-size:.72rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;border:1px solid rgba(167,139,250,.4);clip-path:polygon(0 0,calc(100% - .5rem) 0,100% .5rem,100% 100%,.5rem 100%,0 calc(100% - .5rem))}
 .kicker::before{content:"";width:.5rem;height:.5rem;background:var(--accent);box-shadow:0 0 6px var(--accent)}
 h1{margin:1rem 0 0;font:700 clamp(2.5rem,5vw,4rem)/1 var(--display-font);letter-spacing:-.01em;text-transform:uppercase}
@@ -105,9 +105,17 @@ pre{margin:1rem 0 0;padding:1rem 1.2rem;background:rgba(255,255,255,.015);border
 .shot figcaption{margin-top:.8rem;color:var(--muted);font-size:.85rem}
 .shot figcaption b{color:var(--text);font-weight:700}
 .bar-shot .screen{padding:.3rem}
+.gallery-head{display:flex;align-items:center;gap:.7rem;margin:2.6rem 0 1.1rem;font:700 1.3rem var(--display-font);letter-spacing:.02em;text-transform:uppercase}
+.gallery{display:grid;gap:1.8rem}
+.gallery.wide{grid-template-columns:1fr}
+.gallery.panel{grid-template-columns:repeat(4,1fr);gap:1.4rem}
+.gallery .shot .screen{padding:.35rem;border-radius:.9rem}
+.gallery figcaption{margin-top:.65rem;font-size:.82rem;line-height:1.5}
+.gallery.panel figcaption{font-size:.78rem}
 footer{border-top:1px solid rgba(255,255,255,.06);padding:2rem 0 3rem;color:var(--muted);font-size:.95rem}
 footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
-@media (max-width:60rem){.hero .wrap{grid-template-columns:1fr}.kpi{grid-template-columns:1fr}.modes,.steps,.req,.catgrid{grid-template-columns:1fr}.bar nav a:not(.dl){display:none}}
+@media (max-width:60rem){.hero .wrap{grid-template-columns:1fr}.kpi{grid-template-columns:1fr}.modes,.steps,.req,.catgrid{grid-template-columns:1fr}.bar nav a:not(.dl){display:none}.gallery.wide{grid-template-columns:1fr}.gallery.panel{grid-template-columns:1fr 1fr}}
+@media (max-width:38rem){.gallery.panel{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.bar nav a{transition:none}}
 </style>
 </head>
@@ -116,6 +124,8 @@ footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
 <a class="brand" href="./"><img src="favicon.svg" alt="">NetShell</a>
 <nav aria-label="Main">
 <a href="#bar">The bar</a>
+<a href="#console">Console view</a>
+<a href="#gallery">Gallery</a>
 <a href="#features">Features</a>
 <a href="#start">Get started</a>
 <a href="#faq">FAQ</a>
@@ -139,33 +149,63 @@ footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
 <li>Open source</li>
 <li>Controller-first</li>
 <li>Runs beside Windows</li>
+<li>Linux and Android planned</li>
 </ul>
-</div>
-<div>
-<div class="screen">
-<img src="img/launcher.png" width="575" height="712" alt="The NetShell launcher, with a row of tabs at the top, the shelf of tiles, and the settings, files and power buttons at the bottom right.">
-</div>
-<p class="cap">The launcher.</p>
 </div>
 </div></header>
 
 <section id="bar" class="alt"><div class="wrap">
 <div class="head">
 <h2>The bar, along the bottom edge</h2>
-<p>A picture from a real NetShell: two windows open, and the controls at the right.</p>
+<p>A picture of the bar: the arrows, the launcher, a button per window, and the controls at the right.</p>
 </div>
 <div class="shots">
-<figure class="shot bar-shot"><div class="screen"><img src="img/bar.png" width="1920" height="155" alt="NetShell's bar: back and forward arrows and the launcher button at the left, two window buttons, then volume, battery, Wi-Fi, Bluetooth, notifications and the clock at the right."></div><figcaption><b>The bar.</b> Back and forward, the launcher, one button per window, then volume, battery, Wi-Fi, Bluetooth, notifications and the clock. A left click brings a window up; a second click puts it away.</figcaption></figure>
+<figure class="shot bar-shot"><div class="screen"><img src="img/bar.png" width="1536" height="124" alt="NetShell's bar: back and forward arrows and the launcher button at the left, two window buttons, then volume, battery, Wi-Fi, Bluetooth, notifications and the clock at the right."></div><figcaption><b>The bar.</b> Back and forward, the launcher, one button per window, then volume, battery, Wi-Fi, Bluetooth, notifications and the clock. A left click brings a window up; a second click puts it away.</figcaption></figure>
 </div>
 </div></section>
 
-<section id="features"><div class="wrap">
+<section id="console"><div class="wrap">
+<div class="head">
+<h2>On the couch: the console view</h2>
+<p>Connect a controller and the launcher becomes a shelf built for a television. You can also hold it there.</p>
+</div>
+<div class="modes">
+<div class="mode"><h3>Console view <span class="tag">Pad</span></h3><p>Big square plates across the screen, and the name of the section at the top. The chips stay under your thumb: L2 and R2 step the chips, L1 and R1 step the tabs. Applications and Shopping stay on the desk view, because neither is worth reaching from a sofa.</p></div>
+<div class="mode"><h3>Desktop view <span class="tag warn">Keyboard and mouse</span></h3><p>The Windows 7 style menu: the five kinds, then kind, category and sort beside the entries. Hover a plate to name it, and the pointer or the pad marks what it is on.</p></div>
+</div>
+<p class="cap">Force view is in Settings, then Advanced. Automatic lets the controller choose; Desktop or Console holds that view instead.</p>
+</div></section>
+
+<section id="gallery"><div class="wrap">
+<div class="head">
+<h2>The gallery</h2>
+<p>Both views, from a real NetShell. The console screen fills the display; the desktop's panel stands at the bottom left, over the bar.</p>
+</div>
+
+<h3 class="gallery-head">Console view <span class="tag">Pad</span></h3>
+<div class="gallery wide">
+<figure class="shot"><div class="screen"><img src="img/console-games.png" width="1536" height="864" alt="The console view on Games: the Stores and Titles chips under the heading, square store plates across the middle, the Store, Downloads, RGSX and Escapes programs below them, and the four pad slots at the top left."></div><figcaption><b>Games, on Stores.</b> Square plates across the screen, the section's name above them, and the four pad slots at the top left.</figcaption></figure>
+<figure class="shot"><div class="screen"><img src="img/console-hubs.png" width="1536" height="864" alt="The console view on Hubs: the Video chip pressed under the heading, the sorts down the left, and the video sites as square plates."></div><figcaption><b>Hubs, on Video.</b> The chips step with L2 and R2, the sorts stand down the left, and every site is a plate.</figcaption></figure>
+<figure class="shot"><div class="screen"><img src="img/console-music.png" width="1536" height="864" alt="The console view on Hubs, with the Music chip pressed and the music sites as square plates."></div><figcaption><b>Hubs, on Music.</b> The same shelf, one chip along. The badge on a plate says whether the site is paid.</figcaption></figure>
+</div>
+
+<h3 class="gallery-head">Desktop view <span class="tag warn">Keyboard and mouse</span></h3>
+<div class="gallery panel">
+<figure class="shot"><div class="screen"><img src="img/menu-home.png" width="460" height="571" alt="The desktop view's first screen: the NetShell button and the five kinds — Applications, Games, Hubs, Media and Shopping — with the pad slots and the settings, files, add and power keys along the bottom."></div><figcaption><b>The first screen.</b> The five kinds, with the keys along the bottom.</figcaption></figure>
+<figure class="shot"><div class="screen"><img src="img/menu-games.png" width="460" height="571" alt="The desktop view on Games: Kind and Category beside the list of stores, from Amazon Games to Ubisoft Connect."></div><figcaption><b>Games, on Stores.</b> Kind, Category and Sort beside the entries.</figcaption></figure>
+<figure class="shot"><div class="screen"><img src="img/menu-hubs.png" width="460" height="571" alt="The desktop view on Hubs, Video: Kind, Category and Sort beside the video services, each paid one carrying a dollar badge."></div><figcaption><b>Hubs, on Video.</b> The paid services carry a dollar badge.</figcaption></figure>
+<figure class="shot"><div class="screen"><img src="img/menu-shopping.png" width="460" height="571" alt="The desktop view on Shopping: Kind and Category beside the marketplaces, from Alibaba to Walmart."></div><figcaption><b>Shopping, on Marketplaces.</b> 106 shops in 17 kinds, one kind at a time.</figcaption></figure>
+</div>
+<p class="cap">Force view is in Settings, then Advanced. These pictures were taken in both views on one computer.</p>
+</div></section>
+
+<section id="features" class="alt"><div class="wrap">
 <div class="head">
 <h2>Five shelves and the tools around them</h2>
 <p>NetShell is a launcher first. The bar, the keyboard, the film player, the settings and the phone app come with it, so the desktop can stay out of the way.</p>
 </div>
 <div class="kpi">
-<div class="box"><b>1,804</b><span>sites on the Hubs shelves, from NetShell, FMHY, The Index and the r/Piracy megathread</span></div>
+<div class="box"><b>1,962</b><span>sites on the Hubs shelves, from NetShell, FMHY, The Index and the r/Piracy megathread, the Adult ones behind the chip included</span></div>
 <div class="box"><b>5</b><span>tabs: Applications, Games, Hubs, Media and Shopping</span></div>
 <div class="box"><b>0</b><span>accounts, subscriptions or sign-ins</span></div>
 </div>
@@ -180,8 +220,8 @@ footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
 </ul></div>
 
 <div class="cat"><h3>Two views</h3><ul>
+<li><b>The console view</b> — big square plates, drawn for a television when a controller is attached, or held there with Force view.</li>
 <li><b>The menu</b> — the Windows 7 style panel: the five kinds, then kind, category and sort beside the entries.</li>
-<li><b>The console view</b> — big square plates, drawn for a television when Game View is on and a controller is attached.</li>
 <li><b>Films</b> — the Media tab plays the films in the folders you choose, in NetShell's own fullscreen player.</li>
 <li><b>Shopping</b> — 106 shops in 17 kinds, from marketplaces to hobby stores.</li>
 <li><b>Your own programs</b> — Store, Downloads, RGSX and Escapes ride beside the grid while they are installed.</li>
@@ -205,7 +245,7 @@ footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
 </ul></div>
 
 <div class="cat"><h3>Sites and games</h3><ul>
-<li><b>Hubs</b> — 178 sites NetShell ships, 1,304 from FMHY, 209 from The Index and 113 from the megathread, under one set of sorts.</li>
+<li><b>Hubs</b> — 337 sites NetShell ships, 1,304 from FMHY, 208 from The Index and 113 from the megathread, under one set of sorts.</li>
 <li><b>Games</b> — 12 launchers and stores, 517 browser games, and the games this computer already holds.</li>
 <li><b>Emulation</b> — 195 platforms and 61 cores in the shipped core, with the emulator each platform opens in chosen in Settings.</li>
 <li><b>Box art</b> — lookup and search from the edit form, so a hand-added game still shows a cover.</li>
@@ -216,7 +256,8 @@ footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
 <li><b>Closed by default</b> — adult sites and games stay off the shelves, the search and the icons until it is unlocked.</li>
 <li><b>One PIN</b> — 4 to 8 digits, set in Settings, then Family Management.</li>
 <li><b>Attempt backoff</b> — five wrong tries are free, then the wait grows.</li>
-<li><b>Counted</b> — 222 adult sites in 18 kinds on Hubs, and 601 adult games on the Games shelf.</li>
+<li><b>Blocked outside too</b> — while the shelf is shut, a proxy NetShell runs answers the adult addresses in Brave as well. The PIN lets them through, and quitting NetShell puts the PC's earlier proxy setting back. A small helper does the same if NetShell is killed, and the proxy serves this PC's browsers only. Shipped community lists of about 77,000 adult names and 6,800 gambling names cover sites the catalog does not have, and both follow the PIN.</li>
+<li><b>Counted</b> — 257 adult sites in 18 kinds on Hubs, and 600 adult games on the Games shelf.</li>
 </ul></div>
 
 <div class="cat"><h3>Settings and display</h3><ul>
@@ -237,7 +278,8 @@ footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
 
 <div class="cat"><h3>Install, update, remove</h3><ul>
 <li><b>One installer</b> — it lays the launcher down with the Store that installs the rest.</li>
-<li><b>Optional extras</b> — a Ninite bundle of usual programs, and RecompLauncher, as tick boxes.</li>
+<li><b>The Ninite bundle</b> — the usual Windows programs (7-Zip, Brave, Discord, Steam, VLC and more) run in the same pass. It is part of the install, not an extra, because Brave Browser comes from it.</li>
+<li><b>RecompLauncher</b> — its setup is fetched too, as a tick box.</li>
 <li><b>Your settings</b> — kept in <code>%APPDATA%\netshell</code>. The uninstaller leaves that folder in place.</li>
 <li><b>Easy to undo</b> — NetShell starts with Windows only if you switch it on, and the taskbar comes back when it quits.</li>
 <li><b>Built from stable</b> — every commit on <code>stable</code> publishes a fresh installer.</li>
@@ -253,15 +295,18 @@ footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
 </div>
 <ol class="steps">
 <li><b>Download the installer</b><span>The button above always gives the newest release, about 128 MB.</span></li>
-<li><b>Run it</b><span>It asks for administrator rights and installs for all users. Two extra programs are tick boxes you can turn off.</span></li>
+<li><b>Run it</b><span>It asks for administrator rights and installs for all users. It also runs the Ninite bundle of usual programs. That part is required, not an extra: Brave Browser comes from it, and NetShell needs Brave.</span></li>
 <li><b>Open NetShell</b><span>It starts in the notification area. Press the Windows key, or <code>Ctrl</code> + <code>Alt</code> + <code>Space</code>, or click the tray icon.</span></li>
 </ol>
 <dl class="req">
 <div><dt>Windows</dt><dd>10 or 11</dd></div>
 <div><dt>Architecture</dt><dd>x64</dd></div>
+<div><dt>Brave Browser</dt><dd>Required</dd></div>
+<div><dt>Linux, Android</dt><dd>Planned, not here yet</dd></div>
 <div><dt>Installer size</dt><dd>About 128 MB</dd></div>
 <div><dt>License</dt><dd>MIT</dd></div>
 </dl>
+<p class="cap">Brave Browser is required. Every web app and every web site opens in a Brave window, and NetShell has no other browser to fall back on, so those tiles do not open without it. The installer's Ninite bundle carries Brave.</p>
 </div></section>
 
 <section id="run"><div class="wrap">
@@ -279,11 +324,12 @@ footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
 <div class="head"><h2>Questions</h2></div>
 <div class="faq">
 <details><summary>Is NetShell free?</summary><p>Yes. The code is under the MIT license and the source is on <a href="https://github.com/theskysanctum/NetShell">GitHub</a>.</p></details>
+<details><summary>Is NetShell Windows only?</summary><p>Today, yes: the installer, the bar and the pad bridge are Windows. It is not meant to stay that way. A Linux version and an Android home screen version are planned, and neither is available yet. The launcher's own screens are web files, so the look and the shelves are not tied to Windows.</p></details>
 <details><summary>Does it replace Windows?</summary><p>No. Explorer stays the shell. NetShell hides the taskbar while it runs and gives it back when it quits. The Windows key opens NetShell instead of the Start menu, and combinations with Win still reach Windows.</p></details>
 <details><summary>Do I need a controller?</summary><p>No. The keyboard and mouse work everywhere. The launcher, the bar, the on-screen keyboard and the controller pointer all take a pad as well.</p></details>
 <details><summary>Do I need administrator rights?</summary><p>For the installer, yes, because it installs for all users under Program Files. NetShell itself runs as your own user.</p></details>
 <details><summary>Which controllers work?</summary><p>Any controller Windows sees as a game pad. DualSense, DualShock and Switch pads also drive the games you start, through NetShell's pad bridge, which needs the ViGEmBus driver.</p></details>
-<details><summary>What does the installer add besides NetShell?</summary><p>Its own folder, a Start menu entry and an optional desktop shortcut. Two extras are tick boxes: a Ninite bundle of usual programs (7-Zip, Brave, Discord, Steam, VLC and others), and RecompLauncher.</p></details>
+<details><summary>What does the installer add besides NetShell?</summary><p>Its own folder, a Start menu entry and an optional desktop shortcut. It also runs the Ninite bundle of usual programs (7-Zip, Brave, Discord, Steam, VLC and others), which is not optional, and offers RecompLauncher as a tick box.</p></details>
 <details><summary>Does it come with games or emulators?</summary><p>No games. The emulators folder and the games folder are set in Settings, then Emulation, and the Titles shelf reads them. NetShell Store installs emulators into that same folder.</p></details>
 <details><summary>Where do my films come from?</summary><p>The Media tab plays the films in the folders you add in Settings, then Advanced. A film in one of those folders, or up to three folders deep inside one, appears on the shelf.</p></details>
 <details><summary>How do I remove it?</summary><p>Windows Settings, then Apps, then NetShell. The Start menu carries an Uninstall entry as well. Your settings folder stays in <code>%APPDATA%\netshell</code>, unless you delete it.</p></details>

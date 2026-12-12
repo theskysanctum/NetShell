@@ -17,8 +17,23 @@ npm start
 `npm run dev` opens the launcher in a small normal window, which is easier while working on it. It
 starts hidden: the tray icon, the Windows key or `Ctrl` + `Alt` + `Space` brings it up.
 
+**Brave Browser is required.** Every web app and every web site opens in a Brave app window, and
+NetShell has no other browser to fall back on. Without Brave those tiles do not open, and a press
+says Brave is missing. The Ninite bundle the installer runs is part of the install rather than an
+extra, because it carries Brave, and `requires.txt` marks Brave as the one required program.
+
 The controller bridge needs the ViGEmBus 1.22.0 driver. It is a kernel driver, so NetShell does not
 ship or install it. Without it the launcher still runs, and it logs that the bridge is off.
+
+## Where it runs
+
+NetShell is built for Windows 10 and 11 today, and this build runs nowhere else. The parts that
+are Windows are the shell around the screens: the bar in place of the taskbar, the tray icon, the
+power controls and the pad bridge. The screens themselves are Electron and plain web files.
+
+A **Linux version** and an **Android home screen version** are planned. Neither exists yet, so
+there is nothing to install for them and no date to promise. Until then, this README and the site
+describe the Windows build only.
 
 ## The launcher
 
@@ -36,9 +51,10 @@ Five tabs sit beside the search box. Each tab has chips under it, and each chip 
 
 **Two views.** The Windows 7 style menu is the default: a first screen of the five kinds, then a
 panel with Kind, Category and, where the kind has them, Sort on the left and the entries on the
-right. With **Game View** on and a controller attached, NetShell draws the console home screen
-instead: shelves of square plates, with the section name at the top. The console view leaves
-Applications and Shopping out, since neither is worth reaching from a sofa.
+right. By default the controller chooses: with a pad attached NetShell draws the console home
+screen instead, shelves of square plates with the section name at the top. The console view leaves
+Applications and Shopping out, since neither is worth reaching from a sofa. **Force view** in
+Settings, then Advanced, holds the launcher in Desktop or Console instead, whatever is plugged in.
 
 **The rail** beside the grid holds NetShell's own programs, one tile each, and only while that
 program's folder is beside the launcher: **Store**, **Downloads**, **RGSX** and **Escapes**. They
@@ -47,6 +63,19 @@ start on this launcher's Electron, so they need no install of their own.
 **The Files button** (a folder glyph beside the gear) opens NetShell's file manager. **The power
 button** opens Lock, Sleep, Sign out, Restart and Shut down, plus *Exit NetShell* unless kiosk mode
 is on.
+
+**The controller slots** sit in the top left corner of the launcher, in every shelf and at every
+size: four places, each with its own charge. SDL reads the charge, so a wireless pad shows a
+percentage and a cabled one shows a dash and a green pad glyph. A free place stays faint, and the
+four are always drawn, so the strip holds still as pads come and go. Sizes follow the window, up to a
+TV: a 1920 screen gets 30px numbers and 40px glyphs. The strip is read when the launcher opens and
+then every 15 seconds. In the small menu style, where the header is the bottom bar, the strip rides
+at that bar's left end.
+
+**A low controller speaks up.** The main process reads the pads every 30 seconds, and a pad at 15,
+10 or 5 percent raises one toast each time it reaches a level: *Controller battery low — DualSense
+Wireless Controller: 15% left.* One level, one toast: the same 15 percent does not repeat. Charging,
+full, on the cable or gone starts the levels over, so the next run down is called out again.
 
 ### Add and edit
 
@@ -58,9 +87,11 @@ offers the kind of thing the tab holds:
 - **Hubs**: a website, with its section — Video, Music, Social, Cloud or Books — and the Adult kind
   where that is unlocked.
 
-Hover a tile to edit it: name, address or program path, section and adult type, category, platform,
-icon (Choose icon…, Default icon), box art (Look up art, Find box art…), and for a PC game the
-**Hold NetShell's pad back** switch, which keeps the virtual pad away while that game runs.
+Hover a tile to edit it: name, address or program path, section and adult type, category (programs
+and web applications, which are filed by it), platform, icon (Choose icon…, Default icon), box art
+(Look up art, Find box art…), and for a PC game the **Hold NetShell's pad back** switch, which keeps
+the virtual pad away while that game runs. A game has no category: the Titles shelf files games by
+the platform they run on, so the add forms ask for the file or the address only.
 
 ### Adult section and the PIN
 
@@ -72,24 +103,45 @@ tries are free; after that the wait grows. The unlock lasts while the launcher i
 Everything adult is held back while it is locked: the tiles, their names, their addresses, their
 icons and their searches.
 
+The block follows the shelf out of NetShell. While a PIN is set, NetShell runs a small proxy on
+`127.0.0.1:8931` and makes it this user's proxy setting: with the shelf shut it answers the adult
+hosts with a refusal, so they do not open in Brave either, and with the PIN's shelf open they pass
+straight through. Brave reads that setting while it runs, so the PIN takes effect on the next page
+with nothing restarted. Quitting NetShell puts the earlier proxy setting back, and the values it
+replaced are kept on disk so a crash is put right at the next start. A small keeper process runs
+beside NetShell and puts the setting back within a second if NetShell is killed outright, so the PC
+is never left pointing at a port nobody listens on. The proxy serves the browsers of this Windows
+user only: another account, or a program that is not a browser, is refused at the door. It judges
+addresses, never pages: a program that ignores the system proxy, or adult material on a general
+site, is out of its reach.
+
+Behind the catalog's own hosts sit two community lists, as a just-in-case layer: Steven Black's
+porn-only hosts file, about 77,000 names, and his gambling-only file, about 6,800 names. Both are
+shipped as snapshots in `electron/data/adult-community.txt` and `electron/data/gambling-community.txt`
+rather than downloaded at start. Gambling is held to the adult rule: a betting or casino site is
+behind the PIN like the rest. Three general sites the lists catch — `theindex.moe`, `kawaiifu.com`
+and `limetorrents.lol` — stay open, listed in `electron/adult-community.js`.
+
 Kiosk mode lives in **Settings → Advanced**. It only hides *Exit NetShell* from the power menu, and
 turning it on asks for the PIN when one is set.
 
 ### What it carries
 
-- **Hubs**: 178 sites NetShell ships, 1,304 from [FMHY](https://fmhy.net/), 209 from
+- **Hubs**: 337 sites NetShell ships, 1,304 from [FMHY](https://fmhy.net/), 208 from
   [The Index](https://theindex.moe/) and 113 from r/Piracy's
-  [megathread](https://rentry.co/5sahc) — 1,804 sites, filed under the same shelves and sorts.
-  222 adult sites sit behind the Adult chip, in 18 kinds.
+  [megathread](https://rentry.co/5sahc) — 1,962 sites, filed under the same shelves and sorts.
+  257 of those sites sit behind the Adult chip, in 18 kinds, and the total counts them.
 - **Games**: 12 launchers and stores (Steam, Heroic, RecompLauncher, Epic Games, GOG Galaxy,
   Ubisoft Connect, EA app, Amazon Games, itch.io, Flashpoint, Battle.net, Rockstar), 517 browser
-  games (467 of them FMHY's, filed by genre), and 601 adult games — 57 shop rows, 28 hand-listed
-  sites and 573 that Best Porn Games catalogues.
+  games (467 of them FMHY's, filed by genre), and 600 adult games — 57 shop rows, 28 hand-listed
+  sites and 572 that Best Porn Games catalogues.
 - **Shopping**: 106 shops.
 - **Platforms**: 195 platforms and 61 cores in the shipped core, for the emulated library.
 
 `npm run fmhy`, `npm run index`, `npm run megathread`, `npm run webgames` and `npm run adultgames`
 read those pages again and rewrite their file in `electron/`; each takes `--dry-run` to look first.
+Each one then writes the new figures into this file and the site: the counts come from the lists, and
+`npm run counts` does that step on its own after a list is edited by hand.
 The checked-in list is what the launcher starts with. The Hubs list also reads a newer FMHY copy once
 a day when one is available, and keeps the checked-in one as the floor.
 
@@ -113,8 +165,8 @@ image), one button per window, then volume, battery, Wi-Fi, Bluetooth, notificat
   hides or comes back.
 - It steps aside while a fullscreen window is in front — a game, a video, `F11` — once the
   foreground has stayed fullscreen across a second check.
-- The battery button shows the charge and opens Settings → Power. A machine without a battery shows
-  no battery button.
+- The battery button shows the computer's charge and opens Settings → Power. A machine without a
+  battery shows no battery button.
 - The notifications button carries an unread badge; the cards stack in the top right, and the
   history panel lists what was missed.
 
@@ -186,7 +238,7 @@ left stick moves the cursor, the face buttons click, and L3 opens the on-screen 
 the field you clicked. No button of the pad walks the sheet.
 
 **Stepping aside.** NetShell unplugs the virtual pad and pauses the pointer while a program that
-reads the pad itself has a window open: NetShell Play's emulators, PCSX2, DuckStation, melonDS, MAME,
+reads the pad itself has a window open: the emulators NetShell starts itself, PCSX2, DuckStation, melonDS, MAME,
 Dolphin, RPCS3, shadPS4, Cemu, Vita3K, xemu, Xenia, Ruffle, Azahar, PPSSPP, Supermodel and Visual
 Pinball. A PC game launched from the launcher can ask for the same guard with **Hold NetShell's pad
 back**. The real pad stays open to NetShell, and the saved lights are written again after the program
@@ -225,7 +277,7 @@ the section list, and Back from the list closes the sheet.
 | **Family Management** | The Adult section switch (only with a PIN) and the PIN. |
 | **API** | Every key the family's programs read from one file (below). |
 | **Emulation** | Games folder, emulators folder, drive pools, BIOS folder, RetroAchievements, the emulator each platform opens in. |
-| **Advanced** | Sounds, Game View, media folders, kiosk mode, Start with Windows, profile export and import. |
+| **Advanced** | Sounds, Force view, media folders, kiosk mode, Start with Windows, profile export and import. |
 | **About** | Version, PC stats, the build and its update check, the log folder and a diagnostics copy, the shortcut list. |
 
 The theme, the pointer values, the display and the two switches are saved in `settings.json` beside
@@ -369,7 +421,6 @@ it, and a commit there publishes `build-<run>` with `netconnect.apk` attached.
 | `theskysanctum/netshell-downloads` | An aria2c queue for links, magnets and torrents |
 | `theskysanctum/netshell-rgsx` | The RGSX catalogue of platforms and games |
 | `theskysanctum/netshell-escapes` | Animated desktop wallpapers |
-| `theskysanctum/netshell-play` | The emulated library as a frontend of its own; the launcher no longer starts it, and the emulated shelf is in the launcher |
 
 The core travels by being **vendored**: `netshell-core/tools/sync-to-app.sh <app>` copies it into the
 program at `vendor/netshell-core`, writes `CORE_VERSION` and gives `--check` to report drift. Each

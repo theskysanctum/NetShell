@@ -225,6 +225,8 @@ async function show(pane, targetFolder) {
   pane.crumb.textContent = pane.folder
   pane.entries = result.entries
   draw(pane)
+  // Another folder is another list: it opens at its top, not where the last one was left.
+  pane.list.scrollTop = 0
   return true
 }
 
@@ -245,6 +247,7 @@ async function showPlaces(pane) {
   pane.crumb.textContent = ''
   pane.entries = [...places.folders, ...places.drives]
   draw(pane)
+  pane.list.scrollTop = 0
 }
 
 // The folder being shown again after something in it changed.

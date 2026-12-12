@@ -5,7 +5,7 @@
 // Three kinds, because NetShell starts them in three different ways:
 //   pc    an executable or shortcut, started and maximized (launch-maximized.js)
 //   rom   a file for one platform, started by the vendored core. These are the entries added before
-//         NetShell Play took emulation over: nothing adds one now, but they still edit and start.
+//         emulation moved into the launcher: nothing adds one now, but they still edit and start.
 //   web   an address, opened in a Brave app window (apps.launchUrl)
 //
 // The store is this app's own file, userData/games.json; nothing here is written to the Apps store

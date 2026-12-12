@@ -137,10 +137,10 @@ Each app keeps its registry at its own path under its own app-data folder. Never
 
 ### The on-screen key grid
 
-`src/keyboard/` is the one page two programs show: the launcher's keyboard window
-(`electron/keyboard.js`) and Play's (`netshell-play/keyboard.js`). The grid is shared; the door is
-each program's, because who owns the pad and where a key goes differ per program — the launcher types
-system-wide through SendInput, Play types into its own fields.
+`src/keyboard/` is one page any program can show: the launcher's keyboard window
+(`electron/keyboard.js`) is its only host today. The grid is shared; the door is each program's,
+because who owns the pad and where a key goes differ per program — the launcher types system-wide
+through SendInput, and a page that types into its own fields would keep its own door.
 
 The page only knows `window.keyboard`, which the host's preload exposes:
 
@@ -150,7 +150,10 @@ prefs() → { accent }  onAction(action)  onHint(nintendo)  onMode('text' | 'pin
 ```
 
 It sends `accept`, `up`, `down`, `left`, `right`, `backspace`, `space`, `shift` and `reset` as
-actions, never keyboard events. The window is created `focusable: false` and shown inactive, so it
+actions, never keyboard events. A PIN field asks for the digits pad through `onMode('pin')`, and that
+pad is the keypad Windows 11 shows at sign-in with a controller plugged in: a digit on every button,
+no key to walk to, and the host sends `type:<digit>` for a button and `enter` for the submit. The
+window is created `focusable: false` and shown inactive, so it
 never takes focus: the host's own window keeps it, and its focused field receives what the grid
 types. The page is drawn in the shell's own theme — `src/theme/` holds `theme.css`, `theme.js` and the
 fonts — and reads its own width as the scale, so the grid looks the same in either program: the host

@@ -197,8 +197,7 @@ module.exports = [
   { id: 'xr-benaughty-com', name: "BeNaughty", url: 'https://benaughty.com/', kind: 'xrated', type: 'hookup', tier: 'premium' },
   { id: 'xr-fling-com', name: "Fling.com", url: 'https://fling.com/', kind: 'xrated', type: 'hookup', tier: 'premium' },
 
-  // Boorus — 16
-  { id: 'xr-allthefallen-moe', name: "AllTheFallen", url: 'https://booru.allthefallen.moe/', kind: 'xrated', type: 'booru', tier: 'free' },
+  // Boorus — 15
   { id: 'xr-anime-pictures-net', name: "Anime-Pictures", url: 'https://anime-pictures.net/', kind: 'xrated', type: 'booru', tier: 'free' },
   { id: 'xr-booru-org', name: "Booru.org", url: 'https://booru.org/', kind: 'xrated', type: 'booru', tier: 'free' },
   { id: 'xr-danbooru-donmai-us', name: "Danbooru", url: 'https://danbooru.donmai.us/', kind: 'xrated', type: 'booru', tier: 'free' },

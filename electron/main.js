@@ -63,11 +63,55 @@ const emulation = require('./emulation')
 const files = require('./files')
 const launching = require('./launch-maximized')
 const parental = require('./parental')
+const adultProxy = require('./adult-proxy')
 const netshellConnect = require('./netshell-connect')
 const phoneLibrary = require('./phone-library')
 const progman = require('./progman')
 const taskbar = require('./taskbar')
 const toast = require('./toast')
+
+// The charge levels a controller's own battery is called out at, and the level each pad was last
+// told about, so one drop raises one toast and not one every half minute.
+const PAD_CHARGE_LEVELS = [15, 10, 5]
+const padChargeSaid = new Map()
+let padChargeTimer = null
+
+// The strip in the launcher's corner is a quiet note; a pad at 15, 10 or 5 percent deserves a word.
+// SDL reports the charge, and a pad on the cable, charging or full starts the levels over, as does a
+// pad that leaves. A pad whose state SDL does not name still counts, since the percentage is what
+// matters here.
+function watchPadCharge() {
+  let pads = []
+  try {
+    pads = gamepad.batteries()
+  } catch {
+    return
+  }
+  const here = new Set()
+  for (const pad of pads) {
+    here.add(pad.name)
+    const percent = pad.percent
+    if (percent === null || percent === undefined) continue
+    if (pad.state === 'charging' || pad.state === 'full' || pad.state === 'wired') {
+      padChargeSaid.delete(pad.name)
+      continue
+    }
+    const level = PAD_CHARGE_LEVELS.find((limit) => percent <= limit)
+    if (!level) {
+      padChargeSaid.delete(pad.name)
+      continue
+    }
+    const said = padChargeSaid.get(pad.name)
+    if (said !== undefined && level >= said) continue
+    padChargeSaid.set(pad.name, level)
+    toast.show({
+      title: 'Controller battery low',
+      text: `${pad.name}: ${Math.round(percent)}% left.`,
+      icon: 'battery_alert',
+    })
+  }
+  for (const name of [...padChargeSaid.keys()]) if (!here.has(name)) padChargeSaid.delete(name)
+}
 const sfx = require('./sfx')
 const ui = require('./ui')
 const windowList = require('./windows')
@@ -110,7 +154,7 @@ let sessionEnding = false
 // Read from the saved preferences: whether the menus offer a way out of NetShell at all.
 let kioskMode = false
 // Read from the saved preferences: whether the controller picks the launcher's view.
-let gameView = true
+let viewStyle = 'auto'
 // The theme the phone draws with: the accent, the palette and the typeface the launcher has now. It
 // lives out here so the phone's theme file can answer at any time, not only inside one function.
 let phoneTheme = { accent: '#38bdf8', palette: '', font: 'gaming' }
@@ -232,11 +276,11 @@ function menuBounds() {
   }
 }
 
-// What the launcher draws. With Game View on, the controller decides: a pad brings the console
-// screen, and no pad brings the desktop. With it off the launcher stays on the desktop, whatever is
-// plugged in.
+// What the launcher draws. A forced view wins: the launcher stays in the one picked, whatever is
+// plugged in. Automatic hands the choice to the controller: a pad brings the console screen, and no
+// pad brings the desktop.
 function styleChoice() {
-  if (!gameView) return 'menu'
+  if (viewStyle !== 'auto') return viewStyle
   return gamepad.status().attached ? 'consoleui' : 'menu'
 }
 
@@ -964,6 +1008,15 @@ async function diagnostics() {
   return lines.join('\n')
 }
 
+// The Adult shelf's block sits in the proxy setting, so it is wired up while a PIN is set — with no
+// PIN there is no shelf to keep shut, and the user's own proxy setting is left alone. The proxy asks
+// the shelf for its state on every request, so opening it with the PIN needs nothing here.
+async function syncAdultBlock() {
+  const state = await parental.state().catch(() => ({ pinSet: false }))
+  if (state.pinSet) await adultProxy.start({ open: () => parental.isUnlocked() })
+  else await adultProxy.stop()
+}
+
 function registerIpc() {
   ipcMain.handle('shell:sites', () => appList.getSites())
   // Site icons are fetched in the background; the launcher is told when one turns up.
@@ -1046,7 +1099,7 @@ function registerIpc() {
     const saved = await preferences.set(input || {})
     phoneTheme = phoneThemeOf(saved)
     kioskMode = Boolean(saved.kiosk)
-    gameView = Boolean(saved.gameView)
+    viewStyle = saved.viewStyle
     applyTrayMenu()
     broadcastPrefs(saved)
     // The menu is the Start menu's panel and every other style fills the display, so a change
@@ -1133,10 +1186,20 @@ function registerIpc() {
   ipcMain.on('shell:show-keyboard', (_event, mode) => {
     keyboard.open(mode === 'pin' ? 'pin' : 'text')
   })
+  // The launcher reports the field with the focus, so L3 and the keyboard shortcut open the pad that
+  // field takes: the digits-only one for a PIN box, the full grid for everything else.
+  ipcMain.on('shell:keyboard-ask', (_event, mode) => {
+    keyboard.ask(mode === 'pin' ? 'pin' : 'text')
+  })
   // Parental controls keep their own file (see parental.js): the pane can learn whether a PIN is set,
   // and only that PIN turns the controls off.
   ipcMain.handle('shell:parental', () => parental.state())
-  ipcMain.handle('shell:set-parental', (_event, input) => parental.save(input || {}))
+  ipcMain.handle('shell:set-parental', async (_event, input) => {
+    const result = await parental.save(input || {})
+    // A PIN that was just set puts the block in place; one that was removed takes it away.
+    syncAdultBlock()
+    return result
+  })
   ipcMain.handle('shell:pick-start-icon', () => pickStartIcon())
   ipcMain.handle('shell:pick-icon', () => pickIcon())
   ipcMain.handle('shell:pick-backdrop', () => pickBackdrop())
@@ -1161,6 +1224,8 @@ function registerIpc() {
   // The bar's battery: the same reading the Power pane shows, without the power plans the pane also
   // needs — this is asked again every few seconds.
   ipcMain.handle('shell:battery', () => power.battery())
+  // The launcher's header widget: the charge of each controller SDL sees, up to four.
+  ipcMain.handle('shell:controller-battery', () => gamepad.batteries())
   ipcMain.handle('shell:audio-default', (_event, flow, id) => audio.setDefault(Number(flow), String(id || '')))
   ipcMain.handle('shell:audio-volume', (_event, flow, value) => audio.setVolume(Number(flow), Number(value)))
   ipcMain.handle('shell:audio-mute', (_event, flow, mute) => audio.setMute(Number(flow), Boolean(mute)))
@@ -1237,7 +1302,7 @@ function registerIpc() {
     return gamingPaths.removePool(String(folder || ''))
   })
   // The Games tab's own entries: PC and web games added by hand, and any emulated game added
-  // before NetShell Play took emulation over (see games.js). Each returns the whole list so the
+  // before emulation moved into the launcher (see games.js). Each returns the whole list so the
   // grid can be redrawn from one answer.
   ipcMain.handle('games:list', () => games.list())
   ipcMain.handle('games:platforms', () => games.platforms())
@@ -1273,16 +1338,16 @@ function registerIpc() {
   ipcMain.handle('shell:edit-program', (_event, id, input) => programs.update(String(id), input || {}))
   ipcMain.handle('shell:remove-program', (_event, id) => programs.remove(String(id)))
   ipcMain.handle('shell:launch-program', async (_event, id) => {
-    // Play is walked with the pad: with no controller it would open a screen nothing can be driven
-    // on, with the shell's bar and launcher held back behind it. It is not opened at all, and the
+    // A program walked with the pad would open a screen nothing can be driven on with no controller
+    // in hand, with the shell's bar and launcher held back behind it. It is not opened at all, and the
     // announcement says what to connect — the tile is a couch's way in, and it can say so.
     if (netshellPrograms.needsController(String(id)) && !gamepad.status().pad) {
       toast.show({
-        title: 'NetShell Play',
-        text: 'Connect a controller to open Play.',
+        title: 'Controller needed',
+        text: 'Connect a controller to open this program.',
         icon: 'sports_esports',
       })
-      return { ok: false, error: 'Connect a controller to open Play.' }
+      return { ok: false, error: 'Connect a controller to open this program.' }
     }
     const result = await programs.launch(String(id))
     if (result && result.ok) hideOverlay()
@@ -1412,13 +1477,13 @@ if (!app.requestSingleInstanceLock()) {
     // rather than appearing on the primary screen for a frame and then moving.
     const startupPrefs = await preferences.get().catch(() => ({ ...preferences.DEFAULTS }))
     kioskMode = Boolean(startupPrefs.kiosk)
-    gameView = Boolean(startupPrefs.gameView)
+    viewStyle = startupPrefs.viewStyle
     overlayStyle = styleChoice()
     // The style was chosen before this run began, so the bar is born on the strip it asks for and
     // Start 7's windows behave from the first launch.
     applyStyle(overlayStyle)
     // A game started from the Emulation level takes the screen: the launcher steps out of the way and
-    // the bar stays down until that emulator is gone, the way Play's own window behaved.
+    // the bar stays down until that emulator is gone.
     emulation.setSessionHooks({
       start: () => {
         hideOverlay()
@@ -1442,6 +1507,10 @@ if (!app.requestSingleInstanceLock()) {
     parental.onChange(() => {
       if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:parental-changed')
     })
+    // The Adult shelf's block: a proxy on loopback, set as this user's proxy, that answers for the
+    // adult hosts while the shelf is shut. It is only wired up once a PIN has been set, since with
+    // no PIN there is no shelf to keep shut, and the setting is put back when NetShell quits.
+    syncAdultBlock()
     createOverlay()
     // Escapes is the desktop wallpaper: it comes up with the launcher and stays windowless, so the
     // desktop is dressed before anyone opens its panel. Missing or packaged out, this is a no-op.
@@ -1542,9 +1611,17 @@ if (!app.requestSingleInstanceLock()) {
     const bridge = gamepad.start()
     if (bridge.failure) console.warn(`Controller bridge off: ${bridge.failure}`)
     else console.log('Controller bridge ready')
-    // NetShell is the only process that can read the pad, so it hands the samples on to programs
-    // like NetShell Play (pad-feed.js). Nothing listens most of the time, which costs a sample a tick.
+    // NetShell is the only process that can read the pad, so it hands the samples on to the
+    // programs that read it from here (pad-feed.js). Nothing listens most of the time, which costs a
+    // sample a tick.
     padFeed.start()
+    // A pad's own charge falls out of sight on the strip's corner, so the three low levels below say
+    // so in a toast. A look every 30 seconds is enough for a meter that moves this slowly.
+    watchPadCharge()
+    // SDL has just started scanning, so the first look can find nothing yet; a pad that is already
+    // low gets a second look once the list has filled in.
+    setTimeout(watchPadCharge, 10000)
+    padChargeTimer = setInterval(watchPadCharge, 30000)
     // The stick, triggers and shoulders drive the desktop mouse and shortcuts from the same pad
     // state (pointer.js). A fullscreen game in front, or the launcher's own switch, turns it off.
     const mapped = pointer.start({
@@ -1619,8 +1696,8 @@ if (!app.requestSingleInstanceLock()) {
 
       turnOffController: powerOffPad,
     })
-    // While a pad owner has a window open — NetShell Play, an emulator, or a PC game that asked for
-    // the guard — the virtual pad stays unplugged and the pointer stands aside, wherever the focus
+    // While a pad owner has a window open — an emulator, or a PC game that asked for the guard — the
+    // virtual pad stays unplugged and the pointer stands aside, wherever the focus
     // goes: alt-tabbing away from a game must not put a second pad back in its port list. The window list is a request to the helper that is already running, so a
     // poll costs nothing beyond the question.
     const PAD_OWNER_WATCH_MS = 700
@@ -1844,10 +1921,19 @@ if (!app.requestSingleInstanceLock()) {
     pointer.stop()
     controller.stop()
     padFeed.stop()
+    clearInterval(padChargeTimer)
+    padChargeTimer = null
     gamepad.stop()
     releaseTaskbar()
     windowList.stop()
     netshellConnect.stop()
     toast.clear()
+    // A PC left pointing at a proxy that is no longer there would have no web at all, so the setting
+    // is put back before the process goes. stopNow is the same restoring as stop, without the await
+    // this last handler cannot use.
+    adultProxy.stopNow()
   })
+
+  // The paths that never reach will-quit — a closed console, a failed load — put the setting back too.
+  process.on('exit', () => adultProxy.stopNow())
 }

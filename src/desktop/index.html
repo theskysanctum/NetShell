@@ -73,6 +73,9 @@
         <p id="home-title-tile" class="home-title-tile"></p>
       </div>
 
+      <!-- The controller slots: four pads' own charge, read through SDL, at the header's right end. -->
+      <div id="pad-battery" class="pad-battery" role="status" aria-label="Controller batteries"></div>
+
       <div class="settings-wrap">
         <button id="settings-button" class="settings-button" aria-label="Settings">
           <span class="icon" aria-hidden="true">settings</span>
@@ -144,7 +147,6 @@
             <div id="game-panel" class="game-panel" hidden>
               <button id="game-back" class="game-back" type="button">Back</button>
               <form id="game-pc-form" class="game-pc-form" hidden>
-                <select id="game-pc-category" class="site-input" aria-label="Category"></select>
                 <button class="site-submit" type="submit">Choose PC game…</button>
               </form>
               <form id="game-web-form" class="game-web-form" hidden>
@@ -166,7 +168,6 @@
                   autocorrect="off"
                   spellcheck="false"
                 />
-                <select id="game-web-category" class="site-input" aria-label="Category"></select>
                 <button class="site-submit" type="submit">Add web game</button>
               </form>
               <p id="game-error" class="site-error" hidden></p>
@@ -1187,6 +1188,16 @@
                   It is only there at all once a PIN has been set; switch it off and the chip goes
                   away again. The PIN is kept as a hash, never as the digits themselves.
                 </p>
+                <p>
+                  While the shelf is shut, the adult sites are blocked in Brave as well: NetShell
+                  runs a small proxy and makes it this PC's proxy setting, and only the PIN lets
+                  those addresses through. Quitting NetShell puts the earlier setting back, and so
+                  does a small helper beside it if NetShell is killed. Only this PC's browsers may
+                  use the proxy; other programs and other accounts are turned away. A community
+                  list of adult and gambling names, kept inside NetShell, covers sites the shelves
+                  do not list. Betting and casino sites follow the same rule as adult ones: the PIN
+                  opens them.
+                </p>
                 <p class="setting-note">Show the Adult section</p>
               </div>
               <label class="setting-switch">
@@ -1199,25 +1210,38 @@
                 <span class="setting-title"><span class="icon" aria-hidden="true">key</span>PIN</span>
                 <span id="parental-status" class="setting-status">Checking…</span>
               </span>
-              <input
-                id="parental-pin"
-                class="setting-input"
-                type="password"
-                inputmode="numeric"
-                maxlength="8"
-                placeholder="4 to 8 digits"
-                autocomplete="off"
-              />
-              <input
-                id="parental-new-pin"
-                class="setting-input"
-                type="password"
-                inputmode="numeric"
-                maxlength="8"
-                placeholder="New PIN"
-                autocomplete="off"
-                hidden
-              />
+              <!-- The PIN is typed on the digits pad, so there is no box to look at: a press on the row
+                   opens the pad, the dots say how many digits are in, and the field behind the row only
+                   takes what the pad sends. -->
+              <div class="pin-rows">
+                <button id="parental-pin-entry" class="pin-entry" type="button" aria-label="Enter the PIN">
+                  <span id="parental-pin-dots" class="pin-dots empty" aria-hidden="true">Press A to enter the PIN</span>
+                </button>
+                <button id="parental-new-pin-entry" class="pin-entry" type="button" aria-label="Enter a new PIN" hidden>
+                  <span id="parental-new-pin-dots" class="pin-dots empty" aria-hidden="true">Press A to enter a new PIN</span>
+                </button>
+                <input
+                  id="parental-pin"
+                  class="pin-capture"
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="8"
+                  autocomplete="off"
+                  tabindex="-1"
+                  aria-hidden="true"
+                />
+                <input
+                  id="parental-new-pin"
+                  class="pin-capture"
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="8"
+                  autocomplete="off"
+                  tabindex="-1"
+                  aria-hidden="true"
+                  hidden
+                />
+              </div>
               <p id="parental-note" class="setting-note">Choose a PIN to turn the controls on.</p>
               <div class="setting-actions">
                 <button id="parental-save" class="setting-button primary" type="button">Set PIN</button>
@@ -1227,7 +1251,7 @@
           </section>
 
           <!-- The emulated library's own settings: the folders and BIOS it reads, and which
-               emulator each platform opens in. This was NetShell Play's Manage screen. -->
+               emulator each platform opens in. This was the separate frontend's Manage screen. -->
           <section class="settings-pane" data-pane="emulation" hidden>
             <div class="setting-field">
               <span class="setting-label">Games folder</span>
@@ -1334,16 +1358,17 @@
             </div>
 
             <div class="setting-field">
-              <span class="setting-label">Game View</span>
+              <label class="setting-label" for="force-view">Force view</label>
+              <select id="force-view" class="setting-select">
+                <option value="auto">Automatic</option>
+                <option value="menu">Desktop</option>
+                <option value="consoleui">Console</option>
+              </select>
               <p class="setting-note">
-                With a controller connected, NetShell draws the console view; without one it draws the
-                desktop. Turning Game View off keeps the desktop, whatever is plugged in.
+                Automatic lets the controller choose: a connected gamepad draws the console view,
+                and no gamepad draws the desktop. Desktop or Console holds that view instead,
+                whatever is plugged in, and Automatic gives the choice back to the controller.
               </p>
-              <div class="setting-actions">
-                <button id="game-view-toggle" class="setting-button" type="button">
-                  Turn Game View off
-                </button>
-              </div>
             </div>
 
             <div class="setting-field">
