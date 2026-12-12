@@ -9,7 +9,7 @@ const path = require('node:path')
 const { app } = require('electron')
 const { readJson, writeJson } = require('./store-file')
 
-const TABS = new Set(['apps', 'gaming', 'web', 'media', 'shop', 'emulation'])
+const TABS = new Set(['apps', 'extensions', 'gaming', 'web', 'media', 'shop', 'emulation'])
 const FRONT = { version: 1, tab: 'gaming', filters: { apps: '', gaming: '', web: '', shop: '' } }
 const MAX_CHARS = 40
 

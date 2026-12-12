@@ -332,6 +332,41 @@ It prints its address and pairing code and stops with Ctrl+C. By default it keep
 `%APPDATA%\NetShell Connect`. Point `--data-dir` at `%APPDATA%\netshell` to share the shell's
 pairings.
 
+## Extensions
+
+An extension is a folder under `%APPDATA%\NetShell\Extensions\<id>\`, written by you, kept out of
+this repository. The folder holds an `extension.json`:
+
+```json
+{
+  "name": "Hello",
+  "description": "Answers a name with a greeting",
+  "version": "1.0.0",
+  "kind": "python",
+  "entry": "main.py",
+  "glyph": "extension"
+}
+```
+
+The folder name is the id: lower case letters, digits, a dash or underscore. Each folder draws one
+tile on the **Extensions** tab, in the row of tabs beside Applications, in both the desktop and the
+menu view. A click on the tile starts it.
+
+**kind `python`** runs `entry` with the Python on this PC, as a process of its own. The launcher
+reads nothing back from it: its tile is the way to start it.
+
+```python
+print('Hello from an extension.')
+```
+
+**kind `app`** is an Electron app folder of your own, with its own `package.json`. Its tile starts
+it on this launcher's Electron, the same way the rail starts NetShell's own programs.
+
+No extension code is loaded in the launcher. A folder without a readable `extension.json`, or
+without the file its kind needs, is skipped, so a half-made extension leaves no broken tile behind.
+`examples/hello-extension` is a copy of the smallest one: copy it into the Extensions folder to see
+it on the Extensions tab.
+
 ## How it is put together
 
 ```
@@ -339,6 +374,7 @@ electron/main.js        tray icon, windows, IPC, power actions, the release seam
 electron/preload.js     the API the launcher page sees
 electron/apps.js        the site store, built-in sites and launching, one window per address
 electron/programs.js    the Apps store, icon extraction and launching
+electron/extensions.js  the extension folders, and starting what they hold
 electron/netshell-programs.js  the Store, Downloads, RGSX and Escapes tiles
 electron/gaming.js      the launchers and browser games, and launching them
 electron/games.js       PC and web games added by hand, box art, the pad guard

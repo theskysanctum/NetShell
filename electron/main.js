@@ -117,6 +117,7 @@ const ui = require('./ui')
 const windowList = require('./windows')
 const menu = require('./menu')
 const netshellPrograms = require('./netshell-programs')
+const extensions = require('./extensions')
 const { wiring } = require('../vendor/netshell-core')
 const winkey = require('./winkey')
 
@@ -1279,6 +1280,9 @@ function registerIpc() {
   })
   // The launcher asks whether each program is still on disk; the bar's own poll does not.
   ipcMain.handle('shell:programs', () => programs.list(true))
+  // Extensions people wrote: the folders they live in. The launcher never loads an extension's
+  // code; see extensions.js.
+  ipcMain.handle('extensions:list', () => extensions.list())
   // The Gaming tab's launchers, found on this PC (see gaming.js).
   ipcMain.handle('shell:gaming', () => gaming.list())
   ipcMain.handle('shell:launch-game', async (_event, id) => {

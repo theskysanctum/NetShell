@@ -150,6 +150,8 @@ contextBridge.exposeInMainWorld('netshell', {
   onStatusNav: (callback) => ipcRenderer.on('status:nav', (_event, action) => callback(action)),
   onStatusVisible: (callback) => ipcRenderer.on('status:visible', (_event, visible) => callback(visible)),
   programs: () => ipcRenderer.invoke('shell:programs'),
+  // Extensions people wrote, which the launcher's Extensions tab draws.
+  extensions: () => ipcRenderer.invoke('extensions:list'),
   addProgram: (name, category) => ipcRenderer.invoke('shell:add-program', name || '', category || ''),
   editProgram: (id, input) => ipcRenderer.invoke('shell:edit-program', id, input),
   pickProgramTarget: () => ipcRenderer.invoke('shell:pick-program-target'),

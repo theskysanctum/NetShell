@@ -120,6 +120,7 @@ const editError = document.getElementById('edit-error')
 const editRemove = document.getElementById('edit-remove')
 const editCancel = document.getElementById('edit-cancel')
 const tabApps = document.getElementById('tab-apps')
+const tabExtensions = document.getElementById('tab-extensions')
 const tabWeb = document.getElementById('tab-web')
 const tabGaming = document.getElementById('tab-gaming')
 const tabShop = document.getElementById('tab-shop')
@@ -554,6 +555,9 @@ forceViewSelect.addEventListener('change', async () => {
 let sites = []
 let webApps = []
 let apps = []
+// The extensions people wrote, read from their own folder: they stand on the Extensions tab, not
+// in the Applications list.
+let extensions = []
 let games = []
 let defaultVisible = []
 let webVisible = []
@@ -661,6 +665,9 @@ function alphabetical(list) {
 }
 
 function groupsForTab(view = tab) {
+  // Extensions are the user's own programs, kept out of this repository: the tab lists every folder
+  // the Extensions folder holds, and nothing else.
+  if (view === 'extensions') return { defaults: extensionPrograms(), added: [] }
   if (view === 'web') {
     // The Shopping tab draws the shops the chip pressed names, and nothing else: no cost, no FMHY
     // section, just the kind of shop.
@@ -1439,6 +1446,28 @@ function appCategoryItems() {
     ...apps.filter((program) => program.permanent && !program.shipped),
     ...apps.filter((program) => !program.permanent),
   ]
+}
+
+// The extensions people wrote, A to Z, as the Extensions tab's tiles. Their ids carry a prefix, so a
+// program and an extension can never share one.
+function extensionPrograms() {
+  return extensions
+    .map((extension) => ({
+      id: `extension:${extension.id}`,
+      name: extension.name,
+      target: extension.folder,
+      description: extension.description,
+      glyph: extension.glyph || 'extension',
+      tint: extension.tint,
+      // The folder is the extension: there is nothing to rename or close from the launcher.
+      permanent: true,
+    }))
+    .sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { sensitivity: 'base' }))
+}
+
+// What the tab says with no extension folder to show.
+function emptyExtensionsText() {
+  return `No extensions yet. Put a folder with an extension.json in ${'%APPDATA%'}\\NetShell\\Extensions.`
 }
 
 function selectedAppCategory() {
@@ -2344,7 +2373,10 @@ function render() {
   // cost can hold nothing between them, and the note is what says so. Every other tab still waits
   // for the rail.
   const noTiles = !defaultVisible.length && !webVisible.length && !addedVisible.length
-  if (noTiles && (tab === 'gaming' || tab === 'web' || tab === 'shop' || !programsVisible.length)) {
+  if (
+    noTiles &&
+    (tab === 'gaming' || tab === 'web' || tab === 'shop' || tab === 'extensions' || !programsVisible.length)
+  ) {
     emptyEl.hidden = false
     if (input.value.trim()) {
       const what =
@@ -2356,7 +2388,9 @@ function render() {
             ? 'games'
             : tab === 'emulation'
               ? 'games'
-              : 'applications'
+              : tab === 'extensions'
+                ? 'extensions'
+                : 'applications'
       emptyEl.textContent = `No matching ${what}`
     } else {
       emptyEl.textContent =
@@ -2368,7 +2402,9 @@ function render() {
             ? emptyGamesText()
             : tab === 'emulation'
               ? emptyEmulationText()
-              : emptyAppsText()
+              : tab === 'extensions'
+                ? emptyExtensionsText()
+                : emptyAppsText()
     }
     // The Games tab goes on to draw its programs rail under the note; no other tab has more to add.
     if (tab !== 'gaming') return
@@ -2878,10 +2914,25 @@ function setApps(result) {
 
 async function loadPrograms() {
   if (!api) return
+  // The two lists are read apart. The extensions come from the user's own folder, and a folder that
+  // cannot be read must not empty Applications; a program list that cannot be read must not empty
+  // the Extensions tab either.
+  extensions = await readExtensions()
   try {
     setApps(await api.programs())
   } catch {
     setApps({ programs: [] })
+  }
+}
+
+// The extensions in their own folder, or the ones already on screen when that read fails.
+async function readExtensions() {
+  if (!api || typeof api.extensions !== 'function') return extensions
+  try {
+    const rows = await api.extensions()
+    return Array.isArray(rows) ? rows : []
+  } catch {
+    return extensions
   }
 }
 
@@ -2893,6 +2944,19 @@ async function loadPrograms() {
  */
 async function refreshProgramsIfChanged() {
   if (!api) return
+  // A folder dropped into the Extensions folder while the launcher was behind something shows up on
+  // this same focus, without a restart. Its read is apart from the programs' one, so neither can
+  // empty the other.
+  const installed = await readExtensions()
+  const extensionKey = (list) =>
+    list
+      .map((extension) => `${extension.id}:${extension.name}:${extension.kind}:${extension.glyph}`)
+      .sort()
+      .join('|')
+  if (extensionKey(installed) !== extensionKey(extensions)) {
+    extensions = installed
+    applyFilter()
+  }
   try {
     const result = await api.programs()
     const next = Array.isArray(result && result.programs) ? result.programs : []
@@ -3586,7 +3650,7 @@ function applyTheme() {
 // emulation library and the adult section. Applications and Shopping are the desktop's, so its tab
 // row leaves them out; they come back with the other view, which also keeps them on the page for the
 // keyboard.
-const CONSOLE_HIDDEN_TABS = ['apps', 'shop']
+const CONSOLE_HIDDEN_TABS = ['apps', 'extensions', 'shop']
 
 function consoleView() {
   return prefs.menuStyle === 'consoleui'
@@ -3598,6 +3662,7 @@ function applyMenuStyle() {
   document.body.classList.toggle('menu-menu', menu)
   document.body.classList.toggle('menu-console', consoleUi)
   tabApps.hidden = consoleUi
+  tabExtensions.hidden = consoleUi
   tabShop.hidden = consoleUi
   for (const name of document.querySelectorAll('.tile-name')) name.style.fontSize = ''
   // The menu opens on its first screen of kinds; the other shelves have no first screen.
@@ -3617,6 +3682,7 @@ function applyMenuStyle() {
 // The kinds the menu opens on are the launcher's tabs, in the order the tab row draws them.
 const MENU_KINDS = [
   { kind: 'apps', label: 'Applications' },
+  { kind: 'extensions', label: 'Extensions' },
   { kind: 'gaming', label: 'Games' },
   { kind: 'web', label: 'Hubs' },
   { kind: 'media', label: 'Media' },
@@ -3628,8 +3694,9 @@ function menuKinds() {
 }
 
 function menuCategoryOptions(kind) {
-  // Media is one list of films, so it has no categories to narrow it.
-  if (kind === 'media') return []
+  // Media is one list of films, so it has no categories to narrow it, and the Extensions tab is one
+  // list of the user's own programs.
+  if (kind === 'media' || kind === 'extensions') return []
   // The Emulation kind's categories are the platform folders the library holds.
   if (kind === 'emulation') {
     return emulation.platforms.map((platform) => ({ value: platform.slug, label: platform.name }))
@@ -3703,6 +3770,7 @@ function setMenuSort(kind, value) {
 }
 
 function menuFilter(kind) {
+  if (kind === 'extensions') return ''
   if (kind === 'shopping') return shopFilter
   if (kind === 'emulation') return emulation.slug
   if (kind === 'gaming') return tab === 'emulation' ? 'titles' : gameFilter
@@ -5427,7 +5495,7 @@ function fillCategorySelects() {
 // The menu style's first screen lists the shelves themselves, Media arrives by folder rather than by
 // form, and Shopping is the list NetShell ships, so none of the three has anything to add.
 function addAllowed() {
-  if (tab === 'media' || tab === 'shop') return false
+  if (tab === 'media' || tab === 'shop' || tab === 'extensions') return false
   if (prefs.menuStyle === 'menu' && !menuKind) return false
   return true
 }
@@ -5529,6 +5597,7 @@ async function restorePlace() {
 // are written where the lists are drawn instead of only where they are clicked.
 function renderTabs() {
   tabApps.setAttribute('aria-selected', String(tab === 'apps'))
+  tabExtensions.setAttribute('aria-selected', String(tab === 'extensions'))
   tabWeb.setAttribute('aria-selected', String(tab === 'web'))
   tabShop.setAttribute('aria-selected', String(tab === 'shop'))
   tabGaming.setAttribute('aria-selected', String(tab === 'gaming'))
@@ -5544,7 +5613,7 @@ function renderTabs() {
   }
   // The console view names the section over its rows, so the sheet's heading is the pressed tab's
   // own word rather than a second table of names to keep in step.
-  const active = [tabApps, tabGaming, tabWeb, tabMedia, tabShop, tabEmulation].find(
+  const active = [tabApps, tabExtensions, tabGaming, tabWeb, tabMedia, tabShop, tabEmulation].find(
     (button) => button.getAttribute('aria-selected') === 'true',
   )
   if (homeEl && active) homeEl.dataset.section = active.textContent.trim()
@@ -5608,6 +5677,8 @@ function switchTab(next) {
           ? 'Search shopping'
           : tab === 'media'
             ? 'Search films'
+            : tab === 'extensions'
+              ? 'Search extensions'
                           : tab === 'emulation'
                 ? 'Search emulation'
                 : 'Search games'
@@ -6463,6 +6534,7 @@ if (webCategoryButton) {
 }
 
 tabApps.addEventListener('click', () => switchTab('apps'))
+tabExtensions.addEventListener('click', () => switchTab('extensions'))
 tabMedia.addEventListener('click', () => switchTab('media'))
 tabWeb.addEventListener('click', () => switchTab('web'))
 tabGaming.addEventListener('click', () => switchTab('gaming'))
@@ -6475,7 +6547,7 @@ tabShop.addEventListener('click', () => {
 // A controller's shoulders step along the same strip, left to right as the tabs are drawn:
 // Applications, Games, Hubs, Media and Shopping, wrapping at either end. L1 arrives as 'left', R1
 // as 'right'. The library is not in this list: it is a shelf of Games, opened by its chip.
-const TAB_ORDER = ['apps', 'gaming', 'web', 'media', 'shop']
+const TAB_ORDER = ['apps', 'extensions', 'gaming', 'web', 'media', 'shop']
 function stepTab(step) {
   // The settings sheet covers the tabs, so a shoulder press there belongs to whatever it has open.
   if (settingsVisible) return

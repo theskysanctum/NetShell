@@ -35,6 +35,9 @@
         </h2>
         <div class="tabs" role="tablist" aria-label="Launcher tabs">
         <button id="tab-apps" class="tab" type="button" role="tab" aria-selected="false">Applications</button>
+        <!-- Extensions are the user's own programs and tools, kept in a folder of their own rather
+             than in this repository, so they stand on a tab of their own. -->
+        <button id="tab-extensions" class="tab" type="button" role="tab" aria-selected="false">Extensions</button>
         <button id="tab-gaming" class="tab" type="button" role="tab" aria-selected="true">Games</button>
         <button id="tab-web" class="tab" type="button" role="tab" aria-selected="false">Hubs</button>
         <button id="tab-media" class="tab" type="button" role="tab" aria-selected="false">Media</button>
@@ -375,6 +378,7 @@
     <div id="menu" class="menu" hidden>
       <div id="menu-start" class="menu-start" role="listbox" aria-label="Menu">
         <button class="menu-kind" type="button" data-kind="apps">Applications</button>
+        <button class="menu-kind" type="button" data-kind="extensions">Extensions</button>
         <button class="menu-kind" type="button" data-kind="gaming">Games</button>
         <button class="menu-kind" type="button" data-kind="web">Hubs</button>
         <button class="menu-kind" type="button" data-kind="media">Media</button>

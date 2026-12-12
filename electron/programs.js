@@ -8,6 +8,7 @@ const { app, dialog } = require('electron')
 
 const { launchMaximized } = require('./launch-maximized')
 const netshellPrograms = require('./netshell-programs')
+const extensions = require('./extensions')
 const { readJson, writeJson } = require('./store-file')
 const { permanentApps } = require('./required-apps')
 
@@ -370,7 +371,9 @@ async function remove(id) {
 }
 
 async function launch(id) {
-  if (netshellPrograms.isShipped(id)) return netshellPrograms.launch(id)
+  const key = String(id)
+  if (key.startsWith('extension:')) return extensions.launch(key.slice('extension:'.length))
+  if (netshellPrograms.isShipped(key)) return netshellPrograms.launch(key)
 
   const current = await getStore()
   const program = [...permanentApps(), ...current.programs].find((item) => item.id === id)
