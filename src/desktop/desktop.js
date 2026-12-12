@@ -68,9 +68,7 @@ const gameBack = document.getElementById('game-back')
 const gameWebForm = document.getElementById('game-web-form')
 const gameWebUrl = document.getElementById('game-web-url')
 const gameWebName = document.getElementById('game-web-name')
-const gameWebCategorySelect = document.getElementById('game-web-category')
 const gamePcForm = document.getElementById('game-pc-form')
-const gamePcCategorySelect = document.getElementById('game-pc-category')
 const gameKindNote = document.getElementById('game-kind-note')
 const addWebKind = document.getElementById('add-web-kind')
 const artRow = document.getElementById('art-row')
@@ -504,8 +502,6 @@ let searchOpen = false
 // The category the Games category strip is showing, kept so a return to the strip comes back to the
 // category it was left on.
 let standaloneCategory = 'action'
-// The category the web game form files a new game under, remembered between openings.
-let webGameCategory = 'arcade'
 // The chip pressed on the Hubs tab: video first, since that is most of what ships.
 let webFilter = 'video'
 // Which sort of the pressed Hubs kind the grid is showing, or '' for a kind that has no
@@ -1285,50 +1281,6 @@ function gameCategoryTable(counts) {
   }
   return entries
 }
-
-// The same categories gathered into the sections the add and edit pickers show, so the long list can
-// be scanned by kind instead of read top to bottom. A game is still filed, counted and drawn from
-// GAME_CATEGORIES above; these headings only decide where the picker places a category, and one left
-// out of a section is still offered under "More" rather than dropped from the form.
-const GAME_CATEGORY_GROUPS = [
-  {
-    label: 'Action & Adventure',
-    ids: [
-      'action',
-      'adventure',
-      'platformer',
-      'beat-em-up',
-      'hack-and-slash',
-      'stealth',
-      'metroidvania',
-      'open-world',
-    ],
-  },
-  {
-    label: 'Shooters & Fighting',
-    ids: ['shooter', 'fighting', 'bullet-hell', 'shoot-em-up', 'battle-royale'],
-  },
-  { label: 'RPG & Survival', ids: ['rpg', 'roguelike', 'survival', 'horror', 'mmo'] },
-  {
-    label: 'Strategy & Tactics',
-    ids: ['strategy', 'rts', 'turn-based', 'tactics', 'four-x', 'moba', 'tower-defense', 'auto-battler'],
-  },
-  {
-    label: 'Simulation & Building',
-    ids: ['simulation', 'management', 'tycoon', 'building', 'farming', 'life-sim', 'flight', 'sandbox'],
-  },
-  {
-    label: 'Puzzle & Learning',
-    ids: ['puzzle', 'trivia', 'word', 'escape-room', 'hidden-object', 'match-3', 'physics', 'educational'],
-  },
-  {
-    label: 'Arcade, Sports & Tabletop',
-    ids: ['arcade', 'retro', 'sports', 'tabletop', 'card', 'deckbuilder', 'casino'],
-  },
-  { label: 'Music, Story & Creative', ids: ['rhythm', 'music', 'creative', 'visual-novel', 'point-and-click'] },
-  { label: 'Casual & Hobbies', ids: ['casual', 'endless-runner', 'idle', 'typing', 'coding', 'fitness'] },
-  { label: 'Other', ids: ['other'] },
-]
 
 function gameCategoryOf(item) {
   const category = item && item.category
@@ -5057,17 +5009,11 @@ function openEdit(kind, item) {
   if (kind === 'site') editSiteKind.value = item.kind || 'video'
   if (kind === 'site') editSiteType.value = item.type || 'other'
   syncTypeSelects()
-  // A hand-added program, a web application, a standalone game and a web game are filed by
-  // category; a website, an Adult game and a game added as a ROM are not, and the shipped entries
-  // have no Edit button to open this form with.
-  const gameCategorized =
-    kind === 'game' && (item.kind === 'web' || (item.kind === 'pc' && !item.adult))
-  const categorizable = kind === 'app' || (kind === 'site' && tab === 'apps') || gameCategorized
+  // A hand-added program and a web application are filed by category; a website is filed by its
+  // chip instead, and a game has no genre to edit: the Titles shelf files every game by platform.
+  const categorizable = kind === 'app' || (kind === 'site' && tab === 'apps')
   editCategoryRow.hidden = !categorizable
-  if (categorizable) {
-    if (gameCategorized) fillGameCategoryOptions(editCategorySelect, item.category || 'other')
-    else fillCategoryOptions(editCategorySelect, APP_CATEGORIES, item.category || 'other')
-  }
+  if (categorizable) fillCategoryOptions(editCategorySelect, APP_CATEGORIES, item.category || 'other')
   editTargetRow.hidden = kind !== 'app' && !isPc
   editTarget.value = kind === 'app' ? item.target : isPc ? item.target : ''
   editPlatformRow.hidden = !isRom
@@ -5120,10 +5066,6 @@ async function saveEditedEntry() {
       if (categorizable) webAppsCategory = payload.category
       setSites(result)
     } else if (current.kind === 'game') {
-      if (categorizable) {
-        if (current.item.kind === 'web') webGameCategory = payload.category
-        else standaloneCategory = payload.category
-      }
       setMyGames(result)
     } else {
       if (categorizable) nativeCategory = payload.category
@@ -5173,9 +5115,10 @@ function showGamePcForm() {
   gamePanel.hidden = false
   gamePcForm.hidden = false
   gameWebForm.hidden = true
-  gamePcCategorySelect.value = standaloneCategory
   gameError.hidden = true
-  gamePcCategorySelect.focus()
+  // The button that opened this panel is gone with the kind list, so the focus is put on the picker
+  // once the panel is drawn, not while its parent is still hidden.
+  requestAnimationFrame(() => gamePcForm.querySelector('button').focus())
 }
 
 function showGameWebForm() {
@@ -5183,9 +5126,8 @@ function showGameWebForm() {
   gamePanel.hidden = false
   gamePcForm.hidden = true
   gameWebForm.hidden = false
-  gameWebCategorySelect.value = webGameCategory
   gameError.hidden = true
-  gameWebUrl.focus()
+  requestAnimationFrame(() => gameWebUrl.focus())
 }
 
 // Each tab adds its own kind of thing: a program asks for an optional name before the picker, a
@@ -5205,8 +5147,8 @@ addButton.addEventListener('click', (event) => {
   gameForm.hidden = tab !== 'gaming' && tab !== 'emulation'
   siteForm.hidden = tab !== 'web'
   gameError.hidden = true
-  // The Games + offers the two kinds, the way the Applications one does: a standalone game asks for
-  // its category before the program picker, and a web game asks for its address and category.
+  // The Games + offers the two kinds, the way the Applications one does: a standalone game goes
+  // straight to the program picker, and a web game asks for its address.
   if (tab === 'gaming') resetGameMenu()
   // The Titles + adds a standalone game: the emulated ones arrive with their own files.
   if (tab === 'emulation') showGamePcForm()
@@ -5341,38 +5283,10 @@ function fillCategoryOptions(select, categories, selected) {
   for (const entry of categories) select.append(categoryOption(entry, selected))
 }
 
-// The Games pickers draw the same categories under the section headings above; the Applications
-// pickers keep their short flat list.
-function fillGameCategoryOptions(select, selected) {
-  select.textContent = ''
-  const placed = new Set()
-  for (const group of GAME_CATEGORY_GROUPS) {
-    const section = document.createElement('optgroup')
-    section.label = group.label
-    for (const id of group.ids) {
-      const entry = GAME_CATEGORIES.find((category) => category.id === id)
-      if (!entry || placed.has(id)) continue
-      section.append(categoryOption(entry, selected))
-      placed.add(id)
-    }
-    if (section.children.length) select.append(section)
-  }
-  // Nothing should fall through, but a category missing from a section is still offered.
-  const leftover = GAME_CATEGORIES.filter((entry) => !placed.has(entry.id))
-  if (leftover.length) {
-    const section = document.createElement('optgroup')
-    section.label = 'More'
-    for (const entry of leftover) section.append(categoryOption(entry, selected))
-    select.append(section)
-  }
-}
-
 function fillCategorySelects() {
   fillCategoryOptions(appCategorySelect, APP_CATEGORIES)
   fillCategoryOptions(webappCategorySelect, APP_CATEGORIES)
   fillCategoryOptions(editCategorySelect, APP_CATEGORIES)
-  fillGameCategoryOptions(gamePcCategorySelect)
-  fillGameCategoryOptions(gameWebCategorySelect)
 }
 
 // The + adds to a shelf, so it only works where a shelf is in view and that shelf takes additions.
@@ -6066,14 +5980,13 @@ webappForm.addEventListener('submit', async (event) => {
 })
 
 // The two pickers behind the Games tab's +. A cancelled dialog comes back as null, which is not an
-// error: the menu simply stays where it was. A PC game is chosen with the program dialog, but its
-// category is picked in the small form first; the Adult chip keeps its direct picker because that
-// section has no categories.
-async function addPcGameNow(category) {
+// error: the menu simply stays where it was. A game carries no genre of its own: the Titles shelf
+// files every game by the platform it runs on, so the picker asks for the file and nothing else.
+async function addPcGameNow() {
   if (!api) return
   gameError.hidden = true
   const adult = tab === 'gaming' && gameFilter === 'xrated'
-  const chosen = adult ? 'other' : category || standaloneCategory
+  const chosen = 'other'
   // A game added under the Adult chip belongs to that section, wherever its file lives.
   const result = await api.addPcGame('', { adult, category: chosen })
   if (!result) return
@@ -6083,21 +5996,19 @@ async function addPcGameNow(category) {
     addMenu.hidden = false
     return
   }
-  // Land on the category the game was filed under, so its tile is in view once the menu closes.
-  if (!adult) standaloneCategory = chosen
   setMyGames(result)
   closeAddMenu()
   input.focus()
 }
 
 addPcGame.addEventListener('click', () => {
-  if (tab === 'gaming' && gameFilter === 'xrated') addPcGameNow('other')
+  if (tab === 'gaming' && gameFilter === 'xrated') addPcGameNow()
   else showGamePcForm()
 })
 
 gamePcForm.addEventListener('submit', async (event) => {
   event.preventDefault()
-  await addPcGameNow(gamePcCategorySelect.value)
+  await addPcGameNow()
 })
 
 addWebKind.addEventListener('click', showGameWebForm)
@@ -6107,15 +6018,13 @@ gameWebForm.addEventListener('submit', async (event) => {
   event.preventDefault()
   if (!api) return
   gameError.hidden = true
-  const category = gameWebCategorySelect.value || webGameCategory
-  const result = await api.addWebGame({ url: gameWebUrl.value, name: gameWebName.value, category })
+  const result = await api.addWebGame({ url: gameWebUrl.value, name: gameWebName.value, category: 'other' })
   if (!result) return
   if (!result.ok) {
     gameError.textContent = result.error || 'That web game could not be added.'
     gameError.hidden = false
     return
   }
-  webGameCategory = category
   setMyGames(result)
   closeAddMenu()
   input.focus()

@@ -58,9 +58,11 @@ offers the kind of thing the tab holds:
 - **Hubs**: a website, with its section — Video, Music, Social, Cloud or Books — and the Adult kind
   where that is unlocked.
 
-Hover a tile to edit it: name, address or program path, section and adult type, category, platform,
-icon (Choose icon…, Default icon), box art (Look up art, Find box art…), and for a PC game the
-**Hold NetShell's pad back** switch, which keeps the virtual pad away while that game runs.
+Hover a tile to edit it: name, address or program path, section and adult type, category (programs
+and web applications, which are filed by it), platform, icon (Choose icon…, Default icon), box art
+(Look up art, Find box art…), and for a PC game the **Hold NetShell's pad back** switch, which keeps
+the virtual pad away while that game runs. A game has no category: the Titles shelf files games by
+the platform they run on, so the add forms ask for the file or the address only.
 
 ### Adult section and the PIN
 
