@@ -57,7 +57,7 @@ Applications and Shopping out, since neither is worth reaching from a sofa. **Fo
 Settings, then Advanced, holds the launcher in Desktop or Console instead, whatever is plugged in.
 
 **The rail** beside the grid holds NetShell's own programs, one tile each, and only while that
-program's folder is beside the launcher: **Store**, **Downloads**, **RGSX** and **Escapes**. They
+program's folder is beside the launcher: **Store**, **Downloads** and **Escapes**. They
 start on this launcher's Electron, so they need no install of their own.
 
 **The Files button** (a folder glyph beside the gear) opens NetShell's file manager. **The power
@@ -362,6 +362,10 @@ print('Hello from an extension.')
 **kind `app`** is an Electron app folder of your own, with its own `package.json`. Its tile starts
 it on this launcher's Electron, the same way the rail starts NetShell's own programs.
 
+A NetShell program folder is an extension too: `netshell-rgsx` and the like carry their own
+`extension.json`, so their tile comes from the folder they are checked out in rather than from a list
+in this repository. A folder in the Extensions folder wins over a checkout of the same name.
+
 No extension code is loaded in the launcher. A folder without a readable `extension.json`, or
 without the file its kind needs, is skipped, so a half-made extension leaves no broken tile behind.
 `examples/hello-extension` is a copy of the smallest one: copy it into the Extensions folder to see
@@ -375,7 +379,7 @@ electron/preload.js     the API the launcher page sees
 electron/apps.js        the site store, built-in sites and launching, one window per address
 electron/programs.js    the Apps store, icon extraction and launching
 electron/extensions.js  the extension folders, and starting what they hold
-electron/netshell-programs.js  the Store, Downloads, RGSX and Escapes tiles
+electron/netshell-programs.js  the Store, Downloads and Escapes tiles
 electron/gaming.js      the launchers and browser games, and launching them
 electron/games.js       PC and web games added by hand, box art, the pad guard
 electron/emulation.js   the emulated library the Titles shelf shows
