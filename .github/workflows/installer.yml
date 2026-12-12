@@ -1,16 +1,16 @@
 name: Installer
 
-# Every commit on main builds the installer and puts it on the releases page, so the download there
+# Every commit on stable builds the installer and puts it on the releases page, so the download there
 # is always the current launcher rather than something hand-built on one machine.
 #
-# Pull requests build the installer too, but publish nothing: main requires this job (the check is
-# called "installer") before a pull request may merge, and only a commit that has landed on main is
+# Pull requests build the installer too, but publish nothing: stable requires this job (the check is
+# called "installer") before a pull request may merge, and only a commit that has landed on stable is
 # allowed to become the download.
 on:
   push:
-    branches: [main]
+    branches: [stable]
   pull_request:
-    branches: [main]
+    branches: [stable]
   workflow_dispatch:
 
 permissions:
