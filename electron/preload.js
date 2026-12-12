@@ -156,9 +156,6 @@ contextBridge.exposeInMainWorld('netshell', {
   emulationManage: () => ipcRenderer.invoke('shell:emulation-manage'),
   wireEmulation: (slug, id) => ipcRenderer.invoke('shell:emulation-wire', slug, id),
   chooseEmulationBios: () => ipcRenderer.invoke('shell:emulation-bios'),
-  // The header's Kodi button: Kodi is not one of our programs, so it is started from wherever it
-  // was installed rather than from a tile.
-  launchKodi: () => ipcRenderer.invoke('shell:launch-kodi'),
   // The header's Files key: NetShell's own file manager, not a Windows window.
   openFiles: () => ipcRenderer.invoke('shell:open-files'),
   filesPlaces: () => ipcRenderer.invoke('files:places'),

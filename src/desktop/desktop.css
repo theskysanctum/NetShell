@@ -82,7 +82,7 @@ body.closing::before {
 }
 
 /* The header reads left to right like a console's home bar: the sections and their filters own the
-   left corner, the search well and the system keys (settings, Kodi, add, power) gather at the right
+   left corner, the search well and the system keys (settings, files, add, power) gather at the right
    end, clear of the tabs' own row. */
 .tab-stack {
   order: 0;
@@ -973,8 +973,8 @@ body.has-emulation-platforms .home {
   font-size: 15px;
 }
 
-/* Settings and Kodi share one plate row at the right end of the header: Settings first, Kodi right
-   beside it. */
+/* Settings and Files share one plate row at the right end of the header: Settings first, Files
+   right beside it. */
 .settings-wrap {
   position: relative;
   display: flex;
@@ -995,18 +995,6 @@ body.has-emulation-platforms .home {
 
 .settings-button .icon {
   font-size: 19px;
-}
-
-/* Kodi wears its own mark rather than a Material glyph, in white so it reads as an app logo beside
-   the grey Settings cog. The path is the logo, filled with the button's colour. */
-.kodi-button {
-  color: #ffffff;
-}
-
-.kodi-button .kodi-mark {
-  width: 19px;
-  height: 19px;
-  fill: currentColor;
 }
 
 .led-colour-current {
