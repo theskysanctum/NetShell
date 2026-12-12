@@ -71,9 +71,9 @@ const runtime = {
   nav: null, // the direction being repeated, and when it next fires
   navAt: 0,
   nintendo: null, // whether the hint labels need Nintendo's swapped face buttons
-  mode: 'text', // 'text' for the full grid, 'pin' for the digits-only pad
+  mode: 'text', // 'text' for the full grid, 'pin' for the controller pad
   // What the field with the focus asks for. L3 and the shortcut open this pad, so a PIN box gets the
-  // digits-only pad and every other field the full grid, without the player choosing it.
+  // controller pad and every other field the full grid, without the player choosing it.
   ask: 'text',
   zoom: 1, // the size the player last set with L2 and R2, kept from one open to the next
   l2: false, // the triggers are read on their edge, so a held one zooms once
@@ -168,7 +168,7 @@ function create() {
 }
 
 // The launcher says which pad the focused field wants each time the focus moves. A PIN box asks for
-// the digits-only pad; everything else asks for the full grid.
+// the controller pad; everything else asks for the full grid.
 function ask(mode) {
   const wanted = mode === 'pin' ? 'pin' : 'text'
   runtime.ask = wanted
