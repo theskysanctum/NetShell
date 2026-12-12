@@ -242,8 +242,9 @@ radial stick deadzone and a cursor response curve for drift and fine control, an
 their resting pressure with release hysteresis. A fullscreen window
 in front — a game, a video, `F11` — switches it off, the same test the bar uses to step aside, and
 a held button is let go first so a trigger held when a game comes up cannot leave the desktop
-dragging. The switch, pointer speed, deadzone and curve, and the wheel's speed and spin-up, are in
-**Settings → Input** (the gear button, top right). If JoyXoff is still running both will act on the pad, so only one of them should be left on.
+dragging. Settings is keyboard and mouse only, so the pointer's switch, speed, deadzone, curve, wheel
+speed and spin-up are not edited there: the values in `settings.json` are used as they stand. If
+JoyXoff is still running both will act on the pad, so only one of them should be left on.
 
 The virtual pad exists only while a real controller is connected, so nothing shows up as a phantom
 second pad when you are not using one. Plugging in a different controller takes over from the first,

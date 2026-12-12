@@ -415,8 +415,7 @@ body {
   font-size: var(--text-sm);
 }
 
-.setting-note,
-.led-note {
+.setting-note {
   max-width: 58ch;
   font-size: var(--text-xs);
   line-height: 1.4;
@@ -439,10 +438,6 @@ body {
 }
 
 .setting-range {
-  min-height: var(--touch);
-}
-
-.led-swatch {
   min-height: var(--touch);
 }
 
