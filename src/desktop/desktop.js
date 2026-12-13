@@ -186,7 +186,6 @@ const apiTheporndbToken = document.getElementById('api-theporndb-token')
 const linkDevices = document.getElementById('link-devices')
 const linkRemoveAll = document.getElementById('link-remove-all')
 const linkNote = document.getElementById('link-note')
-const linkCopy = document.getElementById('link-copy')
 const linkPing = document.getElementById('link-ping')
 const linkClipNote = document.getElementById('link-clip-note')
 const netAddress = document.getElementById('net-address')
@@ -6897,9 +6896,9 @@ function describeLinkDevice(device) {
   } else if (device.reachable && device.native === true && device.notifications !== true) {
     reason = 'The app is here but did not say whether it may read notifications; open its Phone notifications card on the phone.'
   } else if (!device.reachable) {
-    // The socket is the page's, so only the pad and clipboard need it; the app relays notifications on
-    // its own and keeps doing so while it is closed.
-    reason = 'The page is not connected, so the trackpad, keyboard and clipboard are unavailable; phone notifications still arrive with the app closed.'
+    // The socket is the page's, so only the trackpad and the keyboard need it; the app relays
+    // notifications on its own and keeps doing so while it is closed.
+    reason = 'The page is not connected, so the trackpad and keyboard are unavailable; phone notifications still arrive with the app closed.'
   }
 
   const sentence = `${presence.charAt(0).toUpperCase()}${presence.slice(1)} · ${history}.`
@@ -7073,12 +7072,6 @@ if (api && typeof api.linkDevices === 'function') {
         netAppCheck.textContent = 'Check now'
         refreshLinkDevices()
       }
-    })
-  }
-  if (linkCopy) {
-    linkCopy.addEventListener('click', async () => {
-      const sent = await api.linkClipboard()
-      linkClipNote.textContent = sent ? `Sent to ${sent} phone${sent === 1 ? '' : 's'}.` : 'No phone is connected.'
     })
   }
   if (linkPing) {

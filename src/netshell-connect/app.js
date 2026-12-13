@@ -183,11 +183,21 @@ function showScreen(name) {
   if (name === 'tiles') openTiles()
 }
 
+// The phone's own Back key is the header's arrow: each remote is a step in the history, so Back goes
+// up to the list, and only the list itself leaves the app. The arrow presses Back rather than moving
+// the screen itself, so the two never disagree.
 for (const remote of remotes) {
-  remote.addEventListener('click', () => showScreen(remote.dataset.remote))
+  remote.addEventListener('click', () => {
+    history.pushState({ screen: remote.dataset.remote }, '')
+    showScreen(remote.dataset.remote)
+  })
 }
 
-el('back').addEventListener('click', () => showScreen('home'))
+el('back').addEventListener('click', () => history.back())
+
+window.addEventListener('popstate', (event) => {
+  showScreen((event.state && event.state.screen) || 'home')
+})
 
 // --- Connection -------------------------------------------------------------------------------
 
@@ -275,6 +285,16 @@ function handle(message) {
       if (navigator.vibrate) navigator.vibrate([40, 60, 40])
       say('The computer is pinging you.')
       break
+    case 'clip':
+      // The clipboard lives on the keyboard remote: the computer's text lands in the field, where it
+      // can be read, copied by hand, or sent straight back.
+      showClipboard(String(message.text || ''))
+      break
+    case 'clip':
+      // The clipboard lives on the keyboard remote: the computer's text lands in the field, where it
+      // can be read, copied by hand, or sent straight back.
+      showClipboard(String(message.text || ''))
+      break
     case 'result':
       settlePending(message)
       break
@@ -298,6 +318,11 @@ const pad = el('pad')
 const pointers = new Map()
 let gesture = null
 let wheelRun = 0
+// A finger moves by parts of a pixel on a phone screen, and a cursor moves by whole ones. The parts
+// are kept here and added to the next event, so a slow, careful drag still moves the pointer instead
+// of being rounded away one event at a time.
+let carryX = 0
+let carryY = 0
 
 function releaseGesture() {
   if (!gesture) return
@@ -318,6 +343,8 @@ pad.addEventListener('pointerdown', (event) => {
 
   if (pointers.size === 1) {
     gesture = { id: event.pointerId, at: Date.now(), moved: 0, dragging: false, multi: false }
+    carryX = 0
+    carryY = 0
     // Holding still presses the button, so the finger can drag a window or select text.
     gesture.hold = setTimeout(() => {
       if (!gesture || gesture.moved > 10 || scrolling) return
@@ -366,7 +393,14 @@ pad.addEventListener('pointermove', (event) => {
     }
     return
   }
-  send({ t: 'move', dx: Math.round(dx * PIXELS), dy: Math.round(dy * PIXELS) })
+  carryX += dx * PIXELS
+  carryY += dy * PIXELS
+  const stepX = Math.trunc(carryX)
+  const stepY = Math.trunc(carryY)
+  if (!stepX && !stepY) return
+  carryX -= stepX
+  carryY -= stepY
+  send({ t: 'move', dx: stepX, dy: stepY })
 })
 
 function finishPointer(event) {
@@ -380,6 +414,8 @@ function finishPointer(event) {
   else if (quick && still && !scrolling) send({ t: 'click', button: gesture.multi ? 'right' : 'left' })
   gesture = null
   wheelRun = 0
+  carryX = 0
+  carryY = 0
 }
 
 pad.addEventListener('pointerup', finishPointer)
@@ -462,6 +498,41 @@ typing.addEventListener('keydown', (event) => {
   // Enter is a key on the computer, not a new line in this box.
   event.preventDefault()
   send({ t: 'key', key: 'enter' })
+})
+
+// The clipboard, two taps: the computer's text comes into the field, and the field's text goes back
+// as the computer's clipboard. The field is where text lives on this remote, so the two share it.
+function showClipboard(text) {
+  if (!text) {
+    say("The computer's clipboard is empty.")
+    return
+  }
+  const field = el('typing')
+  field.value = text
+  field.select()
+  // A browser on plain http may take this, and ignores the refusal where it may not.
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).catch(() => {})
+  say("Copied from the computer's clipboard.")
+}
+
+el('clip-get').addEventListener('click', () => {
+  if (send({ t: 'clip-get' })) say("Reading the computer's clipboard…")
+  else say('The computer is not connected.')
+})
+
+el('clip-send').addEventListener('click', () => {
+  const field = el('typing')
+  const text = field.value
+  if (!text) {
+    say('Type something first.')
+    return
+  }
+  if (!send({ t: 'clip', text })) {
+    say('The computer is not connected.')
+    return
+  }
+  field.value = ''
+  say("Copied to the computer's clipboard.")
 })
 
 for (const button of document.querySelectorAll('.mod')) {

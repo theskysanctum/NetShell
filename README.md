@@ -275,7 +275,7 @@ the section list, and Back from the list closes the sheet.
 | **Audio** | Output and input devices, volume, mute. |
 | **Display** | NetShell display, monitor list, brightness. |
 | **Power** | Battery, power plans, power actions. |
-| **Devices** | NetShell Connect: the app's QR and address, the pairing QR, the app build with Check now, the pairing code with New code, paired phones with rename and Remove all phones, Send this clipboard, Ping the phone. |
+| **Devices** | NetShell Connect: the app's QR and address, the pairing QR, the app build with Check now, the pairing code with New code, paired phones with rename and Remove all phones, Ping the phone. |
 | **Family Management** | The Adult section switch (only with a PIN) and the PIN. |
 | **API** | Every key the family's programs read from one file (below). |
 | **Emulation** | Games folder, emulators folder, drive pools, BIOS folder, RetroAchievements, the emulator each platform opens in. |
@@ -309,7 +309,9 @@ opens one, and the arrow in the header comes back to the list.
 - **What the phone shows.** Three remotes, one to a screen. **Shelves** carries the launcher's own
   shelves in a dock — Applications (Native, Web), Games (Stores, Titles), Hubs (Video, Music, Social,
   Cloud, Books), Media (Films) and Shopping — and a tap starts one. **Mouse** is the trackpad, with its
-  left click, right click and scroll. **Keyboard** is the text field, the held keys and the key grid.
+  left click, right click and scroll. **Keyboard** is the text field, the held keys, the key grid, and
+  the clipboard at its foot: **Paste from computer** puts the computer's clipboard in the field, and
+  **Copy to computer** writes the field back as the computer's clipboard.
 - **What it launches.** Programs, games, films, emulated titles and sites. It refuses Applications
   and Shopping while the computer is in the console view, and says so.
 - **The theme.** The phone wears the computer's own theme, read from `/theme.json`.

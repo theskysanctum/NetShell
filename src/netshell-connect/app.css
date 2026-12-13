@@ -224,49 +224,6 @@ p {
   line-height: 1.4;
 }
 
-/* Replies the computer sent back to a notification this phone raised. */
-.replies {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-}
-
-.replies[hidden] {
-  display: none;
-}
-
-.replies-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.reply {
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.reply-head {
-  margin: 0 0 3px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.reply-text {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
 button {
   font: inherit;
   font-weight: 600;
@@ -294,12 +251,6 @@ button.ghost {
   background: transparent;
   border-color: var(--line);
   color: var(--muted);
-}
-
-button.big {
-  padding: 20px;
-  font-size: 17px;
-  border-radius: 16px;
 }
 
 button:disabled {
@@ -333,15 +284,6 @@ textarea:focus {
   text-align: center;
   font-variant-numeric: tabular-nums;
   padding: 16px 12px;
-}
-
-.row {
-  display: flex;
-  gap: 10px;
-}
-
-.row button {
-  flex: 1;
 }
 
 body.pinged {
@@ -385,12 +327,11 @@ body.pinged {
 
 /* The keyboard takes the window the same way: the key grid fills what is left of the height, so
    nothing on this screen scrolls — not when the phone's keyboard rises over it either, because the
-   page's viewport shrinks instead (see the viewport meta). */
+   page's viewport shrinks instead (see the viewport meta). The keys start under the field and grow
+   down to the clips at the foot of the screen, where the thumbs are. */
 .screen[data-screen='keys'] {
   overflow: hidden;
   gap: 8px;
-  /* The keys sit in the middle of what is left, so a tall phone does not stretch them into slabs. */
-  justify-content: safe center;
 }
 
 .keys-bar {
@@ -415,13 +356,25 @@ body.pinged {
 .screen[data-screen='keys'] .keys-grid {
   flex: 1;
   min-height: 0;
-  max-height: 300px;
   grid-auto-rows: minmax(0, 1fr);
 }
 
 .screen[data-screen='keys'] .keys-grid button {
   min-height: 0;
   padding: 4px;
+}
+
+/* The clipboard, at the foot of the keyboard. */
+.clip-row {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+
+.clip-row button {
+  flex: 1;
+  padding: 12px 8px;
+  font-size: 12.5px;
 }
 
 /* The dock along the bottom, where the thumb rests: the kinds, the shelves and the controls in one
@@ -480,36 +433,6 @@ body:not([data-screen='tiles']) .chips {
   background: var(--blend-fill);
   color: var(--accent-ink);
   box-shadow: 0 6px 18px -12px var(--accent-glow);
-}
-
-/* The controls, under the shelves in the same dock: small keys, one line, scrolling sideways on a
-   narrow phone so they never stack into a second band. */
-.tools {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.tools::-webkit-scrollbar {
-  display: none;
-}
-
-.key {
-  flex: 0 0 auto;
-  padding: 6px 11px;
-  font-size: 11.5px;
-  font-weight: 500;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-}
-
-.key.on {
-  background: var(--blend-fill);
-  border-color: transparent;
-  color: var(--accent-ink);
 }
 
 .pad-buttons {
@@ -678,251 +601,3 @@ body {
   overflow-wrap: anywhere;
 }
 
-/* --- Pad: the phone as a controller -------------------------------------------------------------- */
-
-.screen[data-screen='gamepad'] {
-  gap: 10px;
-  padding-bottom: 8px;
-}
-
-/* One grid for both ways up. In a hand it is four rows; sideways, the two sticks take the ends and
-   the d-pad and face buttons sit between them, so the whole pad is a thumb away from either hand. */
-.gamepad {
-  display: grid;
-  gap: 12px;
-  padding: 14px;
-  flex: 1;
-  min-height: 0;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: auto auto auto auto;
-  grid-template-areas:
-    'lb rb'
-    'ls rs'
-    'dpad face'
-    'small small';
-  justify-items: center;
-  align-items: center;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(circle at 50% 15%, var(--accent-soft), transparent 62%),
-    linear-gradient(180deg, var(--card-2), var(--card));
-  box-shadow: var(--elev);
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.gp-bumper.lb {
-  grid-area: lb;
-}
-
-.gp-bumper.rb {
-  grid-area: rb;
-}
-
-#stick-left {
-  grid-area: ls;
-}
-
-#stick-right {
-  grid-area: rs;
-}
-
-.gp-dpad {
-  grid-area: dpad;
-}
-
-.gp-face {
-  grid-area: face;
-}
-
-.gp-small-row {
-  grid-area: small;
-}
-
-.gp-bumper,
-.gp-small {
-  flex: 1;
-  padding: 11px 6px;
-  font-size: 12px;
-  letter-spacing: 0.04em;
-  border-radius: 12px;
-}
-
-.gp-bumper {
-  width: 100%;
-  max-width: 160px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02)), var(--card-2);
-}
-
-.gp-small-row {
-  display: flex;
-  gap: 10px;
-  width: 100%;
-  justify-content: center;
-}
-
-.gp-small {
-  min-width: 62px;
-}
-
-/* Both sticks are the same well: a dark circle with a knob the finger drags, and no image anywhere. */
-.gp-stick {
-  position: relative;
-  width: 106px;
-  height: 106px;
-  flex: none;
-  border-radius: 50%;
-  border: 1px solid var(--line);
-  background: radial-gradient(circle at 50% 38%, #16191e, #0a0c0f 70%);
-  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.65);
-  touch-action: none;
-}
-
-.gp-knob {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 46px;
-  height: 46px;
-  margin: -23px 0 0 -23px;
-  border-radius: 50%;
-  background: linear-gradient(180deg, #303741, #14171c);
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.9);
-  pointer-events: none;
-}
-
-.gp-dpad {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 1fr);
-  gap: 4px;
-  width: 106px;
-  height: 106px;
-  flex: none;
-}
-
-.gp-dir {
-  padding: 0;
-  font-size: 11px;
-  line-height: 1;
-  border-radius: 9px;
-}
-
-.gp-dir.up {
-  grid-area: 1 / 2;
-}
-
-.gp-dir.left {
-  grid-area: 2 / 1;
-}
-
-.gp-dir.right {
-  grid-area: 2 / 3;
-}
-
-.gp-dir.down {
-  grid-area: 3 / 2;
-}
-
-.gp-face {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr 1fr;
-  gap: 8px;
-  width: 106px;
-  height: 106px;
-  flex: none;
-}
-
-.gp-face-button {
-  padding: 0;
-  border-radius: 50%;
-  font-size: 14px;
-  font-weight: 700;
-  background: linear-gradient(180deg, #22272e, #12151a);
-}
-
-.gp-face-button.a {
-  color: #4ade80;
-}
-
-.gp-face-button.b {
-  color: #f87171;
-}
-
-.gp-face-button.x {
-  color: #60a5fa;
-}
-
-.gp-face-button.y {
-  color: #fbbf24;
-}
-
-/* A key that is held says so, the way the modifier keys on the keyboard screen do. */
-.gp-bumper.on,
-.gp-small.on,
-.gp-dir.on,
-.gp-face-button.on {
-  background: linear-gradient(180deg, var(--shade-400), var(--shade-500));
-  border-color: transparent;
-  color: var(--accent-ink);
-}
-
-/* --- The pad, sideways and full screen ---------------------------------------------------------- */
-
-/* While the pad owns the screen, the header and the nav are not on it: every pixel is a control,
-   and the way out is the phone's own Back. */
-body.pad-full .head,
-body.pad-full .log,
-body.pad-full .dock {
-  display: none;
-}
-
-body.pad-full main {
-  padding: 0;
-}
-
-body.pad-full .screen[data-screen='gamepad'] {
-  gap: 0;
-  padding: 0;
-}
-
-body.pad-full .screen[data-screen='gamepad'] > .note {
-  display: none;
-}
-
-@media (orientation: landscape) {
-  body.pad-full .gamepad {
-    padding: calc(10px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right))
-      calc(10px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
-    gap: 8px;
-    /* The ends are the sticks, the middle is everything a thumb reaches across. */
-    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas:
-      'lb small small rb'
-      'ls dpad face rs';
-    border: 0;
-    border-radius: 0;
-  }
-
-  body.pad-full .gp-bumper {
-    max-width: none;
-  }
-
-  body.pad-full .gp-stick,
-  body.pad-full .gp-dpad,
-  body.pad-full .gp-face {
-    /* Bigger wells, still inside the height of the phone held sideways. */
-    width: min(38vh, 132px);
-    height: min(38vh, 132px);
-  }
-
-  body.pad-full .gp-small-row {
-    align-self: center;
-    justify-content: center;
-  }
-}
