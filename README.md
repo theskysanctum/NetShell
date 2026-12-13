@@ -37,11 +37,12 @@ describe the Windows build only.
 
 ## The launcher
 
-Five tabs sit beside the search box. Each tab has chips under it, and each chip shows one shelf.
+Six tabs sit beside the search box. Each tab has chips under it, and each chip shows one shelf.
 
 | Tab | Chips | What the shelf holds |
 | --- | --- | --- |
 | **Applications** | Native, Web | Programs you add, and web applications you add. A category strip on the left files them. |
+| **Extensions** | none | The programs and tools in your Extensions folder, one tile per folder. |
 | **Games** | Stores, Titles, Adult | **Stores**: the launchers and shops NetShell knows, plus the browser games. **Titles**: the games on this PC — PC games you add, web games, and the whole emulated library, with the platforms down the left and a details column for the game under the pointer. |
 | **Hubs** | Video, Music, Social, Cloud, Books, Adult | Sites, with a sorts drop-down. A site's cost shows as a badge on its plate: `$` paid, `?` free with a paid tier above it. |
 | **Media** | none | The films in the media folders you choose. A plate plays its film in NetShell's own player. |
@@ -49,11 +50,11 @@ Five tabs sit beside the search box. Each tab has chips under it, and each chip 
 
 **Search** filters the shelf of the tab you are on. It does not read the other tabs.
 
-**Two views.** The Windows 7 style menu is the default: a first screen of the five kinds, then a
+**Two views.** The Windows 7 style menu is the default: a first screen of the six kinds, then a
 panel with Kind, Category and, where the kind has them, Sort on the left and the entries on the
 right. By default the controller chooses: with a pad attached NetShell draws the console home
 screen instead, shelves of square plates with the section name at the top. The console view leaves
-Applications and Shopping out, since neither is worth reaching from a sofa. **Force view** in
+Applications, Extensions and Shopping out, since none is worth reaching from a sofa. **Force view** in
 Settings, then Advanced, holds the launcher in Desktop or Console instead, whatever is plugged in.
 
 **The rail** beside the grid holds NetShell's own programs, one tile each, and only while that
