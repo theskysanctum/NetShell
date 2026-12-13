@@ -3647,10 +3647,10 @@ function applyTheme() {
 
 // The launcher has two views: the Windows 7 Start menu's panel, and the console home screen. Each
 // name draws its sheet. The console home screen is the console's own shelves: games, media, the
-// emulation library and the adult section. Applications and Shopping are the desktop's, so its tab
-// row leaves them out; they come back with the other view, which also keeps them on the page for the
-// keyboard.
-const CONSOLE_HIDDEN_TABS = ['apps', 'extensions', 'shop']
+// emulation library, the user's extensions and the adult section. Applications and Shopping are the
+// desktop's, so its tab row leaves them out; they come back with the other view, which also keeps
+// them on the page for the keyboard.
+const CONSOLE_HIDDEN_TABS = ['apps', 'shop']
 
 function consoleView() {
   return prefs.menuStyle === 'consoleui'
@@ -3662,7 +3662,6 @@ function applyMenuStyle() {
   document.body.classList.toggle('menu-menu', menu)
   document.body.classList.toggle('menu-console', consoleUi)
   tabApps.hidden = consoleUi
-  tabExtensions.hidden = consoleUi
   tabShop.hidden = consoleUi
   for (const name of document.querySelectorAll('.tile-name')) name.style.fontSize = ''
   // The menu opens on its first screen of kinds; the other shelves have no first screen.
@@ -6545,15 +6544,19 @@ tabShop.addEventListener('click', () => {
 })
 
 // A controller's shoulders step along the same strip, left to right as the tabs are drawn:
-// Applications, Games, Hubs, Media and Shopping, wrapping at either end. L1 arrives as 'left', R1
-// as 'right'. The library is not in this list: it is a shelf of Games, opened by its chip.
+// Applications, Extensions, Games, Hubs, Media and Shopping, wrapping at either end. L1 arrives as
+// 'left', R1 as 'right'. The library is not in this list: it is a shelf of Games, opened by its chip.
 const TAB_ORDER = ['apps', 'extensions', 'gaming', 'web', 'media', 'shop']
+// The console's own row, left to right: the sections it draws. Extensions stands beside Media there,
+// so a shoulder press past Media lands on the user's own programs and a press back from Games wraps
+// onto them.
+const CONSOLE_TAB_ORDER = ['gaming', 'web', 'media', 'extensions']
 function stepTab(step) {
   // The settings sheet covers the tabs, so a shoulder press there belongs to whatever it has open.
   if (settingsVisible) return
   // Adult joins the strip while the PIN is set; stepping onto it asks the PIN like a click does. The
   // sections the console view leaves off its tab row are stepped over there.
-  const order = TAB_ORDER.filter((name) => !(consoleView() && CONSOLE_HIDDEN_TABS.includes(name)))
+  const order = consoleView() ? CONSOLE_TAB_ORDER : TAB_ORDER
   if (!order.length) return
   // The Titles shelf belongs to Games, so the strip counts it as standing where Games stands: a press
   // forward lands on the next section and a press back on the one before it.

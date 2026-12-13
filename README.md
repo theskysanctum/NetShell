@@ -54,7 +54,8 @@ Six tabs sit beside the search box. Each tab has chips under it, and each chip s
 panel with Kind, Category and, where the kind has them, Sort on the left and the entries on the
 right. By default the controller chooses: with a pad attached NetShell draws the console home
 screen instead, shelves of square plates with the section name at the top. The console view leaves
-Applications, Extensions and Shopping out, since none is worth reaching from a sofa. **Force view** in
+Applications and Shopping out, since neither is worth reaching from a sofa, and keeps Extensions at
+the end of its row, beside Media: Games, Hubs, Media, Extensions. **Force view** in
 Settings, then Advanced, holds the launcher in Desktop or Console instead, whatever is plugged in.
 
 **The rail** beside the grid holds NetShell's own programs, one tile each, and only while that
