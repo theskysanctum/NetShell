@@ -288,11 +288,6 @@ function handle(message) {
       // can be read, copied by hand, or sent straight back.
       showClipboard(String(message.text || ''))
       break
-    case 'clip':
-      // The clipboard lives on the keyboard remote: the computer's text lands in the field, where it
-      // can be read, copied by hand, or sent straight back.
-      showClipboard(String(message.text || ''))
-      break
     case 'result':
       settlePending(message)
       break
@@ -591,54 +586,16 @@ function announcement() {
 // away. A sort whose tiles carry platforms, as Titles does, draws that row above the grid, and the
 // search field narrows what is already on the phone.
 
-// What the screens read before the computer has answered. The answer replaces this list on every
-// visit, because the computer also says which levels its console view leaves to the desktop view.
+// What the shelves screen reads before the computer has answered, or while it cannot. The answer
+// replaces this list on every visit: the computer knows the counts, the sorts and which levels its
+// console view leaves to the desktop view, so nothing here needs to be kept in step by hand.
 const FALLBACK_SHELVES = [
-  {
-    id: 'apps',
-    label: 'Applications',
-    desktopOnly: false,
-    chips: [
-      { id: 'native', label: 'Native' },
-      { id: 'web', label: 'Web' },
-    ],
-  },
-  { id: 'extensions', label: 'Extensions', desktopOnly: false, chips: [] },
-  {
-    id: 'games',
-    label: 'Games',
-    desktopOnly: false,
-    chips: [
-      { id: 'stores', label: 'Stores' },
-      { id: 'titles', label: 'Titles' },
-    ],
-  },
-  {
-    id: 'hubs',
-    label: 'Hubs',
-    desktopOnly: false,
-    chips: [
-      { id: 'video', label: 'Video' },
-      { id: 'music', label: 'Music' },
-      { id: 'social', label: 'Social' },
-      { id: 'cloud', label: 'Cloud' },
-      { id: 'books', label: 'Books' },
-    ],
-  },
-  { id: 'media', label: 'Media', desktopOnly: false, chips: [] },
-  {
-    id: 'shopping',
-    label: 'Shopping',
-    desktopOnly: false,
-    chips: [
-      { id: 'marketplaces', label: 'Marketplaces' },
-      { id: 'electronics', label: 'Electronics' },
-      { id: 'computers', label: 'Computers' },
-      { id: 'hobbies', label: 'Hobbies' },
-      { id: 'home', label: 'Home' },
-      { id: 'fashion', label: 'Fashion' },
-    ],
-  },
+  { id: 'apps', label: 'Applications', chips: [] },
+  { id: 'extensions', label: 'Extensions', chips: [] },
+  { id: 'games', label: 'Games', chips: [] },
+  { id: 'hubs', label: 'Hubs', chips: [] },
+  { id: 'media', label: 'Media', chips: [] },
+  { id: 'shopping', label: 'Shopping', chips: [] },
 ]
 
 const CONSOLE_NOTE =
@@ -772,9 +729,7 @@ function renderPlatforms(groups) {
 }
 
 function markPlatforms() {
-  const box = el('platforms')
-  if (!box) return
-  for (const tab of box.querySelectorAll('.chip')) {
+  for (const tab of el('platforms').querySelectorAll('.chip')) {
     const on = tab.dataset.platform === platform
     tab.classList.toggle('on', on)
     tab.setAttribute('aria-selected', on ? 'true' : 'false')
@@ -823,7 +778,8 @@ function showTiles(answer) {
   const groups = Array.isArray(answer.groups) ? answer.groups : []
   const tiles = Array.isArray(answer.tiles) ? answer.tiles : []
   const searched = el('tiles-search').value.trim()
-  if (answer.group && !groups.some((row) => row.id === platform)) platform = answer.group
+  // The platform row marks the first platform when the one held is not in the list, which is the one
+  // the computer answered with, so the choice is not made twice.
   renderPlatforms(groups)
   renderTiles(tiles)
   if (tiles.length > 0) tilesNote('')

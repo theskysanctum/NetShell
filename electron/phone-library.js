@@ -424,4 +424,4 @@ async function launch(shelf, chipOrId, maybeId) {
   }
 }
 
-module.exports = { shelves, tiles, launch, SHELVES }
+module.exports = { shelves, tiles, launch }

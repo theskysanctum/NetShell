@@ -58,6 +58,8 @@ body {
   flex-direction: column;
   gap: 0;
   overflow: hidden;
+  /* A pull at the top or the bottom of a screen must not bounce the page itself. */
+  overscroll-behavior: none;
 }
 
 .head {
@@ -445,10 +447,6 @@ button.on {
   padding: 12px 4px;
   font-size: 13px;
   font-weight: 600;
-}
-
-body {
-  overscroll-behavior: none;
 }
 
 /* The platforms of the sort in view, above its grid: one plate of small names that scrolls sideways,
