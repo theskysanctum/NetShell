@@ -24,6 +24,10 @@ const MAX_HTML = 400 * 1024
 const BATCH = 6
 const PAUSE_MS = 140
 const SAVE_MS = 4000
+// A tile draws its icon at 34 points, so anything under this is stretched on a high-density screen
+// and reads as a blur. Such an icon is turned down and the next source is asked instead; a site with
+// nothing larger wears its initial, which is sharp at any size.
+const MIN_SIDE = 48
 
 const cache = new Map() // origin -> { icon: data URL or '', at: ms }
 const queue = [] // origins still to look at, in the order they were asked for
@@ -57,6 +61,72 @@ function hostOf(origin) {
   }
 }
 
+// The width and height an icon file declares, read from its own header. Null when the format is not
+// one of those read here, which is not a reason to turn the icon down.
+function sizeOf(dataUrl) {
+  const match = /^data:([^;,]+);base64,(.*)$/s.exec(String(dataUrl || ''))
+  if (!match) return null
+  const type = match[1].toLowerCase()
+  // A vector icon has no size to be short of.
+  if (type.includes('svg')) return { width: 1024, height: 1024 }
+  let buffer = null
+  try {
+    buffer = Buffer.from(match[2], 'base64')
+  } catch {
+    return null
+  }
+  if (buffer.length < 24) return null
+  // PNG: the IHDR chunk holds both sides as 32-bit big-endian numbers.
+  if (buffer[0] === 0x89 && buffer.toString('ascii', 1, 4) === 'PNG') {
+    return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) }
+  }
+  // GIF: the logical screen size, 16-bit little-endian.
+  if (buffer.toString('ascii', 0, 3) === 'GIF') {
+    return { width: buffer.readUInt16LE(6), height: buffer.readUInt16LE(8) }
+  }
+  // ICO: one entry per size, and the largest is the one worth having. A zero side means 256.
+  if (buffer[0] === 0 && buffer[1] === 0 && buffer[2] === 1 && buffer[3] === 0) {
+    const count = buffer.readUInt16LE(4)
+    let best = 0
+    for (let index = 0; index < count; index += 1) {
+      const at = 6 + index * 16
+      if (at + 2 > buffer.length) break
+      best = Math.max(best, buffer[at] === 0 ? 256 : buffer[at], buffer[at + 1] === 0 ? 256 : buffer[at + 1])
+    }
+    return best ? { width: best, height: best } : null
+  }
+  // JPEG: walk the markers to the frame header, which carries the size.
+  if (buffer[0] === 0xff && buffer[1] === 0xd8) {
+    let at = 2
+    while (at + 9 < buffer.length) {
+      if (buffer[at] !== 0xff) {
+        at += 1
+        continue
+      }
+      const marker = buffer[at + 1]
+      if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+        at += 2
+        continue
+      }
+      const length = buffer.readUInt16BE(at + 2)
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+        return { height: buffer.readUInt16BE(at + 5), width: buffer.readUInt16BE(at + 7) }
+      }
+      at += 2 + length
+    }
+    return null
+  }
+  return null
+}
+
+// Whether an icon is too small to draw sharp. An icon whose size cannot be read is kept: a guess
+// against it would throw away good artwork.
+function tooSmall(dataUrl) {
+  const size = sizeOf(dataUrl)
+  if (!size) return false
+  return Math.max(size.width || 0, size.height || 0) < MIN_SIDE
+}
+
 async function download(url) {
   try {
     const response = await fetch(new URL(url).toString(), { signal: AbortSignal.timeout(TIMEOUT_MS) })
@@ -65,7 +135,8 @@ async function download(url) {
     if (!type.startsWith('image/')) return ''
     const buffer = Buffer.from(await response.arrayBuffer())
     if (!buffer.length || buffer.length > MAX_BYTES) return ''
-    return `data:${type};base64,${buffer.toString('base64')}`
+    const icon = `data:${type};base64,${buffer.toString('base64')}`
+    return tooSmall(icon) ? '' : icon
   } catch {
     return ''
   }
@@ -85,20 +156,33 @@ async function iconFromPage(origin) {
     return ''
   }
 
+  // The largest icon the page offers is asked for first: an apple-touch-icon is usually 180 points,
+  // a "sizes" list names its own, and a vector icon is sharp at any size. A mask icon is a single
+  // flat colour meant to be tinted, so it comes last.
   const hrefs = []
   for (const tag of html.match(/<link\b[^>]*>/gi) || []) {
     const rel = (tag.match(/\brel\s*=\s*["']?([^"'>]+)["']?/i) || [])[1] || ''
     if (!/\bicon\b/i.test(rel) && !/apple-touch-icon/i.test(rel)) continue
     const href = (tag.match(/\bhref\s*=\s*["']([^"']+)["']/i) || [])[1]
     if (!href) continue
+    let score = 0
+    if (/apple-touch-icon/i.test(rel)) score += 1000
+    const sizes = (tag.match(/\bsizes\s*=\s*["']?([^"'>]+)["']?/i) || [])[1] || ''
+    for (const one of sizes.split(/\s+/)) {
+      const match = /^(\d+)x(\d+)$/i.exec(one)
+      if (match) score = Math.max(score, Number(match[1]))
+    }
+    if (/\.svg(?:[?#]|$)/i.test(href)) score += 500
+    if (/mask-icon/i.test(rel)) score -= 2000
     try {
-      hrefs.push(new URL(href, `${origin}/`).toString())
+      hrefs.push({ href: new URL(href, `${origin}/`).toString(), score })
     } catch {
       // a link that does not resolve is not an icon
     }
   }
-  for (const href of hrefs.slice(0, 4)) {
-    const icon = await download(href)
+  hrefs.sort((one, two) => two.score - one.score)
+  for (const one of hrefs.slice(0, 6)) {
+    const icon = await download(one.href)
     if (icon) return icon
   }
   return ''
@@ -118,9 +202,11 @@ async function fetchIcon(origin) {
     if (icon) return icon
   }
 
+  // The services last, and at the largest size Google will hand over: its answer is a scaled copy of
+  // the site's own icon, so a small one here is the site's own small icon again.
   const host = hostOf(origin)
   const [google, duck] = await Promise.all([
-    download(`https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(host)}`),
+    download(`https://www.google.com/s2/favicons?sz=128&domain=${encodeURIComponent(host)}`),
     download(`https://icons.duckduckgo.com/ip3/${encodeURIComponent(host)}.ico`),
   ])
   return google || duck || ''
@@ -129,6 +215,9 @@ async function fetchIcon(origin) {
 function stale(origin) {
   const entry = cache.get(origin)
   if (!entry) return true
+  // An icon kept from before the size rule is asked for again, so a fuzzy one is replaced once
+  // rather than waiting out its week.
+  if (entry.icon && tooSmall(entry.icon)) return true
   return Date.now() - (entry.at || 0) > TTL_MS
 }
 

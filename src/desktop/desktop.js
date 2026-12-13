@@ -1650,7 +1650,7 @@ function icon(name) {
 // address to ask about or the image cannot be fetched.
 function logoUrl(url) {
   try {
-    return `https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(new URL(url).hostname)}`
+    return `https://www.google.com/s2/favicons?sz=128&domain=${encodeURIComponent(new URL(url).hostname)}`
   } catch {
     return ''
   }
