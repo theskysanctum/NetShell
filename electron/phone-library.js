@@ -2,8 +2,9 @@
 
 // The launcher's own shelves, for a phone.
 //
-// NetShell Connect shows the same things the launcher draws — Applications, Games, Hubs, Media and
-// Shopping — with the same sub-menus under them, and starts one on the computer when a tile is tapped.
+// NetShell Connect shows the same things the launcher draws — Applications, Extensions, Games, Hubs,
+// Media and Shopping, in the order its tab row draws them — with the same sub-menus under them, and
+// starts one on the computer when a tile is tapped.
 // Nothing here keeps a list of its own: every shelf is built from the module the launcher itself
 // reads, so a program added on the computer turns up on the phone without a second copy of the data,
 // and a launch goes through the same function the launcher calls.
@@ -15,6 +16,7 @@
 
 const appList = require('./apps')
 const programs = require('./programs')
+const extensions = require('./extensions')
 const gaming = require('./gaming')
 const games = require('./games')
 const media = require('./media')
@@ -42,6 +44,8 @@ function shopChips() {
   return [...seen.values()]
 }
 
+// The top levels, in the order the launcher's tab row draws them. A level with no sub-menu of its own
+// carries no chips: the phone opens its tiles straight away, the way its tab opens one list.
 const SHELVES = [
   {
     id: 'apps',
@@ -53,6 +57,7 @@ const SHELVES = [
       { id: 'web', label: 'Web' },
     ],
   },
+  { id: 'extensions', label: 'Extensions', chips: [] },
   {
     id: 'games',
     label: 'Games',
@@ -62,9 +67,14 @@ const SHELVES = [
     ],
   },
   { id: 'hubs', label: 'Hubs', chips: HUB_CHIPS },
-  { id: 'media', label: 'Media', chips: [{ id: 'films', label: 'Films' }] },
+  { id: 'media', label: 'Media', chips: [] },
   { id: 'shopping', label: 'Shopping', desktopOnly: true, chips: shopChips() },
 ]
+
+// The sub-menu a shelf opens on. A shelf with none has no sub-menu to name, so the answer is empty.
+function firstChip(entry) {
+  return entry && entry.chips.length ? entry.chips[0].id : ''
+}
 
 // A shelf is only read when it is asked for, and the answer is kept for a few seconds: a phone that
 // changes chips quickly must not rescan folders for each tap.
@@ -176,6 +186,22 @@ function shopTiles(chip) {
     }))
 }
 
+// Extensions are the user's own programs in their own folder, so one list holds them all: the
+// launcher's Extensions tab has no chips either.
+async function extensionTiles() {
+  try {
+    const rows = extensions.list()
+    return (Array.isArray(rows) ? rows : []).map((row) => ({
+      id: String(row.id ?? ''),
+      name: text(row, ['name', 'title'], 'Untitled'),
+      detail: row.kind === 'app' ? 'App' : 'Tool',
+      kind: 'extension',
+    }))
+  } catch {
+    return []
+  }
+}
+
 async function mediaTiles() {
   const result = (await media.read()) || {}
   const rows = Array.isArray(result.items) ? result.items : []
@@ -187,29 +213,71 @@ async function mediaTiles() {
   }))
 }
 
-// The library is the one shelf the launcher reads on demand, so its scan is the most expensive thing
-// here. A failure to scan is an empty shelf, never an error the phone has to read.
+// Titles is the library, and the library is platforms: this PC's own games, the web games, then the
+// emulated platforms A to Z, the way the launcher's Titles shelf draws them. A tile carries its
+// platform in `group` and its platform's name in `groupLabel`, so the phone can draw the platform row
+// without a second list of its own. The scan is the most expensive read here: a failure is an empty
+// shelf, never an error the phone has to read.
 async function titleTiles() {
+  const groups = []
+  const groupOf = (id, label) => {
+    const known = groups.find((row) => row.id === id)
+    if (known) return known
+    const fresh = { id, label, tiles: [] }
+    groups.push(fresh)
+    return fresh
+  }
+  try {
+    const store = (await games.list()) || {}
+    for (const row of store.entries || []) {
+      if (!row || row.kind === 'web') continue
+      groupOf('pc', 'This PC').tiles.push({
+        id: String(row.id ?? ''),
+        name: text(row, ['name', 'title', 'label'], 'Untitled'),
+        detail: text(row, ['platform'], ''),
+        kind: 'added-game',
+      })
+    }
+  } catch {}
+  try {
+    const snapshot = (await gaming.list()) || {}
+    for (const row of snapshot.webGames || []) {
+      if (!row || row.adult) continue
+      groupOf('web', 'Web Games').tiles.push({
+        id: String(row.id ?? ''),
+        name: text(row, ['name', 'title', 'label'], 'Untitled'),
+        detail: '',
+        kind: 'game',
+      })
+    }
+  } catch {}
   try {
     const result = (await emulation.scan()) || {}
-    // The library is the platforms the scan found, each with its games: a tile carries both, because
-    // a platform slug alone does not name the game and a file alone does not say how to start it.
-    const tiles = []
-    for (const platform of result.platforms || []) {
+    const platforms = [...(result.platforms || [])].sort((a, b) =>
+      String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' }),
+    )
+    for (const platform of platforms) {
+      const label = text(platform, ['name', 'title'], String(platform.slug || 'Games'))
       for (const game of platform.games || []) {
         const file = String(game.path ?? game.file ?? game.rom ?? '')
-        tiles.push({
+        groupOf(String(platform.slug || label), label).tiles.push({
           id: `${platform.slug}:${file || game.name}`,
           name: text(game, ['name', 'title', 'label'], 'Untitled'),
-          detail: text(platform, ['name', 'title'], 'Game'),
+          detail: label,
           kind: 'emulation',
         })
       }
     }
-    return tiles
-  } catch {
-    return []
+  } catch {}
+  // A to Z inside a platform, in the numbers-aware order the launcher reads a shelf in.
+  const tiles = []
+  for (const group of groups) {
+    group.tiles.sort((a, b) =>
+      String(a.name).localeCompare(String(b.name), undefined, { numeric: true, sensitivity: 'base' }),
+    )
+    for (const tile of group.tiles) tiles.push({ ...tile, group: group.id, groupLabel: group.label })
   }
+  return tiles
 }
 
 async function hubTiles(chip) {
@@ -223,7 +291,7 @@ async function hubTiles(chip) {
 async function shelfTiles(shelf, chip) {
   const entry = SHELVES.find((row) => row.id === shelf)
   if (!entry) return []
-  const wanted = entry.chips.some((row) => row.id === chip) ? chip : entry.chips[0].id
+  const wanted = entry.chips.some((row) => row.id === chip) ? chip : firstChip(entry)
   if (entry.id === 'apps') {
     if (wanted === 'web') {
       const { webApps } = await siteGroups()
@@ -231,6 +299,7 @@ async function shelfTiles(shelf, chip) {
     }
     return programTiles()
   }
+  if (entry.id === 'extensions') return extensionTiles()
   if (entry.id === 'games') return wanted === 'titles' ? titleTiles() : storeTiles()
   if (entry.id === 'hubs') return hubTiles(wanted)
   if (entry.id === 'media') return mediaTiles()
@@ -255,7 +324,7 @@ async function shelves() {
   for (const shelf of SHELVES) {
     let count = 0
     try {
-      count = (await shelfTiles(shelf.id, shelf.chips[0].id)).length
+      count = (await shelfTiles(shelf.id, firstChip(shelf))).length
     } catch {
       count = 0
     }
@@ -271,17 +340,46 @@ async function shelves() {
   return counts
 }
 
-async function tiles(shelf, chip) {
+// The platforms a list carries, in the order it lists them, with their counts.
+function groupsOf(list) {
+  const groups = []
+  for (const tile of list) {
+    if (!tile.group) continue
+    const known = groups.find((row) => row.id === tile.group)
+    if (known) known.count += 1
+    else groups.push({ id: tile.group, label: tile.groupLabel || tile.group, count: 1 })
+  }
+  return groups
+}
+
+/**
+ * One shelf, one sort, narrowed to one platform or to a search. The sort itself is read once and kept
+ * for a few seconds; the platform and the search narrow the answer here, because a library of
+ * thousands of games is more than a phone should receive in one message.
+ */
+async function tiles(shelf, chip, group, query) {
   const wanted = String(shelf || '')
   const entry = SHELVES.find((row) => row.id === wanted)
-  if (!entry) return []
-  const chosen = entry.chips.some((row) => row.id === chip) ? String(chip) : entry.chips[0].id
-  return cached(`${wanted}:${chosen}`, () => shelfTiles(wanted, chosen))
+  if (!entry) return { groups: [], tiles: [], group: '' }
+  const chosen = entry.chips.some((row) => row.id === chip) ? String(chip) : firstChip(entry)
+  const list = await cached(`${wanted}:${chosen}`, () => shelfTiles(wanted, chosen))
+  const groups = groupsOf(list)
+  const asked = groups.some((row) => row.id === group) ? String(group) : ''
+  const chosenGroup = asked || (groups.length ? groups[0].id : '')
+  const text = String(query || '').trim().toLowerCase()
+  // A search looks through the whole sort, across platforms: it is what a person turns to when they
+  // do not know which platform a title is filed under.
+  const rows = text
+    ? list.filter((tile) => String(tile.name || '').toLowerCase().includes(text))
+    : list.filter((tile) => !chosenGroup || !tile.group || tile.group === chosenGroup)
+  return { groups, tiles: rows, group: chosenGroup }
 }
 
 // A tap on a tile starts the same thing the launcher starts. The kind says which module owns it,
-// because an id is only unique inside its own shelf.
-async function launch(shelf, id) {
+// because an id is only unique inside its own shelf. The sort the tile was tapped from is read first,
+// so an emulated title is looked for in the library rather than in the stores; a page that sends only
+// the tile has every sort of the shelf searched instead.
+async function launch(shelf, chipOrId, maybeId) {
   const entry = SHELVES.find((row) => row.id === String(shelf || ''))
   if (!entry) return { ok: false, error: 'That shelf is not offered.' }
   if (entry.desktopOnly && (await consoleView())) {
@@ -290,17 +388,21 @@ async function launch(shelf, id) {
       error: `The computer is in the console view, which leaves ${entry.label} to the desktop view. Open the desktop view on the computer first.`,
     }
   }
-  const all = await tiles(shelf)
-  let tile = all.find((row) => row.id === String(id ?? ''))
-  // A tile from another chip of the same shelf is still that shelf's tile.
-  if (!tile && entry.id === 'apps') {
-    const { webApps } = await siteGroups()
-    const site = webApps.find((row) => String(row.id) === String(id))
-    if (site) tile = siteTile(site, 'site')
+  const fromSort = typeof maybeId === 'string'
+  const id = fromSort ? maybeId : chipOrId
+  const sorts = entry.chips.length ? entry.chips.map((row) => row.id) : ['']
+  const tapped = fromSort && entry.chips.some((row) => row.id === chipOrId) ? String(chipOrId) : ''
+  const order = tapped ? [tapped, ...sorts.filter((row) => row !== tapped)] : sorts
+  let tile = null
+  for (const sort of order) {
+    const list = await shelfTiles(entry.id, sort)
+    tile = list.find((row) => row.id === String(id ?? ''))
+    if (tile) break
   }
   if (!tile) return { ok: false, error: 'That tile is no longer on the computer.' }
   try {
     if (tile.kind === 'program') return (await programs.launch(tile.id)) || { ok: true }
+    if (tile.kind === 'extension') return (await extensions.launch(tile.id)) || { ok: true }
     if (tile.kind === 'game') return (await gaming.launch(tile.id)) || { ok: true }
     if (tile.kind === 'added-game') return (await games.launch(tile.id)) || { ok: true }
     if (tile.kind === 'film') {

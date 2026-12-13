@@ -1,7 +1,7 @@
 <!doctype html>
-<!-- build 7: a list of remotes, one screen each, like Unified Remote. A phone that still shows
-     everything on one page holds an older copy: close the app fully, or clear its data, and open it
-     again. -->
+<!-- build 8: a list of remotes, one screen each, like Unified Remote, with the shelves walked in
+     steps: the top levels, their sorts, then the tiles. A phone that still shows everything on one
+     page holds an older copy: close the app fully, or clear its data, and open it again. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -54,7 +54,7 @@
              the header comes back here. -->
         <section class="screen" data-screen="home">
           <div class="remotes">
-            <button class="remote" type="button" data-remote="tiles">
+            <button class="remote" type="button" data-remote="shelves">
               <span class="remote-icon" aria-hidden="true">▦</span>
               <span class="remote-text">
                 <strong>Shelves</strong>
@@ -136,22 +136,38 @@
           </div>
         </section>
 
-        <!-- Tiles: the launcher's own shelves, read from the computer, with a tap to start one. -->
+        <!-- Shelves: the launcher's top levels, in the order its tab row draws them. A level opens its
+             own sorts, and a sort opens its tiles. -->
+        <section class="screen" data-screen="shelves" hidden>
+          <div id="shelf-list" class="remotes" role="list" aria-label="Shelves"></div>
+        </section>
+
+        <!-- The sorts of the level in view: Native and Web under Applications, Stores and Titles
+             under Games. A level with one list opens its tiles instead of drawing this step. -->
+        <section class="screen" data-screen="sorts" hidden>
+          <h2 id="sort-title"></h2>
+          <div id="sort-list" class="remotes" role="list" aria-label="Sorts"></div>
+        </section>
+
+        <!-- Tiles: one shelf, one sort. A sort whose tiles carry platforms draws that row above the
+             grid, and the search field narrows what is already on the phone. -->
         <section class="screen" data-screen="tiles" hidden>
+          <h2 id="tiles-title"></h2>
+          <div id="platforms" class="chips" role="tablist" aria-label="Platforms" hidden></div>
+          <input
+            id="tiles-search"
+            class="search"
+            type="search"
+            placeholder="Search"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Search the tiles"
+          />
           <p id="tiles-note" class="note">Loading…</p>
           <div id="tiles-grid" class="tiles" role="list" aria-label="Tiles"></div>
         </section>
       </div>
     </main>
-
-    <!-- The shelves' own dock: the kinds and the shelves of the remote in view. It belongs to the
-         Shelves screen, so every other remote gets the height back. -->
-    <footer id="dock" class="dock" hidden>
-      <div id="chips" class="chips" role="tablist" aria-label="Kinds" hidden></div>
-      <nav id="tabs" class="tabs" hidden aria-label="Shelves">
-        <div id="shelves" class="shelves" role="tablist" aria-label="Shelves"></div>
-      </nav>
-    </footer>
 
     <script src="app.js"></script>
   </body>

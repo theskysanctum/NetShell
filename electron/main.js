@@ -1562,9 +1562,14 @@ if (!app.requestSingleInstanceLock()) {
     netshellConnect.setApi({
       'library.shelves': () => phoneLibrary.shelves(),
       // The second argument is the shelf's sub-menu: the same chips the launcher draws under its
-      // tabs. An old phone that sends only the shelf gets that shelf's first chip.
-      'library.tiles': (shelf, chip) => phoneLibrary.tiles(shelf, chip),
-      'library.launch': (shelf, id) => phoneLibrary.launch(shelf, id),
+      // tabs. An old phone that sends only the shelf gets that shelf's first chip. After them come the
+      // platform and the search, which narrow the answer: a library of thousands of games is more than
+      // one message should carry. Every argument is passed on, or the phone would be sent the first
+      // platform whatever it asked for.
+      'library.tiles': (shelf, chip, group, query) => phoneLibrary.tiles(shelf, chip, group, query),
+      // The third argument is the sort the tap came from, so an emulated title is looked for in the
+      // library rather than in the stores. A phone that sends only the tile still starts it.
+      'library.launch': (shelf, chip, id) => phoneLibrary.launch(shelf, chip, id),
       'pad.set': (state) => gamepad.phonePad(state || {}),
       'link.state': () => netshellConnect.state(),
     })

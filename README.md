@@ -306,10 +306,12 @@ opens one, and the arrow in the header comes back to the list.
   its name and port. No secret is in the answer.
 - **Three ways in.** The app can **find my computer** from that probe, **scan the QR code** the
   computer draws with its camera, or have the address **typed in**.
-- **What the phone shows.** Three remotes, one to a screen. **Shelves** carries the launcher's own
-  shelves in a dock — Applications (Native, Web), Games (Stores, Titles), Hubs (Video, Music, Social,
-  Cloud, Books), Media (Films) and Shopping — and a tap starts one. **Mouse** is the trackpad, with its
-  left click, right click and scroll. **Keyboard** is the text field, the held keys, the key grid, and
+- **What the phone shows.** Three remotes, one to a screen. **Shelves** walks the launcher's own
+  steps: the top levels in its tab order — Applications, Extensions, Games, Hubs, Media, Shopping —
+  then the sorts of the one picked (Native and Web under Applications, Stores and Titles under Games),
+  then the tiles, each with the count the computer gave. Titles draws its platforms, This PC and Web
+  Games first and the emulated ones after, with a search field above the grid. A tap starts a tile.
+  **Mouse** is the trackpad, with its left click, right click and scroll. **Keyboard** is the text field, the held keys, the key grid, and
   the clipboard at its foot: **Paste from computer** puts the computer's clipboard in the field, and
   **Copy to computer** writes the field back as the computer's clipboard.
 - **What it launches.** Programs, games, films, emulated titles and sites. It refuses Applications

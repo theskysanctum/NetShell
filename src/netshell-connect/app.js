@@ -73,15 +73,12 @@ function deviceName() {
 function showPaired(host) {
   pairSection.hidden = true
   mainSection.hidden = false
-  el('tabs').hidden = false
   el('title').textContent = host || 'NetShell Connect'
   showScreen(screen)
 }
 
 function showPair(noteText) {
   mainSection.hidden = true
-  el('dock').hidden = true
-  el('tabs').hidden = true
   el('back').hidden = true
   pairSection.hidden = false
   if (noteText) {
@@ -175,12 +172,13 @@ function showScreen(name) {
   for (const item of screens) item.hidden = item.dataset.screen !== name
   document.body.dataset.screen = name
   el('back').hidden = name === 'home'
-  // The shelves' dock belongs to the shelves: another remote gives the height back.
-  el('dock').hidden = name !== 'tiles'
-  markShelves()
   // The phone's keyboard belongs to the keys screen, so leaving it puts that keyboard away too.
   if (name !== 'keys') el('typing').blur()
-  if (name === 'tiles') openTiles()
+  // The shelves are three steps: the list, one level's sorts, then one sort's tiles. Each step reads
+  // what the computer says as it opens, so a view changed on the computer shows here.
+  if (name === 'shelves') openShelves()
+  else if (name === 'sorts') renderSortList()
+  else if (name === 'tiles') openTiles()
 }
 
 // The phone's own Back key is the header's arrow: each remote is a step in the history, so Back goes
@@ -305,7 +303,8 @@ function handle(message) {
     case 'state':
       // The computer can change its view while the phone is open, and the view decides which shelves
       // are off. The screen that draws them reads the list again.
-      if (document.body.dataset.screen === 'tiles') openTiles()
+      if (document.body.dataset.screen === 'shelves') openShelves()
+      else if (document.body.dataset.screen === 'tiles') openTiles()
       break
     default:
       break
@@ -583,15 +582,17 @@ function announcement() {
   }
 }
 
-// --- Tiles: the launcher's shelves ---------------------------------------------------------------
+// --- Shelves: the top levels, their sorts, then their tiles --------------------------------------
 //
-// The shelves are the launcher's own: Applications, Games, Titles, Hubs, Media and Shopping. The
-// computer reads them from the same stores it draws on its screen, so a site added on the computer
-// turns up here without the phone knowing anything about it.
+// The launcher's shelf row is three steps deep, and the phone walks the same steps: the top levels in
+// the order its tab row draws them (Applications, Extensions, Games, Hubs, Media, Shopping), the sorts
+// of the level in view (Native and Web under Applications, Stores and Titles under Games), and the
+// tiles of one sort. A level with a single list has no step of its own and opens its tiles straight
+// away. A sort whose tiles carry platforms, as Titles does, draws that row above the grid, and the
+// search field narrows what is already on the phone.
 
-// What the tabs read before the computer has answered: the launcher's five shelves and their
-// sub-menus. The answer replaces this list on every visit to the screen, because the computer also
-// says which shelves its console view leaves to the desktop view.
+// What the screens read before the computer has answered. The answer replaces this list on every
+// visit, because the computer also says which levels its console view leaves to the desktop view.
 const FALLBACK_SHELVES = [
   {
     id: 'apps',
@@ -602,6 +603,7 @@ const FALLBACK_SHELVES = [
       { id: 'web', label: 'Web' },
     ],
   },
+  { id: 'extensions', label: 'Extensions', desktopOnly: false, chips: [] },
   {
     id: 'games',
     label: 'Games',
@@ -623,8 +625,20 @@ const FALLBACK_SHELVES = [
       { id: 'books', label: 'Books' },
     ],
   },
-  { id: 'media', label: 'Media', desktopOnly: false, chips: [{ id: 'films', label: 'Films' }] },
-  { id: 'shopping', label: 'Shopping', desktopOnly: false, chips: [{ id: 'marketplaces', label: 'Marketplaces' }] },
+  { id: 'media', label: 'Media', desktopOnly: false, chips: [] },
+  {
+    id: 'shopping',
+    label: 'Shopping',
+    desktopOnly: false,
+    chips: [
+      { id: 'marketplaces', label: 'Marketplaces' },
+      { id: 'electronics', label: 'Electronics' },
+      { id: 'computers', label: 'Computers' },
+      { id: 'hobbies', label: 'Hobbies' },
+      { id: 'home', label: 'Home' },
+      { id: 'fashion', label: 'Fashion' },
+    ],
+  },
 ]
 
 const CONSOLE_NOTE =
@@ -633,7 +647,9 @@ const CONSOLE_NOTE =
 let shelvesList = FALLBACK_SHELVES
 let shelf = 'apps'
 let chip = 'native'
+let platform = ''
 let tilesRequest = 0
+let searchTimer = null
 
 // The shelf in view, as the computer last described it.
 function shelfEntry() {
@@ -645,89 +661,124 @@ function shelfChips() {
   return entry && Array.isArray(entry.chips) ? entry.chips : []
 }
 
-// The tabs carry the shelf name only, the way the launcher's own tabs do: a count beside every name is
-// clutter in a row this narrow. A shelf the console view does not draw says Off after its name.
-function renderShelves() {
-  const box = el('shelves')
+function shelfLabel() {
+  const entry = shelfEntry()
+  return entry ? entry.label : 'Shelves'
+}
+
+function chipLabel() {
+  const sort = shelfChips().find((row) => row.id === chip)
+  return sort ? sort.label : ''
+}
+
+// The two steps above the tiles are lists of rows, drawn the way the remotes are: one full-width row
+// per thing, with its name and a short line under it.
+function renderRows(box, entries, pick) {
   box.textContent = ''
-  for (const entry of shelvesList) {
+  for (const entry of entries) {
     const button = document.createElement('button')
     button.type = 'button'
-    button.className = 'tab'
-    button.dataset.shelf = entry.id
-    button.setAttribute('role', 'tab')
-    button.textContent = entry.desktopOnly ? `${entry.label} · Off` : entry.label
-    button.addEventListener('click', () => {
-      shelf = entry.id
-      const chips = shelfChips()
-      chip = chips.length ? chips[0].id : ''
-      markShelves()
-      renderChips()
-      // A tab is a way back to the tiles from any screen: the launcher opens its grid whatever else
-      // was on top, and so does this.
-      if (screen !== 'tiles') {
-        showScreen('tiles')
-        return
-      }
-      loadTiles()
-    })
+    button.className = 'remote'
+    button.setAttribute('role', 'listitem')
+    const text = document.createElement('span')
+    text.className = 'remote-text'
+    const name = document.createElement('strong')
+    name.textContent = entry.label
+    text.append(name)
+    if (entry.detail) {
+      const line = document.createElement('span')
+      line.textContent = entry.detail
+      text.append(line)
+    }
+    button.append(text)
+    button.addEventListener('click', () => pick(entry))
     box.append(button)
   }
-  markShelves()
 }
 
-function markShelves() {
-  const box = el('shelves')
-  if (!box) return
-  for (const tab of box.querySelectorAll('.tab')) {
-    const entry = shelvesList.find((row) => row.id === tab.dataset.shelf)
-    const on = tab.dataset.shelf === shelf && screen === 'tiles'
-    tab.classList.toggle('on', on)
-    tab.classList.toggle('off', Boolean(entry && entry.desktopOnly))
-    tab.setAttribute('aria-selected', on ? 'true' : 'false')
-  }
+// The top levels, with the count the computer gave, and a word about one its console view leaves off.
+function renderShelfList() {
+  const entries = shelvesList.map((entry) => ({
+    id: entry.id,
+    label: entry.label,
+    detail: entry.desktopOnly
+      ? 'Off while the computer is in the console view'
+      : entry.count
+        ? entry.count === 1
+          ? '1 item'
+          : `${entry.count} items`
+        : 'Empty',
+  }))
+  renderRows(el('shelf-list'), entries, (entry) => openShelf(entry.id))
 }
 
-// The sub-menus under the shelf in view: Native and Web under Applications, Stores and Titles under
-// Games, one per shelf. A shelf with a single kind draws none.
-function renderChips() {
-  const box = el('chips')
-  if (!box) return
+function renderSortList() {
+  el('sort-title').textContent = shelfLabel()
+  const entries = shelfChips().map((entry) => ({ id: entry.id, label: entry.label }))
+  renderRows(el('sort-list'), entries, (entry) => openSort(entry.id))
+}
+
+// One step down, always through history, so the header arrow and the phone's Back key agree.
+function step(name) {
+  history.pushState({ screen: name }, '')
+  showScreen(name)
+}
+
+function openShelf(id) {
+  shelf = id
+  platform = ''
+  el('tiles-search').value = ''
   const chips = shelfChips()
-  box.textContent = ''
-  box.hidden = chips.length < 2
-  for (const entry of chips) {
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.className = 'chip'
-    button.dataset.chip = entry.id
-    button.setAttribute('role', 'tab')
-    button.textContent = entry.label
-    button.addEventListener('click', () => {
-      if (chip === entry.id) return
-      chip = entry.id
-      markChips()
-      loadTiles()
-    })
-    box.append(button)
-  }
-  markChips()
+  chip = chips.length ? chips[0].id : ''
+  step(chips.length > 1 ? 'sorts' : 'tiles')
 }
 
-function markChips() {
-  const box = el('chips')
-  if (!box) return
-  for (const tab of box.querySelectorAll('.chip')) {
-    const on = tab.dataset.chip === chip
-    tab.classList.toggle('on', on)
-    tab.setAttribute('aria-selected', on ? 'true' : 'false')
-  }
+function openSort(id) {
+  chip = id
+  platform = ''
+  el('tiles-search').value = ''
+  step('tiles')
 }
 
 function tilesNote(text) {
   const line = el('tiles-note')
   line.textContent = text
   line.hidden = !text
+}
+
+// The platforms of the sort in view, in the order the computer listed them. A sort without them, or
+// with a single one, draws no row: there would be nothing to choose. A search steps the row aside,
+// because its answer comes from every platform at once.
+function renderPlatforms(groups) {
+  const box = el('platforms')
+  if (!groups.some((row) => row.id === platform)) platform = groups.length ? groups[0].id : ''
+  box.hidden = Boolean(el('tiles-search').value.trim()) || groups.length < 2
+  box.textContent = ''
+  for (const group of groups) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'chip'
+    button.dataset.platform = group.id
+    button.setAttribute('role', 'tab')
+    button.textContent = group.label
+    button.addEventListener('click', () => {
+      if (platform === group.id) return
+      platform = group.id
+      loadTiles()
+    })
+    box.append(button)
+  }
+  markPlatforms()
+}
+
+function markPlatforms() {
+  const box = el('platforms')
+  if (!box) return
+  for (const tab of box.querySelectorAll('.chip')) {
+    const on = tab.dataset.platform === platform
+    tab.classList.toggle('on', on)
+    tab.setAttribute('aria-selected', on ? 'true' : 'false')
+  }
 }
 
 function renderTiles(tiles) {
@@ -742,7 +793,9 @@ function renderTiles(tiles) {
     name.className = 'tile-name'
     name.textContent = tile.name || 'Untitled'
     button.append(name)
-    if (tile.detail) {
+    // The second line says what the tile is: a platform, a host, a program's folder. Under a platform
+    // row it would repeat the name already pressed, so a tile of that platform leaves it off.
+    if (tile.detail && (el('platforms').hidden || tile.group !== platform)) {
       const detail = document.createElement('span')
       detail.className = 'tile-detail'
       detail.textContent = tile.detail
@@ -755,7 +808,7 @@ function renderTiles(tiles) {
 
 async function launchTile(tile) {
   tilesNote(`Starting ${tile.name}…`)
-  const result = await call('library.launch', shelf, tile.id)
+  const result = await call('library.launch', shelf, chip, tile.id)
   if (!result.ok) {
     tilesNote(result.error)
     return
@@ -764,48 +817,75 @@ async function launchTile(tile) {
   tilesNote(answer.ok === false ? answer.error || `${tile.name} did not start.` : `Launched ${tile.name}`)
 }
 
+// What the computer answered for the sort in view: its platforms, and the tiles of the platform in
+// view, or of a search that was made across all of them.
+function showTiles(answer) {
+  const groups = Array.isArray(answer.groups) ? answer.groups : []
+  const tiles = Array.isArray(answer.tiles) ? answer.tiles : []
+  const searched = el('tiles-search').value.trim()
+  if (answer.group && !groups.some((row) => row.id === platform)) platform = answer.group
+  renderPlatforms(groups)
+  renderTiles(tiles)
+  if (tiles.length > 0) tilesNote('')
+  else tilesNote(searched ? `Nothing here matches “${searched}”.` : 'Nothing on this shelf yet.')
+}
+
 async function loadTiles() {
+  const entry = shelfEntry()
+  const query = el('tiles-search').value.trim()
+  el('tiles-title').textContent = chipLabel() ? `${shelfLabel()} · ${chipLabel()}` : shelfLabel()
   // A shelf the computer's console view leaves to the desktop view is not asked for at all: the phone
   // says why it is empty instead of showing tiles that would be refused.
-  const entry = shelfEntry()
   if (entry && entry.desktopOnly) {
     ++tilesRequest
     el('tiles-grid').textContent = ''
+    el('platforms').hidden = true
     tilesNote(CONSOLE_NOTE)
     return
   }
   const request = ++tilesRequest
   tilesNote('Loading…')
   el('tiles-grid').textContent = ''
-  const result = await call('library.tiles', shelf, chip)
+  // The computer narrows the list, because a sort can hold thousands of titles: one platform, or the
+  // matches of a search that spans them all.
+  const result = await call('library.tiles', shelf, chip, query ? '' : platform, query)
   if (request !== tilesRequest) return
   if (!result.ok) {
     tilesNote(result.error)
     return
   }
-  const tiles = Array.isArray(result.value) ? result.value : []
-  renderTiles(tiles)
-  tilesNote(tiles.length === 0 ? 'Nothing on this shelf yet.' : '')
+  showTiles(result.value || {})
 }
 
 // The shelves are read again on every visit: the computer may have changed its view since the last
-// one, and that changes which tabs are off.
+// one, and that changes which levels are off.
 async function refreshShelves() {
   const result = await call('library.shelves')
   if (!result.ok || !Array.isArray(result.value) || result.value.length === 0) return
   shelvesList = result.value
-  // The shelf or the kind the phone was on may be gone from the answer, so both are checked.
+  // The level or the sort the phone was on may be gone from the answer, so both are checked.
   if (!shelvesList.some((entry) => entry.id === shelf)) shelf = shelvesList[0].id
   const chips = shelfChips()
   if (!chips.some((entry) => entry.id === chip)) chip = chips.length ? chips[0].id : ''
 }
 
+async function openShelves() {
+  await refreshShelves()
+  renderShelfList()
+}
+
 async function openTiles() {
   await refreshShelves()
-  renderShelves()
-  renderChips()
+  el('tiles-search').value = ''
+  platform = ''
   await loadTiles()
 }
+
+// A pause of a fifth of a second sends one ask per word rather than one per letter.
+el('tiles-search').addEventListener('input', () => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => loadTiles(), 220)
+})
 
 // --- The rest of the phone app -----------------------------------------------------------------
 

@@ -377,64 +377,6 @@ body.pinged {
   font-size: 12.5px;
 }
 
-/* The dock along the bottom, where the thumb rests: the kinds, the shelves and the controls in one
-   column, everything else above them. It takes its own height and never scrolls with the grid. */
-.dock {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  flex: none;
-  padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--line);
-  background: linear-gradient(180deg, rgba(8, 9, 11, 0.82), var(--bg) 60%);
-}
-
-/* The chip row belongs to the tiles, so no other screen carries it. */
-body:not([data-screen='tiles']) .chips {
-  display: none;
-}
-
-/* The shelf row: one plate holding the tabs, exactly the plate the launcher draws under its title
-   bar. Five names share a phone's width, so the plate scrolls sideways rather than squeezing a label
-   into a sliver. */
-.tabs {
-  display: flex;
-  padding: 3px;
-  gap: 2px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--elev);
-  overflow-x: auto;
-  scrollbar-width: none;
-  flex: none;
-}
-
-.tabs::-webkit-scrollbar {
-  display: none;
-}
-
-.tab {
-  flex: 1 0 auto;
-  padding: 9px 14px;
-  /* The label size follows the window, so a narrow phone keeps whole words. */
-  font-size: clamp(11px, 3.1vw, 12.5px);
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-/* The lit tab is filled with the accent, the way the launcher marks the shelf in view. */
-.tab.on {
-  background: var(--blend-fill);
-  color: var(--accent-ink);
-  box-shadow: 0 6px 18px -12px var(--accent-glow);
-}
-
 .pad-buttons {
   display: flex;
   gap: 8px;
@@ -509,8 +451,8 @@ body {
   overscroll-behavior: none;
 }
 
-/* The sub-menus under the shelf in view: the same plate as the tab row, one size down, so the two
-   read as the same kind of control. */
+/* The platforms of the sort in view, above its grid: one plate of small names that scrolls sideways,
+   because a library can hold more platforms than a phone's width can show. */
 .chips {
   display: flex;
   gap: 2px;
@@ -544,17 +486,12 @@ body {
   color: var(--accent-ink);
 }
 
-/* A shelf the computer's console view leaves to the desktop view: still readable, plainly off. */
-.tab.off {
-  opacity: 0.55;
-}
-
-/* --- Shelves: the launcher's tabs, in the plate along the bottom -------------------------------- */
-
-.shelves {
-  display: flex;
-  gap: 2px;
-  align-items: stretch;
+/* The search field under the platform row: it narrows the tiles already on the phone, so typing costs
+   no round trip to the computer. */
+.search {
+  flex: none;
+  padding: 10px 12px;
+  font-size: 13px;
 }
 
 /* --- Tiles: the grid under the shelves ---------------------------------------------------------- */
