@@ -1131,8 +1131,9 @@ function serve(request, response) {
     response.writeHead(200, {
       'Content-Type': type,
       'Content-Length': data.length,
-      // The phone keeps its own copy for offline use; a new build is picked up on the next load.
-      'Cache-Control': 'no-cache',
+      // The phone's service worker keeps its own copy for offline use. The page itself is never to be
+      // stored by the browser's cache, so a new build is what the next load asks for.
+      'Cache-Control': 'no-store',
     })
     response.end(data)
   })

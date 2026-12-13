@@ -105,6 +105,82 @@ body {
   color: var(--muted);
 }
 
+/* --- the remotes ------------------------------------------------------------------------------ */
+
+/* The arrow that comes back to the list, beside the computer's name. */
+.back {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1;
+}
+
+.back:active {
+  border-color: var(--accent-line);
+}
+
+.remotes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+/* One remote per row: a mark, its name and a line that says what it does. */
+.remote {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 15px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(170deg, var(--card-2), var(--card));
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  box-shadow: var(--elev);
+}
+
+.remote:active {
+  border-color: var(--accent-line);
+}
+
+.remote-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--shade-300);
+  font-size: 18px;
+}
+
+.remote-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.remote-text strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.remote-text span {
+  color: var(--muted);
+  font-size: 12px;
+  opacity: 0.75;
+}
+
 main {
   flex: 1;
   min-height: 0;

@@ -1,8 +1,8 @@
 'use strict'
 
-// The phone side of NetShell Connect: a trackpad and a keyboard for the computer, plus clipboard and the
-// odd ping. It talks to the shell over a WebSocket on the same origin it was loaded from, so there
-// is nothing to configure beyond the pairing code.
+// The phone side of NetShell Connect: the computer's shelves, and a trackpad and a keyboard for it. It
+// talks to the shell over a WebSocket on the same origin it was loaded from, so there is nothing to
+// configure beyond the pairing code.
 
 const el = (id) => document.getElementById(id)
 const pairSection = el('pair')
@@ -73,9 +73,7 @@ function deviceName() {
 function showPaired(host) {
   pairSection.hidden = true
   mainSection.hidden = false
-  el('dock').hidden = false
   el('tabs').hidden = false
-  el('tools').hidden = false
   el('title').textContent = host || 'NetShell Connect'
   showScreen(screen)
 }
@@ -84,7 +82,7 @@ function showPair(noteText) {
   mainSection.hidden = true
   el('dock').hidden = true
   el('tabs').hidden = true
-  el('tools').hidden = true
+  el('back').hidden = true
   pairSection.hidden = false
   if (noteText) {
     const line = el('pair-note')
@@ -128,13 +126,6 @@ function call(method, ...args) {
   })
 }
 
-// A pad report is sent twenty-five times a second while a finger is down, and every one of them would
-// be a promise nobody is waiting on: it goes out and its result is ignored.
-function callNoWait(method, ...args) {
-  if (!socket || socket.readyState !== WebSocket.OPEN) return
-  send({ t: 'call', id: `c${++callCount}`, method, args })
-}
-
 function settlePending(message) {
   const entry = pending.get(message.id)
   if (!entry) return
@@ -173,69 +164,30 @@ function rememberTokenOnPhone(token) {
 // the pad and a keyboard rising over the key grid have no business sharing a height.
 
 const screens = [...document.querySelectorAll('.screen')]
-// The header keys open the trackpad, the keyboard and the rest; the shelf tabs along the bottom open
-// the tiles. Two kinds of control, two places, like the launcher.
-const tools = [...document.querySelectorAll('.key')]
-// The launcher's own shape: the shelves are the first thing the app shows, the way the launcher
-// opens on its tiles.
-let screen = 'tiles'
+// One row per remote, as Unified Remote lists them: a row opens its own screen, and the arrow in the
+// header comes back to the list.
+const remotes = [...document.querySelectorAll('[data-remote]')]
+// The list is the app's first screen; the shelves are one of the remotes on it.
+let screen = 'home'
 
 function showScreen(name) {
   screen = name
   for (const item of screens) item.hidden = item.dataset.screen !== name
-  for (const item of tools) item.classList.toggle('on', item.dataset.tool === name)
-  markShelves()
   document.body.dataset.screen = name
+  el('back').hidden = name === 'home'
+  // The shelves' dock belongs to the shelves: another remote gives the height back.
+  el('dock').hidden = name !== 'tiles'
+  markShelves()
   // The phone's keyboard belongs to the keys screen, so leaving it puts that keyboard away too.
   if (name !== 'keys') el('typing').blur()
-  if (name === 'phone') renderNotifyState()
   if (name === 'tiles') openTiles()
-  // The pad is the one screen that takes the whole display; every other screen gives it back.
-  setPadFull(name === 'gamepad')
-  // A pad left behind while the screen changes must not keep holding a button on the computer.
-  if (name !== 'gamepad') releasePad()
 }
 
-for (const key of tools) {
-  key.addEventListener('click', () => {
-    showScreen(key.dataset.tool)
-    // Asking for the display has to happen inside the tap that opened the pad, or the browser
-    // refuses it. A screen that changes on its own never asks.
-    if (key.dataset.tool === 'gamepad') setPadFull(true, { ask: true })
-  })
+for (const remote of remotes) {
+  remote.addEventListener('click', () => showScreen(remote.dataset.remote))
 }
 
-// --- The pad, full screen sideways ------------------------------------------------------------
-//
-// A controller wants every pixel and the phone held on its side. Fullscreen and the orientation lock
-// are both optional: a browser that refuses them (most desktops do) gets the pad drawn as large as
-// the page allows, and nothing else changes.
-function setPadFull(on, options) {
-  const ask = Boolean(options && options.ask)
-  document.body.classList.toggle('pad-full', on)
-  if (on) {
-    if (ask && document.documentElement.requestFullscreen) {
-      const asked = document.documentElement.requestFullscreen()
-      if (asked && asked.catch) asked.catch(() => {})
-    }
-    if (ask && window.screen.orientation && typeof window.screen.orientation.lock === 'function') {
-      const locked = window.screen.orientation.lock('landscape')
-      if (locked && locked.catch) locked.catch(() => {})
-    }
-    return
-  }
-  if (document.fullscreenElement && document.exitFullscreen) {
-    const left = document.exitFullscreen()
-    if (left && left.catch) left.catch(() => {})
-  }
-  if (window.screen.orientation && typeof window.screen.orientation.unlock === 'function') {
-    try {
-      window.screen.orientation.unlock()
-    } catch {
-      // An orientation that was never locked has nothing to unlock.
-    }
-  }
-}
+el('back').addEventListener('click', () => showScreen('home'))
 
 // --- Connection -------------------------------------------------------------------------------
 
@@ -272,9 +224,8 @@ function connect() {
 
   socket.addEventListener('close', () => {
     socket = null
-    // Nothing can answer a question now, and a pad that is holding a button must let go.
+    // Nothing can answer a question now.
     clearPending()
-    releasePad()
     setState('Reconnecting…', 'off')
     retry = Math.min(retry + 1, 5)
     connectTimer = setTimeout(connect, retry * 800)
@@ -283,30 +234,6 @@ function connect() {
   socket.addEventListener('error', () => {
     // A close follows, which is where the retry is scheduled.
   })
-}
-
-// --- Replies from the computer --------------------------------------------------------------
-
-const replies = []
-
-function renderReplies() {
-  const box = el('replies')
-  const list = el('replies-list')
-  if (!box || !list) return
-  box.hidden = replies.length === 0
-  list.textContent = ''
-  for (const reply of replies) {
-    const item = document.createElement('li')
-    item.className = 'reply'
-    const head = document.createElement('p')
-    head.className = 'reply-head'
-    head.textContent = reply.title ? `Answer to “${reply.title}”` : 'Reply from the computer'
-    const body = document.createElement('p')
-    body.className = 'reply-text'
-    body.textContent = reply.text
-    item.append(head, body)
-    list.append(item)
-  }
 }
 
 function handle(message) {
@@ -319,7 +246,7 @@ function handle(message) {
       // The code has been spent; keeping it in the address bar would only confuse a reload.
       if (location.hash || location.search) history.replaceState(null, '', location.pathname)
       showPaired(message.host)
-      say('Paired. The trackpad and keyboard are ready.')
+      say('Paired.')
       break
     case 'welcome':
       // The token the phone's background relay posts with, in case the app lost it (a reinstall of
@@ -341,11 +268,6 @@ function handle(message) {
     case 'denied':
       showPair(message.reason || 'The computer refused that.')
       break
-    case 'clip':
-      el('clip').value = message.text || ''
-      if (navigator.clipboard && message.text) navigator.clipboard.writeText(message.text).catch(() => {})
-      say('Clipboard from the computer.')
-      break
     case 'ping':
       document.body.classList.remove('pinged')
       void document.body.offsetWidth
@@ -364,15 +286,6 @@ function handle(message) {
       // The computer can change its view while the phone is open, and the view decides which shelves
       // are off. The screen that draws them reads the list again.
       if (document.body.dataset.screen === 'tiles') openTiles()
-      break
-    case 'reply':
-      // The computer answering a notification this phone sent: it stays on the Computer screen, so it
-      // can be read again after the buzz.
-      replies.unshift({ title: message.title || '', text: message.text || '' })
-      if (replies.length > 10) replies.length = 10
-      renderReplies()
-      if (navigator.vibrate) navigator.vibrate([30, 40, 30])
-      say('The computer replied.')
       break
     default:
       break
@@ -578,21 +491,10 @@ el('raise-keys').addEventListener('click', () => {
   say('The phone keyboard types into the computer.')
 })
 
-// --- Phone notifications -------------------------------------------------------------------
+// --- What the phone says about itself -------------------------------------------------------
 
-// Only the installed Android app has a native side; in a browser this card explains itself.
+// Only the installed Android app has a native side; a browser forwards no notifications.
 const bridge = window.NetConnect
-const notifyState = el('notify-state')
-const notifyEnable = el('notify-enable')
-
-function notificationAccess() {
-  if (!bridge || typeof bridge.notificationsEnabled !== 'function') return null
-  try {
-    return bridge.notificationsEnabled() === true
-  } catch {
-    return null
-  }
-}
 
 /**
  * What this side can say about itself when it connects: whether an installed app is carrying the page
@@ -608,34 +510,6 @@ function announcement() {
   } catch {
     return { native: true, notifications: null }
   }
-}
-
-function renderNotifyState() {
-  if (!notifyState) return
-  const enabled = notificationAccess()
-  if (enabled === null) {
-    notifyState.textContent = "This phone's notifications are forwarded by the installed NetShell Connect app."
-    if (notifyEnable) notifyEnable.hidden = true
-    return
-  }
-  notifyState.textContent = enabled
-    ? 'Notifications from this phone appear on the computer.'
-    : 'Allow notification access and what this phone shows will appear on the computer.'
-  if (notifyEnable) notifyEnable.hidden = enabled
-}
-
-// The installed app relays notifications itself, in the background, so the page no longer carries a
-// hook for them: all it does is report whether access is granted.
-
-// Called when the phone comes back from the notification-access screen.
-window.netconnectRenderNotifications = renderNotifyState
-
-if (notifyEnable) {
-  notifyEnable.addEventListener('click', () => {
-    if (!bridge || typeof bridge.enableNotifications !== 'function') return
-    bridge.enableNotifications()
-    setTimeout(renderNotifyState, 1500)
-  })
 }
 
 // --- Tiles: the launcher's shelves ---------------------------------------------------------------
@@ -862,138 +736,6 @@ async function openTiles() {
   await loadTiles()
 }
 
-// --- Pad: the phone as a controller --------------------------------------------------------------
-//
-// NetShell already exposes an Xbox 360 pad to Windows through ViGEmBus; this screen feeds that pad.
-// State goes out at most every 40 ms while something is held, and one final centred report lets go of
-// every button on the computer when the last finger lifts.
-
-const padState = { leftX: 0, leftY: 0, rightX: 0, rightY: 0, leftTrigger: 0, rightTrigger: 0, buttons: new Set() }
-const PAD_INTERVAL = 40
-let padTimer = null
-let padDirty = false
-
-function padMessage() {
-  return {
-    leftX: padState.leftX,
-    leftY: padState.leftY,
-    rightX: padState.rightX,
-    rightY: padState.rightY,
-    leftTrigger: padState.leftTrigger,
-    rightTrigger: padState.rightTrigger,
-    buttons: [...padState.buttons],
-  }
-}
-
-function flushPad() {
-  if (!padDirty) return
-  padDirty = false
-  callNoWait('pad.set', padMessage())
-}
-
-function padChanged() {
-  padDirty = true
-  if (padTimer) return
-  padTimer = setInterval(flushPad, PAD_INTERVAL)
-}
-
-// Releasing everything: the final report is centred, so no button stays down on the computer if the
-// last finger lifts or the screen changes.
-function releasePad() {
-  clearInterval(padTimer)
-  padTimer = null
-  padDirty = false
-  const held = padState.buttons.size > 0
-  const moved = padState.leftX || padState.leftY || padState.rightX || padState.rightY
-  padState.buttons.clear()
-  padState.leftX = 0
-  padState.leftY = 0
-  padState.rightX = 0
-  padState.rightY = 0
-  padState.leftTrigger = 0
-  padState.rightTrigger = 0
-  for (const knob of document.querySelectorAll('.gp-stick .gp-knob')) knob.style.transform = ''
-  if (!held && !moved) return
-  callNoWait('pad.set', padMessage())
-}
-
-function bindStick(element) {
-  const knob = element.querySelector('.gp-knob')
-  const side = element.dataset.stick === 'right' ? 'right' : 'left'
-  let pointer = null
-
-  const place = (dx, dy) => {
-    const radius = element.clientWidth / 2 - knob.clientWidth / 2 - 6
-    const distance = Math.hypot(dx, dy)
-    const scale = distance > radius ? radius / distance : 1
-    const x = dx * scale
-    const y = dy * scale
-    knob.style.transform = `translate(${x}px, ${y}px)`
-    padState[`${side}X`] = Number((x / radius).toFixed(3))
-    padState[`${side}Y`] = Number((y / radius).toFixed(3))
-    element.setAttribute('aria-valuenow', String(padState[`${side}X`]))
-  }
-
-  element.addEventListener('pointerdown', (event) => {
-    event.preventDefault()
-    pointer = event.pointerId
-    try {
-      element.setPointerCapture(pointer)
-    } catch {
-      // A pointer that cannot be captured still tracks while the finger is down.
-    }
-    const box = element.getBoundingClientRect()
-    place(event.clientX - (box.left + box.width / 2), event.clientY - (box.top + box.height / 2))
-    padChanged()
-  })
-
-  element.addEventListener('pointermove', (event) => {
-    if (pointer !== event.pointerId) return
-    const box = element.getBoundingClientRect()
-    place(event.clientX - (box.left + box.width / 2), event.clientY - (box.top + box.height / 2))
-    padChanged()
-  })
-
-  const lift = (event) => {
-    if (pointer !== event.pointerId) return
-    pointer = null
-    knob.style.transform = ''
-    padState[`${side}X`] = 0
-    padState[`${side}Y`] = 0
-    element.setAttribute('aria-valuenow', '0')
-    padDirty = true
-    flushPad()
-    if (padState.buttons.size === 0 && !padState.leftX && !padState.leftY && !padState.rightX && !padState.rightY) {
-      clearInterval(padTimer)
-      padTimer = null
-    }
-  }
-
-  element.addEventListener('pointerup', lift)
-  element.addEventListener('pointercancel', lift)
-}
-
-for (const element of document.querySelectorAll('.gp-stick')) bindStick(element)
-
-for (const button of document.querySelectorAll('[data-pad-button]')) {
-  const name = button.dataset.padButton
-  const press = (event) => {
-    event.preventDefault()
-    button.classList.add('on')
-    padState.buttons.add(name)
-    padChanged()
-  }
-  const lift = () => {
-    button.classList.remove('on')
-    padState.buttons.delete(name)
-    padChanged()
-  }
-  button.addEventListener('pointerdown', press)
-  button.addEventListener('pointerup', lift)
-  button.addEventListener('pointercancel', lift)
-  button.addEventListener('pointerleave', lift)
-}
-
 // --- The rest of the phone app -----------------------------------------------------------------
 
 function pairWith(code) {
@@ -1028,50 +770,11 @@ el('code').addEventListener('keydown', (event) => {
   if (event.key === 'Enter') el('pair-button').click()
 })
 
-el('clip-send').addEventListener('click', () => {
-  const text = el('clip').value
-  if (!text) {
-    say('Nothing to send.')
-    return
-  }
-  if (send({ t: 'clip', text })) say("Sent to the computer's clipboard.")
-})
-
-el('clip-get').addEventListener('click', () => {
-  if (send({ t: 'clip-get' })) say('Asking the computer for its clipboard…')
-})
-
-el('ping').addEventListener('click', () => {
-  if (send({ t: 'ping' })) say('Pinged the computer.')
-})
-
-el('note-send').addEventListener('click', () => {
-  const text = el('note-text').value.trim()
-  if (!text) {
-    say('Type a message first.')
-    return
-  }
-  if (send({ t: 'notify', text })) {
-    say('Notification sent.')
-    el('note-text').value = ''
-  }
-})
-
-el('forget').addEventListener('click', () => {
-  send({ t: 'forget' })
-  stored.token = ''
-  clearValue('token')
-  rememberTokenOnPhone('')
-  showPair('This phone forgot the computer.')
-})
-
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') {
     // A finger that goes away with the page is not still dragging: let go before the socket does.
     releaseGesture()
     pointers.clear()
-    releasePad()
-    setPadFull(false)
     return
   }
   if (!socket || socket.readyState > WebSocket.OPEN) connect()
@@ -1149,6 +852,5 @@ async function loadTheme() {
   }
 }
 
-renderNotifyState()
 loadTheme()
 connect()

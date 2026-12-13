@@ -296,7 +296,8 @@ profile; nothing in a repository or a release carries one.
 
 ## NetShell Connect
 
-The phone app turns a phone into a trackpad, a keyboard, a clipboard and a remote for the launcher.
+The phone app opens on a list of remotes: the launcher's shelves, a trackpad and a keyboard. A tap
+opens one, and the arrow in the header comes back to the list.
 
 - **Pairing.** Settings → Devices shows a six-digit code. The phone sends it, the computer answers
   with a token, and the code is spent; a new one is made after a successful pair. Five wrong codes
@@ -305,14 +306,13 @@ The phone app turns a phone into a trackpad, a keyboard, a clipboard and a remot
   its name and port. No secret is in the answer.
 - **Three ways in.** The app can **find my computer** from that probe, **scan the QR code** the
   computer draws with its camera, or have the address **typed in**.
-- **What the phone shows.** The same shelves as the launcher, in a dock: Applications (Native, Web),
-  Games (Stores, Titles), Hubs (Video, Music, Social, Cloud, Books), Media (Films) and Shopping, plus
-  Trackpad, Keys, Paste, Computer, Phone and Pad.
+- **What the phone shows.** Three remotes, one to a screen. **Shelves** carries the launcher's own
+  shelves in a dock — Applications (Native, Web), Games (Stores, Titles), Hubs (Video, Music, Social,
+  Cloud, Books), Media (Films) and Shopping — and a tap starts one. **Mouse** is the trackpad, with its
+  left click, right click and scroll. **Keyboard** is the text field, the held keys and the key grid.
 - **What it launches.** Programs, games, films, emulated titles and sites. It refuses Applications
   and Shopping while the computer is in the console view, and says so.
-- **The pad** sends its sticks and buttons to the computer's virtual Xbox pad.
-- **The rest of it.** Clipboard both ways, a reply to a notification, a ping, and the computer's own
-  theme at `/theme.json`.
+- **The theme.** The phone wears the computer's own theme, read from `/theme.json`.
 - **Getting the app.** The shell serves the APK at `http://<address>:8787/netshell-connect.apk` and
   refreshes its copy from the newest `netshell-connect` release; the Devices pane shows the build it
   holds. The page works in any browser on the same network, so the app is a convenience, not a
@@ -323,7 +323,7 @@ The server runs on port 8787. It serves the page, the app's files, the theme, th
 
 ### NetShell Connect without the shell
 
-The phone server needs only a folder for its files and a clipboard, so a plain terminal can host it:
+The phone server needs only a folder for its files, so a plain terminal can host it:
 
 ```bash
 node netshell-connect.js                  # serve the phone app on this network
