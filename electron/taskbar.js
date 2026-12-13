@@ -3,7 +3,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const koffi = require('koffi')
-const { app, screen } = require('electron')
+const { app } = require('electron')
 const { backupPath, readJsonSync, writeJsonSync } = require('./store-file')
 
 // While NetShell runs Explorer's taskbar has its auto-hide trigger disabled and is hidden, so it
@@ -18,12 +18,17 @@ const ABE_BOTTOM = 3
 const SW_HIDE = 0
 const SW_SHOW = 5
 
-// Explorer keeps its strip out of the work area even while its taskbar is hidden, so maximised
-// windows stop above NetShell's bar and a strip of desktop shows when the bar slides away. Instead
-// of claiming a strip of its own, the work area is widened to the whole display: no window has to
-// resize, and the original area is put back when Explorer's bar returns.
+// Explorer keeps its strip out of the work area even while its taskbar is hidden. A floating bar
+// claims no strip of its own, so the work area is widened to the whole display and maximised windows
+// run under it. A reserved bar — the Start 7 style — holds its own strip instead: the work area ends
+// above the bar, so a maximised window stops above it. Either way the original area is put back when
+// Explorer's bar returns.
 const SPI_GETWORKAREA = 0x0030
 const SPI_SETWORKAREA = 0x002f
+
+// The shell can live on a display other than the primary one, and the strip it reserves belongs on
+// the display the bar is on.
+const screenChoice = require('./screen-choice')
 
 const NS_RECT = koffi.struct('NS_RECT', {
   left: 'int32',
@@ -45,7 +50,13 @@ const APPBARDATA = koffi.struct('APPBARDATA', {
 let api = null
 let restoreTo = null // the taskbar's own flags, from before the launcher changed them
 let announced = false
-let restoreArea = null // the work area from before it was widened to the display
+let restoreArea = null // the work area from before NetShell changed it
+// The strip the bar reserves along the bottom edge, in DIPs. Zero is the floating bar.
+let strip = 0
+// The area this run last set, so it is never taken for the one the user had.
+let appliedArea = null
+// A takeover has happened: only then is the work area worth touching.
+let taken = false
 // Set by release(). A bar refresh already in flight can reach ensureHidden() after shutdown has
 // restored Windows' taskbar; without this it would hide it again and write a fresh crash marker,
 // which the next start would then "recover" from.
@@ -149,39 +160,62 @@ function ensureHidden() {
       }
     }
     if (Number(visible(hWnd))) show(hWnd, SW_HIDE)
-    widenWorkArea()
+    applyWorkArea()
   } catch {
     // A shell that refuses is left alone; the next refresh tries again.
   }
 }
 
-// Apps read the work area when they maximise, so widening it needs no broadcast — and must not
-// send one: Explorer answers WM_SETTINGCHANGE by claiming its strip again, which put the work area
-// straight back. Widening only when it is narrower keeps this quiet on every poll.
-function widenWorkArea() {
-  const { settings } = load()
-  const current = blank().rc
-  if (!Number(settings(SPI_GETWORKAREA, 0, current, 0))) return
-  const display = screen.getPrimaryDisplay()
+// Apps read the work area when they maximise, so changing it needs no broadcast — and must not send
+// one: Explorer answers WM_SETTINGCHANGE by claiming its strip again, which put the work area
+// straight back. Setting it only when it differs keeps this quiet on every poll.
+function sameArea(a, b) {
+  return a.left === b.left && a.top === b.top && a.right === b.right && a.bottom === b.bottom
+}
+
+// The area this run wants: the whole display, or the display less the strip the bar reserves at its
+// foot. Windows measures the work area in physical pixels, so the DIP strip is scaled first.
+function targetArea() {
+  const display = screenChoice.display()
   const scale = display.scaleFactor || 1
   const bounds = display.bounds
-  const full = {
+  return {
     left: Math.round(bounds.x * scale),
     top: Math.round(bounds.y * scale),
     right: Math.round((bounds.x + bounds.width) * scale),
-    bottom: Math.round((bounds.y + bounds.height) * scale),
+    bottom: Math.round((bounds.y + bounds.height) * scale) - Math.round(strip * scale),
   }
-  const same =
-    current.left === full.left &&
-    current.top === full.top &&
-    current.right === full.right &&
-    current.bottom === full.bottom
-  if (same) return
-  if (restoreArea === null) {
+}
+
+function applyWorkArea() {
+  const { settings } = load()
+  const current = blank().rc
+  if (!Number(settings(SPI_GETWORKAREA, 0, current, 0))) return
+  const want = targetArea()
+  if (sameArea(current, want)) {
+    appliedArea = want
+    return
+  }
+  // The first area found is the user's own. One this run set earlier is not: on a restart the work
+  // area may still be the one the last run left, and putting that back would keep the strip.
+  if (restoreArea === null && !(appliedArea && sameArea(current, appliedArea))) {
     restoreArea = { ...current }
     saveState()
   }
-  settings(SPI_SETWORKAREA, 0, full, 0)
+  settings(SPI_SETWORKAREA, 0, want, 0)
+  appliedArea = want
+}
+
+// The bar's strip, in DIPs from the bottom edge of the display. A reserved bar passes its own height,
+// and the work area ends above it; the floating bar passes zero and gives the display back.
+function setStrip(pixels) {
+  strip = Math.max(0, Math.round(Number(pixels) || 0))
+  if (stopped || !taken) return
+  try {
+    applyWorkArea()
+  } catch {
+    // A shell that refuses is left alone; the next refresh tries again.
+  }
 }
 
 function takeOver() {
@@ -200,6 +234,7 @@ function takeOver() {
       restoreTo = flags
       saveState()
     }
+    taken = true
     ensureHidden()
     if (!announced) {
       announced = true
@@ -222,6 +257,8 @@ function takeOver() {
 
 function release() {
   stopped = true
+  taken = false
+  appliedArea = null
   if (restoreArea) {
     try {
       load().settings(SPI_SETWORKAREA, 0, restoreArea, 0)
@@ -249,4 +286,4 @@ function release() {
   clearState()
 }
 
-module.exports = { takeOver, release, recover, ensureHidden }
+module.exports = { takeOver, release, recover, ensureHidden, setStrip }

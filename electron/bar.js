@@ -17,8 +17,9 @@ const windowList = require('./windows')
 
 // NetShell's own taskbar: a strip along the bottom edge that lists the windows that are open and
 // brings one forward when clicked. Windows' own bar is auto-hidden while NetShell runs (see
-// taskbar.js), but this one claims no work area: it floats over the bottom edge, so maximised
-// windows run underneath and nothing resizes when it hides or comes back.
+// taskbar.js). While the bar floats, it claims no work area, so maximised windows run underneath and
+// nothing resizes when it hides or comes back. While it is reserved, it holds its strip out of the
+// work area, so a maximised window stops above it.
 // The bar is two lines of window buttons with a rule on a line of its own above them.
 const BASE_HEIGHT = 100
 const MIN_HEIGHT = 124
@@ -102,6 +103,9 @@ function setCompact(on) {
   const next = Boolean(on)
   if (next === compact) return
   compact = next
+  // The strip is shorter or taller with the style, so a reserved bar hands the work area its new
+  // height.
+  if (reserved) appbar.setStrip(height())
   if (!barWin || barWin.isDestroyed()) return
   place()
   barWin.webContents.send('bar:compact', compact ? COMPACT : 1)
@@ -115,6 +119,9 @@ function setReserved(on) {
   reserved = next
   awaySince = 0
   restingSince = 0
+  // A reserved bar keeps its strip out of the work area, so a maximised window stops above it. A
+  // floating bar gives the display back to whatever was maximised under it.
+  appbar.setStrip(reserved ? height() : 0)
   if (!reserved) return
   autoHidden = false
   clearInterval(slideTimer)
@@ -152,6 +159,8 @@ function layout() {
   clearInterval(slideTimer)
   slideTimer = null
   place()
+  // The bar's height follows the display's scale, so its reserved strip is set again on a change.
+  if (reserved) appbar.setStrip(height())
 }
 
 // The strip is worked out from the display every time, so a placement made before a resolution,
