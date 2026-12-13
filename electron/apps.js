@@ -7,6 +7,8 @@ const { spawn } = require('node:child_process')
 const { app } = require('electron')
 
 const favicons = require('./favicons')
+const siteIcons = require('./site-icons')
+const adultProxy = require('./adult-proxy')
 const { launchAndMaximize } = require('./launch-maximized')
 const parental = require('./parental')
 const { readJson, writeJson } = require('./store-file')
@@ -555,6 +557,9 @@ async function build() {
   // bar draws it on the site's window button instead of the browser's icon. This list is never held
   // up by the network: icons that are cached go out with it, and the rest are fetched behind it.
   await favicons.load()
+  // The logos kept in the site-icons folder, pulled down on the first launch. They win over a fetched
+  // favicon: they are the full-size art, so a tile and a bar button draw them sharp.
+  await siteIcons.load()
   // While the parental gate is shut, the Adult sites are not part of the list at all: they are not
   // drawn, and their addresses never reach the page.
   const open = await xratedOpen()
@@ -571,7 +576,11 @@ async function build() {
     type: entry.type || '',
     // A shipped mark wins, then the site's favicon, and a site with neither still gets its
     // initial, so every tile has artwork.
-    icon: shippedIcon(entry.id) || favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
+    icon:
+      shippedIcon(entry.id) ||
+      siteIcons.peek(entry.url) ||
+      favicons.peek(entry.url) ||
+      favicons.letter(entry.url, entry.name),
   }))
   const listed = (entries) =>
     entries
@@ -584,7 +593,7 @@ async function build() {
         type: cleanType(entry.type),
         category: entry.section === 'apps' ? cleanAppCategory(entry.category) : '',
         tier: cleanTier(entry.tier),
-        icon: entry.icon || favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
+        icon: entry.icon || siteIcons.peek(entry.url) || favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
       }))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
   // The Applications tab keeps its own web applications, apart from the Entertainment websites: the
@@ -597,7 +606,11 @@ async function build() {
       builtin: true,
       section: 'apps',
       category: cleanAppCategory(WEB_APP_CATEGORY[entry.id]),
-      icon: shippedIcon(entry.id) || favicons.peek(entry.url) || favicons.letter(entry.url, entry.name),
+      icon:
+        shippedIcon(entry.id) ||
+        siteIcons.peek(entry.url) ||
+        favicons.peek(entry.url) ||
+        favicons.letter(entry.url, entry.name),
     })),
     ...listed(current.entries.filter((entry) => entry.section === 'apps')).map((entry) => ({
       ...entry,
@@ -651,7 +664,9 @@ async function reloadSites() {
   return payload
 }
 
-favicons.onChange(async () => {
+// A logo arriving from the folder, or a favicon from the network, changes the icons in the list: it
+// is built again and handed to whoever is drawing the sites, so tiles and bar buttons fill in.
+async function announceIcons() {
   cache = null
   let payload
   try {
@@ -666,7 +681,10 @@ favicons.onChange(async () => {
       // a listener that throws must not stop the others
     }
   }
-})
+}
+
+favicons.onChange(announceIcons)
+siteIcons.onChange(announceIcons)
 
 async function getSites() {
   // The parental gate decides whether the Adult sites are in the list at all, so a change to it
@@ -700,6 +718,20 @@ async function launchUrl(url) {
   })
 }
 
+// The hosts on the Adult lists: the shelf's own sites and games, plus the two community lists. A site
+// from one of those lists belongs on the Adult shelf. Filed under another kind it would sit outside
+// the PIN, which is the one thing that shelf promises.
+let adultHosts = null
+
+function adultList() {
+  if (!adultHosts) adultHosts = new Set(adultProxy.blockedHosts())
+  return adultHosts
+}
+
+function adultHost(hostname) {
+  return adultProxy.isBlocked(String(hostname || '').toLowerCase(), adultList())
+}
+
 async function addSite(input) {
   const current = await getStore()
   const raw = String((input && input.url) || '').trim()
@@ -720,6 +752,11 @@ async function addSite(input) {
   const kind = cleanKind(input && input.kind)
   if (kind === 'xrated' && !(await xratedOpen())) {
     return { ok: false, error: 'The Adult section is closed on this PC.' }
+  }
+  // An adult site goes on the Adult shelf or nowhere: under another kind it would be drawn outside
+  // the PIN.
+  if (kind !== 'xrated' && adultHost(parsed.hostname)) {
+    return { ok: false, error: 'That is an adult site, so it can only be added in the Adult section.' }
   }
   const normalized = parsed.toString()
   const already = current.entries.some((entry) => sameUrl(entry.url, normalized)) || isDefaultUrl(normalized)
@@ -768,6 +805,11 @@ async function editSite(id, input) {
     isDefaultUrl(normalized) ||
     current.entries.some((item) => item.id !== id && sameUrl(item.url, normalized))
   if (already) return { ok: false, error: 'That website is already here.' }
+  // The same rule as adding one: an adult address may not be moved out of the Adult shelf.
+  const wantedKind = input && input.kind !== undefined ? cleanKind(input.kind) : entry.kind
+  if (wantedKind !== 'xrated' && adultHost(parsed.hostname)) {
+    return { ok: false, error: 'That is an adult site, so it can only be listed in the Adult section.' }
+  }
 
   entry.name = String((input && input.name) || '').trim() || entry.name
   entry.url = normalized

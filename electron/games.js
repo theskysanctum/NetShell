@@ -17,6 +17,7 @@ const { app, dialog } = require('electron')
 
 const apps = require('./apps')
 const favicons = require('./favicons')
+const siteIcons = require('./site-icons')
 const { readJson, writeJson } = require('./store-file')
 const apiKeys = require('./api-keys')
 const parental = require('./parental')
@@ -213,7 +214,10 @@ async function iconFor(entry) {
       return ''
     }
   }
-  if (entry.kind === 'web') return favicons.peek(entry.url) || favicons.letter(entry.url, entry.name)
+  // The logo folder first, as the site tiles do: the full-size art is sharp on a plate.
+  if (entry.kind === 'web') {
+    return siteIcons.peek(entry.url) || favicons.peek(entry.url) || favicons.letter(entry.url, entry.name)
+  }
   return ''
 }
 
