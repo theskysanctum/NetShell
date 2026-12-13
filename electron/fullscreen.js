@@ -177,6 +177,10 @@ function isFullscreenOnShellDisplay() {
     // The desktop covers the display but is not an app asking for room. This is just as true for
     // NetShell's own Progman as for Explorer's.
     if (SHELL_CLASSES.has(className(windows, foreground))) return false
+    // A window that never takes focus is an overlay, not an app the user is in: the desktop
+    // wallpaper, and Windows' own Game Bar widgets, both fill the screen and both leave the bar
+    // where it is. Read as a game, either one parks the bar for as long as it sits in front.
+    if (!activatable(windows, foreground)) return false
     return covers(windows, foreground, displayRect())
   } catch {
     return false
