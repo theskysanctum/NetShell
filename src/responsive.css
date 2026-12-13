@@ -653,9 +653,10 @@ body:has(.status-panel) {
   font-size: var(--text-sm);
 }
 
+/* The switch keeps the pill its own stylesheet draws. Sizing it to the touch target squared it off
+   and left the knob hanging outside the track; the row's min-height already gives the finger room. */
 .switch-row input {
-  width: calc(var(--touch) * 0.6);
-  height: calc(var(--touch) * 0.6);
+  flex: none;
 }
 
 .status-button {
