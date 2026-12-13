@@ -218,7 +218,10 @@ function launch(id, options = {}) {
   const electron = runtime(options)
   if (!electron.ok) return { ok: false, error: `${program.name} cannot start: ${electron.error}.` }
 
-  const child = spawn(electron.execPath, [directory], { detached: true, stdio: 'ignore' })
+  // Escapes also runs with no window of its own, so its tile is what asks for the panel: the switch
+  // travels with that one program, and a start from anywhere else leaves the window shut.
+  const args = program.id === 'netshell-escapes' ? [directory, '--open'] : [directory]
+  const child = spawn(electron.execPath, args, { detached: true, stdio: 'ignore' })
   if (Number.isInteger(child.pid)) {
     spawned.set(child.pid, program.id)
     // Windows reuses pids, so the entry goes when the program does rather than naming a stranger's
