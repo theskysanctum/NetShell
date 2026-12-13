@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const fsp = require('node:fs/promises')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
-const { app, dialog } = require('electron')
+const { app, dialog, shell } = require('electron')
 
 const { launchMaximized } = require('./launch-maximized')
 const netshellPrograms = require('./netshell-programs')
@@ -78,6 +78,29 @@ function iconDir() {
 
 function iconPath(id) {
   return path.join(iconDir(), `${id}.png`)
+}
+
+// The executable a program stands for. A program added from the Start Menu is kept as the shortcut,
+// while the window it opens belongs to the .exe the shortcut points at; reading the shortcut once lets
+// the bar match that window to the same tile, so the button and the tile wear one icon. A shortcut
+// that cannot be read stands for itself.
+const executables = new Map()
+
+function executableFor(target) {
+  const file = String(target || '')
+  if (!/\.lnk$/i.test(file)) return file
+  const key = file.toLowerCase()
+  const known = executables.get(key)
+  if (known !== undefined) return known
+  let resolved = file
+  try {
+    const link = shell.readShortcutLink(file)
+    if (link && link.target) resolved = link.target
+  } catch {
+    // a shortcut that cannot be read stands for itself
+  }
+  executables.set(key, resolved)
+  return resolved
 }
 
 // A mark shipped with the launcher, named after the program's id. Some programs have no icon in
@@ -237,6 +260,8 @@ async function list(check = false) {
       id: program.id,
       name: program.name,
       target: program.target,
+      // The file behind a shortcut, for the bar's match. Nothing is started with it.
+      exe: executableFor(program.target),
       icon: shipped || (base64 ? `data:image/png;base64,${base64}` : ''),
       category: cleanAppCategory(PERMANENT_CATEGORY[program.id]),
       permanent: true,
@@ -250,6 +275,7 @@ async function list(check = false) {
       id: program.id,
       name: program.name,
       target: program.target,
+      exe: executableFor(program.target),
       icon: program.icon || (base64 ? `data:image/png;base64,${base64}` : ''),
       category: cleanAppCategory(program.category),
     })

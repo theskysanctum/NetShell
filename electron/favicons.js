@@ -24,6 +24,9 @@ let worker = null
 let loading = null
 let output = ''
 let dead = false
+// Whether icons reached this side before the worker said it was ready. The cache is tens of
+// megabytes, so the wait for it can end while the rest is still arriving.
+let streamed = false
 
 function cachePath() {
   return path.join(app.getPath('userData'), 'favicon-cache.json')
@@ -79,10 +82,17 @@ function handle(line, ready) {
   if (!message || typeof message !== 'object') return
   if (message.ev === 'icons') {
     for (const entry of message.icons || []) take(entry)
+    if ((message.icons || []).length) streamed = true
     return
   }
   if (message.ev === 'ready') {
     ready()
+    // The hand-over can outlast the wait for it. Listeners are told once it is all here, so the
+    // tiles built in the meantime take their real icons in place of the initials they were given.
+    if (streamed) {
+      streamed = false
+      notify('')
+    }
     return
   }
   if (message.ev !== 'icon' || !message.origin) return

@@ -4,6 +4,7 @@ const path = require('node:path')
 const { BrowserWindow, app, screen } = require('electron')
 
 const favicons = require('./favicons')
+const apps = require('./apps')
 const programs = require('./programs')
 const netshellPrograms = require('./netshell-programs')
 const fullscreen = require('./fullscreen')
@@ -582,6 +583,24 @@ function groupWindows(items, focusedPid, focusedHwnd) {
   return [...byKey.values()]
 }
 
+// The site a browser's app window belongs to. The launcher names it on a tile, and the window title
+// carries that name, so the button can wear the site's own icon instead of the browser's. A page may
+// add words after the name ("YouTube Music — …"), and the longest name that prefixes the title wins,
+// so a site called "YouTube Music" is not taken for one called "YouTube".
+function siteFor(title, sites) {
+  const wanted = String(title || '').trim().toLowerCase()
+  if (!wanted) return null
+  let partial = null
+  for (const site of sites || []) {
+    const name = String(site.name || '').trim().toLowerCase()
+    if (!name) continue
+    if (name === wanted) return site
+    if (!wanted.startsWith(`${name} —`) && !wanted.startsWith(`${name} -`)) continue
+    if (!partial || name.length > String(partial.name || '').trim().length) partial = site
+  }
+  return partial
+}
+
 function appName(group) {
   const name = group.process || path.basename(group.exe, path.extname(group.exe))
   return name ? name.charAt(0).toUpperCase() + name.slice(1) : 'Window'
@@ -605,7 +624,10 @@ function appFor(group, entries) {
   let inFolder = null
   let folderDepth = -1
   for (const entry of entries) {
-    const target = windowsPath(entry.target)
+    // A program added as a shortcut stands for the executable it points at, which is what the window
+    // says it is. Matching on the shortcut's own path would leave that button on its window's icon
+    // while its tile wears the program's.
+    const target = windowsPath(entry.exe || entry.target)
     if (!target) continue
     if (target === exe) return entry
     if (!target.endsWith('.exe')) continue
@@ -622,7 +644,16 @@ function appFor(group, entries) {
       folderDepth = depth
     }
   }
-  return inFolder
+  if (inFolder) return inFolder
+  // A program that updates into a new folder — Discord's app-1.0.9270 becomes app-1.0.9xxx — leaves
+  // the entry pointing at the executable that was there when it was added. The executable's own name
+  // still says which program the window belongs to, so one entry naming that file takes the button,
+  // and with it the icon its tile wears.
+  const file = path.win32.basename(exe)
+  const named = entries.filter(
+    (entry) => path.win32.basename(windowsPath(entry.exe || entry.target)) === file,
+  )
+  return named.length === 1 ? named[0] : null
 }
 
 // What a button shows for anything that is not a site: what the window itself draws (where Electron
@@ -654,11 +685,22 @@ async function build(listing) {
   } catch {
     // the Apps list is only needed for the names and logos it holds
   }
+  // A browser's app window is a site the launcher already draws, so the site list is read only when
+  // there is one of those windows, and its icons come from the same place the tiles' do.
+  let sites = []
+  if (list.some((group) => group.web)) {
+    try {
+      sites = (await apps.getSites()).sites || []
+    } catch {
+      // the site list is only needed for the names and icons it holds
+    }
+  }
   const items = []
   for (const group of list) {
     // A window whose program was added to the Apps tab wears that tile's name and logo, so the
     // button says what the user calls the thing rather than what the window calls itself.
     const app = group.web ? null : appFor(group, entries)
+    const site = group.web ? siteFor(group.windows[0].title, sites) : null
     // NetShell's own programs share the launcher's Electron, so no path in them matches an Apps
     // entry: the process the rail started says which program it is, and the window title covers
     // one started by hand. Either way the button wears the glyph that program's tile wears.
@@ -674,10 +716,14 @@ async function build(listing) {
     items.push({
       key: group.key,
       title:
+        (site && site.name) ||
         (named && named.name) ||
         (group.windows.length === 1 ? group.windows[0].title : appName(group)),
       count: group.windows.length,
-      icon: (app && app.icon) || (shipped ? '' : await pictureFor(group)),
+      icon:
+        (site && site.icon) ||
+        (app && app.icon) ||
+        (shipped ? shipped.art || '' : await pictureFor(group)),
       glyph: (app && app.glyph) || (shipped && shipped.glyph) || '',
       active: Boolean(group.foreground),
       web: group.web,
