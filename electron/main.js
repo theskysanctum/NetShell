@@ -1009,13 +1009,12 @@ async function diagnostics() {
   return lines.join('\n')
 }
 
-// The Adult shelf's block sits in the proxy setting, so it is wired up while a PIN is set — with no
-// PIN there is no shelf to keep shut, and the user's own proxy setting is left alone. The proxy asks
-// the shelf for its state on every request, so opening it with the PIN needs nothing here.
+// The Adult shelf is kept by what the launcher lists rather than by a proxy in front of the
+// browsers: its sites are not drawn until the PIN is entered, and an adult address cannot be filed
+// under another kind (see addSite in apps.js). The proxy an older build set is put away here, so a
+// PC that ran it gets its own proxy setting back.
 async function syncAdultBlock() {
-  const state = await parental.state().catch(() => ({ pinSet: false }))
-  if (state.pinSet) await adultProxy.start({ open: () => parental.isUnlocked() })
-  else await adultProxy.stop()
+  await adultProxy.stop()
 }
 
 function registerIpc() {
@@ -1511,9 +1510,8 @@ if (!app.requestSingleInstanceLock()) {
     parental.onChange(() => {
       if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('shell:parental-changed')
     })
-    // The Adult shelf's block: a proxy on loopback, set as this user's proxy, that answers for the
-    // adult hosts while the shelf is shut. It is only wired up once a PIN has been set, since with
-    // no PIN there is no shelf to keep shut, and the setting is put back when NetShell quits.
+    // The Adult shelf is kept by the list, not by a proxy: any proxy setting an older build left
+    // behind is put back here, so this PC's own proxy setting is the one in force.
     syncAdultBlock()
     createOverlay()
     // Escapes is the desktop wallpaper: it comes up with the launcher and stays windowless, so the

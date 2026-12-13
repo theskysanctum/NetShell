@@ -47,7 +47,7 @@ Six tabs sit beside the search box. Each tab has chips under it, and each chip s
 | **Games** | Stores, Titles, Adult | **Stores**: the launchers and shops NetShell knows, plus the browser games. **Titles**: the games on this PC — PC games you add, web games, and the whole emulated library, with the platforms down the left and a details column for the game under the pointer. |
 | **Hubs** | Video, Music, Social, Cloud, Books, Adult | Sites, with a sorts drop-down. A site's cost shows as a badge on its plate: `$` paid, `?` free with a paid tier above it. |
 | **Media** | none | The films in the media folders you choose. A plate plays its film in NetShell's own player. |
-| **Shopping** | one chip per kind of shop | 106 shops in 17 kinds: marketplaces, electronics, computers, fashion, home, beauty, groceries, books, music, outdoors, hobbies, deals, gifts, weird, alternative, spiritual, occult. |
+| **Shopping** | one chip per kind of shop | 105 shops in 17 kinds: marketplaces, electronics, computers, fashion, home, beauty, groceries, books, music, outdoors, hobbies, deals, gifts, weird, alternative, spiritual, occult. |
 
 **Search** filters the shelf of the tab you are on. It does not read the other tabs.
 
@@ -106,17 +106,16 @@ tries are free; after that the wait grows. The unlock lasts while the launcher i
 Everything adult is held back while it is locked: the tiles, their names, their addresses, their
 icons and their searches.
 
-The block follows the shelf out of NetShell. While a PIN is set, NetShell runs a small proxy on
-`127.0.0.1:8931` and makes it this user's proxy setting: with the shelf shut it answers the adult
-hosts with a refusal, so they do not open in Brave either, and with the PIN's shelf open they pass
-straight through. Brave reads that setting while it runs, so the PIN takes effect on the next page
-with nothing restarted. Quitting NetShell puts the earlier proxy setting back, and the values it
-replaced are kept on disk so a crash is put right at the next start. A small keeper process runs
-beside NetShell and puts the setting back within a second if NetShell is killed outright, so the PC
-is never left pointing at a port nobody listens on. The proxy serves the browsers of this Windows
-user only: another account, or a program that is not a browser, is refused at the door. It judges
-addresses, never pages: a program that ignores the system proxy, or adult material on a general
-site, is out of its reach.
+The block stays inside NetShell. An adult address cannot be filed under another kind: adding one,
+or moving one out of Adult, is refused with a line that says why, and every adult tile, name,
+address and icon is kept out of the shelves until the PIN is entered. Shipped community lists of
+about 77,000 adult names and 6,800 gambling names are what an address is judged against, so a site
+the catalog does not carry is still refused.
+
+There is no proxy in front of the browsers. A page opened by hand in Brave is not held back by
+NetShell: what the PIN keeps is the launcher's own shelves. A PC that ran an older build may still
+have its proxy setting pointed at the old blocker; the launcher puts its own setting back at the
+next start.
 
 Behind the catalog's own hosts sit two community lists, as a just-in-case layer: Steven Black's
 porn-only hosts file, about 77,000 names, and his gambling-only file, about 6,800 names. Both are
@@ -130,15 +129,15 @@ turning it on asks for the PIN when one is set.
 
 ### What it carries
 
-- **Hubs**: 337 sites NetShell ships, 1,304 from [FMHY](https://fmhy.net/), 208 from
-  [The Index](https://theindex.moe/) and 113 from r/Piracy's
-  [megathread](https://rentry.co/5sahc) — 1,962 sites, filed under the same shelves and sorts.
-  257 of those sites sit behind the Adult chip, in 18 kinds, and the total counts them.
+- **Hubs**: 330 sites NetShell ships, 1,122 from [FMHY](https://fmhy.net/), 177 from
+  [The Index](https://theindex.moe/) and 62 from r/Piracy's
+  [megathread](https://rentry.co/5sahc) — 1,691 sites, filed under the same shelves and sorts.
+  248 of those sites sit behind the Adult chip, in 18 kinds, and the total counts them.
 - **Games**: 12 launchers and stores (Steam, Heroic, RecompLauncher, Epic Games, GOG Galaxy,
   Ubisoft Connect, EA app, Amazon Games, itch.io, Flashpoint, Battle.net, Rockstar), 517 browser
-  games (467 of them FMHY's, filed by genre), and 600 adult games — 57 shop rows, 28 hand-listed
-  sites and 572 that Best Porn Games catalogues.
-- **Shopping**: 106 shops.
+  games (467 of them FMHY's, filed by genre), and 595 adult games — 57 shop rows, 28 hand-listed
+  sites and 567 that Best Porn Games catalogues.
+- **Shopping**: 105 shops.
 - **Platforms**: 195 platforms and 61 cores in the shipped core, for the emulated library.
 
 `npm run fmhy`, `npm run index`, `npm run megathread`, `npm run webgames` and `npm run adultgames`
