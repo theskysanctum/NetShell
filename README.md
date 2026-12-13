@@ -27,9 +27,10 @@ ship or install it. Without it the launcher still runs, and it logs that the bri
 
 ## Where it runs
 
-NetShell is built for Windows 10 and 11 today, and this build runs nowhere else. The parts that
-are Windows are the shell around the screens: the bar in place of the taskbar, the tray icon, the
-power controls and the pad bridge. The screens themselves are Electron and plain web files.
+NetShell is built for Windows 11 only, and it needs 8 GB of memory or more. This build runs
+nowhere else, and it does not run on Windows 10. The parts that are Windows are the shell around
+the screens: the bar in place of the taskbar, the tray icon, the power controls and the pad bridge.
+The screens themselves are Electron and plain web files.
 
 A **Linux version** and an **Android home screen version** are planned. Neither exists yet, so
 there is nothing to install for them and no date to promise. Until then, this README and the site
