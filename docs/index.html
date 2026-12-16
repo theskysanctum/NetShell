@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NetStar • apps and devices in one ecosystem</title>
-<meta name="description" content="NetStar is a massive app and device ecosystem: NetStar Shell for Windows, NetStar Remote, NetStar Adapt, NetStar Launcher, NetStar Play, NetStar Escapes, NetCare, a shared core and the tools around them.">
+<meta name="description" content="NetStar is a massive app and device ecosystem: NetStar Remote, NetStar Adapt, NetStar Escapes, NetCare, NetStar Core, NetStar Store, NetStar Grabber, NetStar Fetcher and NetStar Extensions.">
 <link rel="canonical" href="https://theskysanctum.com/netstar-shell/">
 <meta property="og:title" content="NetStar • apps and devices in one ecosystem">
-<meta property="og:description" content="Every NetStar app, device and tool on one page: NetStar Shell, NetStar Remote, NetStar Adapt, NetStar Launcher, NetStar Play, NetStar Escapes, NetCare and more.">
+<meta property="og:description" content="Every NetStar app, device and tool on one page: NetStar Remote, NetStar Adapt, NetStar Escapes, NetCare, NetStar Core, NetStar Store, NetStar Grabber, NetStar Fetcher and more.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://theskysanctum.com/netstar-shell/">
 <meta name="theme-color" content="#090B12">
@@ -145,29 +145,6 @@ h2{margin:0;color:var(--ink);font:800 clamp(1.9rem,3.8vw,2.75rem)/1.02 var(--dis
 .g-pink{--a:#FF4D6D;--b:var(--magenta)}
 .g-cyan{--a:var(--ice);--b:var(--cyan-deep)}
 .g-mix{--a:var(--ice);--b:var(--orange)}
-.cards.archive .card{padding:.95rem 1.05rem;background:rgba(15,19,31,.62)}
-.cards.archive .mark{width:2.55rem;height:2.55rem;border-radius:.62rem;font-size:.85rem;opacity:.82}
-.cards.archive .card-title{margin-top:.7rem}
-.cards.archive .card-title b{font-size:1.15rem}
-.cards.archive .card p{margin-bottom:0;font-size:.9rem}
-
-/* Inside NetStar Shell */
-.shell-panel{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);gap:2.2rem;padding:2.35rem;border:1px solid transparent;border-radius:1.4rem;background:linear-gradient(var(--panel),var(--panel)) padding-box,linear-gradient(125deg,rgba(255,212,59,.7),rgba(240,51,106,.45) 48%,rgba(111,211,245,.7)) border-box;box-shadow:0 24px 60px rgba(0,0,0,.34)}
-.panel-traces{position:absolute;right:-2%;top:-4%;width:62%;height:112%;pointer-events:none;opacity:.75}
-.shell-intro,.shell-stats{position:relative;z-index:1}
-.shell-intro p{margin:.8rem 0 1.4rem;color:var(--muted)}
-.shell-intro h2 .grad{display:inline}
-.big-stat{margin-bottom:1.15rem;padding-bottom:1.15rem;border-bottom:1px solid var(--line)}
-.big-stat b{display:block;font:800 clamp(3.4rem,7vw,5rem)/.88 var(--display);letter-spacing:-.02em;background:var(--warm);-webkit-background-clip:text;background-clip:text;color:transparent}
-.big-stat span{display:block;margin-top:.65rem;max-width:35rem;color:var(--soft);font-size:.95rem;line-height:1.55}
-.stat-lines{list-style:none;margin:0;padding:0;display:grid;gap:.55rem}
-.stat-lines li{position:relative;padding-left:1.05rem;color:var(--muted);font-size:.9rem;line-height:1.5}
-.stat-lines li::before{content:"";position:absolute;left:0;top:.55em;width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px rgba(111,211,245,.65)}
-.stat-lines li:nth-child(2n)::before{background:var(--gold);box-shadow:0 0 8px rgba(255,212,59,.6)}
-.stat-lines li:nth-child(3n)::before{background:var(--pink);box-shadow:0 0 8px rgba(240,51,106,.65)}
-.stat-lines b{color:var(--ink);font-weight:700}
-.shell-extra{margin:1.05rem 0 0;padding-top:.95rem;border-top:1px solid var(--line);color:var(--ice);font-size:.84rem;line-height:1.5}
-
 /* About */
 .about-grid{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);gap:1.8rem 2.6rem;padding:2.2rem 0 .8rem;border-top:1px solid var(--line)}
 .about-grid p{margin:0 0 .85rem;color:var(--soft)}
@@ -188,7 +165,6 @@ footer{margin-top:2rem;border-top:1px solid var(--line);background:rgba(9,11,18,
 @media (max-width:56rem){
   .hero-grid{grid-template-columns:minmax(0,1fr)}
   .logo-stage{order:2;max-width:44rem;width:100%}
-  .shell-panel{grid-template-columns:1fr;gap:1.6rem;padding:1.65rem}
   .about-grid{grid-template-columns:1fr}
 }
 @media (max-width:46rem){
@@ -202,7 +178,6 @@ footer{margin-top:2rem;border-top:1px solid var(--line);background:rgba(9,11,18,
   .top nav a{font-size:.86rem}
   .top nav a.btn.warm{margin-left:auto;padding:.58rem .82rem;font-size:.78rem}
   .logo-stage{padding:1.25rem 1rem 1rem;border-radius:1.1rem}
-  .shell-panel{padding:1.35rem}
   .about-grid{padding-top:1.5rem}
 }
 @media (prefers-reduced-motion:reduce){
@@ -218,7 +193,6 @@ footer{margin-top:2rem;border-top:1px solid var(--line);background:rgba(9,11,18,
 <a class="brand" href="#top"><img src="favicon.svg" alt="" width="32" height="32">NetStar</a>
 <nav aria-label="Main">
 <a href="#projects">Projects</a>
-<a href="#shell">Inside Shell</a>
 <a href="#about">About</a>
 <a href="https://github.com/theskysanctum">GitHub</a>
 </nav>
@@ -246,7 +220,7 @@ footer{margin-top:2rem;border-top:1px solid var(--line);background:rgba(9,11,18,
   <div class="hero-copy">
     <span class="kicker"><i>★</i> Massive app + device ecosystem</span>
     <h1>All of <span class="grad">NetStar</span>.<br>One ecosystem.</h1>
-    <p>NetStar is a massive app and device ecosystem for your PC and phone. It joins work, play, media, downloads and daily care under one shared core and one bold look.</p>
+    <p>NetStar is a massive app and device ecosystem for your PC and phone. It joins work, media, files and daily care under one shared core and one bold look.</p>
     <div class="acts">
       <a class="btn cyan" href="#projects">Explore every project</a>
     </div>
@@ -287,20 +261,16 @@ footer{margin-top:2rem;border-top:1px solid var(--line);background:rgba(9,11,18,
     <div>
       <div class="eyebrow">Projects</div>
       <h2>Every piece of the family.</h2>
-      <p class="lede">Apps, device helpers, wallpapers, games, downloads and care, all in one place.</p>
+      <p class="lede">Apps, device helpers, wallpapers, emulation tools and care, all in one place.</p>
     </div>
   </div>
 
   <div class="group">
-    <div class="group-head"><span class="dot"></span><h3>Apps and devices</h3><span class="rule"></span><span class="count">8 projects</span></div>
+    <div class="group-head"><span class="dot"></span><h3>Apps and devices</h3><span class="rule"></span><span class="count">4 projects</span></div>
     <ul class="cards">
-      <li><a class="card g-gold" href="https://github.com/theskysanctum/netstar-shell"><div class="card-top"><span class="mark">NS</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Shell</b><span class="tag">Windows</span></div><p>Your whole PC on one screen: programs, sites, films, shops and games, with its own bar and a console view for a controller.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
-      <li><a class="card g-orange" href="https://github.com/theskysanctum/netstar-remote"><div class="card-top"><span class="mark">NR</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Remote</b><span class="tag">Android</span></div><p>Turns a phone into NetStar Shell's trackpad, keyboard and notification relay.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
+      <li><a class="card g-orange" href="https://github.com/theskysanctum/netstar-remote"><div class="card-top"><span class="mark">NR</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Remote</b><span class="tag">Android</span></div><p>Turns your phone into a PC remote: trackpad, keyboard and notification relay.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
       <li><a class="card g-cyan" href="https://theskysanctum.com/netstar-adapt/"><div class="card-top"><span class="mark">NA</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Adapt</b><span class="tag">Android</span></div><p>Turns a phone into a USB network adapter with a dark, one-screen helper.</p><span class="go">Open site <span aria-hidden="true">↗</span></span></a></li>
-      <li><a class="card g-pink" href="https://github.com/theskysanctum/netstar-launcher"><div class="card-top"><span class="mark">NL</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Launcher</b><span class="tag">Android</span></div><p>A simple Android home screen for the NetStar family, with the NetStar banner, your apps and themes.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
-      <li><a class="card g-coral" href="https://github.com/theskysanctum/netstar-play"><div class="card-top"><span class="mark">NP</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Play</b><span class="tag">Desktop</span></div><p>A fullscreen, pad-driven frontend for the emulated game library, started from NetStar Shell's rail.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
       <li><a class="card g-mix" href="https://github.com/theskysanctum/netstar-escapes"><div class="card-top"><span class="mark">NE</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Escapes</b><span class="tag">Decor</span></div><p>Wallpaper scenes for your desktop, with scenes that move with the room and with the music.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
-      <li><a class="card g-cyan" href="https://github.com/theskysanctum/netstar-escapes-android"><div class="card-top"><span class="mark">EA</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Escapes Android</b><span class="tag">Android</span></div><p>HTML and video live wallpapers for the phone, with a wallpaper library.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
       <li><a class="card g-pink" href="https://theskysanctum.com/netcare/"><div class="card-top"><span class="mark">NC</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetCare</b><span class="tag">Android + web</span></div><p>Self-care skills in plain words, with a planner, reminders, mood check-ins and a diary. Part of the NetStar family.</p><span class="go">Open site <span aria-hidden="true">↗</span></span></a></li>
     </ul>
   </div>
@@ -310,52 +280,12 @@ footer{margin-top:2rem;border-top:1px solid var(--line);background:rgba(9,11,18,
     <ul class="cards">
       <li><a class="card g-gold" href="https://github.com/theskysanctum/netstar-core"><div class="card-top"><span class="mark">CO</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Core</b></div><p>The shared platform table, RetroArch core map and emulator config helpers that the apps run on.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
       <li><a class="card g-orange" href="https://github.com/theskysanctum/netstar-store"><div class="card-top"><span class="mark">ST</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Store</b></div><p>Installs emulators and tools from plain URLs, then wires them together with the core.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
-      <li><a class="card g-cyan" href="https://github.com/theskysanctum/netstar-downloads"><div class="card-top"><span class="mark">DL</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Downloads</b></div><p>An aria2c queue that files finished ROMs into the right platform folders.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
-      <li><a class="card g-coral" href="https://github.com/theskysanctum/netstar-rgsx"><div class="card-top"><span class="mark">RG</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar RGSX</b></div><p>Browses a third-party catalogue of platforms and games.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
+      <li><a class="card g-cyan" href="https://github.com/theskysanctum/netstar-downloads"><div class="card-top"><span class="mark">GR</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Grabber</b></div><p>Watches your clipboard and grabs each copied link or magnet with aria2c. You can also add a .torrent file or a file-host page with a Real-Debrid token. Files stay in one folder with the name the server gave.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
+      <li><a class="card g-coral" href="https://github.com/theskysanctum/netstar-rgsx"><div class="card-top"><span class="mark">NF</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Fetcher</b></div><p>Reads a folder of JSON catalogue files on your PC and lists its platforms and games. It fetches direct links, one file from a torrent or magnet, and file-host pages with Real-Debrid, then saves each file into the right platform folder in your ROM library.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
       <li><a class="card g-pink" href="https://github.com/theskysanctum/netstar-extensions"><div class="card-top"><span class="mark">EX</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Extensions</b></div><p>Extra NetStar tools in one folder, including Disc Builder and Disc Loader.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
     </ul>
   </div>
 
-  <div class="group">
-    <div class="group-head"><span class="dot" style="background:var(--muted)"></span><h3>Archived</h3><span class="rule"></span><span class="count">2 projects</span></div>
-    <ul class="cards archive">
-      <li><a class="card g-mix" href="https://github.com/theskysanctum/netstar-roms"><div class="card-top"><span class="mark">RM</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar ROMs</b><span class="tag">Archived</span></div><p>Its window now lives in NetStar Play.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
-      <li><a class="card g-cyan" href="https://github.com/theskysanctum/netstar-setup"><div class="card-top"><span class="mark">SU</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Setup</b><span class="tag">Archived</span></div><p>Its window now lives in NetStar Play.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
-    </ul>
-  </div>
-</div></section>
-
-<section id="shell"><div class="wrap">
-  <div class="shell-panel">
-    <svg class="panel-traces" viewBox="0 0 640 460" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">
-        <path d="M660 54h-120l-28 28h-150l-24-24h-126" stroke="#FFD43B" opacity=".28"/>
-        <path d="M660 86h-104l-24 24h-130" stroke="#F0336A" opacity=".22"/>
-        <path d="M660 396h-160l-30-30h-134l-24 24h-78" stroke="#6FD3F5" opacity=".3"/>
-      </g>
-      <g fill="none" stroke-width="2">
-        <circle cx="512" cy="82" r="4" stroke="#FFD43B" opacity=".45"/>
-        <circle cx="500" cy="366" r="4" stroke="#6FD3F5" opacity=".5"/>
-      </g>
-    </svg>
-    <div class="shell-intro">
-      <div class="eyebrow">Inside the launcher</div>
-      <h2><span class="grad">NetStar Shell</span></h2>
-      <p>The Windows launcher that started the family. It carries its own bar, a console view for the couch and a shelf for the things you use every day.</p>
-      <a class="btn cyan" href="https://github.com/theskysanctum/netstar-shell">NetStar Shell on GitHub</a>
-    </div>
-    <div class="shell-stats">
-      <div class="big-stat"><b>1,691</b><span>sites on the Hubs shelves, from NetStar Shell, FMHY, The Index and the r/Piracy megathread, the Adult ones behind the chip included</span></div>
-      <ul class="stat-lines">
-        <li><b>Hubs</b> — 330 sites NetStar Shell ships, 1,122 from FMHY, 177 from The Index and 62 from the megathread</li>
-        <li>Adult chip — 248 adult sites in 18 kinds on Hubs</li>
-        <li>Games shelf — one shelf for every game, and 595 adult games on the Games shelf</li>
-        <li><b>Shopping</b> — 105 shops in 17 kinds, from marketplaces to books, music and deals. One shelf, one kind at a time: 105 shops in 17 kinds, one kind at a time.</li>
-        <li><b>Emulation</b> — 195 platforms and 61 cores in the shipped core</li>
-      </ul>
-      <p class="shell-extra">One theme picked from 128 colours · a controller from the couch or a keyboard and mouse at the desk</p>
-    </div>
-  </div>
 </div></section>
 
 <section id="about"><div class="wrap">
@@ -365,7 +295,7 @@ footer{margin-top:2rem;border-top:1px solid var(--line);background:rgba(9,11,18,
       <h2>One family. <span class="grad">One look.</span></h2>
     </div>
     <div>
-      <p>NetStar is a massive app and device ecosystem from The Sky Sanctum. It runs on Windows and Android, covers the desktop, the phone, the couch and the emulated game library, and keeps one shared core and one bold look across its apps.</p>
+      <p>NetStar is a massive app and device ecosystem from The Sky Sanctum. It runs on Windows and Android, covers the desktop, the phone and the emulated game library, and keeps one shared core and one bold look across its apps.</p>
       <p>New pieces join the family over time. Every project lives on GitHub, and this page lists them all.</p>
       <div class="about-links">
         <a href="https://github.com/theskysanctum">GitHub <span aria-hidden="true">↗</span></a>
