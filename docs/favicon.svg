@@ -1,7 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="14" fill="#A78BFA"/>
-  <rect x="14" y="14" width="14" height="14" rx="3" fill="#0A0D12"/>
-  <rect x="36" y="14" width="14" height="14" rx="3" fill="#0A0D12"/>
-  <rect x="14" y="36" width="14" height="14" rx="3" fill="#0A0D12"/>
-  <rect x="36" y="36" width="14" height="14" rx="3" fill="#0A0D12" opacity="0.55"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="warm" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFE24A"/>
+      <stop offset=".5" stop-color="#FF8A2A"/>
+      <stop offset="1" stop-color="#F0336A"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="#0A0D16"/>
+  <path d="M32 7l6.8 17.8L58 25.6 42 38l6.2 19.4L32 46.5 15.8 57.4 22 38 6 25.6l19.2-.8z" fill="url(#warm)" stroke="#9BE0F7" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="32" cy="31" r="2.2" fill="#0A0D16" opacity=".55"/>
 </svg>
