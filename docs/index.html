@@ -3,376 +3,172 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NetShell • a launcher for your whole PC</title>
-<meta name="description" content="NetShell puts your programs, sites, films, shops and games in one launcher for Windows, and puts its own bar in place of the taskbar. Drive it with a controller, or with the keyboard and mouse.">
-<link rel="canonical" href="https://theskysanctum.com/NetShell/">
-<meta property="og:title" content="NetShell • a launcher for your whole PC">
-<meta property="og:description" content="A tray-based, controller-friendly launcher for Windows. Programs, sites, films and games on one screen, with its own bar at the bottom edge and a phone app beside it.">
+<title>NetStar • apps and devices in one ecosystem</title>
+<meta name="description" content="NetStar is a massive app and device ecosystem: NetStar Shell for Windows, NetStar Remote, NetStar Adapt, NetStar Launcher, NetStar Play, NetStar Escapes, NetCare, a shared core and the tools around them.">
+<link rel="canonical" href="https://theskysanctum.com/netstar-shell/">
+<meta property="og:title" content="NetStar • apps and devices in one ecosystem">
+<meta property="og:description" content="Every NetStar app, device and tool on one page: NetStar Shell, NetStar Remote, NetStar Adapt, NetStar Launcher, NetStar Play, NetStar Escapes, NetCare and more.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://theskysanctum.com/NetShell/">
+<meta property="og:url" content="https://theskysanctum.com/netstar-shell/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0A0D12;--bg2:#111821;--panel:#151C27;--panel2:#1B2431;--line:#2A3443;--text:#EDF3FF;--muted:#9AA6BA;--textsoft:#CFD9EC;--accent:#A78BFA;--accent2:#7BDFF2;--green:#6BE5A5;--purple:#A78BFA;--red:#FF7C7C;--link:#8FC5FF;--display-font:"Rajdhani","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
+:root{--bg:#070A0F;--bg2:#0D121A;--panel:#111822;--line:rgba(255,255,255,.11);--text:#F4F7FF;--soft:#C9D2E3;--muted:#93A0B5;--yellow:#FFC428;--orange:#FF7A24;--pink:#F23463;--cyan:#86D2F2;--display:"Rajdhani","Segoe UI",system-ui,sans-serif}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth;background:var(--bg);scroll-padding-top:4.75rem}
-body{margin:0;background:
-linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px) 0 0/100% 2.75rem,
-linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px) 0 0/2.75rem 100%,
-radial-gradient(1200px 900px at 20% -20%, rgba(167,139,250,.12), transparent 52%),
-radial-gradient(900px 700px at 100% 0%, rgba(123,223,242,.10), transparent 45%),
-var(--bg);color:var(--text);font:400 1.0625rem/1.7 Inter,"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif}
-a{color:var(--link)}
-code{font:.92em Consolas,"Courier New",monospace;background:var(--panel2);padding:.12rem .35rem;border-radius:.3rem}
-:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-img{max-width:100%}
-.wrap{width:min(100% - 2.5rem,66rem);margin-inline:auto}
-.bar{position:sticky;top:0;z-index:50;background:rgba(10,13,18,.88);backdrop-filter:blur(12px);border-bottom:2px solid rgba(167,139,250,.22)}
-.bar .wrap{display:flex;gap:.3rem 1.5rem;flex-wrap:wrap;align-items:center;padding:.8rem 0}
-.bar .brand{display:flex;align-items:center;gap:.65rem;margin-right:auto;color:var(--text);text-decoration:none;font:700 1.25rem/1 var(--display-font);letter-spacing:.01em;text-transform:uppercase}
-.bar .brand img{width:26px;height:26px;display:block}
-.bar nav{display:flex;gap:.2rem 1.4rem;flex-wrap:wrap;align-items:center}
-.bar nav a{color:var(--textsoft);font-weight:700;text-decoration:none;padding:.35rem 0;border-bottom:3px solid transparent;letter-spacing:.02em;transition:border-color .2s ease, color .2s ease}
-.bar nav a:hover{border-color:var(--accent);color:var(--text)}
-.bar nav a.dl{background:var(--accent);color:#171b20;border:2px solid #171b20;padding:.5rem .95rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;clip-path:polygon(0 0,calc(100% - .7rem) 0,100% .7rem,100% 100%,.7rem 100%,0 calc(100% - .7rem));box-shadow:4px 4px 0 rgba(0,0,0,.4)}
-.bar nav a.dl:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 rgba(0,0,0,.4)}
-.hero .wrap{display:grid;grid-template-columns:1fr 1.2fr;gap:2.5rem 3.5rem;align-items:center;padding:4.6rem 0 3.8rem}
-.kicker{display:inline-flex;align-items:center;gap:.5rem;padding:.35rem .7rem;background:rgba(167,139,250,.12);color:#CDBCFF;font-size:.72rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;border:1px solid rgba(167,139,250,.4);clip-path:polygon(0 0,calc(100% - .5rem) 0,100% .5rem,100% 100%,.5rem 100%,0 calc(100% - .5rem))}
-.kicker::before{content:"";width:.5rem;height:.5rem;background:var(--accent);box-shadow:0 0 6px var(--accent)}
-h1{margin:1rem 0 0;font:700 clamp(2.5rem,5vw,4rem)/1 var(--display-font);letter-spacing:-.01em;text-transform:uppercase}
-.hero p.sub{margin:1.2rem 0 0;font-size:1.15rem;max-width:31rem;color:var(--muted)}
-.acts{display:flex;gap:1rem;flex-wrap:wrap;margin-top:1.8rem}
-.release-status{flex-basis:100%;margin:0;color:var(--muted);font-size:.85rem}
-.release-status.error{color:var(--red)}
-.btn{display:inline-block;padding:.92rem 1.4rem;font:800 1rem var(--display-font);letter-spacing:.03em;text-transform:uppercase;text-decoration:none;clip-path:polygon(0 0,calc(100% - .9rem) 0,100% .9rem,100% 100%,.9rem 100%,0 calc(100% - .9rem));transition:transform .12s ease,box-shadow .12s ease}
-.btn:hover{transform:translate(-2px,-2px)}
-.btn.main{background:var(--accent);color:#171b20;border:2px solid #171b20;box-shadow:5px 5px 0 rgba(0,0,0,.4)}
-.btn.main:hover{box-shadow:7px 7px 0 rgba(0,0,0,.4)}
-.btn.alt{border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.03);color:var(--text);box-shadow:5px 5px 0 rgba(0,0,0,.25)}
-.btn.alt:hover{box-shadow:7px 7px 0 rgba(0,0,0,.25)}
-.ul-rail{display:flex;gap:1rem;flex-wrap:wrap;margin:1.4rem 0 0;padding:0;list-style:none;color:var(--muted);font-size:.95rem}
-.ul-rail li{display:flex;align-items:center;gap:.55rem}
-.ul-rail li::before{content:"";display:inline-block;width:.6rem;height:.6rem;background:var(--accent);box-shadow:0 0 0 4px rgba(167,139,250,.1)}
-.screen{position:relative;border:1px solid rgba(255,255,255,.08);background:linear-gradient(180deg,#0d1117,#080b10);border-radius:1.2rem;box-shadow:0 28px 70px rgba(0,0,0,.48);overflow:hidden;padding:.7rem}
-.screen img{display:block;width:100%;height:auto;border-radius:.75rem}
-.hero .screen img{width:auto;max-width:100%;max-height:min(72vh,640px);margin:0 auto}
-.cap{text-align:center;margin:1rem auto 0;color:var(--muted);font-size:.85rem;max-width:36rem}
-section{padding:3.4rem 0}
-section.alt{background:linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,0))}
-.head{max-width:42rem;margin-bottom:2.1rem;position:relative;padding-left:1.1rem;border-left:5px solid var(--accent)}
-h2{margin:0 0 .7rem;font:700 clamp(1.85rem,4vw,2.7rem)/1.12 var(--display-font);letter-spacing:-.005em;text-transform:uppercase}
-.head p{margin:0;color:var(--muted)}
-.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin:1.3rem 0 0}
-.kpi .box{background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));border:2px solid rgba(255,255,255,.08);border-top:3px solid var(--accent);padding:1rem 1.05rem}
-.kpi b{display:block;font:700 1.8rem var(--display-font);letter-spacing:0;margin-bottom:.2rem}
-.kpi span{display:block;color:var(--muted);font-size:.9rem}
-.catgrid{display:grid;grid-template-columns:1fr 1fr;gap:2.2rem 3rem}
-.cat h3{margin:0 0 .85rem;font:700 1.08rem var(--display-font);color:#171b20;background:var(--accent);display:inline-block;padding:.25rem .6rem;letter-spacing:.03em;text-transform:uppercase;clip-path:polygon(0 0,calc(100% - .5rem) 0,100% .5rem,100% 100%,.5rem 100%,0 calc(100% - .5rem))}
-.cat ul{margin:0;padding:0;list-style:none;display:grid;gap:.6rem}
-.cat li{color:var(--muted);font-size:.95rem;line-height:1.5;padding-left:1rem;position:relative}
-.cat li::before{content:"";position:absolute;left:0;top:.65em;width:.4rem;height:.4rem;background:var(--accent)}
-.cat li b{color:var(--text);font-weight:700}
-.steps{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:1.2rem;counter-reset:s}
-.steps li{counter-increment:s;border:2px solid rgba(255,255,255,.1);background:rgba(255,255,255,.015);padding:1.4rem 1.4rem 1.2rem}
-.steps li::before{content:counter(s);display:flex;align-items:center;justify-content:center;width:2.1rem;height:2.1rem;background:var(--accent);color:#1A1D20;font:800 1.05rem var(--display-font);margin-bottom:.9rem;clip-path:polygon(0 0,calc(100% - .5rem) 0,100% .5rem,100% 100%,.5rem 100%,0 calc(100% - .5rem))}
-.steps b{display:block;margin-bottom:.35rem}
-.steps span{color:var(--muted)}
-.req{display:grid;grid-template-columns:repeat(2,1fr);gap:.5rem 3rem;margin:1.8rem 0 0;max-width:44rem}
-.req div{border-top:2px solid rgba(255,255,255,.08);padding:.72rem 0;display:flex;justify-content:space-between;gap:1rem}
-.req dt{color:var(--muted)}
-.req dd{margin:0;font-weight:700;text-align:right;color:var(--text)}
-.modes{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem}
-.mode{border:2px solid rgba(255,255,255,.1);background:rgba(255,255,255,.015);padding:1.5rem;border-left:4px solid var(--accent)}
-.mode h3{margin:0 0 .5rem;font:700 1.25rem var(--display-font);letter-spacing:0;text-transform:uppercase}
-.mode p{margin:0;color:var(--muted)}
-.tag{display:inline-block;margin-left:.5rem;font-size:.72rem;font-weight:800;padding:.18rem .55rem;vertical-align:middle;background:rgba(107,229,165,.16);color:#A8F0C9;border:1px solid rgba(107,229,165,.4);text-transform:uppercase;letter-spacing:.04em}
-.tag.warn{background:rgba(167,139,250,.16);color:#D3C4FF;border-color:rgba(167,139,250,.4)}
-.faq{max-width:46rem}
-.faq details{border-top:1px solid rgba(255,255,255,.06)}
-.faq details:last-child{border-bottom:1px solid rgba(255,255,255,.06)}
-.faq summary{cursor:pointer;list-style:none;padding:1.05rem 2rem 1.05rem 0;font:700 1.05rem var(--display-font);position:relative;color:var(--text)}
-.faq summary::-webkit-details-marker{display:none}
-.faq summary::after{content:"+";position:absolute;right:.2rem;top:.82rem;font-size:1.4rem;line-height:1;color:var(--accent)}
-.faq details[open] summary::after{content:"\2212"}
-.faq details p{margin:0 0 1.2rem;color:var(--muted);max-width:40rem}
-pre{margin:1rem 0 0;padding:1rem 1.2rem;background:rgba(255,255,255,.015);border:1px solid rgba(255,255,255,.06);border-radius:.9rem;overflow-x:auto;font:.92rem/1.5 Consolas,"Courier New",monospace}
-.build p{margin:0 0 1rem;max-width:40rem;color:var(--muted)}
-.shots{display:grid;grid-template-columns:1fr;gap:2.2rem}
-.shot{margin:0}
-.shot .screen{padding:.55rem}
-.shot figcaption{margin-top:.8rem;color:var(--muted);font-size:.85rem}
-.shot figcaption b{color:var(--text);font-weight:700}
-.bar-shot .screen{padding:.3rem}
-footer{border-top:1px solid rgba(255,255,255,.06);padding:2rem 0 3rem;color:var(--muted);font-size:.95rem}
-footer .wrap{display:flex;gap:.5rem 1.5rem;flex-wrap:wrap;align-items:center}
-@media (max-width:60rem){.hero .wrap{grid-template-columns:1fr}.kpi{grid-template-columns:1fr}.modes,.steps,.req,.catgrid{grid-template-columns:1fr}.bar nav a:not(.dl){display:none}}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.bar nav a{transition:none}}
+html{scroll-behavior:smooth;background:var(--bg);scroll-padding-top:4.8rem}
+body{margin:0;color:var(--soft);font:400 1.0625rem/1.65 Inter,"Segoe UI",system-ui,sans-serif;background:
+radial-gradient(900px 520px at 12% -8%, rgba(255,196,40,.13), transparent 55%),
+radial-gradient(900px 640px at 92% 4%, rgba(242,52,99,.10), transparent 52%),
+radial-gradient(800px 520px at 50% 110%, rgba(134,210,242,.08), transparent 55%),
+linear-gradient(rgba(255,255,255,.022) 1px, transparent 1px) 0 0/100% 3rem,
+linear-gradient(90deg, rgba(255,255,255,.022) 1px, transparent 1px) 0 0/3rem 100%,
+var(--bg)}
+a{color:var(--cyan)}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:3px}
+.wrap{width:min(100% - 2.5rem,68rem);margin-inline:auto}
+.bar{position:sticky;top:0;z-index:20;background:rgba(7,10,15,.86);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;align-items:center;gap:.4rem 1.4rem;flex-wrap:wrap;padding:.75rem 0}
+.brand{display:flex;align-items:center;gap:.6rem;margin-right:auto;color:var(--text);text-decoration:none;font:700 1.2rem/1 var(--display);letter-spacing:.03em;text-transform:uppercase}
+.brand img{width:30px;height:30px;display:block}
+.bar nav{display:flex;gap:.2rem 1.25rem;flex-wrap:wrap;align-items:center}
+.bar nav a{color:var(--soft);font-weight:600;text-decoration:none;padding:.35rem 0;border-bottom:2px solid transparent}
+.bar nav a:hover{border-color:var(--yellow);color:var(--text)}
+.bar nav a.dl{background:var(--yellow);color:#141008;padding:.5rem .9rem;border:0;clip-path:polygon(0 0,calc(100% - .55rem) 0,100% .55rem,100% 100%,.55rem 100%,0 calc(100% - .55rem));font-weight:800}
+.hero{padding:3.8rem 0 2.6rem}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:2rem;align-items:center}
+.kicker{display:inline-flex;align-items:center;gap:.55rem;color:#FFE39A;font-size:.75rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
+.kicker::before{content:"";width:.55rem;height:.55rem;background:var(--yellow);box-shadow:0 0 10px rgba(255,196,40,.7);transform:rotate(45deg)}
+h1{margin:.9rem 0 0;color:var(--text);font:700 clamp(2.6rem,6vw,4.7rem)/.98 var(--display);letter-spacing:-.01em;text-transform:uppercase}
+.hero p{margin:1.1rem 0 0;max-width:35rem;font-size:1.13rem;color:var(--soft)}
+.hero .logo{margin:0;padding:1rem;border:1px solid var(--line);border-radius:1.2rem;background:linear-gradient(145deg, rgba(255,196,40,.08), rgba(17,24,34,.9) 45%, rgba(134,210,242,.06));box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.hero .logo img{display:block;width:100%;height:auto}
+.acts{display:flex;gap:.8rem;flex-wrap:wrap;margin-top:1.6rem}
+.btn{display:inline-block;padding:.78rem 1.1rem;font:700 .98rem var(--display);letter-spacing:.04em;text-transform:uppercase;text-decoration:none;border:1px solid var(--line);border-radius:.45rem;color:var(--text);background:rgba(255,255,255,.035);transition:transform .12s ease,border-color .12s ease}
+.btn:hover{transform:translateY(-2px);border-color:rgba(255,196,40,.65)}
+.btn.main{color:#151009;background:linear-gradient(100deg,var(--yellow),#ff9a30);border-color:transparent}
+section{padding:1.4rem 0 1rem}
+h2{margin:0;color:var(--text);font:700 clamp(1.65rem,3.4vw,2.35rem)/1.05 var(--display);letter-spacing:.01em;text-transform:uppercase}
+.lede{margin:.55rem 0 1.35rem;max-width:48rem;color:var(--muted)}
+.group{margin:1.9rem 0 0}
+.group h3{margin:0 0 .7rem;color:#FFE39A;font:700 .86rem/1 var(--display);letter-spacing:.16em;text-transform:uppercase}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:.65rem}
+.row{display:grid;grid-template-columns:3.25rem minmax(0,1fr) auto;gap:.9rem 1rem;align-items:center;padding:1rem 1.05rem;border:1px solid var(--line);border-radius:.9rem;background:linear-gradient(135deg, rgba(255,255,255,.035), rgba(17,24,34,.72));color:inherit;text-decoration:none;transition:border-color .14s ease,transform .14s ease}
+.row:hover{border-color:rgba(255,196,40,.6);transform:translateY(-2px)}
+.row .tile{display:flex;align-items:center;justify-content:center;width:3.25rem;height:3.25rem;border-radius:.7rem;background:#0B1018;border:1px solid var(--line);color:#FFE39A;font:700 1rem/1 var(--display);letter-spacing:.03em}
+.row b{display:block;color:var(--text);font:700 1.35rem/1.2 var(--display);letter-spacing:.01em}
+.row span{display:block;color:var(--muted);font-size:.98rem;line-height:1.45}
+.row em{font-style:normal;font-weight:700;color:var(--yellow);white-space:nowrap;font-size:.85rem;text-transform:uppercase;letter-spacing:.08em}
+.row .tag{display:inline-block;margin-left:.45rem;padding:.12rem .42rem;border:1px solid var(--line);border-radius:.3rem;color:var(--soft);font:600 .68rem/1.2 Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;vertical-align:middle}
+.facts{list-style:none;margin:1.6rem 0 0;padding:1.1rem 1.2rem;border:1px solid var(--line);border-radius:1rem;background:rgba(17,24,34,.68);display:grid;gap:.6rem}
+.facts li{display:grid;grid-template-columns:8rem minmax(0,1fr);gap:1rem;align-items:baseline}
+.facts li.wide{display:block;color:var(--muted);font-size:.95rem}
+.facts b{color:var(--text);font:700 .95rem/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase}
+.facts li>span{color:var(--muted);font-size:.95rem}
+.about{margin-top:2.6rem;padding:1.4rem;border:1px solid var(--line);border-radius:1rem;background:rgba(17,24,34,.55)}
+.about p{margin:.5rem 0 0}
+footer{margin-top:2.2rem;padding:1.4rem 0 2.4rem;border-top:1px solid var(--line);color:var(--muted);font-size:.92rem}
+footer .wrap{display:flex;gap:.5rem 1.3rem;flex-wrap:wrap;align-items:center}
+footer a{color:var(--soft);font-weight:600;text-decoration:none}
+footer a:hover{color:var(--yellow)}
+@media (max-width:48rem){.hero .wrap{grid-template-columns:1fr}.hero .logo{order:-1;max-width:34rem}.row{grid-template-columns:3rem minmax(0,1fr)}.row em{grid-column:2}.facts li{grid-template-columns:1fr;gap:.1rem}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.row{transition:none}}
 </style>
 </head>
 <body>
 <div class="bar"><div class="wrap">
-<a class="brand" href="./"><img src="favicon.svg" alt="">NetShell</a>
+<a class="brand" href="#top"><img src="favicon.svg" alt="">NetStar</a>
 <nav aria-label="Main">
-<a href="#bar">The bar</a>
-<a href="#features">Features</a>
-<a href="#start">Get started</a>
-<a href="#faq">FAQ</a>
-<a href="https://github.com/theskysanctum/NetShell">GitHub</a>
-<a class="dl" href="#downloads">Download</a>
+<a href="#projects">Projects</a>
+<a href="#shell">Inside Shell</a>
+<a href="#about">About</a>
+<a href="https://github.com/theskysanctum">GitHub</a>
+<a class="dl" href="https://github.com/theskysanctum/netstar-shell/releases/latest">Download</a>
 </nav>
 </div></div>
 
-<header class="hero"><div class="wrap">
+<header class="hero" id="top"><div class="wrap">
 <div>
-<div class="kicker">Windows launcher</div>
-<h1>Your whole PC on one screen.</h1>
-<p class="sub">NetShell puts your programs, sites, films, shops and games on one screen. It draws its own bar along the bottom edge in place of the taskbar. Drive it with a controller from the couch, or with the keyboard and mouse at the desk.</p>
-<div class="acts" id="downloads">
-<a class="btn main release-link" id="stable-download" href="https://github.com/theskysanctum/NetShell/releases/latest/download/Netshell-Setup-0.1.0.exe">Stable — checking latest release</a>
-<a class="btn alt" id="app-download" href="https://github.com/theskysanctum/netshell-connect/releases/latest/download/netconnect.apk">Phone app — latest APK</a>
-<a class="btn alt" href="#features">See what it does</a>
-<p class="release-status" id="release-status" aria-live="polite">Checking the latest release…</p>
+<div class="kicker">App and device ecosystem</div>
+<h1>Everything NetStar, on one page.</h1>
+<p>NetStar is a massive app and device ecosystem for your PC, phone and couch. One look, one shared core and one family of tools for work, play, media and care.</p>
+<div class="acts">
+<a class="btn main" href="https://github.com/theskysanctum/netstar-shell/releases/latest">Download NetStar Shell</a>
+<a class="btn" href="#projects">See all projects</a>
 </div>
-<ul class="ul-rail">
-<li>Open source</li>
-<li>Controller-first</li>
-<li>Runs beside Windows</li>
-</ul>
 </div>
-<div>
-<div class="screen">
-<img src="img/launcher.png" width="575" height="712" alt="The NetShell launcher, with a row of tabs at the top, the shelf of tiles, and the settings, files and power buttons at the bottom right.">
-</div>
-<p class="cap">The launcher.</p>
-</div>
+<figure class="logo"><img src="netstar-logo.png" width="1103" height="251" alt="NetStar"></figure>
 </div></header>
 
-<section id="bar" class="alt"><div class="wrap">
-<div class="head">
-<h2>The bar, along the bottom edge</h2>
-<p>A picture from a real NetShell: two windows open, and the controls at the right.</p>
+<main>
+<section id="projects"><div class="wrap">
+<h2>Projects</h2>
+<p class="lede">Every app, device tool and library in the NetStar family.</p>
+
+<div class="group">
+<h3>Apps and devices</h3>
+<ul class="list">
+<li><a class="row" href="https://github.com/theskysanctum/netstar-shell/releases/latest"><span class="tile">NS</span><div><b>NetStar Shell <span class="tag">Windows</span></b><span>Your whole PC on one screen: programs, sites, films, shops and games, with its own bar and a console view for a controller.</span></div><em>Download</em></a></li>
+<li><a class="row" href="https://github.com/theskysanctum/netstar-remote/releases/latest"><span class="tile">NR</span><div><b>NetStar Remote <span class="tag">Android</span></b><span>Turns a phone into NetStar Shell's trackpad, keyboard and notification relay.</span></div><em>Get APK</em></a></li>
+<li><a class="row" href="https://theskysanctum.com/netstar-adapt/"><span class="tile">NA</span><div><b>NetStar Adapt <span class="tag">Android</span></b><span>Turns a phone into a USB network adapter with a dark, one-screen helper.</span></div><em>Open site</em></a></li>
+<li><a class="row" href="https://github.com/theskysanctum/netstar-launcher"><span class="tile">NL</span><div><b>NetStar Launcher <span class="tag">Android</span></b><span>A simple Android home screen for the NetStar family, with the NetStar banner, your apps and themes.</span></div><em>GitHub</em></a></li>
+<li><a class="row" href="https://github.com/theskysanctum/netstar-play"><span class="tile">NP</span><div><b>NetStar Play <span class="tag">Desktop</span></b><span>A fullscreen, pad-driven frontend for the emulated game library, started from NetStar Shell's rail.</span></div><em>GitHub</em></a></li>
+<li><a class="row" href="https://github.com/theskysanctum/netstar-escapes"><span class="tile">NE</span><div><b>NetStar Escapes <span class="tag">Decor</span></b><span>Wallpaper scenes for your desktop, with scenes that move with the room and with the music.</span></div><em>GitHub</em></a></li>
+<li><a class="row" href="https://github.com/theskysanctum/netstar-escapes-android"><span class="tile">EA</span><div><b>NetStar Escapes Android <span class="tag">Android</span></b><span>HTML and video live wallpapers for the phone, with a wallpaper library.</span></div><em>GitHub</em></a></li>
+<li><a class="row" href="https://theskysanctum.com/netcare/"><span class="tile">NC</span><div><b>NetCare <span class="tag">Android and web</span></b><span>Self-care skills in plain words, with a planner, reminders, mood check-ins and a diary.</span></div><em>Open site</em></a></li>
+</ul>
 </div>
-<div class="shots">
-<figure class="shot bar-shot"><div class="screen"><img src="img/bar.png" width="1920" height="155" alt="NetShell's bar: back and forward arrows and the launcher button at the left, two window buttons, then volume, battery, Wi-Fi, Bluetooth, notifications and the clock at the right."></div><figcaption><b>The bar.</b> Back and forward, the launcher, one button per window, then volume, battery, Wi-Fi, Bluetooth, notifications and the clock. A left click brings a window up; a second click puts it away.</figcaption></figure>
+
+<div class="group">
+<h3>Core and tools</h3>
+<ul class="list">
+<li><a class="row" href="https://github.com/theskysanctum/netstar-core"><span class="tile">CO</span><div><b>NetStar Core</b><span>The shared platform table, RetroArch core map and emulator config helpers that the apps run on.</span></div><em>GitHub</em></a></li>
+<li><a class="row" href="https://github.com/theskysanctum/netstar-store"><span class="tile">ST</span><div><b>NetStar Store</b><span>Installs emulators and tools from plain URLs, then wires them together with the core.</span></div><em>GitHub</em></a></li>
+<li><a class="row" href="https://github.com/theskysanctum/netstar-downloads"><span class="tile">DL</span><div><b>NetStar Downloads</b><span>An aria2c queue that files finished ROMs into the right platform folders.</span></div><em>GitHub</em></a></li>
+<li><a class="row" href="https://github.com/theskysanctum/netstar-rgsx"><span class="tile">RG</span><div><b>NetStar RGSX</b><span>Browses a third-party catalogue of platforms and games.</span></div><em>GitHub</em></a></li>
+<li><a class="row" href="https://github.com/theskysanctum/netstar-extensions"><span class="tile">EX</span><div><b>NetStar Extensions</b><span>Extra NetStar tools in one folder, including Disc Builder and Disc Loader.</span></div><em>GitHub</em></a></li>
+</ul>
 </div>
-</div></section>
 
-<section id="features"><div class="wrap">
-<div class="head">
-<h2>Five shelves and the tools around them</h2>
-<p>NetShell is a launcher first. The bar, the keyboard, the film player, the settings and the phone app come with it, so the desktop can stay out of the way.</p>
-</div>
-<div class="kpi">
-<div class="box"><b>1,804</b><span>sites on the Hubs shelves, from NetShell, FMHY, The Index and the r/Piracy megathread</span></div>
-<div class="box"><b>5</b><span>tabs: Applications, Games, Hubs, Media and Shopping</span></div>
-<div class="box"><b>0</b><span>accounts, subscriptions or sign-ins</span></div>
-</div>
-<div class="catgrid" style="margin-top:2.2rem;">
-
-<div class="cat"><h3>The launcher</h3><ul>
-<li><b>Five shelves</b> — programs and web applications, games, sites, films and shops, each with its own chips.</li>
-<li><b>One search box</b> — it filters the shelf you are on.</li>
-<li><b>Tiles you add</b> — a program, a web application, a PC game, a web game or a website. Hover a tile to edit or remove it.</li>
-<li><b>Sorts and kinds</b> — Hubs sites are filed by Video, Music, Social, Cloud and Books, then by a sort. A badge on a plate says whether the site is paid.</li>
-<li><b>Titles</b> — one list of the games on this computer: the PC games you add, the web games, and the whole emulated library with its platforms down the left.</li>
-</ul></div>
-
-<div class="cat"><h3>Two views</h3><ul>
-<li><b>The menu</b> — the Windows 7 style panel: the five kinds, then kind, category and sort beside the entries.</li>
-<li><b>The console view</b> — big square plates, drawn for a television when Game View is on and a controller is attached.</li>
-<li><b>Films</b> — the Media tab plays the films in the folders you choose, in NetShell's own fullscreen player.</li>
-<li><b>Shopping</b> — 106 shops in 17 kinds, from marketplaces to hobby stores.</li>
-<li><b>Your own programs</b> — Store, Downloads, RGSX and Escapes ride beside the grid while they are installed.</li>
-</ul></div>
-
-<div class="cat"><h3>Controller and keyboard</h3><ul>
-<li><b>Full pad control</b> — the left stick moves the pointer, X clicks, Circle right-clicks, the right stick scrolls.</li>
-<li><b>Shoulder buttons</b> — L1 and R1 step the tabs, L2 and R2 step the chips under them.</li>
-<li><b>Pad bridge</b> — DualSense, DualShock and Switch pads also reach the games you start, through a virtual Xbox pad.</li>
-<li><b>On-screen keyboard</b> — press <code>Ctrl</code> + <code>Alt</code> + <code>K</code>, or click the left stick, and type from the couch.</li>
-<li><b>Settings is a mouse surface</b> — the pad works it as a pointer and a keyboard, not as a walker.</li>
-</ul></div>
-
-<div class="cat"><h3>The bar</h3><ul>
-<li><b>In place of the taskbar</b> — Windows' taskbar is hidden while NetShell runs, and put back as it was when it quits.</li>
-<li><b>One button per program</b> — windows of one program share a button, which carries a count.</li>
-<li><b>Click to open, click to hide</b> — a right click asks first, and a close is a request, so the program can still offer to save.</li>
-<li><b>Steps aside for games</b> — a fullscreen game or a video takes the screen alone.</li>
-<li><b>Its own icons</b> — a window's own icon first, then the program's, and the first letter if neither exists.</li>
-<li><b>Quick controls</b> — volume, Wi-Fi, Bluetooth and notifications open above the bar.</li>
-</ul></div>
-
-<div class="cat"><h3>Sites and games</h3><ul>
-<li><b>Hubs</b> — 178 sites NetShell ships, 1,304 from FMHY, 209 from The Index and 113 from the megathread, under one set of sorts.</li>
-<li><b>Games</b> — 12 launchers and stores, 517 browser games, and the games this computer already holds.</li>
-<li><b>Emulation</b> — 195 platforms and 61 cores in the shipped core, with the emulator each platform opens in chosen in Settings.</li>
-<li><b>Box art</b> — lookup and search from the edit form, so a hand-added game still shows a cover.</li>
-<li><b>Save states and restarts</b> — RetroArch games get their save-state rows and a restart next to Exit.</li>
-</ul></div>
-
-<div class="cat"><h3>The Adult shelf</h3><ul>
-<li><b>Closed by default</b> — adult sites and games stay off the shelves, the search and the icons until it is unlocked.</li>
-<li><b>One PIN</b> — 4 to 8 digits, set in Settings, then Family Management.</li>
-<li><b>Attempt backoff</b> — five wrong tries are free, then the wait grows.</li>
-<li><b>Counted</b> — 222 adult sites in 18 kinds on Hubs, and 601 adult games on the Games shelf.</li>
-</ul></div>
-
-<div class="cat"><h3>Settings and display</h3><ul>
-<li><b>Thirteen sections</b> — Input, Theme, Wi-Fi, Bluetooth, Audio, Display, Power, Devices, Family Management, API, Emulation, Advanced and About.</li>
-<li><b>Theme</b> — font, start button, 128 colours, backdrop picture, opacity and blur.</li>
-<li><b>Input</b> — the pointer's feel, the lightbar colour and player dots, and the DualSense trigger effects.</li>
-<li><b>Made for a television</b> — every window scales from the short side of the display.</li>
-<li><b>Updates</b> — About asks GitHub for the newest release and can install it.</li>
-</ul></div>
-
-<div class="cat"><h3>Your phone as a remote</h3><ul>
-<li><b>NetShell Connect</b> — the same shelves as the launcher, a trackpad, keys, the clipboard and a pad.</li>
-<li><b>Easy to pair</b> — find the computer on the network, scan the QR code, or type its address, then enter the six-digit code.</li>
-<li><b>Both ways</b> — text goes from the phone to the PC, and from the PC to the phone.</li>
-<li><b>Notifications</b> — your notifications reach the phone, and a reply goes back.</li>
-<li><b>No shop needed</b> — the phone app is attached to each release, and the launcher serves it from the Devices pane.</li>
-</ul></div>
-
-<div class="cat"><h3>Install, update, remove</h3><ul>
-<li><b>One installer</b> — it lays the launcher down with the Store that installs the rest.</li>
-<li><b>Optional extras</b> — a Ninite bundle of usual programs, and RecompLauncher, as tick boxes.</li>
-<li><b>Your settings</b> — kept in <code>%APPDATA%\netshell</code>. The uninstaller leaves that folder in place.</li>
-<li><b>Easy to undo</b> — NetShell starts with Windows only if you switch it on, and the taskbar comes back when it quits.</li>
-<li><b>Built from stable</b> — every commit on <code>stable</code> publishes a fresh installer.</li>
-</ul></div>
-
+<div class="group">
+<h3>Archived</h3>
+<ul class="list">
+<li><a class="row" href="https://github.com/theskysanctum/netstar-roms"><span class="tile">RM</span><div><b>NetStar ROMs <span class="tag">Archived</span></b><span>Its window now lives in NetStar Play.</span></div><em>GitHub</em></a></li>
+<li><a class="row" href="https://github.com/theskysanctum/netstar-setup"><span class="tile">SU</span><div><b>NetStar Setup <span class="tag">Archived</span></b><span>Its window now lives in NetStar Play.</span></div><em>GitHub</em></a></li>
+</ul>
 </div>
 </div></section>
 
-<section id="start" class="alt"><div class="wrap">
-<div class="head">
-<h2>Get started in a few minutes</h2>
-<p>One installer. No account, and nothing to sign into.</p>
-</div>
-<ol class="steps">
-<li><b>Download the installer</b><span>The button above always gives the newest release, about 128 MB.</span></li>
-<li><b>Run it</b><span>It asks for administrator rights and installs for all users. Two extra programs are tick boxes you can turn off.</span></li>
-<li><b>Open NetShell</b><span>It starts in the notification area. Press the Windows key, or <code>Ctrl</code> + <code>Alt</code> + <code>Space</code>, or click the tray icon.</span></li>
-</ol>
-<dl class="req">
-<div><dt>Windows</dt><dd>10 or 11</dd></div>
-<div><dt>Architecture</dt><dd>x64</dd></div>
-<div><dt>Installer size</dt><dd>About 128 MB</dd></div>
-<div><dt>License</dt><dd>MIT</dd></div>
-</dl>
+<section id="shell"><div class="wrap">
+<h2>Inside NetStar Shell</h2>
+<p class="lede">The Windows launcher that started the family. It carries its own bar, two views and a shelf for the things you use every day.</p>
+<ul class="facts">
+<li><b>Hubs</b><span><b>1,691</b><span>sites on the Hubs shelves, from NetStar Shell, FMHY, The Index and the r/Piracy megathread, the Adult ones behind the chip included</span></span></li>
+<li class="wide"><b>Hubs</b> — 330 sites NetStar Shell ships, 1,122 from FMHY, 177 from The Index and 62 from the megathread</li>
+<li class="wide">Adult chip — 248 adult sites in 18 kinds on Hubs</li>
+<li class="wide">Games shelf — one shelf for every game, and 595 adult games on the Games shelf</li>
+<li class="wide"><b>Shopping</b> — 105 shops in 17 kinds, from marketplaces to books, music and deals. One shelf, one kind at a time: 105 shops in 17 kinds, one kind at a time.</li>
+<li><b>Emulation</b> — 195 platforms and 61 cores in the shipped core</li>
+<li><b>Look and control</b> — one theme picked from 128 colours, a controller from the couch or a keyboard and mouse at the desk</li>
+</ul>
+<p style="margin-top:1rem"><a class="btn" href="https://github.com/theskysanctum/netstar-shell">NetStar Shell on GitHub</a></p>
 </div></section>
 
-<section id="run"><div class="wrap">
-<div class="head">
-<h2>Two ways to keep it</h2>
-<p>NetShell works beside Windows, and it can start with Windows. It does not take the place of the shell.</p>
-</div>
-<div class="modes">
-<div class="mode"><h3>Beside Windows <span class="tag">Default</span></h3><p>Explorer stays the shell and your files stay where they were. NetShell hides the taskbar while it runs and puts it back, exactly as it was, when it quits. Windows-key combinations such as <code>Win</code> + <code>E</code> still reach Windows.</p></div>
-<div class="mode"><h3>Start with Windows <span class="tag warn">Optional</span></h3><p>A normal per-user startup entry, switched on in Settings, then Advanced. Turning the switch off removes it again. There is no shell value to repair, and no administrator rights are involved.</p></div>
+<section id="about"><div class="wrap">
+<h2>About NetStar</h2>
+<div class="about">
+<p>NetStar is a massive app and device ecosystem from The Sky Sanctum. It runs on Windows and Android, covers the desktop, the phone, the couch and the emulated game library, and keeps one shared core and one look across its apps.</p>
+<p>New pieces join the family over time. The projects live on <a href="https://github.com/theskysanctum">GitHub</a>, and this page lists them all.</p>
 </div>
 </div></section>
-
-<section id="faq" class="alt"><div class="wrap">
-<div class="head"><h2>Questions</h2></div>
-<div class="faq">
-<details><summary>Is NetShell free?</summary><p>Yes. The code is under the MIT license and the source is on <a href="https://github.com/theskysanctum/NetShell">GitHub</a>.</p></details>
-<details><summary>Does it replace Windows?</summary><p>No. Explorer stays the shell. NetShell hides the taskbar while it runs and gives it back when it quits. The Windows key opens NetShell instead of the Start menu, and combinations with Win still reach Windows.</p></details>
-<details><summary>Do I need a controller?</summary><p>No. The keyboard and mouse work everywhere. The launcher, the bar, the on-screen keyboard and the controller pointer all take a pad as well.</p></details>
-<details><summary>Do I need administrator rights?</summary><p>For the installer, yes, because it installs for all users under Program Files. NetShell itself runs as your own user.</p></details>
-<details><summary>Which controllers work?</summary><p>Any controller Windows sees as a game pad. DualSense, DualShock and Switch pads also drive the games you start, through NetShell's pad bridge, which needs the ViGEmBus driver.</p></details>
-<details><summary>What does the installer add besides NetShell?</summary><p>Its own folder, a Start menu entry and an optional desktop shortcut. Two extras are tick boxes: a Ninite bundle of usual programs (7-Zip, Brave, Discord, Steam, VLC and others), and RecompLauncher.</p></details>
-<details><summary>Does it come with games or emulators?</summary><p>No games. The emulators folder and the games folder are set in Settings, then Emulation, and the Titles shelf reads them. NetShell Store installs emulators into that same folder.</p></details>
-<details><summary>Where do my films come from?</summary><p>The Media tab plays the films in the folders you add in Settings, then Advanced. A film in one of those folders, or up to three folders deep inside one, appears on the shelf.</p></details>
-<details><summary>How do I remove it?</summary><p>Windows Settings, then Apps, then NetShell. The Start menu carries an Uninstall entry as well. Your settings folder stays in <code>%APPDATA%\netshell</code>, unless you delete it.</p></details>
-<details><summary>Where do I report a bug?</summary><p>Open an issue on the <a href="https://github.com/theskysanctum/NetShell/issues">GitHub repository</a>.</p></details>
-</div>
-</div></section>
-
-<section id="build" class="build"><div class="wrap">
-<div class="head"><h2>Build it yourself</h2></div>
-<p>You need Node.js and git. The launcher is plain Electron and web files, with no framework and no build step.</p>
-<pre><code>git clone https://github.com/theskysanctum/NetShell.git
-cd NetShell
-npm install
-npm start</code></pre>
-<p style="margin-top:1rem"><code>npm run dev</code> opens it in a small window, which is easier while working on it. The installer is built with Inno Setup 6 from <code>installer/netshell.iss</code>, and the repository's workflow builds it on every commit to <code>stable</code>.</p>
-</div></section>
+</main>
 
 <footer><div class="wrap">
-<span>MIT licensed. Bundled tools keep their own licenses.</span>
-<a href="https://github.com/theskysanctum/NetShell">GitHub</a>
-<a href="https://github.com/theskysanctum/NetShell/releases">Releases</a>
-<a href="../">The Sky Sanctum</a>
+<span>NetStar • a project of The Sky Sanctum</span>
+<a href="https://github.com/theskysanctum">GitHub</a>
+<a href="https://theskysanctum.com/">The Sky Sanctum</a>
+<a href="#top">Back to top</a>
 </div></footer>
-
-<script>
-(function(){
-var repository='theskysanctum/NetShell';
-var releasesUrl='https://github.com/'+repository+'/releases';
-var stableLink=document.getElementById('stable-download');
-var status=document.getElementById('release-status');
-
-async function loadLatestRelease(){
-var response=await fetch('https://api.github.com/repos/'+repository+'/releases/latest',{headers:{Accept:'application/vnd.github+json'}});
-if(!response.ok)throw new Error('GitHub API returned HTTP '+response.status);
-var release=await response.json();
-var assets=Array.isArray(release.assets)?release.assets:[];
-var asset=assets.find(function(item){return /^Netshell-Setup-.*\.exe$/i.test(item.name)});
-if(!asset)throw new Error('no installer asset on the latest release');
-var label=release.tag_name.replace(/^build[-.]?/i,'build ');
-stableLink.href=asset.browser_download_url;
-stableLink.textContent='Stable — '+label;
-stableLink.setAttribute('aria-label','Download NetShell '+label);
-var size=(asset.size/1048576).toFixed(0);
-status.textContent='Latest release: '+label+', '+size+' MB, published '+new Date(release.published_at).toLocaleDateString()+'.';
-}
-
-// The companion app lives in its own repository, so it has its own release. The button carries the
-// direct APK address even when this never runs; reading the releases only names the build it gives.
-var appLink=document.getElementById('app-download');
-
-// The newest release is the one to show. A release made by hand, or one of the launcher's own, has
-// no APK on it, so the few behind it are read too: the button always names the newest app build.
-async function newestAppRelease(){
-for(var page=1;page<=3;page+=1){
-var response=await fetch('https://api.github.com/repos/theskysanctum/netshell-connect/releases?per_page=10&page='+page,{headers:{Accept:'application/vnd.github+json'}});
-if(!response.ok)throw new Error('GitHub API returned HTTP '+response.status);
-var releases=await response.json();
-if(!Array.isArray(releases)||!releases.length)break;
-for(var index=0;index<releases.length;index+=1){
-var release=releases[index];
-if(release.draft||release.prerelease)continue;
-var assets=Array.isArray(release.assets)?release.assets:[];
-var asset=assets.find(function(item){return /\.apk$/i.test(item.name)});
-if(asset)return {release:release,asset:asset};
-}
-if(releases.length<10)break;
-}
-throw new Error('no APK on any recent release');
-}
-
-async function loadCompanion(){
-var found=await newestAppRelease();
-var release=found.release;
-var asset=found.asset;
-appLink.href=asset.browser_download_url;
-var appSize=asset.size>=1048576?(asset.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(asset.size/1024))+' KB';
-appLink.textContent='Phone app — '+release.tag_name+', '+appSize;
-appLink.setAttribute('aria-label','Download the NetShell Connect phone app '+release.tag_name);
-}
-
-loadCompanion().catch(function(){});
-
-loadLatestRelease().catch(function(error){
-stableLink.textContent='Stable — latest release';
-stableLink.setAttribute('aria-label','Download the latest NetShell release');
-status.textContent='Could not read the latest release here ('+error.message+'). The button still gives the newest release; all releases are on GitHub.';
-status.className='release-status error';
-});
-})();
-</script>
 </body>
 </html>
