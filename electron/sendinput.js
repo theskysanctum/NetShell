@@ -1,6 +1,6 @@
 'use strict'
 
-// SendInput, the one place NetShell injects input into Windows: pointer.js drives the mouse and two
+// SendInput, the one place NetStar Shell injects input into Windows: pointer.js drives the mouse and two
 // shortcuts with it, and the on-screen keyboard types every key with it. It lives in one module so
 // INPUT is described once and there is only one set of koffi type names in the process.
 
@@ -22,9 +22,9 @@ const KEYEVENTF_EXTENDEDKEY = 0x0001
 const KEYEVENTF_KEYUP = 0x0002
 const KEYEVENTF_UNICODE = 0x0004
 
-// The keys a real keyboard reports with the extended flag: the arrows, the six navigation keys and
-// the Windows keys. Sent without it they arrive as their numpad twins, and a browser ignores them —
-// Alt+Left is Back only when the Left is the extended key.
+// The keys a real keyboard reports with the extended flag: the arrows, the six navigation keys, the
+// Windows keys and the four media keys. Sent without it they arrive as their numpad twins, and a
+// browser ignores them — Alt+Left is Back only when the Left is the extended key.
 const EXTENDED_KEYS = new Set([
   0x21, // Page Up
   0x22, // Page Down
@@ -39,6 +39,12 @@ const EXTENDED_KEYS = new Set([
   0x5b, // Left Windows
   0x5c, // Right Windows
   0x5d, // Menu
+  // The media keys a real keyboard sends from (E0 19, E0 10, E0 24, E0 22): next, previous, stop
+  // and play/pause.
+  0xb0,
+  0xb1,
+  0xb2,
+  0xb3,
 ])
 
 const MOUSEINPUT = koffi.struct('SENDINPUT_MOUSEINPUT', {

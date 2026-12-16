@@ -1,4 +1,4 @@
-# NetShell window helper.
+# NetStar Shell window helper.
 # Long-lived process: reads one command per line on stdin, writes one JSON line to stdout.
 #   poll    -> { "type": "windows", "items": [...], "focused": <pid> }
 #   focus:H -> { "type": "ack", "ok": true|false }   (brings window H forward, un-minimising it)
@@ -142,7 +142,7 @@ public class NsWindows {
         return GetForegroundWindow().ToInt64();
     }
 
-    // No shell window means nothing else owns the shell, so NetShell is the shell.
+    // No shell window means nothing else owns the shell, so NetStar Shell is the shell.
     public static bool NoShellRunning() {
         return GetShellWindow() == IntPtr.Zero;
     }
@@ -234,7 +234,7 @@ public class NsWindows {
 
         // The foreground window's thread owns the input state Windows checks before it hands the
         // foreground over. Sharing it for the length of the call is what makes the click work when
-        // NetShell's own bar is the foreground window — the case a bare SetForegroundWindow loses.
+        // NetStar Shell's own bar is the foreground window — the case a bare SetForegroundWindow loses.
         uint frontPid = 0;
         uint frontThread = GetWindowThreadProcessId(front, out frontPid);
         uint selfThread = GetCurrentThreadId();
@@ -265,7 +265,7 @@ public class NsWindows {
         return false;
     }
 
-    // A click on NetShell's bar: bring the window up maximised, or put it away when it already has
+    // A click on NetStar Shell's bar: bring the window up maximised, or put it away when it already has
     // the foreground.
     public static bool Maximize(long handle)
     {
@@ -306,7 +306,7 @@ public class NsWindows {
         return hWnd != IntPtr.Zero && GetWindow(hWnd, 4) != IntPtr.Zero; // GW_OWNER
     }
 
-    // Back and Forward, sent to one named window: the arrows in NetShell's bar act on the window
+    // Back and Forward, sent to one named window: the arrows in NetStar Shell's bar act on the window
     // the user was working in, not on whatever holds the keyboard when the click lands. Windows
     // delivers keystrokes to the foreground window's queue and nowhere else, so the window is
     // brought forward first — a window that will not come forward is reported instead of
@@ -345,7 +345,7 @@ public class NsWindows {
     }
 
     // A media or volume key, sent the way the keyboard's own buttons send it: whatever is playing
-    // answers, so NetShell never has to know who that is.
+    // answers, so NetStar Shell never has to know who that is.
     public static bool MediaKey(byte key)
     {
         keybd_event(key, 0, 1, UIntPtr.Zero); // KEYEVENTF_EXTENDEDKEY
@@ -399,7 +399,7 @@ public class NsWindows {
     private static extern IntPtr CopyImage(IntPtr image, uint type, int cx, int cy, uint flags);
 
     private const uint IMAGE_CURSOR = 2;
-    // The three pointers NetShell draws: the arrow, the text I-beam and the link hand (OCR_NORMAL,
+    // The three pointers NetStar Shell draws: the arrow, the text I-beam and the link hand (OCR_NORMAL,
     // OCR_IBEAM, OCR_HAND). Replacing these changes the pointer every window draws.
     private static readonly uint[] PointerIds = new uint[] { 32512, 32513, 32649 };
     // What each of them looked like before the first replacement, kept as our own copy. Reloading the
@@ -452,10 +452,10 @@ public class NsWindows {
 
 $stdin = [Console]::In
 $stdout = [Console]::Out
-# Whether the pointer is currently NetShell's dot, so it is put back however this process ends.
+# Whether the pointer is currently NetStar Shell's dot, so it is put back however this process ends.
 $pointerSet = $false
 
-# The app that owns this helper. NetShell's own stdin can stay open after NetShell is gone (other
+# The app that owns this helper. NetStar Shell's own stdin can stay open after NetStar Shell is gone (other
 # processes of its hold the pipe), so input ending is not a reliable sign that the app has exited.
 # The read below is timed, and this pid is checked whenever nothing arrives, so the pointer cannot
 # outlive the app whether it quit or was killed.
@@ -537,7 +537,7 @@ while ($true) {
     }
     elseif ($command -like 'media:*') {
         # The keyboard's own keys, so the panel's Play/Pause, Next, Previous and volume rows act on
-        # whatever is playing rather than on a media player NetShell would have to know about.
+        # whatever is playing rather than on a media player NetStar Shell would have to know about.
         $keys = @{
             playpause = 0xB3
             next      = 0xB0
@@ -604,7 +604,7 @@ while ($true) {
     elseif ($command -like 'end:*') {
         # The last resort when a game answers Alt+F4 with a dialog of its own and will not go: the
         # process behind that window is ended. This helper's own pid, the launcher's, and any other
-        # electron process are refused, so a wrong number cannot take NetShell down with it.
+        # electron process are refused, so a wrong number cannot take NetStar Shell down with it.
         $target = 0
         [void][int]::TryParse($command.Substring(4), [ref]$target)
         $ok = $false
@@ -734,5 +734,5 @@ while ($true) {
 }
 
 # The helper was asked to leave (or its input closed): the desktop gets its own pointer back, so a
-# NetShell that dies cannot leave the dot behind until the next sign-in.
+# NetStar Shell that dies cannot leave the dot behind until the next sign-in.
 if ($pointerSet) { [void][NsWindows]::RestorePointers() }

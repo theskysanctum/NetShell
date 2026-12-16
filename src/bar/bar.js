@@ -1,6 +1,6 @@
 'use strict'
 
-const api = window.netshellBar
+const api = window.netstarBar
 const itemsEl = document.getElementById('items')
 const launcherButton = document.getElementById('launcher')
 const launcherGlyph = document.getElementById('launcher-glyph')
@@ -48,7 +48,7 @@ function initialOf(title) {
   return (String(title || '').trim().charAt(0) || '?').toUpperCase()
 }
 
-// NetShell's start button swaps between a curated Material glyph and a custom image. An image
+// NetStar Shell's start button swaps between a curated Material glyph and a custom image. An image
 // wins when one is saved; otherwise the chosen glyph is shown.
 function applyLauncher() {
   const image = typeof prefs.startIconImage === 'string' ? prefs.startIconImage : ''
@@ -132,7 +132,7 @@ async function refreshVolume(force = false) {
 }
 
 // The battery sits between the speaker and Wi-Fi. Windows' own meter is part of the taskbar, which
-// NetShell hides while it runs, so this is the one battery on screen: a glyph that fills with the
+// NetStar Shell hides while it runs, so this is the one battery on screen: a glyph that fills with the
 // charge and the percentage beside it. A machine with no battery at all shows no button, the way
 // Windows leaves the meter off a desktop.
 function batteryGlyph(percent) {
@@ -326,7 +326,7 @@ setInterval(() => {
 refreshBattery()
 setInterval(refreshBattery, 20000)
 
-// A program NetShell ships draws its Material glyph here too, with no picture or initial behind it:
+// A program NetStar Shell ships draws its Material glyph here too, with no picture or initial behind it:
 // the button and the program's tile then wear the same mark.
 function setIcon(entry, item) {
   const glyph = String(item.glyph || '')
@@ -441,7 +441,7 @@ function apply(items) {
 function applyPrefs(next) {
   prefs = { ...prefs, ...(next || {}) }
   applyLauncher()
-  if (typeof window.applyNetShellTheme === 'function') window.applyNetShellTheme(prefs)
+  if (typeof window.applyNetStarTheme === 'function') window.applyNetStarTheme(prefs)
 }
 
 if (api) {

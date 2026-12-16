@@ -1,12 +1,12 @@
 'use strict'
 
-// NetShell's pointer, system-wide: an accent dot that breathes inside a turning black-and-white
+// NetStar Shell's pointer, system-wide: an accent dot that breathes inside a turning black-and-white
 // ring. Windows draws the pointer itself, so the dot is a real system cursor — an animated .ani
 // built from the chosen accent (see cursor-format.js) and handed to SetSystemCursor by the window
 // helper. Only the standard arrow is replaced unless the user asks for the text and link cursors to
 // be replaced too; a dot over an I-beam costs more than it gains.
 //
-// The helper puts the user's own cursor back when it exits, so not even a killed NetShell leaves the
+// The helper puts the user's own cursor back when it exits, so not even a killed NetStar Shell leaves the
 // dot behind for the session. The size and motion are part of the file, so a display or accessibility
 // change rebuilds it instead of leaving Windows to stretch a 32px frame.
 //
@@ -44,9 +44,9 @@ function serial(task) {
 
 // The arrow keeps the plain dot; text and links get the dot with a line through it.
 const SHAPES = [
-  { name: 'netshell-pointer.ani', shape: 'dot' },
-  { name: 'netshell-pointer-text.ani', shape: 'crossed' },
-  { name: 'netshell-pointer-hand.ani', shape: 'crossed' },
+  { name: 'netstar-pointer.ani', shape: 'dot' },
+  { name: 'netstar-pointer-text.ani', shape: 'crossed' },
+  { name: 'netstar-pointer-hand.ani', shape: 'crossed' },
 ]
 
 function folder() {
@@ -67,7 +67,7 @@ function normalise(options = {}) {
 // The blank cursor is a few bytes, written again each time so a cleaned-out folder cannot leave the
 // pointer off the screen with no file to draw.
 function blankFile() {
-  const file = path.join(folder(), 'netshell-pointer-blank.cur')
+  const file = path.join(folder(), 'netstar-pointer-blank.cur')
   fs.mkdirSync(folder(), { recursive: true })
   fs.writeFileSync(file, format.blank())
   return file
@@ -181,7 +181,7 @@ async function show() {
   })
 }
 
-// Startup: a pointer left behind by a NetShell that was killed is put back first, so a restart never
+// Startup: a pointer left behind by a NetStar Shell that was killed is put back first, so a restart never
 // mistakes the leftover dot for the desktop's own cursor and adopts it as the thing to restore.
 async function start(accent, options) {
   try {

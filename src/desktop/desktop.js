@@ -1,6 +1,6 @@
 'use strict'
 
-const api = window.netshell
+const api = window.netstar
 const input = document.getElementById('search')
 const gridEl = document.getElementById('grid')
 const homeEl = document.querySelector('.home')
@@ -17,7 +17,7 @@ function setHomeTitleTile(tile) {
   homeTitleTile.textContent = name ? name.textContent.trim().replace(/\s+/g, ' ') : ''
 }
 
-// The dock of NetShell's own programs sits over the bottom of the launcher, so the home screen gives up
+// The dock of NetStar Shell's own programs sits over the bottom of the launcher, so the home screen gives up
 // the room the dock takes: the shelves end above it and no plate is ever drawn behind it.
 function syncDockSpace() {
   const bar = parseFloat(getComputedStyle(document.body).paddingBottom) || 0
@@ -322,7 +322,7 @@ const kioskNote = document.getElementById('kiosk-note')
 const soundsToggle = document.getElementById('sounds-toggle')
 const forceViewSelect = document.getElementById('force-view')
 const padBatteryEl = document.getElementById('pad-battery')
-const netshellDisplay = document.getElementById('netshell-display')
+const netstarDisplay = document.getElementById('netstar-display')
 const pointerSize = document.getElementById('pointer-size')
 const pointerMotion = document.getElementById('pointer-motion')
 const pointerShapes = document.getElementById('pointer-shapes')
@@ -377,12 +377,12 @@ const POWER_ACTIONS = [
   { id: 'shutdown', label: 'Shut down', danger: true },
 ]
 
-// Closing NetShell is safe now that Explorer is always the shell underneath: the bar hands the
+// Closing NetStar Shell is safe now that Explorer is always the shell underneath: the bar hands the
 // taskbar back and the desktop is still there, so the way out is offered whether or not there is a
 // tray icon to quit from. Kiosk mode is the one thing that takes it away again.
 function powerActionList() {
   if (prefs.kiosk) return POWER_ACTIONS
-  return [...POWER_ACTIONS, { id: 'exit', label: 'Exit NetShell' }]
+  return [...POWER_ACTIONS, { id: 'exit', label: 'Exit NetStar Shell' }]
 }
 
 // Kiosk mode is the one preference that changes a menu rather than the look, so its switch says what
@@ -391,8 +391,8 @@ function renderKiosk() {
   if (!kioskToggle) return
   kioskToggle.textContent = prefs.kiosk ? 'Turn off kiosk mode' : 'Turn on kiosk mode'
   kioskNote.textContent = prefs.kiosk
-    ? 'Kiosk mode is on: the power menu has no Exit NetShell, so the bar stays up until this switch is turned off.'
-    : 'Kiosk mode hides Exit NetShell from the power menu, so the bar cannot be closed from NetShell itself. Everything else stays usable, and this switch turns it back off.'
+    ? 'Kiosk mode is on: the power menu has no Exit NetStar Shell, so the bar stays up until this switch is turned off.'
+    : 'Kiosk mode hides Exit NetStar Shell from the power menu, so the bar cannot be closed from NetStar Shell itself. Everything else stays usable, and this switch turns it back off.'
 }
 
 function renderSounds() {
@@ -519,7 +519,7 @@ function refreshPowerActions() {
 kioskToggle.addEventListener('click', async () => {
   const turningOn = !prefs.kiosk
   // With a parental PIN in use, the kiosk switch is behind the same PIN as the shelf: otherwise the
-  // one control that hides Exit NetShell could be changed by the person it is meant to keep in.
+  // one control that hides Exit NetStar Shell could be changed by the person it is meant to keep in.
   if (api && typeof api.parental === 'function') {
     let saved = null
     try {
@@ -647,7 +647,7 @@ let triggerEffects = { left: { mode: 'off', strength: 60 }, right: { mode: 'off'
 let triggerTimer = null
 
 function matches(item, query) {
-  // NetShell's own programs ride on this tab too and have no address to search, so only their name
+  // NetStar Shell's own programs ride on this tab too and have no address to search, so only their name
   // is looked at.
   if (tab === 'web') return item.name.toLowerCase().includes(query) || String(item.url || '').toLowerCase().includes(query)
   // A web game and a manually added game both carry an address worth searching.
@@ -694,7 +694,7 @@ function groupsForTab(view = tab) {
   }
   if (view === 'apps') {
     // The Applications tab has two chips. Web is only the web applications; Native is the programs —
-    // NetShell's own in the rail beside the grid, the permanent ones, and whatever was picked off
+    // NetStar Shell's own in the rail beside the grid, the permanent ones, and whatever was picked off
     // this PC by hand. Each chip's grid holds one category of that list, chosen down its strip.
     const category = selectedAppCategory()
     const here = (item) => appCategoryOf(item) === category
@@ -704,7 +704,7 @@ function groupsForTab(view = tab) {
       added: apps.filter((program) => !program.permanent && here(program)),
     }
   }
-  // Games is three groups in order: the launchers and shops NetShell knows, the web games it ships,
+  // Games is three groups in order: the launchers and shops NetStar Shell knows, the web games it ships,
   // and the games added by hand. Each group gets its own place in the grid.
   return { defaults: games, web: webGames, added: myGames }
 }
@@ -1198,7 +1198,7 @@ const XRATED_TYPES = [
 // harvest: electron/fmhy-sites.js lists every FMHY section it found rows in, the main process sends
 // that table with the sites, and the sorts below are built from it. No section name is repeated here,
 // so a section FMHY renames is renamed on the shelf too, and a section whose rows all left stops being
-// a sort instead of leaving an empty one behind. Only the two sorts NetShell adds itself are written
+// a sort instead of leaving an empty one behind. Only the two sorts NetStar Shell adds itself are written
 // down: Services, which holds the sites it ships and anything added by hand, and Other, which catches
 // a type the harvest never mentioned.
 let fmhySorts = {}
@@ -1437,7 +1437,7 @@ function appCategoryOf(item) {
 }
 
 // The tiles the current chip's strip is counting: the web applications under Web, and the installed
-// programs plus the ones added by hand under Native. NetShell's own programs stay in the rail and
+// programs plus the ones added by hand under Native. NetStar Shell's own programs stay in the rail and
 // are not part of this list.
 function appCategoryItems() {
   if (appsFilter === 'web') return webApps
@@ -1466,7 +1466,7 @@ function extensionPrograms() {
 
 // What the tab says with no extension folder to show.
 function emptyExtensionsText() {
-  return `No extensions yet. Put a folder with an extension.json in ${'%APPDATA%'}\\NetShell\\Extensions.`
+  return `No extensions yet. Put a folder with an extension.json in ${'%APPDATA%'}\\NetStar Shell\\Extensions.`
 }
 
 function selectedAppCategory() {
@@ -1630,7 +1630,7 @@ function applyFilter() {
     : narrowStores(pick(groups.defaults))
   webVisible = alphabetical(narrowStores(pick(groups.web || [])))
   addedVisible = alphabetical(narrowStores(pick(groups.added)))
-  // NetShell's own programs ride in the fixed rail on every tab, clear of the tile groups — except
+  // NetStar Shell's own programs ride in the fixed rail on every tab, clear of the tile groups — except
   // under the Web chip, which is only about web applications.
   programsVisible =
     view === 'apps' && appsFilter === 'web' ? [] : pick(apps.filter((program) => program.shipped))
@@ -1670,7 +1670,7 @@ function tintGlobe(globe, seed, tint) {
 function iconNode(site) {
   const globe = document.createElement('span')
   globe.className = 'globe'
-  // The icon NetShell already fetched for this site; the favicon service is the live fallback
+  // The icon NetStar Shell already fetched for this site; the favicon service is the live fallback
   // while that first fetch is still running, and a globe glyph covers the sites that have neither.
   const src = (site && site.icon) || (site ? logoUrl(site.url) : '')
   const seed = (site && (site.name || site.url)) || ''
@@ -1837,7 +1837,7 @@ function renderSearch(query) {
   searchGrid.hidden = true
   if (!api) {
     emptyEl.hidden = false
-    emptyEl.textContent = 'This window only works inside NetShell. Start it with npm start.'
+    emptyEl.textContent = 'This window only works inside NetStar Shell. Start it with npm start.'
     return
   }
   if (!loaded) {
@@ -2023,7 +2023,7 @@ function appIconNode(program) {
     image.src = program.icon
     wrap.append(image)
   } else {
-    // A program with no icon of its own draws its glyph, which NetShell's own programs set, on a plate
+    // A program with no icon of its own draws its glyph, which NetStar Shell's own programs set, on a plate
     // tinted from its name rather than a grey one.
     tintGlobe(wrap, program.name || program.id, program.tint)
     wrap.append(icon(program.glyph || 'apps'))
@@ -2032,7 +2032,7 @@ function appIconNode(program) {
 }
 
 function appTile(program) {
-  // NetShell's own programs carry a short label for the tile; the full name is kept for messages.
+  // NetStar Shell's own programs carry a short label for the tile; the full name is kept for messages.
   const label = program.label || program.name
   // Faded means the Store can install it, so its tooltip says that rather than "not on this PC".
   const status = program.missing
@@ -2070,7 +2070,7 @@ function appTile(program) {
       const name = entry.label || entry.name
       if (entry.installable) {
         showGamesNote(`${name} is not installed — the Store installs it.`)
-        launchProgram({ id: 'netshell-store', name: 'NetShell Store', label: 'Store' })
+        launchProgram({ id: 'netstar-store', name: 'NetStar Store', label: 'Store' })
         return
       }
       showGamesNote(
@@ -2132,7 +2132,7 @@ function gameTile(game) {
 }
 
 // The Media Center's films: each file in the folders the user picked, as a plate. A plate plays the
-// file in NetShell's own player rather than handing it to another program.
+// file in NetStar Shell's own player rather than handing it to another program.
 function mediaTile(item) {
   // The plate is the film's name and a film glyph: its size is in the tooltip, where a row has no
   // room for a third line.
@@ -2219,7 +2219,7 @@ function renderMedia() {
 
   if (!api) {
     emptyEl.hidden = false
-    emptyEl.textContent = 'This window only works inside NetShell. Start it with npm start.'
+    emptyEl.textContent = 'This window only works inside NetStar Shell. Start it with npm start.'
     return
   }
   if (!mediaLoaded) {
@@ -2357,7 +2357,7 @@ function render() {
 
   if (!api) {
     emptyEl.hidden = false
-    emptyEl.textContent = 'This window only works inside NetShell. Start it with npm start.'
+    emptyEl.textContent = 'This window only works inside NetStar Shell. Start it with npm start.'
     return
   }
 
@@ -2367,7 +2367,7 @@ function render() {
     return
   }
 
-  // On the Games tab the pressed chip can be empty while the rail of NetShell's own programs is
+  // On the Games tab the pressed chip can be empty while the rail of NetStar Shell's own programs is
   // still drawn, so the note waits on the tiles alone. The Hubs tab is the same: a chip and a
   // cost can hold nothing between them, and the note is what says so. Every other tab still waits
   // for the rail.
@@ -2427,7 +2427,7 @@ function render() {
   webGridRuleEl.hidden = !(defaultVisible.length && webVisible.length)
   gridRuleEl.hidden =
     defaultVisible.length + webVisible.length === 0 || (addedVisible.length === 0 && tab === 'gaming')
-  // The rail holds NetShell's own programs on every tab, so it always draws the program tile.
+  // The rail holds NetStar Shell's own programs on every tab, so it always draws the program tile.
   appendTiles(programsVisible, programsEl, appTile)
   // The grid keeps clear of the rail: it sits in the right margin, outside the scrolling area.
   document.body.classList.toggle('has-programs', !programsEl.hidden)
@@ -2987,7 +2987,7 @@ async function loadGames() {
   }
   const next = Array.isArray(result && result.games) ? result.games : []
   const nextWeb = Array.isArray(result && result.webGames) ? result.webGames : []
-  // A launcher installed while NetShell ran turns up on the next open; when nothing changed the tab
+  // A launcher installed while NetStar Shell ran turns up on the next open; when nothing changed the tab
   // is left as it is, so an open list is not rebuilt.
   if (JSON.stringify(next) === JSON.stringify(games) && JSON.stringify(nextWeb) === JSON.stringify(webGames)) return
   games = next
@@ -3373,7 +3373,7 @@ const SECTIONS = {
   wifi: { title: 'Wi-Fi', subtitle: 'Wireless networks, radio and saved profiles.' },
   bluetooth: { title: 'Bluetooth', subtitle: 'Radio, paired devices and pairing.' },
   audio: { title: 'Audio', subtitle: 'Output, input, volume and mute.' },
-      display: { title: 'Display', subtitle: 'The screen NetShell uses, plus monitors and the primary display.' },
+      display: { title: 'Display', subtitle: 'The screen NetStar Shell uses, plus monitors and the primary display.' },
   power: { title: 'Power', subtitle: 'Battery, power plans and shut down actions.' },
   family: {
     title: 'Family Management',
@@ -3383,10 +3383,10 @@ const SECTIONS = {
     title: 'Emulation',
     subtitle: 'The library folders, its BIOS and which emulator each platform opens in.',
   },
-  devices: { title: 'Devices', subtitle: 'The NetShell Connect phone app, and the phones paired with this computer.' },
+  devices: { title: 'Devices', subtitle: 'The NetStar Remote phone app, and the phones paired with this computer.' },
   credentials: {
     title: 'API',
-    subtitle: 'The keys for the services NetShell talks to.',
+    subtitle: 'The keys for the services NetStar Shell talks to.',
   },
   advanced: {
     title: 'Advanced',
@@ -3399,8 +3399,8 @@ let section = 'input'
 let settingsOrigin = 'launcher'
 let settingsStage = 'nav'
 
-// The saved look: NetShell's UI font choice, an accent colour, backdrop dimming, and the
-// NetShell-style start button glyph or custom image.
+// The saved look: NetStar Shell's UI font choice, an accent colour, backdrop dimming, and the
+// NetStar Shell-style start button glyph or custom image.
 const DEFAULT_PREFS = {
   kiosk: false,
   sounds: true,
@@ -3641,7 +3641,7 @@ async function refreshController() {
 function applyTheme() {
   // Shared with the bar, keyboard and confirm windows (src/theme.js), so they all use the same
   // accent and the same black chrome.
-  if (typeof window.applyNetShellTheme === 'function') window.applyNetShellTheme(prefs)
+  if (typeof window.applyNetStarTheme === 'function') window.applyNetStarTheme(prefs)
 }
 
 // The launcher has two views: the Windows 7 Start menu's panel, and the console home screen. Each
@@ -3995,7 +3995,7 @@ function savePrefsSoon(patch) {
 // The theme colours, kept in src/theme.js beside the tokens they feed, so every window offers the same
 // set. Picking one makes the shell's accent, its secondary and its backdrop from that single colour.
 // This short fallback only matters if theme.js failed to load at all.
-const PALETTES = (window.NetShell && window.NetShell.PALETTES) || [
+const PALETTES = (window.NetStar && window.NetStar.PALETTES) || [
   '#ff2d55',
   '#fb6fba',
   '#f43f5e',
@@ -4063,7 +4063,7 @@ function renderShades() {
   }
 }
 
-// NetShell's three curated glyphs, in its order. Choosing one drops a custom image.
+// NetStar Shell's three curated glyphs, in its order. Choosing one drops a custom image.
 function buildStartIcons() {
   for (const choice of START_ICONS) {
     const button = document.createElement('button')
@@ -4102,7 +4102,7 @@ async function loadPrefs() {
   renderSounds()
   renderForceView()
   // The menu was drawn from the defaults before the saved preferences arrived, so kiosk mode only
-  // takes Exit NetShell away here.
+  // takes Exit NetStar Shell away here.
   refreshPowerActions()
 }
 
@@ -4379,31 +4379,31 @@ function stopAboutStats() {
 }
 
 async function refreshDisplays() {
-  if (!netshellDisplay || !api || typeof api.displays !== 'function') return
+  if (!netstarDisplay || !api || typeof api.displays !== 'function') return
   try {
     displayChoices = (await api.displays()) || []
   } catch {
     displayChoices = []
   }
-  netshellDisplay.textContent = ''
+  netstarDisplay.textContent = ''
   if (!displayChoices.length) {
     const option = document.createElement('option')
     option.value = ''
     option.textContent = 'Windows is not reporting a display'
-    netshellDisplay.append(option)
-    netshellDisplay.disabled = true
+    netstarDisplay.append(option)
+    netstarDisplay.disabled = true
     return
   }
-  netshellDisplay.disabled = false
+  netstarDisplay.disabled = false
   for (const choice of displayChoices) {
     const option = document.createElement('option')
     option.value = String(choice.id)
     option.textContent = `${choice.label} — ${choice.width}×${choice.height} @ ${choice.scale}×${choice.primary ? ' · Windows primary' : ''}`
     if (choice.current) option.selected = true
-    netshellDisplay.append(option)
+    netstarDisplay.append(option)
   }
   if (prefs.displayId && displayChoices.some((choice) => String(choice.id) === String(prefs.displayId))) {
-    netshellDisplay.value = String(prefs.displayId)
+    netstarDisplay.value = String(prefs.displayId)
   }
 }
 
@@ -4447,7 +4447,7 @@ async function checkForUpdates() {
   }
   if (result.newer && result.latest && result.latest.url) {
     updateNote.textContent = result.latest.setup
-      ? `${result.latest.name} is newer than this build. Installing it closes NetShell and starts it again when the setup is done.`
+      ? `${result.latest.name} is newer than this build. Installing it closes NetStar Shell and starts it again when the setup is done.`
       : `${result.latest.name} is newer than this build, but that release carries no installer.`
     updateOpen.hidden = !result.latest.setup
     updatePage.hidden = false
@@ -5218,7 +5218,7 @@ function openEdit(kind, item) {
   editTarget.value = kind === 'app' ? item.target : isPc ? item.target : ''
   editPlatformRow.hidden = !isRom
   if (isRom) fillPlatformOptions(editPlatform, item.platform)
-  // A game can ask for the pad guard: while it runs, NetShell's virtual pad stays out of its way.
+  // A game can ask for the pad guard: while it runs, NetStar Shell's virtual pad stays out of its way.
   editGuardRow.hidden = !guardable
   editPadGuard.checked = item.padGuard !== false
   // Box art is looked up from a title and maybe a romset, so the row is for a game added by hand.
@@ -5491,7 +5491,7 @@ function fillCategorySelects() {
 
 // The + adds to a shelf, so it only works where a shelf is in view and that shelf takes additions.
 // The menu style's first screen lists the shelves themselves, Media arrives by folder rather than by
-// form, and Shopping is the list NetShell ships, so none of the three has anything to add.
+// form, and Shopping is the list NetStar Shell ships, so none of the three has anything to add.
 function addAllowed() {
   if (tab === 'media' || tab === 'shop' || tab === 'extensions') return false
   if (prefs.menuStyle === 'menu' && !menuKind) return false
@@ -5693,7 +5693,7 @@ function switchTab(next) {
 }
 
 settingsButton.addEventListener('click', () => openSettings())
-// The button opens NetShell's own file manager, which is a window of its own.
+// The button opens NetStar Shell's own file manager, which is a window of its own.
 explorerButton.addEventListener('click', async () => {
   if (!api || typeof api.openFiles !== 'function') return
   const result = await api.openFiles()
@@ -6704,11 +6704,198 @@ if (api && typeof api.onKeyboard === 'function') {
   })
 }
 
+// --- Arrow keys walk the launcher ---------------------------------------------------------------
+//
+// The pointer and the pad are not the only ways across a shelf. The arrow keys move the highlight to
+// the control beside the one it is on, the way the eye reads the screen, and Enter presses the
+// control it stands on. In the console view Alt+Left and Alt+Right step to the previous or next top
+// level, the same sections the pad's shoulders step through.
+
+const ARROW_STEPS = {
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+}
+
+function navVisible(node) {
+  if (!node || node.disabled) return false
+  if (node.getAttribute('aria-hidden') === 'true') return false
+  if (node.closest('[hidden]')) return false
+  const style = getComputedStyle(node)
+  if (style.display === 'none' || style.visibility === 'hidden') return false
+  const rect = node.getBoundingClientRect()
+  return rect.width > 0.5 && rect.height > 0.5
+}
+
+// The parts of the page the launcher draws: the header at the foot of the desktop panel and the top
+// of the console view, the shelf itself, and NetStar Shell's own dock.
+function navRoots() {
+  const roots = []
+  const header = document.querySelector('.home-header')
+  if (header) roots.push(header)
+  if (consoleView() || searchOpen) {
+    if (homeEl) roots.push(homeEl)
+  } else {
+    if (menuEl) roots.push(menuEl)
+    if (homeEl) roots.push(homeEl)
+  }
+  if (programsEl) roots.push(programsEl)
+  return roots.filter(Boolean)
+}
+
+// Every control the arrow keys can stand on. Text fields and drop-downs are left out: the arrows
+// keep their usual work there (a caret, a value), and Tab still reaches them.
+function navItems() {
+  const items = []
+  const seen = new Set()
+  for (const root of navRoots()) {
+    for (const node of root.querySelectorAll('button, a[href]')) {
+      if (seen.has(node) || !navVisible(node)) continue
+      seen.add(node)
+      items.push(node)
+    }
+  }
+  return items
+}
+
+// Where the arrows land when nothing on the shelf has the highlight yet. The menu's first screen
+// opens on a kind, an open kind on its first entry, and the console view on the first tile of the
+// shelf; a search opens on its first result. An empty shelf offers its chips instead.
+function navFirst(items) {
+  if (consoleView() || searchOpen) {
+    const tile = homeEl ? [...homeEl.querySelectorAll('.grid .tile')].find(navVisible) : null
+    if (tile) return tile
+  } else if (prefs.menuStyle === 'menu') {
+    const kind = menuStartEl ? [...menuStartEl.querySelectorAll('.menu-kind')].find(navVisible) : null
+    if (kind) return kind
+    const entry = menuEntriesEl ? [...menuEntriesEl.querySelectorAll('.tile')].find(navVisible) : null
+    if (entry) return entry
+    if (menuBack && navVisible(menuBack)) return menuBack
+  } else {
+    const tile = homeEl ? [...homeEl.querySelectorAll('.grid .tile')].find(navVisible) : null
+    if (tile) return tile
+  }
+  const chip = [...document.querySelectorAll('.home-header .tab, .home-header .game-filter')].find(navVisible)
+  if (chip) return chip
+  return items[0] || null
+}
+
+// The nearest control in the direction of the arrow. A control on the same row or column wins over
+// one past the edge, because the gap it leaves beside the current highlight is not counted twice.
+function navMove(items, from, key) {
+  const step = ARROW_STEPS[key]
+  if (!step) return null
+  if (!from) return navFirst(items)
+  const fromRect = from.getBoundingClientRect()
+  const fx = fromRect.left + fromRect.width / 2
+  const fy = fromRect.top + fromRect.height / 2
+  let best = null
+  let bestScore = Infinity
+  for (const node of items) {
+    if (node === from || from.contains(node) || node.contains(from)) continue
+    const rect = node.getBoundingClientRect()
+    const x = rect.left + rect.width / 2
+    const y = rect.top + rect.height / 2
+    const dx = x - fx
+    const dy = y - fy
+    let primary
+    let cross
+    if (step.x) {
+      primary = dx * step.x
+      if (primary <= 2) continue
+      const overlap = Math.min(rect.bottom, fromRect.bottom) - Math.max(rect.top, fromRect.top)
+      cross = Math.max(0, Math.abs(dy) - (overlap > 0 ? Math.min(overlap, rect.height) * 0.5 : 0))
+    } else {
+      primary = dy * step.y
+      if (primary <= 2) continue
+      const overlap = Math.min(rect.right, fromRect.right) - Math.max(rect.left, fromRect.left)
+      cross = Math.max(0, Math.abs(dx) - (overlap > 0 ? Math.min(overlap, rect.width) * 0.5 : 0))
+    }
+    // A control far to the side of the arrow's line is not beside the highlight: the header at the
+    // foot of the panel, say, is below a menu row, not to the right of it.
+    if (cross > primary * 1.2 + 12) continue
+    const score = primary + cross * 2.2
+    if (score < bestScore) {
+      bestScore = score
+      best = node
+    }
+  }
+  return best
+}
+
+document.addEventListener('keydown', (event) => {
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey) return
+  if (settingsVisible || !pinDialog.hidden) return
+  const key = event.key
+  // Alt+Left and Alt+Right step the console view's top levels, as the pad's shoulders do.
+  if (event.altKey) {
+    if (consoleView() && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+      event.preventDefault()
+      stepTab(key === 'ArrowRight' ? 1 : -1)
+    }
+    return
+  }
+  // Esc steps back in the desktop view: first a search closes, then an open kind returns to the
+  // kinds screen, the same as the Back button on the pane.
+  if (key === 'Escape') {
+    if (prefs.menuStyle !== 'menu') return
+    event.preventDefault()
+    if (searchOpen) {
+      closeSearch()
+      return
+    }
+    if (menuKind) {
+      const leftKind = menuKind
+      menuBack.click()
+      const kind = menuStartEl
+        ? [...menuStartEl.querySelectorAll('.menu-kind')].find((button) => button.dataset.kind === leftKind)
+        : null
+      if (kind) kind.focus({ preventScroll: false })
+    }
+    return
+  }
+  const isArrow = Boolean(ARROW_STEPS[key])
+  if (!isArrow && key !== 'Enter') return
+  const target = event.target
+  const typing = target && target.closest ? target.closest('input, textarea, select, [contenteditable="true"]') : null
+  // The search box is the one field the arrows leave for the shelf: Down goes into what it found.
+  if (typing) {
+    if (typing.id !== 'search' || key !== 'ArrowDown') return
+    const items = navItems()
+    const first = navFirst(items)
+    if (first) {
+      event.preventDefault()
+      first.focus({ preventScroll: false })
+    }
+    return
+  }
+  const items = navItems()
+  if (!items.length) return
+  const active = document.activeElement
+  const from = active && items.includes(active) ? active : null
+  if (key === 'Enter') {
+    if (!from) return
+    event.preventDefault()
+    const wasKind = from.classList.contains('menu-kind')
+    from.click()
+    // A kind opens its panes; the highlight moves to the first entry of the shelf it drew.
+    if (wasKind) {
+      const next = navFirst(navItems())
+      if (next) next.focus({ preventScroll: false })
+    }
+    return
+  }
+  event.preventDefault()
+  const next = navMove(items, from, key)
+  if (next && next !== from) next.focus({ preventScroll: false })
+})
+
 // A key pressed on the keyboard does the same. The press that brings the well up is the first letter
 // of the query, since it opens the field rather than landing in it.
 document.addEventListener('keydown', (event) => {
   if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return
-  if (event.key !== 'Backspace' && event.key.length !== 1) return
+  if (event.key === ' ' || (event.key !== 'Backspace' && event.key.length !== 1)) return
   if (settingsVisible || !pinDialog.hidden) return
   const target = event.target
   if (target && target.closest && target.closest('input, textarea, select')) return
@@ -6763,7 +6950,7 @@ let motionFrame = 0
 if (api && typeof api.onShown === 'function') {
   api.onShown(() => {
     // Wait for the shown window's first frame, so the parked state is what the transition starts
-    // from; then removing it plays NetShell's 320ms slide back in.
+    // from; then removing it plays NetStar Shell's 320ms slide back in.
     cancelAnimationFrame(motionFrame)
     motionFrame = requestAnimationFrame(() => {
       document.body.classList.remove('booting', 'closing')
@@ -6812,7 +6999,7 @@ if (api && typeof api.onHidden === 'function') {
 
 
 
-// --- Devices: NetShell Connect, the phone app this computer serves on the network --------------------
+// --- Devices: NetStar Remote, the phone app this computer serves on the network --------------------
 
 let linkList = []
 let linkInfo = { address: '', port: 0, code: '' }
@@ -6861,7 +7048,7 @@ function linkAgo(iso) {
 // Which build this computer would hand a phone, when it last looked for a newer one, and whether the
 // look after that failed — an old check and a failed one are different things to see.
 function describeAppBuild(info) {
-  const build = info.appBuild ? `Serving NetShell Connect ${info.appBuild}` : 'No build of NetShell Connect downloaded yet'
+  const build = info.appBuild ? `Serving NetStar Remote ${info.appBuild}` : 'No build of NetStar Remote downloaded yet'
   // A successful check rewrites the note without the failure, so anything left here is the last word.
   const parts = []
   if (info.appCheckedAt) parts.push(`last checked for a newer one ${linkAgo(new Date(info.appCheckedAt).toISOString())}`)
@@ -6888,11 +7075,11 @@ function describeLinkDevice(device) {
 
   let reason = ''
   if (device.reachable && device.native === false) {
-    reason = 'It is the page in a browser, which cannot read notifications — install and open the NetShell Connect app once so it can relay them.'
+    reason = 'It is the page in a browser, which cannot read notifications — install and open the NetStar Remote app once so it can relay them.'
   } else if (device.reachable && device.notifications === false) {
     reason = 'The phone has not allowed notification access, so nothing is being forwarded.'
   } else if (device.reachable && device.native === null) {
-    reason = 'It connected without saying whether it is the app or a browser — reopen NetShell Connect on the phone so it reports itself.'
+    reason = 'It connected without saying whether it is the app or a browser — reopen NetStar Remote on the phone so it reports itself.'
   } else if (device.reachable && device.native === true && device.notifications !== true) {
     reason = 'The app is here but did not say whether it may read notifications; open its Phone notifications card on the phone.'
   } else if (!device.reachable) {
@@ -6952,7 +7139,7 @@ function renderLinkDevices() {
   linkDevices.textContent = ''
   linkNote.textContent = linkList.length
     ? ''
-    : 'No phones paired yet. Open the address above on a phone and type the code.'
+    : 'No phones yet. Open the address above on a phone; it joins this computer by itself.'
   if (linkRemoveAll) linkRemoveAll.hidden = linkList.length === 0
   for (const device of linkList) {
     const row = document.createElement('div')
@@ -7005,7 +7192,7 @@ if (linkRemoveAll) {
     if (!linkList.length) return
     // One press cannot undo this, so it names what is about to happen and how many phones it costs.
     const count = linkList.length
-    if (!window.confirm(`Remove all ${count} paired phone(s)? Each one must pair again with the code on this screen.`)) return
+    if (!window.confirm(`Remove all ${count} paired phone(s)? Each phone joins again by itself the next time it connects.`)) return
     linkInfo = (await api.linkRemoveAll()) || linkInfo
     linkList = linkInfo.devices || []
     renderLinkInfo()
@@ -7086,8 +7273,8 @@ if (api && typeof api.linkDevices === 'function') {
 
 // --- Display, startup, profile, updates and the PIN-gated shelves -------------------------------
 
-netshellDisplay.addEventListener('change', async () => {
-  await savePrefs({ displayId: netshellDisplay.value })
+netstarDisplay.addEventListener('change', async () => {
+  await savePrefs({ displayId: netstarDisplay.value })
   refreshDisplays()
 })
 
@@ -7126,7 +7313,7 @@ profileImport.addEventListener('click', async () => {
   if (!result || result.cancelled) return
   profileNote.hidden = false
   profileNote.textContent = result.ok
-    ? 'Profile restored. NetShell is restarting to read it.'
+    ? 'Profile restored. NetStar Shell is restarting to read it.'
     : result.error || 'The profile could not be restored.'
 })
 
@@ -7143,7 +7330,7 @@ if (api && typeof api.onUpdateStatus === 'function') {
         : `Downloading ${message.name || 'the installer'}…`
       return
     }
-    if (message.phase === 'install') updateNote.textContent = 'Downloaded. Closing NetShell to install…'
+    if (message.phase === 'install') updateNote.textContent = 'Downloaded. Closing NetStar Shell to install…'
   })
 }
 
@@ -7166,7 +7353,7 @@ updateOpen.addEventListener('click', async () => {
   }
   updateOpen.hidden = true
   updatePage.hidden = true
-  updateNote.textContent = 'Installing. NetShell closes now and comes back when the setup is done.'
+  updateNote.textContent = 'Installing. NetStar Shell closes now and comes back when the setup is done.'
 })
 
 updatePage.addEventListener('click', () => {

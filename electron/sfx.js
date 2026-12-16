@@ -2,7 +2,7 @@
 
 const settings = require('./settings')
 
-// NetShell's own cues: a chime when the shell starts, a rise when a phone connects, a fall when one
+// NetStar Shell's own cues: a chime when the shell starts, a rise when a phone connects, a fall when one
 // drops, and a soft bell for a notification a phone sent. The sounds are drawn in the bar's page
 // (src/sfx.js); the main process only decides which one is due and whether it is wanted at all.
 const CUES = new Set(['startup', 'connect', 'disconnect', 'notify'])

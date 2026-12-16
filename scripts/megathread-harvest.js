@@ -122,7 +122,7 @@ function tidyUrl(raw) {
   }
 }
 
-// Every address NetShell already ships: a site listed twice is one tile.
+// Every address NetStar Shell already ships: a site listed twice is one tile.
 function shippedHosts() {
   const hosts = new Set()
   for (const file of ['apps.js', 'xrated-sites.js', 'fmhy-sites.js', 'index-sites.js']) {
@@ -182,7 +182,7 @@ function readSections(html) {
 
 async function page(name) {
   const response = await fetch('https://rentry.org/megathread-' + name, {
-    headers: { 'user-agent': 'NetShell megathread harvest (+https://github.com/theskysanctum/NetShell)' },
+    headers: { 'user-agent': 'NetStar Shell megathread harvest (+https://github.com/theskysanctum/netstar-shell)' },
   })
   if (!response.ok) throw new Error('megathread-' + name + ' came back ' + response.status)
   return response.text()
@@ -330,7 +330,7 @@ async function main() {
   console.log(
     'left out: ' +
       shippedOut +
-      ' hosts NetShell already ships, ' +
+      ' hosts NetStar Shell already ships, ' +
       nsfwOut +
       ' adult-only, ' +
       notASiteOut +

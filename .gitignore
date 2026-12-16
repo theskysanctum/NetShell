@@ -6,8 +6,8 @@ out/
 .freebuff/
 
 # Credentials never live in the repository: they are entered in Settings → API and stored in the
-# NetShell profile as userData/api.json (IGDB can also come from NETSHELL_IGDB_CLIENT_ID and
-# NETSHELL_IGDB_CLIENT_SECRET). These patterns are the belt to that brace, in case a copy is ever
+# NetStar Shell profile as userData/api.json (IGDB can also come from NETSTAR_IGDB_CLIENT_ID and
+# NETSTAR_IGDB_CLIENT_SECRET). These patterns are the belt to that brace, in case a copy is ever
 # dropped in here while testing.
 igdb.json
 .env
@@ -17,17 +17,17 @@ igdb.json
 
 # Sibling program repositories, checked out side by side and sometimes inside this folder.
 # Each has its own history, tags and remote; none of them is tracked here and none is a submodule.
-netshell-*/
+netstar-*/
 
-# The netshell-* folders that belong here: the core this app runs on, vendored by
-# netshell-core/tools/sync-to-app.sh (the Gaming tab's ROM library needs it), and the phone page,
+# The netstar-* folders that belong here: the core this app runs on, vendored by
+# netstar-core/tools/sync-to-app.sh (the Gaming tab's ROM library needs it), and the phone page,
 # which took the program's name.
-!vendor/netshell-core/
-!src/netshell-connect/
+!vendor/netstar-core/
+!src/netstar-remote/
 
-# The app is built in the NetShell Connect repo and downloaded from its release; a copy dropped
+# The app is built in the NetStar Remote repo and downloaded from its release; a copy dropped
 # here for local testing stays out of the tree.
-src/netshell-connect/netshell-connect.apk
+src/netstar-remote/netstar-remote.apk
 
 # Escapes is its own repo, kept beside this one while it is worked on.
-/netshell-escapes/
+/netstar-escapes/

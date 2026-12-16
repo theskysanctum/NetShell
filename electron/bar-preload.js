@@ -2,7 +2,7 @@
 
 const { contextBridge, ipcRenderer } = require('electron')
 
-contextBridge.exposeInMainWorld('netshellBar', {
+contextBridge.exposeInMainWorld('netstarBar', {
   onWindows: (callback) => {
     ipcRenderer.on('bar:windows', (_event, payload) => callback(payload))
   },

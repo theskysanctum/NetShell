@@ -21,7 +21,7 @@ const INDEX_SITES = require('./index-sites')
 const MEGATHREAD_SITES = require('./megathread-sites')
 // An older harvest exported the rows on their own, without the sections' labels. The launcher has to
 // start from either file, so the plain array is read as the sites: spreading undefined at require time
-// would stop NetShell before its window opened. An old file has no sorts, so the page draws none.
+// would stop NetStar Shell before its window opened. An old file has no sorts, so the page draws none.
 const FMHY_SITES = Array.isArray(FMHY) ? FMHY : FMHY.sites || []
 const FMHY_SORTS = Array.isArray(FMHY) ? {} : FMHY.sorts || {}
 const { bravePath } = require('./required-apps')
@@ -79,8 +79,8 @@ function cleanTier(value) {
   return TIERS.has(tier) ? tier : 'free'
 }
 
-// NetShell's built-in Web tab, each with the chip it belongs on. These are not written to the user's
-// site store: they ship with NetShell, cannot be removed, and are shown apart from the sites the user
+// NetStar Shell's built-in Web tab, each with the chip it belongs on. These are not written to the user's
+// site store: they ship with NetStar Shell, cannot be removed, and are shown apart from the sites the user
 // adds. Social and Cloud ship empty: a site added there is what fills them. Adult ships out of
 // xrated-sites.js, which is just as permanent and is folded in beside these.
 const CORE_WEBSITES = [
@@ -314,7 +314,7 @@ const DEFAULT_WEB_APPS = [
 // each one is. They are never part of the site store, so they cannot be edited or removed.
 const DEFAULT_WEBSITES = [...CORE_WEBSITES, ...SHOPPING_SITES, ...XRATED_SITES]
 
-// The Hubs shelves: the harvest checked into the repo, or the newer one NetShell fetched for itself
+// The Hubs shelves: the harvest checked into the repo, or the newer one NetStar Shell fetched for itself
 // (electron/fmhy-live.js). A live row for a host the launcher already ships by hand is left out, so
 // the same site is never drawn twice; the hand-picked rows stay, since they carry the mark and the
 // tier someone chose for them.
@@ -326,7 +326,7 @@ function defaultWebsites() {
   return [...picked, ...live.filter((row) => !shipped.has(hostOf(row.url)))]
 }
 
-// Everything NetShell ships as a tile, whichever tab it lives on: the Entertainment sites and the web
+// Everything NetStar Shell ships as a tile, whichever tab it lives on: the Entertainment sites and the web
 // applications. Addresses are matched against all of them, so none can be added twice or edited away.
 function builtins() {
   return [...defaultWebsites(), ...DEFAULT_WEB_APPS]
@@ -510,7 +510,7 @@ async function getStore() {
         ? parsed.entries
         : []
     const normalized = entries.filter(isSite).map(siteEntry)
-    // An older store may already hold a site that is now one of NetShell's defaults. The default
+    // An older store may already hold a site that is now one of NetStar Shell's defaults. The default
     // tile wins, so the duplicate is dropped instead of appearing in both grids.
     const kept = normalized.filter((entry) => !isDefaultUrl(entry.url))
     // A valid JSON store can still be null (or a primitive); hasOwnProperty would throw on null.
@@ -550,7 +550,7 @@ function refreshIcons(urls) {
 }
 
 async function build() {
-  // The list NetShell fetched for itself, if there is one, before the shelves are put together.
+  // The list NetStar Shell fetched for itself, if there is one, before the shelves are put together.
   await fmhyLive.load()
   const current = await getStore()
   // Every site gets its own icon, kept as a data URL: the launcher draws it on the tile and the
@@ -707,7 +707,7 @@ async function launch(id) {
  * tab's web games come through here too, so "open a web app" has one definition in the launcher.
  *
  * --app= gives the page with no browser chrome, and the window is brought up full screen the way
- * every other window NetShell opens is: a page is never left floating.
+ * every other window NetStar Shell opens is: a page is never left floating.
  */
 async function launchUrl(url) {
   const file = bravePath()

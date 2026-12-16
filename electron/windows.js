@@ -96,7 +96,7 @@ function startChild() {
   // PowerShell every second and a half that only exits with "the argument does not exist".
   if (!fs.existsSync(script)) {
     unavailable = true
-    console.warn(`Windows list: ${script} is missing, so NetShell cannot list or focus windows`)
+    console.warn(`Windows list: ${script} is missing, so NetStar Shell cannot list or focus windows`)
     failPending(new Error('window helper missing'))
     return
   }
@@ -214,7 +214,7 @@ async function foldOthers(keep) {
   }
 }
 
-// NetShell's bar: a click brings a window up full screen, a second click puts it away, a right click
+// NetStar Shell's bar: a click brings a window up full screen, a second click puts it away, a right click
 // closes it. A window is never restored to a floating size, on the way up or down.
 async function maximize(hwnd) {
   const handle = String(hwnd || '')
@@ -253,7 +253,7 @@ async function minimize(hwnd) {
 }
 
 // A window that is up but not full screen goes straight back up: restored by hand, dragged down, or
-// opened small, it ends the same way as everything else NetShell puts on the screen. A window that
+// opened small, it ends the same way as everything else NetStar Shell puts on the screen. A window that
 // is put away is left where it is — minimised is a place the user chose — and one that refuses to
 // maximise is not asked again, so a fixed-size window cannot turn the watch into a busy loop.
 const WATCH_MS = 700
@@ -272,7 +272,7 @@ async function watchOnce() {
   const now = Date.now()
   for (const [hwnd, until] of heldBack) if (until <= now) heldBack.delete(hwnd)
   for (const item of list.items) {
-    // NetShell's own bar, launcher and notifications are not apps on the screen; a put-away window
+    // NetStar Shell's own bar, launcher and notifications are not apps on the screen; a put-away window
     // is where the user left it.
     if (item.pid === process.pid || item.minimized || item.maximized) continue
     if ((heldBack.get(item.hwnd) || 0) > now) continue
@@ -340,7 +340,7 @@ async function pressKey(hwnd, key) {
 /**
  * The last resort for a game that answers Alt+F4 with a question of its own: the process is ended,
  * and only ever the pid of the window that was in front. The helper refuses its own pid and the
- * launcher's, so a bad number cannot take NetShell down.
+ * launcher's, so a bad number cannot take NetStar Shell down.
  */
 async function endProcess(pid) {
   const target = Number(pid)

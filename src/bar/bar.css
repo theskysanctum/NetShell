@@ -1,4 +1,4 @@
-/* NetShell's own taskbar: a dark strip with one button per open window. Chrome comes from the
+/* NetStar Shell's own taskbar: a dark strip with one button per open window. Chrome comes from the
    theme's tokens, so a new accent repaints the rule, the launcher tile and every selection at once. */
 
 html,
@@ -89,7 +89,7 @@ body::before {
   gap: 6px;
 }
 
-/* NetShell's launcher button: a rounded square carrying the selected Material glyph, filled with
+/* NetStar Shell's launcher button: a rounded square carrying the selected Material glyph, filled with
    the accent's shades so it reads as the one lit thing on the strip. */
 .launcher-button {
   display: grid;
@@ -198,7 +198,7 @@ body::before {
   color: var(--accent);
 }
 
-/* A program NetShell ships draws its glyph where a picture would go, the same one its tile wears.
+/* A program NetStar Shell ships draws its glyph where a picture would go, the same one its tile wears.
    It takes the icon's own size, which scales with the rest of the bar. */
 .bar-glyph {
   width: var(--icon, 18px);

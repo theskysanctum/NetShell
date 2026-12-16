@@ -9,7 +9,7 @@ const koffi = require('koffi')
 //     SHELLDLL_DefView              layered icon layer
 //     WorkerW                      wallpaper host, below the icon layer
 //
-// Explorer creates those three windows itself. This module creates the same tree in NetShell's
+// Explorer creates those three windows itself. This module creates the same tree in NetStar Shell's
 // process so Wallpaper Engine can find it and parent its wallpaper window to WorkerW. No Explorer
 // process and no .NET runtime are involved.
 const WM_NCCREATE = 0x0081
@@ -34,8 +34,8 @@ const SM_YVIRTUALSCREEN = 77
 const SM_CXVIRTUALSCREEN = 78
 const SM_CYVIRTUALSCREEN = 79
 
-const WNDPROC = koffi.proto('int64 __stdcall NetShellDesktopWndProc(uint64 hwnd, uint32 msg, uint64 wParam, uint64 lParam)')
-const WNDCLASS = koffi.struct('NETSHELL_DESKTOP_WNDCLASS', {
+const WNDPROC = koffi.proto('int64 __stdcall NetStarDesktopWndProc(uint64 hwnd, uint32 msg, uint64 wParam, uint64 lParam)')
+const WNDCLASS = koffi.struct('NETSTAR_DESKTOP_WNDCLASS', {
   style: 'uint32',
   lpfnWndProc: koffi.pointer(WNDPROC),
   cbClsExtra: 'int32',
@@ -60,7 +60,7 @@ function load() {
   const user32 = koffi.load('user32.dll')
   const kernel32 = koffi.load('kernel32.dll')
   api = {
-    RegisterClassW: user32.func('uint16 RegisterClassW(NETSHELL_DESKTOP_WNDCLASS *wndClass)'),
+    RegisterClassW: user32.func('uint16 RegisterClassW(NETSTAR_DESKTOP_WNDCLASS *wndClass)'),
     UnregisterClassW: user32.func('int32 UnregisterClassW(str16 className, uint64 instance)'),
     // The atom keeps this process's Progman class separate from Explorer's class of the same name.
     CreateWindowAtomW: user32.func('CreateWindowExW', 'uint64', [

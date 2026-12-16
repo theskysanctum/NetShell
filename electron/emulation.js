@@ -8,7 +8,7 @@
 // window is no longer started.
 //
 // The files are the ones that program kept, in the same places: emulators.json and roms.json under
-// %APPDATA%\NetShell ROMs, and setup.json under %APPDATA%\NetShell Setup. A machine that was wired
+// %APPDATA%\NetStar ROMs, and setup.json under %APPDATA%\NetStar Setup. A machine that was wired
 // before the move opens its platforms in the same emulators, with nothing to set up again.
 
 const fs = require('node:fs')
@@ -17,7 +17,7 @@ const path = require('node:path')
 const { app } = require('electron')
 const { pathToFileURL } = require('node:url')
 
-const core = require('../vendor/netshell-core')
+const core = require('../vendor/netstar-core')
 const gamepad = require('./gamepad')
 const paths = require('./gaming-paths')
 const retroCores = require('./core-download')
@@ -75,11 +75,11 @@ function setSessionHooks(next = {}) {
 }
 
 /**
- * The library's own files. They live under the folder NetShell ROMs used, not under this program's
+ * The library's own files. They live under the folder NetStar ROMs used, not under this program's
  * userData: the wiring the two shared before the move is the wiring this one keeps.
  */
 function romsFile(name) {
-  return path.join(app.getPath('appData'), 'NetShell ROMs', name)
+  return path.join(app.getPath('appData'), 'NetStar ROMs', name)
 }
 
 function settingsFile() {
@@ -95,16 +95,16 @@ function defaultSettings() {
 }
 
 /**
- * NetShell Config's file, under the folder that app named itself: the BIOS folder, the emulator
+ * NetStar Config's file, under the folder that app named itself: the BIOS folder, the emulator
  * paths picked by hand, and the RetroAchievements username (never the token).
  */
 function setupFile() {
-  return path.join(app.getPath('appData'), 'NetShell Setup', 'setup.json')
+  return path.join(app.getPath('appData'), 'NetStar Setup', 'setup.json')
 }
 
 function defaultSetup() {
   return {
-    biosRoot: path.join(os.homedir(), 'NetShell', 'BIOS'),
+    biosRoot: path.join(os.homedir(), 'NetStar Shell', 'BIOS'),
     overrides: {},
     achievements: { username: '' },
   }
@@ -230,15 +230,15 @@ function launchers(found) {
 }
 
 function detectedEmulators() {
-  // One level into the shared emulators folder, which is where NetShell Store installs.
+  // One level into the shared emulators folder, which is where NetStar Store installs.
   return core.wiring.detectEmulators({
     overrides: handPickedOverrides(),
     extraRoots: paths.emulatorRoots(),
   })
 }
 
-// Both places a hand-picked emulator path can already be: NetShell Config's setup.json and the
-// roms.json NetShell ROMs wrote for the same purpose. Config's wins, and neither file is rewritten.
+// Both places a hand-picked emulator path can already be: NetStar Config's setup.json and the
+// roms.json NetStar ROMs wrote for the same purpose. Config's wins, and neither file is rewritten.
 function handPickedOverrides() {
   return { ...currentSettings().overrides, ...currentSetup().overrides }
 }
@@ -246,7 +246,7 @@ function handPickedOverrides() {
 // The launcher keeps the box art it has looked up, keyed "<slug>:<full path>". It is read at most
 // once a minute, and an entry with no cover simply leaves the tile with its initial.
 function art() {
-  const file = path.join(app.getPath('appData'), 'netshell', 'metadata.json')
+  const file = path.join(app.getPath('appData'), 'netstar-shell', 'metadata.json')
   try {
     const stat = fs.statSync(file)
     if (artCache && stat.mtimeMs === artCacheAt) return artCache
@@ -268,7 +268,7 @@ function art() {
  * twice — the plain set and a RomHacks set — and the plain one comes first.
  */
 function platformArtwork() {
-  const base = path.join(app.getPath('appData'), 'NetShell RGSX')
+  const base = path.join(app.getPath('appData'), 'NetStar RGSX')
   const catalogue = path.join(base, 'catalog.json')
   let stat
   try {
@@ -505,7 +505,7 @@ async function launch(slug, romPath) {
   // RetroArch's port 1 binds live in the kiosk file the launch hands it, so the bridge's pad plays
   // even when the emulator found that pad after its own autoconfig pass had already run. The index
   // it asks for is that pad's place among the pads RetroArch will list: one controller puts it
-  // second, two put it third. NetShell counts them here, just before the emulator starts.
+  // second, two put it third. NetStar Shell counts them here, just before the emulator starts.
   const retroArch = found.find((emulator) => emulator.id === 'retroarch') || null
   if (retroArch !== null) core.wiring.writeRetroArchKiosk(retroArch, gamepad.ownPadIndex())
   const result = core.library.launch({

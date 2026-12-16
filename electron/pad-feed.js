@@ -1,14 +1,14 @@
 'use strict'
 
-// The controller belongs to NetShell: SDL3 has it open here, and HidHide can hide it from every
+// The controller belongs to NetStar Shell: SDL3 has it open here, and HidHide can hide it from every
 // other process on the machine. A second program therefore cannot read it at all, which is why
-// this feed exists. NetShell publishes the samples it already reads, and a program that needs them
+// this feed exists. NetStar Shell publishes the samples it already reads, and a program that needs them
 // navigates from those instead of opening a controller stack of its own.
 //
 // The channel is a loopback socket, not a named pipe: creating a pipe is refused on this machine
 // (EACCES from both Node and Electron), and binding 127.0.0.1 needs no firewall rule and is not
 // reachable from the network. The port and a one-off token are published in the app data folder
-// (`%APPDATA%\netshell\pad-feed.json`), so a listener joins without guessing and nothing else on
+// (`%APPDATA%\netstar-shell\pad-feed.json`), so a listener joins without guessing and nothing else on
 // the machine can pretend to be the feed.
 
 const crypto = require('node:crypto')
@@ -39,7 +39,7 @@ let lastSent = 0
 // virtual pad's sake, but it is the listener here: counting its own window would switch the navigation
 // it feeds off.
 let padOwner = false
-// Whether NetShell's own panel is up. It is a window of the launcher's, not a game, so the owner test
+// Whether NetStar Shell's own panel is up. It is a window of the launcher's, not a game, so the owner test
 // above does not cover it — and while it is open the same presses are the panel's, never the
 // frontend's behind it.
 let panelOpen = false
@@ -50,7 +50,7 @@ function feedFile() {
 
 function sample() {
   const current = gamepad.read()
-  // Whether something else owns the pad this instant: NetShell stands its virtual pad down for a game
+  // Whether something else owns the pad this instant: NetStar Shell stands its virtual pad down for a game
   // or an emulator in front, and a listener that navigates from these samples has to do the same or
   // the same stick moves both.
   const owner = padOwner

@@ -5,7 +5,7 @@ const path = require('node:path')
 const koffi = require('koffi')
 
 // Classic Bluetooth device APIs from bthprops.cpl plus the native Radio Manager COM class. This
-// is the same surface NetShell uses; no PowerShell, .NET runtime or Settings page is involved.
+// is the same surface NetStar Shell uses; no PowerShell, .NET runtime or Settings page is involved.
 const CLSID_BLUETOOTH_MEDIA_MANAGER = {
   Data1: 0xafd198ac,
   Data2: 0x5f30,
@@ -31,13 +31,13 @@ const IID_IRADIO_INSTANCE = {
   Data4: [0x86, 0xd3, 0x6b, 0x9f, 0xb7, 0x5f, 0xd1, 0xa2],
 }
 
-const GUID = koffi.struct('NETSHELL_BT_GUID', {
+const GUID = koffi.struct('NETSTAR_BT_GUID', {
   Data1: 'uint32',
   Data2: 'uint16',
   Data3: 'uint16',
   Data4: koffi.array('uint8', 8),
 })
-const SYSTEMTIME = koffi.struct('NETSHELL_BT_SYSTEMTIME', {
+const SYSTEMTIME = koffi.struct('NETSTAR_BT_SYSTEMTIME', {
   wYear: 'uint16',
   wMonth: 'uint16',
   wDayOfWeek: 'uint16',
@@ -47,7 +47,7 @@ const SYSTEMTIME = koffi.struct('NETSHELL_BT_SYSTEMTIME', {
   wSecond: 'uint16',
   wMilliseconds: 'uint16',
 })
-const BLUETOOTH_DEVICE_INFO = koffi.struct('NETSHELL_BLUETOOTH_DEVICE_INFO', {
+const BLUETOOTH_DEVICE_INFO = koffi.struct('NETSTAR_BLUETOOTH_DEVICE_INFO', {
   dwSize: 'uint32',
   Address: 'uint64',
   ulClassofDevice: 'uint32',
@@ -58,7 +58,7 @@ const BLUETOOTH_DEVICE_INFO = koffi.struct('NETSHELL_BLUETOOTH_DEVICE_INFO', {
   stLastUsed: SYSTEMTIME,
   szName: koffi.array('uint16', 248),
 })
-const BLUETOOTH_DEVICE_SEARCH_PARAMS = koffi.struct('NETSHELL_BLUETOOTH_DEVICE_SEARCH_PARAMS', {
+const BLUETOOTH_DEVICE_SEARCH_PARAMS = koffi.struct('NETSTAR_BLUETOOTH_DEVICE_SEARCH_PARAMS', {
   dwSize: 'uint32',
   fReturnAuthenticated: 'int32',
   fReturnRemembered: 'int32',
@@ -71,10 +71,10 @@ const BLUETOOTH_DEVICE_SEARCH_PARAMS = koffi.struct('NETSHELL_BLUETOOTH_DEVICE_S
 
 const bth = koffi.load('bthprops.cpl')
 const BluetoothFindFirstDevice = bth.func(
-  'void *BluetoothFindFirstDevice(NETSHELL_BLUETOOTH_DEVICE_SEARCH_PARAMS *params, NETSHELL_BLUETOOTH_DEVICE_INFO *info)',
+  'void *BluetoothFindFirstDevice(NETSTAR_BLUETOOTH_DEVICE_SEARCH_PARAMS *params, NETSTAR_BLUETOOTH_DEVICE_INFO *info)',
 )
 const BluetoothFindNextDevice = bth.func(
-  'int32 BluetoothFindNextDevice(void *handle, NETSHELL_BLUETOOTH_DEVICE_INFO *info)',
+  'int32 BluetoothFindNextDevice(void *handle, NETSTAR_BLUETOOTH_DEVICE_INFO *info)',
 )
 const BluetoothFindDeviceClose = bth.func('int32 BluetoothFindDeviceClose(void *handle)')
 const BluetoothRemoveDevice = bth.func('uint32 BluetoothRemoveDevice(uint64 *address)')
@@ -83,7 +83,7 @@ const PAIR_WORKER = path.join(__dirname, 'bluetooth-pair-worker.js')
 const ole32 = koffi.load('ole32.dll')
 const CoInitializeEx = ole32.func('int32 CoInitializeEx(void *reserved, uint32 flags)')
 const CoCreateInstance = ole32.func(
-  'int32 CoCreateInstance(NETSHELL_BT_GUID *clsid, void *outer, uint32 context, NETSHELL_BT_GUID *iid, _Out_ void **out)',
+  'int32 CoCreateInstance(NETSTAR_BT_GUID *clsid, void *outer, uint32 context, NETSTAR_BT_GUID *iid, _Out_ void **out)',
 )
 
 // The radio states IRadioInstance reports, which are DEVICE_RADIO_STATE values: 0 is on, 1 is off
@@ -95,12 +95,12 @@ const RADIO_HW_ON_UNCONTROLLABLE = 4
 const RADIO_HW_OFF = new Set([2, 3, 6])
 
 const P = {
-  release: koffi.proto('uint32 NetShellBtRelease(void *self)'),
-  getInstances: koffi.proto('int32 NetShellBtGetRadioInstances(void *self, void *out)'),
-  getCount: koffi.proto('int32 NetShellBtGetCount(void *self, void *out)'),
-  getAt: koffi.proto('int32 NetShellBtGetAt(void *self, uint32 index, void *out)'),
-  getState: koffi.proto('int32 NetShellBtGetRadioState(void *self, void *out)'),
-  setState: koffi.proto('int32 NetShellBtSetRadioState(void *self, int32 state, uint32 timeout)'),
+  release: koffi.proto('uint32 NetStarBtRelease(void *self)'),
+  getInstances: koffi.proto('int32 NetStarBtGetRadioInstances(void *self, void *out)'),
+  getCount: koffi.proto('int32 NetStarBtGetCount(void *self, void *out)'),
+  getAt: koffi.proto('int32 NetStarBtGetAt(void *self, uint32 index, void *out)'),
+  getState: koffi.proto('int32 NetStarBtGetRadioState(void *self, void *out)'),
+  setState: koffi.proto('int32 NetStarBtSetRadioState(void *self, int32 state, uint32 timeout)'),
 }
 
 let initialized = false

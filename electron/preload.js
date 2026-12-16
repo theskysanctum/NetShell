@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 const user = (process.env && process.env.USERNAME) || 'User'
 
-contextBridge.exposeInMainWorld('netshell', {
+contextBridge.exposeInMainWorld('netstar', {
   user,
   platform: process.platform,
   sites: () => ipcRenderer.invoke('shell:sites'),
@@ -18,7 +18,7 @@ contextBridge.exposeInMainWorld('netshell', {
   onShown: (callback) => ipcRenderer.on('shell:shown', () => callback()),
   // The on-screen keyboard came up or went away: the launcher's global search follows it.
   onKeyboard: (callback) => ipcRenderer.on('shell:keyboard', (_event, open) => callback(Boolean(open))),
-  // The launcher is about to slide away; the page plays the same exit NetShell uses.
+  // The launcher is about to slide away; the page plays the same exit NetStar Shell uses.
   onClosing: (callback) => ipcRenderer.on('shell:closing', () => callback()),
   // The popup menu is its own window: it reads the rows to draw, asks for the focused one to be run,
   // and hears the pad's movement from the launcher.
@@ -162,7 +162,7 @@ contextBridge.exposeInMainWorld('netshell', {
   emulationManage: () => ipcRenderer.invoke('shell:emulation-manage'),
   wireEmulation: (slug, id) => ipcRenderer.invoke('shell:emulation-wire', slug, id),
   chooseEmulationBios: () => ipcRenderer.invoke('shell:emulation-bios'),
-  // The header's Files key: NetShell's own file manager, not a Windows window.
+  // The header's Files key: NetStar Shell's own file manager, not a Windows window.
   openFiles: () => ipcRenderer.invoke('shell:open-files'),
   filesPlaces: () => ipcRenderer.invoke('files:places'),
   filesList: (folder) => ipcRenderer.invoke('files:list', folder || ''),

@@ -1,6 +1,6 @@
 'use strict'
 
-// Which display NetShell lives on. Windows' taskbar is hidden on its own primary display; the shell's
+// Which display NetStar Shell lives on. Windows' taskbar is hidden on its own primary display; the shell's
 // windows follow the display picked in Settings → Display, so a television can be the screen that is
 // used without moving Windows' primary display around.
 
@@ -92,7 +92,7 @@ function relayoutAll(overlay) {
     // Small panels place themselves from their own frame functions on the next show; moving the
     // full-screen launcher is the part that matters here. A bar or menu that is open is asked to
     // place itself by its own module.
-    win.emit('netshell:display-changed')
+    win.emit('netstar:display-changed')
   }
 }
 

@@ -4,14 +4,14 @@
 // only animates them in and out, and tells it when a card was clicked.
 
 ;(() => {
-  const api = window.netshellToast
+  const api = window.netstarToast
   const stack = document.getElementById('stack')
   const shown = new Map() // id -> element
 
-  if (window.applyNetShellTheme && api) {
+  if (window.applyNetStarTheme && api) {
     api
       .prefs()
-      .then((prefs) => window.applyNetShellTheme(prefs))
+      .then((prefs) => window.applyNetStarTheme(prefs))
       .catch(() => {})
   }
 

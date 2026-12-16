@@ -1,11 +1,11 @@
-// Shoots the website's pictures from a running NetShell.
+// Shoots the website's pictures from a running NetStar Shell.
 //
 // The launcher draws itself, so the pictures of it should come from the launcher: the same fonts,
 // the same plates, the same shelves. This script opens the launcher from the bar, puts it in a view,
 // opens a shelf, and photographs the page at the size its own window has. The menu's panel and the
 // console's screen are different windows, so each view is set through the app's own setting.
 //
-// NetShell has to be running with its debug port open, since that is how a page is read from outside:
+// NetStar Shell has to be running with its debug port open, since that is how a page is read from outside:
 //
 //   node_modules/electron/dist/electron.exe . --remote-debugging-port=9444
 //
@@ -99,7 +99,7 @@ async function shoot(shell, file) {
 const bar = await page('/src/bar/index.html')
 const launcher = await page('/src/desktop/index.html')
 fs.mkdirSync(out, { recursive: true })
-const scratch = path.join(os.tmpdir(), 'netshell-shot.png')
+const scratch = path.join(os.tmpdir(), 'netstar-shot.png')
 
 const showLauncher = () => bar.value('document.getElementById("launcher").click()')
 
@@ -129,7 +129,7 @@ for (let attempt = 0; attempt < 5 && !up; attempt += 1) {
   if (!up) await wait(400)
 }
 if (!up) {
-  console.log('failed: the launcher did not paint. Is NetShell running with --remote-debugging-port?')
+  console.log('failed: the launcher did not paint. Is NetStar Shell running with --remote-debugging-port?')
   process.exit(1)
 }
 

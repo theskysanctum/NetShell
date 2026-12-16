@@ -2,7 +2,7 @@
 
 // The adult block's keeper.
 //
-// A hard kill — Task Manager, a crash, a `taskkill /F` — runs no handler inside NetShell, so the proxy
+// A hard kill — Task Manager, a crash, a `taskkill /F` — runs no handler inside NetStar Shell, so the proxy
 // setting would be left pointing at a port nobody listens on and the PC would have no web. This small
 // process is started beside the launcher with its pid and the file that holds the values to put back.
 // It reads that file twice a second:
@@ -62,7 +62,7 @@ async function tick() {
   try {
     if (saved && saved.previous) await putBack(saved.previous)
   } catch {
-    // A setting that cannot be written is a job for the next start of NetShell, not a reason to spin.
+    // A setting that cannot be written is a job for the next start of NetStar Shell, not a reason to spin.
   }
   try {
     fs.unlinkSync(file)

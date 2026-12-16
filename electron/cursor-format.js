@@ -1,6 +1,6 @@
 'use strict'
 
-// The bytes of NetShell's pointer: an animated cursor (.ani) whose frames are a breathing accent
+// The bytes of NetStar Shell's pointer: an animated cursor (.ani) whose frames are a breathing accent
 // dot inside a turning black-and-white ring. It is built here, away from the file system and the
 // shell helper, so the format can be checked on its own.
 

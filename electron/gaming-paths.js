@@ -2,14 +2,14 @@
 
 // Where the Gaming tab reads from and where emulators are installed.
 //
-// Both used to be baked in: the ROM root was always ~/NetShell/ROMs, and emulator detection only
+// Both used to be baked in: the ROM root was always ~/NetStar Shell/ROMs, and emulator detection only
 // looked in the usual program folders. Neither suits a machine that keeps its games on another
 // drive, so both are settings. The games side also takes pools — more folders, on any drive — which
 // the library reads as one set, and the emulators side is searched one level down, because that is
-// how NetShell Store lays an install out (Emulators/<emulator>/<program folder>/<exe>).
+// how NetStar Store lays an install out (Emulators/<emulator>/<program folder>/<exe>).
 //
-// The file is deliberately in the shared NetShell settings folder (%APPDATA%\netshell), not this
-// app's private corner of it: NetShell Store, ROMs, Downloads and Config each copy a paths.js that
+// The file is deliberately in the shared NetStar Shell settings folder (%APPDATA%\netstar), not this
+// app's private corner of it: NetStar Store, ROMs, Downloads and Config each copy a paths.js that
 // reads and writes the same file, so the emulators folder chosen here is where the store installs
 // and the games folder chosen here is what the other programs read.
 
@@ -38,12 +38,12 @@ function unique(list) {
   return kept
 }
 
-/** The folders NetShell sets up by default, so a fresh profile needs no choice at all. */
+/** The folders NetStar Shell sets up by default, so a fresh profile needs no choice at all. */
 function defaults() {
   const home = os.homedir()
   return {
-    romsRoot: path.join(home, 'NetShell', 'ROMs'),
-    emulatorsRoot: path.join(home, 'NetShell', 'Emulators'),
+    romsRoot: path.join(home, 'NetStar Shell', 'ROMs'),
+    emulatorsRoot: path.join(home, 'NetStar Shell', 'Emulators'),
     pools: [],
   }
 }
@@ -60,9 +60,9 @@ function normalize(settings = {}) {
 }
 
 function file() {
-  // The path every NetShell program computes for this file: the same on all of them, since the
+  // The path every NetStar Shell program computes for this file: the same on all of them, since the
   // shared folder is named, not taken from whichever app is asking.
-  return path.join(app.getPath('appData'), 'netshell', 'gaming.json')
+  return path.join(app.getPath('appData'), 'netstar-shell', 'gaming.json')
 }
 
 // The folders each program saved before this file existed: the store's installRoot and the romsRoot
@@ -70,10 +70,10 @@ function file() {
 // file has not answered yet is taken from the first of those that has one; once written, no key is
 // missing again, so the import happens once per machine and a shared value always wins.
 const LEGACY = [
-  { program: 'NetShell ROMs', file: 'roms.json', keys: { romsRoot: 'romsRoot' } },
-  { program: 'NetShell Downloads', file: 'downloads.json', keys: { romsRoot: 'romsRoot' } },
-  { program: 'NetShell Store', file: 'store.json', keys: { emulatorsRoot: 'installRoot', romsRoot: 'romsRoot' } },
-  { program: 'NetShell Setup', file: 'setup.json', keys: { romsRoot: 'romsRoot' } },
+  { program: 'NetStar ROMs', file: 'roms.json', keys: { romsRoot: 'romsRoot' } },
+  { program: 'NetStar Downloads', file: 'downloads.json', keys: { romsRoot: 'romsRoot' } },
+  { program: 'NetStar Store', file: 'store.json', keys: { emulatorsRoot: 'installRoot', romsRoot: 'romsRoot' } },
+  { program: 'NetStar Setup', file: 'setup.json', keys: { romsRoot: 'romsRoot' } },
 ]
 
 /** The file as written, or an empty object when it has never been written or cannot be read. */
@@ -131,7 +131,7 @@ function romRoots(settings = read()) {
 /**
  * The folders an emulator may sit in: one per sub-folder of the emulators root, plus the root
  * itself for an emulator put straight there. Detection looks one level into each of them, which is
- * the shape NetShell Store installs (Emulators/retroarch/RetroArch-Win64/retroarch.exe).
+ * the shape NetStar Store installs (Emulators/retroarch/RetroArch-Win64/retroarch.exe).
  */
 function emulatorRoots(settings = read()) {
   const roots = []
@@ -180,7 +180,7 @@ const BUTTONS = {
 /** Asks for one of the folders. Nothing is written until the answer is applied. */
 async function choose(kind, parent) {
   const title = TITLES[kind]
-  if (title === undefined) return { ok: false, error: 'That is not a folder NetShell knows.' }
+  if (title === undefined) return { ok: false, error: 'That is not a folder NetStar Shell knows.' }
 
   const settings = read()
   const defaultPath = kind === 'emulators' ? settings.emulatorsRoot : settings.romsRoot
@@ -203,7 +203,7 @@ function apply(kind, folder) {
   if (kind === 'roms') write({ ...settings, romsRoot: target })
   else if (kind === 'emulators') write({ ...settings, emulatorsRoot: target })
   else if (kind === 'pool') write({ ...settings, pools: [...settings.pools, target] })
-  else return { ok: false, error: 'That is not a folder NetShell knows.' }
+  else return { ok: false, error: 'That is not a folder NetStar Shell knows.' }
 
   return { ok: true, paths: describe() }
 }

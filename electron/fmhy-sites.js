@@ -3,11 +3,11 @@
 // The rest of the Entertainment shelves, taken from FMHY (https://fmhy.net/): its streaming, live TV,
 // radio, music and reading pages. Only the sections that point at a site to watch, listen to or read
 // were taken; FMHY's tools, clients, torrent indexers, Telegram channels and NSFW page were left out.
-// One row per host, no host NetShell already ships, and every row is free or freemium as FMHY lists
+// One row per host, no host NetStar Shell already ships, and every row is free or freemium as FMHY lists
 // it: a site its notes call paid or subscription is marked freemium.
 //
 // Every id is prefixed fmhy- so these can be told apart from the shipped few, and nothing here is
-// fetched at build time: the list is the harvest, checked into the repo. NetShell refreshes its own
+// fetched at build time: the list is the harvest, checked into the repo. NetStar Shell refreshes its own
 // copy from the same pages at start (electron/fmhy-live.js), so this file is the floor, not the only
 // list the launcher can show.
 //

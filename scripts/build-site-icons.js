@@ -23,7 +23,7 @@ function argument(name, fallback) {
   return process.argv[at + 1]
 }
 
-const cacheFile = argument('from', path.join(process.env.APPDATA || '', 'netshell', 'favicon-cache.json'))
+const cacheFile = argument('from', path.join(process.env.APPDATA || '', 'netstar-shell', 'favicon-cache.json'))
 const outDir = argument('out', path.join(__dirname, '..', 'dist', 'site-icons'))
 
 // The width and height an icon file declares, read from its own header, so a small one can be left

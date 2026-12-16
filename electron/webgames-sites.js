@@ -2,7 +2,7 @@
 
 // The browser games catalogued by FMHY (https://fmhy.net/), taken from its gaming page, where they
 // are already filed by genre. Each genre is one of the Games tab's categories, so these games are
-// drawn on the Web chip beside the ones NetShell ships.
+// drawn on the Web chip beside the ones NetStar Shell ships.
 //
 // The eighteen genre sections under "► Browser Games" were read, and so were the one-off games
 // listed above the first genre heading: those are filed by hand, from the line FMHY gives each one,

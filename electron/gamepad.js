@@ -2,7 +2,7 @@
 
 // PlayStation and Switch controllers reach games through this bridge: SDL3 reads the controller
 // Windows reports, and the same state is pushed into a virtual Xbox 360 pad that ViGEmBus exposes
-// through XInput. NetShell's own pointer mapping (pointer.js) reads the same pad state from here.
+// through XInput. NetStar Shell's own pointer mapping (pointer.js) reads the same pad state from here.
 //
 // Four things here were each learned by breaking them, so they are worth keeping in mind:
 //
@@ -105,7 +105,7 @@ const BUTTON_FLAGS = [
   0x0008, // DPAD_RIGHT
 ]
 
-// SDL's GUIDE, in the order above. It is NetShell's own key — it opens the shell's card — so it is
+// SDL's GUIDE, in the order above. It is NetStar Shell's own key — it opens the shell's card — so it is
 // never handed to the virtual pad: RetroArch reads this pad and binds a guide press to its own menu
 // through its controller profiles, which it applies after the kiosk config has turned that off.
 const GUIDE_INDEX = 5
@@ -267,7 +267,7 @@ function guidOf(handle) {
 }
 
 function load() {
-  // The NetShell SDL build loads libusb dynamically. Put vendor next to it on PATH so that
+  // The NetStar Shell SDL build loads libusb dynamically. Put vendor next to it on PATH so that
   // LoadLibrary finds libusb-1.0.dll when a wired Switch controller is first opened.
   const currentPath = process.env.PATH || ''
   if (!currentPath.split(path.delimiter).includes(VENDOR)) {
@@ -374,7 +374,7 @@ function applyHints(api) {
   api.SDL_SetHint('SDL_JOYSTICK_HIDAPI_SWITCH_PLAYER_LED', '0')
 }
 
-// NetShell's custom SDL build includes libusb for wired Switch controllers, but SDL's built-in
+// NetStar Shell's custom SDL build includes libusb for wired Switch controllers, but SDL's built-in
 // mappings only cover Nintendo's own hardware. This community database adds third-party Switch
 // pads and many other controllers; mappings reset with SDL_Quit, so load them after every init.
 function addMappings(api) {
@@ -405,7 +405,7 @@ function closeGamepad() {
 }
 
 // Each plug-in adds a device and each removal takes it away, but Windows keeps the PnP record of
-// every one of them forever: that is why a machine that has run NetShell a while lists dozens of
+// every one of them forever: that is why a machine that has run NetStar Shell a while lists dozens of
 // "Xbox 360 Controller for Windows" instances, all but the newest marked not present. They hold no
 // XInput slot — a slot reports connected only while a live pad fills it, measured going empty within
 // a sampling tick of the bridge being killed — so a dead pad can never stand in front of the live
@@ -581,7 +581,7 @@ function learnOwnPad(ids, now) {
   }
 }
 
-// The place NetShell's own virtual pad takes in SDL's list, which is the index RetroArch has to ask
+// The place NetStar Shell's own virtual pad takes in SDL's list, which is the index RetroArch has to ask
 // for to get it: RetroArch numbers the pads it finds in the order they are plugged in, and the
 // virtual pad is plugged in after every controller that was already there, so its place is the
 // count of controllers plus one - whatever and however many of them are connected. Counting the
@@ -893,7 +893,7 @@ function scheduleLights() {
 // SDL's device list can go stale when a controller comes back after being unplugged, and it does
 // not always list a pad plugged in after start-up, so SDL is restarted while no controller is
 // attached. A restart is cheap, and it makes a pad plugged in at any time look like one that was
-// there when NetShell started.
+// there when NetStar Shell started.
 function restartInput(now) {
   const api = runtime.api
   if (!api || !runtime.started) return
@@ -1104,7 +1104,7 @@ function start() {
   return status()
 }
 
-// Leaving a trigger motor programmed after NetShell exits would make the pad feel wrong until it
+// Leaving a trigger motor programmed after NetStar Shell exits would make the pad feel wrong until it
 // is power-cycled. Send an explicit off report while the device is still open.
 function clearTriggers() {
   if (!runtime.api || !runtime.gamepad) return

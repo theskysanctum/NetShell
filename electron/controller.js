@@ -3,7 +3,7 @@
 const gamepad = require('./gamepad')
 
 // SDL3's buttons in the order gamepad.js lists them: GUIDE is the pad's own logo key, the one that
-// opens NetShell's card, and START/MENU is the one that opens the launcher. Both are edge-triggered,
+// opens NetStar Shell's card, and START/MENU is the one that opens the launcher. Both are edge-triggered,
 // so a held button opens its panel once, not on every poll.
 const GUIDE_BUTTON = 5
 const START_BUTTON = 6

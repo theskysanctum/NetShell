@@ -7,7 +7,7 @@ const { randomUUID } = require('node:crypto')
 const { app, dialog, shell } = require('electron')
 
 const { launchMaximized } = require('./launch-maximized')
-const netshellPrograms = require('./netshell-programs')
+const netstarPrograms = require('./netstar-programs')
 const extensions = require('./extensions')
 const { readJson, writeJson } = require('./store-file')
 const { permanentApps } = require('./required-apps')
@@ -31,7 +31,7 @@ function cleanAppCategory(value) {
 }
 
 // Where each of the installer's programs belongs, by the id required-apps.js gives it. Brave is the
-// browser NetShell's web apps open in. Anything not named here is Other.
+// browser NetStar Shell's web apps open in. Anything not named here is Other.
 const PERMANENT_CATEGORY = {
   '7zip': 'utilities',
   audacity: 'media',
@@ -171,7 +171,7 @@ async function saveStore() {
   await writeJson(storePath(), { programs: store.programs })
 }
 
-// The icon is taken from the file once and kept as a PNG beside the store, so starting NetShell
+// The icon is taken from the file once and kept as a PNG beside the store, so starting NetStar Shell
 // again does not ask Windows for every icon it already has.
 async function iconBase64(program) {
   const known = iconCache.get(program.id)
@@ -228,9 +228,9 @@ async function list(check = false) {
   const permanent = permanentApps()
   const programs = []
 
-  // NetShell's own programs first: they ship with the launcher and are started with its Electron,
+  // NetStar Shell's own programs first: they ship with the launcher and are started with its Electron,
   // so they have no executable to take an icon from and their tile draws a glyph instead.
-  for (const program of netshellPrograms.available()) {
+  for (const program of netstarPrograms.available()) {
     programs.push({
       id: program.id,
       name: program.name,
@@ -284,7 +284,7 @@ async function list(check = false) {
   if (check) {
     await Promise.all(
       programs.map(async (program) => {
-        // NetShell's own programs have no file of their own to look for.
+        // NetStar Shell's own programs have no file of their own to look for.
         if (!program.shipped) program.missing = !(await targetExists(program.target))
       }),
     )
@@ -347,7 +347,7 @@ async function pickTarget(parent) {
 }
 
 async function update(id, input) {
-  if (permanentApps().some((program) => program.id === id) || netshellPrograms.isShipped(id)) {
+  if (permanentApps().some((program) => program.id === id) || netstarPrograms.isShipped(id)) {
     return { ok: false, error: 'That app is permanent.' }
   }
   const current = await getStore()
@@ -384,7 +384,7 @@ async function update(id, input) {
 }
 
 async function remove(id) {
-  if (permanentApps().some((program) => program.id === id) || netshellPrograms.isShipped(id)) {
+  if (permanentApps().some((program) => program.id === id) || netstarPrograms.isShipped(id)) {
     return { ok: false, error: 'That app is permanent.' }
   }
   const current = await getStore()
@@ -399,7 +399,7 @@ async function remove(id) {
 async function launch(id) {
   const key = String(id)
   if (key.startsWith('extension:')) return extensions.launch(key.slice('extension:'.length))
-  if (netshellPrograms.isShipped(key)) return netshellPrograms.launch(key)
+  if (netstarPrograms.isShipped(key)) return netstarPrograms.launch(key)
 
   const current = await getStore()
   const program = [...permanentApps(), ...current.programs].find((item) => item.id === id)
@@ -411,7 +411,7 @@ async function launch(id) {
 // A shipped program that can start without its window, which is how the wallpaper comes up with
   // the launcher. Custom programs have no such switch, so they are only ever started by their tile.
   function startBackground(id) {
-    if (netshellPrograms.isShipped(id)) return netshellPrograms.launchBackground(id)
+    if (netstarPrograms.isShipped(id)) return netstarPrograms.launchBackground(id)
     return { ok: false, error: 'That program has no background mode.' }
   }
 

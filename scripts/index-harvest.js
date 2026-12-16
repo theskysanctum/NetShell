@@ -70,7 +70,7 @@ async function get(resource) {
   return response.json()
 }
 
-// Every address NetShell already ships, including the FMHY rows: a site listed twice is one tile.
+// Every address NetStar Shell already ships, including the FMHY rows: a site listed twice is one tile.
 function shippedHosts() {
   const hosts = new Set()
   for (const file of ['apps.js', 'xrated-sites.js', 'fmhy-sites.js']) {
@@ -234,7 +234,7 @@ async function main() {
   const gone = [...before.values()].filter((row) => !after.has(row.id))
   console.log('harvested ' + rows.length + ' sites from The Index: ' + JSON.stringify(kinds))
   console.log('collections read: ' + collectionsRead + ', skipped: ' + collectionsSkipped + ' (apps, trackers, VPNs)')
-  console.log('left out: ' + shippedOut + ' hosts NetShell already ships, ' + noUrlOut + ' with no address, ' + unsortedOut + ' unreadable')
+  console.log('left out: ' + shippedOut + ' hosts NetStar Shell already ships, ' + noUrlOut + ' with no address, ' + unsortedOut + ' unreadable')
   console.log('new since the file: ' + fresh.length + (fresh.length ? ' (' + fresh.slice(0, 5).map((row) => row.name).join(', ') + ')' : ''))
   console.log('gone since the file: ' + gone.length + (gone.length ? ' (' + gone.slice(0, 5).map((row) => row.name).join(', ') + ')' : ''))
 

@@ -1,6 +1,6 @@
 'use strict'
 
-// NetShell can install its own updates. It asks GitHub for the newest build release, downloads that
+// NetStar Shell can install its own updates. It asks GitHub for the newest build release, downloads that
 // release's installer, closes itself, and a small PowerShell helper runs the setup quietly and starts
 // the launcher again when the install is done.
 //
@@ -16,8 +16,8 @@ const { spawn } = require('node:child_process')
 const { app } = require('electron')
 const buildInfo = require('./build-info')
 
-const RELEASES = 'https://api.github.com/repos/theskysanctum/NetShell/releases?per_page=10'
-const HEADERS = { 'User-Agent': 'NetShell-launcher', Accept: 'application/vnd.github+json' }
+const RELEASES = 'https://api.github.com/repos/theskysanctum/netstar-shell/releases?per_page=10'
+const HEADERS = { 'User-Agent': 'NetStar-Shell', Accept: 'application/vnd.github+json' }
 
 // One install at a time: a second click while the first download runs would race the same file.
 let busy = false
@@ -31,7 +31,7 @@ async function check() {
     if (!response.ok) return { ok: false, error: `GitHub answered ${response.status}.` }
     const releases = await response.json()
     const latest = (Array.isArray(releases) ? releases : []).find((release) => /^build-\d+/.test(String(release.tag_name)))
-    if (!latest) return { ok: false, error: 'No NetShell build release was found.' }
+    if (!latest) return { ok: false, error: 'No NetStar Shell build release was found.' }
     const number = Number((String(latest.tag_name).match(/\d+/) || [0])[0]) || 0
     // The installer is the one file on the release, so the newest build is the setup itself.
     const asset = (Array.isArray(latest.assets) ? latest.assets : []).find((item) => /\.exe$/i.test(String(item.name)))
@@ -60,7 +60,7 @@ async function check() {
 }
 
 function setupFolder() {
-  return path.join(app.getPath('temp'), 'netshell-update')
+  return path.join(app.getPath('temp'), 'netstar-update')
 }
 
 // A download that came back as a web page instead of a program is thrown away rather than handed to
@@ -81,7 +81,7 @@ async function download(setup, onStatus) {
   await fsp.mkdir(folder, { recursive: true })
   const file = path.join(folder, setup.name)
   const response = await fetch(setup.url, {
-    headers: { 'User-Agent': 'NetShell-launcher' },
+    headers: { 'User-Agent': 'NetStar-Shell' },
     redirect: 'follow',
     signal: AbortSignal.timeout(10 * 60 * 1000),
   })
@@ -115,7 +115,7 @@ async function download(setup, onStatus) {
 function launchTarget() {
   const here = app.getAppPath()
   const installed = fs.existsSync(path.join(here, 'unins000.exe'))
-  const root = installed ? here : path.join(process.env.ProgramFiles || 'C:\\Program Files', 'NetShell')
+  const root = installed ? here : path.join(process.env.ProgramFiles || 'C:\\Program Files', 'NetStar Shell')
   return {
     exe: path.join(root, 'node_modules', 'electron', 'dist', 'electron.exe'),
     dir: root,
@@ -159,7 +159,7 @@ function StartCopy([string]$File, [string]$Work) {
 # How many launcher processes are up: the copy that was started and the parts it starts itself.
 function Running {
   return (Get-CimInstance Win32_Process -Filter "Name='electron.exe'" -ErrorAction SilentlyContinue |
-    Where-Object { $_.CommandLine -like '*NetShell*' } | Measure-Object).Count
+    Where-Object { $_.CommandLine -like '*NetStar Shell*' } | Measure-Object).Count
 }
 
 # The launcher has to be gone before its files are replaced. This waits for the copy this was started
@@ -199,7 +199,7 @@ try {
 
 Start-Sleep -Milliseconds 500
 
-# NetShell must never be left closed. The new copy is started when the install went through, and it
+# NetStar Shell must never be left closed. The new copy is started when the install went through, and it
 # has to stay up; otherwise the copy that was here starts again, so the update can be tried again
 # from its About pane.
 $started = $false
@@ -327,10 +327,10 @@ async function install(onStatus = () => {}) {
     const hidden = await writeHiddenLauncher(helper, setup, target)
     const started = await startHelper(hidden)
     if (!started.ok) {
-      return { ok: false, error: `The update helper did not start, so NetShell stays open. ${started.error}` }
+      return { ok: false, error: `The update helper did not start, so NetStar Shell stays open. ${started.error}` }
     }
     if (!(await helperIsUp(logFile))) {
-      return { ok: false, error: 'The update helper did not stay up, so NetShell stays open.' }
+      return { ok: false, error: 'The update helper did not stay up, so NetStar Shell stays open.' }
     }
     return { ok: true, setup, install: found.latest.number }
   } catch (error) {

@@ -1,7 +1,7 @@
 'use strict'
 
 // The desktop pointer and a few shortcuts, from a controller: the job JoyXoff used to do through
-// the virtual pad, done by NetShell itself.
+// the virtual pad, done by NetStar Shell itself.
 //
 // The left stick moves the cursor; the south face button (X on a DualSense, A on an Xbox pad) holds
 // the left mouse button and the east face (Circle, B) holds the right; the right stick scrolls — up
@@ -289,7 +289,7 @@ function takeWheel(axis) {
 function tick() {
   const sample = runtime.read ? runtime.read() : null
 
-  // A pad owner has the pad, so the mapping lets go — except while NetShell's own launcher is in
+  // A pad owner has the pad, so the mapping lets go — except while NetStar Shell's own launcher is in
   // front, which is opened from the pad and has to stay usable with it.
   const owned = runtime.padOwned && !runtime.launcherOpen()
   // The card the guide button opens reads the same stick and face buttons as a menu of its own, so

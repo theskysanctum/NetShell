@@ -6,8 +6,8 @@ const koffi = require('koffi')
 const { app } = require('electron')
 const { backupPath, readJsonSync, writeJsonSync } = require('./store-file')
 
-// While NetShell runs Explorer's taskbar has its auto-hide trigger disabled and is hidden, so it
-// cannot wake up over NetShell's bar. On quit the original flags and window state are restored.
+// While NetStar Shell runs Explorer's taskbar has its auto-hide trigger disabled and is hidden, so it
+// cannot wake up over NetStar Shell's bar. On quit the original flags and window state are restored.
 // The shell's appbar messages do this live, without restarting Explorer: ABM_GETSTATE reads the
 // flags, ABM_SETSTATE sets them.
 const ABM_GETSTATE = 0x00000004
@@ -50,7 +50,7 @@ const APPBARDATA = koffi.struct('APPBARDATA', {
 let api = null
 let restoreTo = null // the taskbar's own flags, from before the launcher changed them
 let announced = false
-let restoreArea = null // the work area from before NetShell changed it
+let restoreArea = null // the work area from before NetStar Shell changed it
 // The strip the bar reserves along the bottom edge, in DIPs. Zero is the floating bar.
 let strip = 0
 // The area this run last set, so it is never taken for the one the user had.
@@ -63,7 +63,7 @@ let taken = false
 let stopped = false
 
 // A crash cannot run release(), so the state that was there before the takeover is written beside
-// the other NetShell stores. The next start puts it back before taking the taskbar again; otherwise
+// the other NetStar Shell stores. The next start puts it back before taking the taskbar again; otherwise
 // the already-hidden state would be recorded as the user's own and auto-hide would stay off.
 function statePath() {
   return path.join(app.getPath('userData'), 'taskbar-state.json')
@@ -89,7 +89,7 @@ function clearState() {
   }
 }
 
-/** Puts back a taskbar left behind by a NetShell that did not reach will-quit. */
+/** Puts back a taskbar left behind by a NetStar Shell that did not reach will-quit. */
 function recover() {
   if (restoreTo !== null || restoreArea !== null) return false
   try {
@@ -119,7 +119,7 @@ function load() {
   return api
 }
 
-// Explorer's own taskbar window: the one whose flags are read and whose state is put back. NetShell
+// Explorer's own taskbar window: the one whose flags are read and whose state is put back. NetStar Shell
 // no longer hosts a Shell_TrayWnd of its own, so the class name finds the real taskbar.
 function explorerTray() {
   try {
@@ -141,7 +141,7 @@ function blank() {
 }
 
 // Hiding the window is not enough: with auto-hide still enabled, the shell reacts to a pointer at
-// the bottom edge by briefly showing the taskbar over NetShell's bar. Turning the edge trigger off
+// the bottom edge by briefly showing the taskbar over NetStar Shell's bar. Turning the edge trigger off
 // as well keeps it away, and release() restores the user's original setting.
 function ensureHidden() {
   if (stopped) return

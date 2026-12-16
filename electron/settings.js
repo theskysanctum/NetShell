@@ -5,8 +5,8 @@ const { app } = require('electron')
 const { readJson, writeJson } = require('./store-file')
 
 // The launcher's own look: its UI font, the accent colour used for selection and buttons, how
-// much the overlay dims the desktop behind it, and the launcher button's NetShell-style glyph or
-// custom image. They are saved next to the other NetShell stores.
+// much the overlay dims the desktop behind it, and the launcher button's NetStar Shell-style glyph or
+// custom image. They are saved next to the other NetStar Shell stores.
 const DEFAULTS = {
   uiFont: 'gaming',
   // The launcher's view: the menu is the Windows 7 Start menu's own panel, and consoleui is the
@@ -15,10 +15,10 @@ const DEFAULTS = {
   // What decides the view: automatic hands it to the controller, so a pad draws the console screen
   // and no pad draws the desktop. Desktop or consoleui holds that view, whatever is plugged in.
   viewStyle: 'auto',
-  // Kiosk mode leaves NetShell with no way out of its own menus: the power menu drops Exit NetShell
+  // Kiosk mode leaves NetStar Shell with no way out of its own menus: the power menu drops Exit NetStar Shell
   // and the quit action refuses. Everything else stays usable, and Settings can turn it back off.
   kiosk: false,
-  // NetShell's own cues: the chime when it starts, a phone connecting or dropping, and a notification
+  // NetStar Shell's own cues: the chime when it starts, a phone connecting or dropping, and a notification
   // arriving. Off leaves the cards, the list and everything else exactly as they are.
   sounds: true,
   // The picked theme colour. When it is set it makes the accent and the secondary at once (see
@@ -34,7 +34,7 @@ const DEFAULTS = {
   backdropImage: '',
   backdropImageName: '',
   backdropBlur: 0,
-  // Which display NetShell draws on; empty means Windows' primary display.
+  // Which display NetStar Shell draws on; empty means Windows' primary display.
   displayId: '',
   // The system pointer: its size in pixels, whether its ring turns, and whether the text and link
   // cursors are replaced as well as the arrow.
@@ -46,13 +46,13 @@ const DEFAULTS = {
   startIconImageName: '',
 }
 
-// NetShell's UiFontChoice: Gaming = Exo 2, Default = Roboto, plus Rajdhani and Orbitron.
+// NetStar Shell's UiFontChoice: Gaming = Exo 2, Default = Roboto, plus Rajdhani and Orbitron.
 // Existing 'default' and 'custom' values become the gaming default when read.
 const UI_FONTS = new Set(['gaming', 'roboto', 'rajdhani', 'orbitron'])
 const MENU_STYLES = new Set(['menu', 'consoleui'])
 // The view the launcher is held in: automatic (the controller decides), or the one picked.
 const VIEW_STYLES = new Set(['auto', 'menu', 'consoleui'])
-// NetShell's curated gallery: Apps, Grid and Dashboard (e5c3, e9b0, e871).
+// NetStar Shell's curated gallery: Apps, Grid and Dashboard (e5c3, e9b0, e871).
 const START_ICONS = new Set(['apps', 'grid_view', 'dashboard'])
 const MAX_ICON_CHARS = 400000
 // A backdrop is a full-screen photograph, so it is stored as a compressed JPEG and allowed more room

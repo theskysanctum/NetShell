@@ -1,10 +1,10 @@
 # The vendored core is byte-compared with the upstream checkout by
 # tools/sync-to-app.sh --check, so Git must not rewrite its line endings:
 # keep the files exactly as the core wrote them.
-vendor/netshell-core/** text eol=lf
+vendor/netstar-core/** text eol=lf
 
 # The fonts are not text, whatever the rule above says: a byte-for-byte copy of
-# netshell-core's own files is what --check compares, and a line-ending pass over a
+# netstar-core's own files is what --check compares, and a line-ending pass over a
 # TrueType or WOFF2 file changes its bytes.
-vendor/netshell-core/src/theme/fonts/*.ttf binary
-vendor/netshell-core/src/theme/fonts/*.woff2 binary
+vendor/netstar-core/src/theme/fonts/*.ttf binary
+vendor/netstar-core/src/theme/fonts/*.woff2 binary

@@ -1,4 +1,4 @@
-/* NetShell is a shell for the room, not a desktop app. These rules sit after each surface's own
+/* NetStar Shell is a shell for the room, not a desktop app. These rules sit after each surface's own
    stylesheet and make the interface legible from 10-20 feet: a 22px floor for secondary copy,
    24px body text, 44px minimum targets, and layouts that reflow instead of clipping when the
    display is rotated or the window is small. The --ui value comes from ui-scale.js. */

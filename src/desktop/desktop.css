@@ -28,7 +28,7 @@ body::before {
   transition: opacity 280ms cubic-bezier(0.33, 1, 0.68, 1);
 }
 
-/* NetShell's panel entrance and exit: the whole launcher slides in from the left while its
+/* NetStar Shell's panel entrance and exit: the whole launcher slides in from the left while its
    scrim fades up, and slides back out over 260ms when it is put away. */
 .home-header,
 .home,
@@ -281,7 +281,7 @@ body:not(.search-open) .search {
   --xrated-label: calc(var(--text-xs) * 0.78);
 }
 
-/* NetShell's own programs: a dock of shortcut cards along the bottom of the launcher, where a
+/* NetStar Shell's own programs: a dock of shortcut cards along the bottom of the launcher, where a
    console keeps the things that are always reachable. Held outside the scrolling grid so they stay
    put while the apps move past them. */
 .programs {
@@ -469,8 +469,18 @@ body.has-programs .xrated-types {
   cursor: pointer;
 }
 
-.xrated-type:hover {
+.xrated-type:hover,
+.xrated-type:focus-visible {
   color: #ededed;
+}
+
+/* The arrow keys can stand on the category pills, the sort button and the platform cards: each
+   wears the shell's accent ring like the other controls the keyboard reaches. */
+.xrated-type:focus-visible,
+.web-category-button:focus-visible,
+.platform-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .xrated-type[aria-selected='true'] {
@@ -559,7 +569,8 @@ body.has-programs .xrated-types {
   cursor: pointer;
 }
 
-.web-category-button:hover {
+.web-category-button:hover,
+.web-category-button:focus-visible {
   color: #ededed;
 }
 
@@ -1435,7 +1446,7 @@ body.settings-open .programs {
   font-size: 17px;
 }
 
-/* NetShell's curated start-button gallery: Apps, Grid and Dashboard. */
+/* NetStar Shell's curated start-button gallery: Apps, Grid and Dashboard. */
 .start-icons {
   display: flex;
   gap: 8px;
@@ -1949,7 +1960,7 @@ body.settings-open .programs {
 }
 
 /* The six shades the chosen accent expands into, left (lightest) to right (darkest). They are the
-   same tokens every button, tab and selection in NetShell draws from. */
+   same tokens every button, tab and selection in NetStar Shell draws from. */
 .accent-shades {
   display: flex;
   gap: 6px;
@@ -2461,7 +2472,8 @@ body.has-emulation-platforms {
   max-height: 100%;
 }
 
-.platform-card:hover {
+.platform-card:hover,
+.platform-card:focus-visible {
   border-color: rgba(255, 255, 255, 0.3);
 }
 
@@ -2563,7 +2575,7 @@ body.has-emulation-platforms {
   border-radius: 8px;
 }
 
-/* Settings → Devices: the NetShell Connect address and its one-time pairing code. */
+/* Settings → Devices: the NetStar Remote address and its one-time pairing code. */
 .link-inline {
   display: flex;
   gap: 8px;

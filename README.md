@@ -1,11 +1,11 @@
-# NetShell
+# NetStar Shell
 
 A launcher for a whole Windows PC, built with Electron and plain web files. It sits in the
 notification area, opens over the desktop, and puts your programs, sites, films, shops and games on
 one screen. A controller or the keyboard and mouse both drive it.
 
-NetShell also draws its own bar along the bottom edge, in place of the taskbar, and a phone can work
-the computer through the NetShell Connect app.
+NetStar Shell also draws its own bar along the bottom edge, in place of the taskbar, and a phone can work
+the computer through the NetStar Remote app.
 
 ## Run it
 
@@ -18,23 +18,22 @@ npm start
 starts hidden: the tray icon, the Windows key or `Ctrl` + `Alt` + `Space` brings it up.
 
 **Brave Browser is required.** Every web app and every web site opens in a Brave app window, and
-NetShell has no other browser to fall back on. Without Brave those tiles do not open, and a press
+NetStar Shell has no other browser to fall back on. Without Brave those tiles do not open, and a press
 says Brave is missing. The Ninite bundle the installer runs is part of the install rather than an
 extra, because it carries Brave, and `requires.txt` marks Brave as the one required program.
 
-The controller bridge needs the ViGEmBus 1.22.0 driver. It is a kernel driver, so NetShell does not
+The controller bridge needs the ViGEmBus 1.22.0 driver. It is a kernel driver, so NetStar Shell does not
 ship or install it. Without it the launcher still runs, and it logs that the bridge is off.
 
 ## Where it runs
 
-NetShell is built for Windows 11 only, and it needs 8 GB of memory or more. This build runs
+NetStar Shell is built for Windows 11 only, and it needs 8 GB of memory or more. This build runs
 nowhere else, and it does not run on Windows 10. The parts that are Windows are the shell around
 the screens: the bar in place of the taskbar, the tray icon, the power controls and the pad bridge.
 The screens themselves are Electron and plain web files.
 
-A **Linux version** and an **Android home screen version** are planned. Neither exists yet, so
-there is nothing to install for them and no date to promise. Until then, this README and the site
-describe the Windows build only.
+A **Linux version** is planned. It does not exist yet, so there is nothing to install for it and no
+date to promise. Until then, this README and the site describe the Windows build only.
 
 ## The launcher
 
@@ -44,27 +43,27 @@ Six tabs sit beside the search box. Each tab has chips under it, and each chip s
 | --- | --- | --- |
 | **Applications** | Native, Web | Programs you add, and web applications you add. A category strip on the left files them. |
 | **Extensions** | none | The programs and tools in your Extensions folder, one tile per folder. |
-| **Games** | Stores, Titles, Adult | **Stores**: the launchers and shops NetShell knows, plus the browser games. **Titles**: the games on this PC — PC games you add, web games, and the whole emulated library, with the platforms down the left and a details column for the game under the pointer. |
+| **Games** | Stores, Titles, Adult | **Stores**: the launchers and shops NetStar Shell knows, plus the browser games. **Titles**: the games on this PC — PC games you add, web games, and the whole emulated library, with the platforms down the left and a details column for the game under the pointer. |
 | **Hubs** | Video, Music, Social, Cloud, Books, Adult | Sites, with a sorts drop-down. A site's cost shows as a badge on its plate: `$` paid, `?` free with a paid tier above it. |
-| **Media** | none | The films in the media folders you choose. A plate plays its film in NetShell's own player. |
+| **Media** | none | The films in the media folders you choose. A plate plays its film in NetStar Shell's own player. |
 | **Shopping** | one chip per kind of shop | 105 shops in 17 kinds: marketplaces, electronics, computers, fashion, home, beauty, groceries, books, music, outdoors, hobbies, deals, gifts, weird, alternative, spiritual, occult. |
 
 **Search** filters the shelf of the tab you are on. It does not read the other tabs.
 
 **Two views.** The Windows 7 style menu is the default: a first screen of the six kinds, then a
 panel with Kind, Category and, where the kind has them, Sort on the left and the entries on the
-right. By default the controller chooses: with a pad attached NetShell draws the console home
+right. By default the controller chooses: with a pad attached NetStar Shell draws the console home
 screen instead, shelves of square plates with the section name at the top. The console view leaves
 Applications and Shopping out, since neither is worth reaching from a sofa, and keeps Extensions at
 the end of its row, beside Media: Games, Hubs, Media, Extensions. **Force view** in
 Settings, then Advanced, holds the launcher in Desktop or Console instead, whatever is plugged in.
 
-**The rail** beside the grid holds NetShell's own programs, one tile each, and only while that
+**The rail** beside the grid holds NetStar Shell's own programs, one tile each, and only while that
 program's folder is beside the launcher: **Store**, **Downloads** and **Escapes**. They
 start on this launcher's Electron, so they need no install of their own.
 
-**The Files button** (a folder glyph beside the gear) opens NetShell's file manager. **The power
-button** opens Lock, Sleep, Sign out, Restart and Shut down, plus *Exit NetShell* unless kiosk mode
+**The Files button** (a folder glyph beside the gear) opens NetStar Shell's file manager. **The power
+button** opens Lock, Sleep, Sign out, Restart and Shut down, plus *Exit NetStar Shell* unless kiosk mode
 is on.
 
 **The controller slots** sit in the top left corner of the launcher, in every shelf and at every
@@ -92,7 +91,7 @@ offers the kind of thing the tab holds:
 
 Hover a tile to edit it: name, address or program path, section and adult type, category (programs
 and web applications, which are filed by it), platform, icon (Choose icon…, Default icon), box art
-(Look up art, Find box art…), and for a PC game the **Hold NetShell's pad back** switch, which keeps
+(Look up art, Find box art…), and for a PC game the **Hold NetStar Shell's pad back** switch, which keeps
 the virtual pad away while that game runs. A game has no category: the Titles shelf files games by
 the platform they run on, so the add forms ask for the file or the address only.
 
@@ -106,14 +105,14 @@ tries are free; after that the wait grows. The unlock lasts while the launcher i
 Everything adult is held back while it is locked: the tiles, their names, their addresses, their
 icons and their searches.
 
-The block stays inside NetShell. An adult address cannot be filed under another kind: adding one,
+The block stays inside NetStar Shell. An adult address cannot be filed under another kind: adding one,
 or moving one out of Adult, is refused with a line that says why, and every adult tile, name,
 address and icon is kept out of the shelves until the PIN is entered. Shipped community lists of
 about 77,000 adult names and 6,800 gambling names are what an address is judged against, so a site
 the catalog does not carry is still refused.
 
 There is no proxy in front of the browsers. A page opened by hand in Brave is not held back by
-NetShell: what the PIN keeps is the launcher's own shelves. A PC that ran an older build may still
+NetStar Shell: what the PIN keeps is the launcher's own shelves. A PC that ran an older build may still
 have its proxy setting pointed at the old blocker; the launcher puts its own setting back at the
 next start.
 
@@ -124,12 +123,12 @@ rather than downloaded at start. Gambling is held to the adult rule: a betting o
 behind the PIN like the rest. Three general sites the lists catch — `theindex.moe`, `kawaiifu.com`
 and `limetorrents.lol` — stay open, listed in `electron/adult-community.js`.
 
-Kiosk mode lives in **Settings → Advanced**. It only hides *Exit NetShell* from the power menu, and
+Kiosk mode lives in **Settings → Advanced**. It only hides *Exit NetStar Shell* from the power menu, and
 turning it on asks for the PIN when one is set.
 
 ### What it carries
 
-- **Hubs**: 330 sites NetShell ships, 1,122 from [FMHY](https://fmhy.net/), 177 from
+- **Hubs**: 330 sites NetStar Shell ships, 1,122 from [FMHY](https://fmhy.net/), 177 from
   [The Index](https://theindex.moe/) and 62 from r/Piracy's
   [megathread](https://rentry.co/5sahc) — 1,691 sites, filed under the same shelves and sorts.
   248 of those sites sit behind the Adult chip, in 18 kinds, and the total counts them.
@@ -149,8 +148,8 @@ a day when one is available, and keeps the checked-in one as the floor.
 
 ## The bar
 
-NetShell hides Windows' taskbar while it runs and puts it back, exactly as it was, when it quits.
-The Windows key opens NetShell instead of the Start menu; `Win` + a key such as `Win` + `E` still
+NetStar Shell hides Windows' taskbar while it runs and puts it back, exactly as it was, when it quits.
+The Windows key opens NetStar Shell instead of the Start menu; `Win` + a key such as `Win` + `E` still
 reaches Windows.
 
 The bar holds, left to right: Back and Forward arrows, the launcher button (a glyph or your own
@@ -213,18 +212,18 @@ digits-only pad instead, so a controller cannot put a letter into a number field
 
 ## Controllers
 
-Windows shows PlayStation and Switch pads as plain HID devices, while games read XInput, so NetShell
+Windows shows PlayStation and Switch pads as plain HID devices, while games read XInput, so NetStar Shell
 bridges the two: **SDL3** reads the pad and pushes its state into a **virtual Xbox 360 pad** made
 through **ViGEmBus**.
 
-- The SDL3 build is NetShell's own, compiled with the dynamic **libusb** backend, so it sees wired
+- The SDL3 build is NetStar Shell's own, compiled with the dynamic **libusb** backend, so it sees wired
   Switch 1 and Switch 2 pads. Joy-Cons are combined into one pad.
 - A pad is picked up whenever it appears. One on a cable is preferred over one on Bluetooth. Only one
   pad is forwarded at a time, and rumble is not sent back.
 - A different pad takes over from the first, and the virtual pad goes away with the pad it was made
   for.
 
-**The desktop mapping** is NetShell's own, and it replaces JoyXoff:
+**The desktop mapping** is NetStar Shell's own, and it replaces JoyXoff:
 
 - The left stick moves the pointer; the south face button holds the left mouse button and the east
   face the right (X and Circle on a DualSense, A and B on an Xbox pad).
@@ -239,16 +238,16 @@ through **ViGEmBus**.
 left stick moves the cursor, the face buttons click, and L3 opens the on-screen keyboard to type into
 the field you clicked. No button of the pad walks the sheet.
 
-**Stepping aside.** NetShell unplugs the virtual pad and pauses the pointer while a program that
-reads the pad itself has a window open: the emulators NetShell starts itself, PCSX2, DuckStation, melonDS, MAME,
+**Stepping aside.** NetStar Shell unplugs the virtual pad and pauses the pointer while a program that
+reads the pad itself has a window open: the emulators NetStar Shell starts itself, PCSX2, DuckStation, melonDS, MAME,
 Dolphin, RPCS3, shadPS4, Cemu, Vita3K, xemu, Xenia, Ruffle, Azahar, PPSSPP, Supermodel and Visual
-Pinball. A PC game launched from the launcher can ask for the same guard with **Hold NetShell's pad
-back**. The real pad stays open to NetShell, and the saved lights are written again after the program
+Pinball. A PC game launched from the launcher can ask for the same guard with **Hold NetStar Shell's pad
+back**. The real pad stays open to NetStar Shell, and the saved lights are written again after the program
 paints its own.
 
 **RetroArch is the other way round:** its config gets `input_joypad_driver = "xinput"`, so it plays
 from the virtual Xbox pad. Its window therefore keeps the pad plugged in. The launch also passes
-`netshell-retroarch.cfg` with no OSD, no menu combo and no pad save-state hotkeys, so a resting thumb
+`netstar-retroarch.cfg` with no OSD, no menu combo and no pad save-state hotkeys, so a resting thumb
 cannot overwrite a save. Saving and loading are the launcher panel's rows, sent as one function key.
 
 **Lights and triggers.** The launcher owns the pad's lights: player 1 is a single centre dot, and the
@@ -259,7 +258,7 @@ connects, and both are edited in Settings → Input.
 
 **Sharing the pad.** `electron/pad-feed.js` serves a sample at 30 Hz on a loopback socket, so a
 sibling program joins instead of opening the pad itself. The port and a one-off token sit in
-`%APPDATA%\netshell\pad-feed.json` while the launcher runs.
+`%APPDATA%\netstar-shell\pad-feed.json` while the launcher runs.
 
 ## Settings
 
@@ -273,9 +272,9 @@ the section list, and Back from the list closes the sheet.
 | **Wi-Fi** | Adapter, radio, scan, disconnect, network list, password prompt. |
 | **Bluetooth** | Radio, Find devices, device list. |
 | **Audio** | Output and input devices, volume, mute. |
-| **Display** | NetShell display, monitor list, brightness. |
+| **Display** | NetStar Shell display, monitor list, brightness. |
 | **Power** | Battery, power plans, power actions. |
-| **Devices** | NetShell Connect: the app's QR and address, the pairing QR, the app build with Check now, the pairing code with New code, paired phones with rename and Remove all phones, Ping the phone. |
+| **Devices** | NetStar Remote: the app's QR and address, the pairing QR, the app build with Check now, the pairing code with New code, paired phones with rename and Remove all phones, Ping the phone. |
 | **Family Management** | The Adult section switch (only with a PIN) and the PIN. |
 | **API** | Every key the family's programs read from one file (below). |
 | **Emulation** | Games folder, emulators folder, drive pools, BIOS folder, RetroAchievements, the emulator each platform opens in. |
@@ -283,64 +282,92 @@ the section list, and Back from the list closes the sheet.
 | **About** | Version, PC stats, the build and its update check, the log folder and a diagnostics copy, the shortcut list. |
 
 The theme, the pointer values, the display and the two switches are saved in `settings.json` beside
-the other NetShell stores.
+the other NetStar Shell stores.
 
 ### API keys
 
 **Settings → API** is the only place a key is typed, and every program reads the same file:
-`%APPDATA%\netshell\api.json`, owned by the core. It holds IGDB (box art), Real-Debrid, GitHub (the
+`%APPDATA%\netstar-shell\api.json`, owned by the core. It holds IGDB (box art), Real-Debrid, GitHub (the
 Store's release downloads), TMDB, TheTVDB, AniList, StashDB and ThePornDB. RetroAchievements has its
 own fields in **Emulation**, because that is where it is wired. Only those fields are read or
 written, so a hand-edited file cannot smuggle anything else in. The keys are plain text in the
 profile; nothing in a repository or a release carries one.
 
-## NetShell Connect
+## NetStar Remote
 
-The phone app opens on a list of remotes: the launcher's shelves, a trackpad and a keyboard. A tap
-opens one, and the arrow in the header comes back to the list.
+The phone app opens on **Navigation**, a remote for the media keys, the pause menu, the Start menu
+and the arrows. The launcher's shelves are one button at its top, and the trackpad and the keyboard
+are two buttons on its pad. Each opens its own screen, and the arrow in the header comes back to
+Navigation.
 
-- **Pairing.** Settings → Devices shows a six-digit code. The phone sends it, the computer answers
-  with a token, and the code is spent; a new one is made after a successful pair. Five wrong codes
-  from one address cause a ten-minute wait. Paired phones live in `netshell-connect.json`.
-- **Finding the computer.** The shell answers a UDP probe on port 8786 — `NETSHELL-CONNECT/1` — with
-  its name and port. No secret is in the answer.
-- **Three ways in.** The app can **find my computer** from that probe, **scan the QR code** the
-  computer draws with its camera, or have the address **typed in**.
-- **What the phone shows.** Three remotes, one to a screen. **Shelves** walks the launcher's own
-  steps: the top levels in its tab order — Applications, Extensions, Games, Hubs, Media, Shopping —
+- **Joining.** A phone on the same Wi-Fi joins by itself: the app scans for NetStar Shell on the
+  network, opens the remote, and the computer adds the phone to its device list. There is no code
+  to type and no connect screen. The computer still keeps the six-digit code for older app builds,
+  and paired phones live in `netstar-remote.json`.
+- **Finding the computer.** The phone sends a UDP probe on port 8786 — `NETSTAR-REMOTE/1` — and
+  the shell answers with its name and port. No secret is in the answer. The app opens the first
+  computer that answers, prefers the one it used last, and scans again if it cannot be reached.
+- **What the phone shows.** Navigation is the screen the app opens on. **Shelves**, at its top,
+  walks the launcher's own steps: the top levels in its tab order — Applications, Extensions, Games, Hubs, Media, Shopping —
   then the sorts of the one picked (Native and Web under Applications, Stores and Titles under Games),
-  then the tiles, each with the count the computer gave. Titles draws its platforms, This PC and Web
-  Games first and the emulated ones after, with a search field above the grid. A tap starts a tile.
+  then the tiles, each with the count of everything under the level (every sort, not one). The tiles
+  screen draws a row of groups that holds the top of the screen while the tiles scroll, and names the
+  group in view beside the title: Titles draws its platforms, This PC and Web Games first and the
+  emulated ones after, Applications draws the categories its programs and web apps are filed under,
+  Hubs draws the sections of the kind in view, and Shopping draws the kinds of shop. The search field
+  narrows the sort across every group, one list by name. A tap starts a tile.
   **Mouse** is the trackpad, with its left click, right click and scroll. **Keyboard** is the text field, the held keys, the key grid, and
   the clipboard at its foot: **Paste from computer** puts the computer's clipboard in the field, and
-  **Copy to computer** writes the field back as the computer's clipboard.
+  **Copy to computer** writes the field back as   the computer's clipboard. The arrow between those two
+  buttons asks for the phone's keyboard again once it has been put away. Navigation sends the keyboard's
+  own media keys — play/pause, stop, previous and next — so the player in front answers them, and
+  shows what is playing at the bottom of Navigation, under the key row — the picture the player
+  offers, album art or the frame of a film, with the title, the artist and the app under it. Below the pad sit five keys in a U shape, the
+  outer pair highest and the middle lowest: the red round Mouse key at the left end opens the
+  trackpad, then the green round pause key opens the launcher's pause card, the launcher button in
+  the middle shows or hides the launcher, the yellow round Windows key sends Ctrl+Esc to open the
+  Windows Start menu, because a bare Windows key belongs to NetStar Shell's own launcher, and the blue
+  round Keyboard key at the right end opens the keyboard. Under them sit two round keys: the
+  left one wears a back arrow and sends Esc, which goes back in the desktop view, and the right
+  one wears a bookshelf and opens the shelves.
+  The cross pad walks with the arrows and **OK**, which sends Enter.
+  The **Mouse** and **Keyboard** keys at the two ends of the foot row open those screens, and the
+  arrow in the header comes back to Navigation. **Android apps**, beside Shelves, lists every app on the phone with an
+  icon, from the NetStar Remote Android app — a browser says that the list lives there — and a tap
+  opens the app.   **Settings**, the gear at the top right corner,
+  shows the computer, its address, the phone's name and the state of the link. **Search for
+  computers** scans the Wi-Fi again and lists every computer that answers, so a tap picks another.
+  A film started from the phone's Media shelf plays in NetStar Shell's own player, and Navigation shows its
+  title and a picture of the frame, taken again while the film plays. Windows' media session does not
+  offer a film from that player by itself, so NetStar Shell reports the film to the phone and draws the
+  picture itself.
 - **What it launches.** Programs, games, films, emulated titles and sites. It refuses Applications
   and Shopping while the computer is in the console view, and says so.
 - **The theme.** The phone wears the computer's own theme, read from `/theme.json`.
-- **Getting the app.** The shell serves the APK at `http://<address>:8787/netshell-connect.apk` and
-  refreshes its copy from the newest `netshell-connect` release; the Devices pane shows the build it
+- **Getting the app.** The shell serves the APK at `http://<address>:8787/netstar-remote.apk` and
+  refreshes its copy from the newest `netstar-remote` release; the Devices pane shows the build it
   holds. The page works in any browser on the same network, so the app is a convenience, not a
   requirement.
 
 The server runs on port 8787. It serves the page, the app's files, the theme, the WebSocket and a
 `/notify` endpoint the Android listener posts to.
 
-### NetShell Connect without the shell
+### NetStar Remote without the shell
 
 The phone server needs only a folder for its files, so a plain terminal can host it:
 
 ```bash
-node netshell-connect.js                  # serve the phone app on this network
-node netshell-connect.js --data-dir DIR   # keep its files somewhere else
+node netstar-remote.js                  # serve the phone app on this network
+node netstar-remote.js --data-dir DIR   # keep its files somewhere else
 ```
 
 It prints its address and pairing code and stops with Ctrl+C. By default it keeps paired phones in
-`%APPDATA%\NetShell Connect`. Point `--data-dir` at `%APPDATA%\netshell` to share the shell's
+`%APPDATA%\NetStar Remote`. Point `--data-dir` at `%APPDATA%\netstar-shell` to share the shell's
 pairings.
 
 ## Extensions
 
-An extension is a folder under `%APPDATA%\NetShell\Extensions\<id>\`, written by you, kept out of
+An extension is a folder under `%APPDATA%\NetStar Shell\Extensions\<id>\`, written by you, kept out of
 this repository. The folder holds an `extension.json`:
 
 ```json
@@ -366,9 +393,9 @@ print('Hello from an extension.')
 ```
 
 **kind `app`** is an Electron app folder of your own, with its own `package.json`. Its tile starts
-it on this launcher's Electron, the same way the rail starts NetShell's own programs.
+it on this launcher's Electron, the same way the rail starts NetStar Shell's own programs.
 
-A NetShell program folder is an extension too: `netshell-rgsx` and the like carry their own
+A NetStar Shell program folder is an extension too: `netstar-rgsx` and the like carry their own
 `extension.json`, so their tile comes from the folder they are checked out in rather than from a list
 in this repository. A folder in the Extensions folder wins over a checkout of the same name.
 
@@ -385,13 +412,13 @@ electron/preload.js     the API the launcher page sees
 electron/apps.js        the site store, built-in sites and launching, one window per address
 electron/programs.js    the Apps store, icon extraction and launching
 electron/extensions.js  the extension folders, and starting what they hold
-electron/netshell-programs.js  the Store, Downloads and Escapes tiles
+electron/netstar-programs.js  the Store, Downloads and Escapes tiles
 electron/gaming.js      the launchers and browser games, and launching them
 electron/games.js       PC and web games added by hand, box art, the pad guard
 electron/emulation.js   the emulated library the Titles shelf shows
 electron/media.js       the films the Media shelf shows
-electron/player.js      NetShell's own film player
-electron/files.js       NetShell's file manager
+electron/player.js      NetStar Shell's own film player
+electron/files.js       NetStar Shell's file manager
 electron/bar.js         the bar window and its window list
 electron/status.js      the quick controls above the bar
 electron/toast.js       notification cards and the history
@@ -407,19 +434,19 @@ electron/pad-guard.js   the launched games whose windows keep the pad away
 electron/retroarch.js   the RetroArch save and load keys
 electron/leds.js        the saved lightbar colour and dots, per pad
 electron/triggers.js    the saved DualSense trigger presets, per trigger
-electron/cursor.js      the accent-dot pointer NetShell hands to Windows
+electron/cursor.js      the accent-dot pointer NetStar Shell hands to Windows
 electron/settings.js    the saved theme, pointer and switch values
 electron/parental.js    the PIN, the wrong-try count and the wait
 electron/api-keys.js    the family's API keys, from the one store
-electron/netshell-connect.js  the phone server, pairing, discovery and the APK cache
+electron/netstar-remote.js  the phone server, pairing, discovery and the APK cache
 electron/phone-library.js     the shelves the phone draws
 scripts/windows.ps1     the helper that lists, focuses, maximises and closes windows
-scripts/winkey.ps1      the keyboard hook: bare Windows key to NetShell
+scripts/winkey.ps1      the keyboard hook: bare Windows key to NetStar Shell
 src/desktop             the launcher page and its settings sheet
 src/bar                 the bar strip and its window buttons
 src/status              the quick controls
 src/player              the film player
-src/netshell-connect    the page the phone shows
+src/netstar-remote    the page the phone shows
 src/fonts               the fonts, Material Symbols and their licences
 vendor                  SDL3, libusb, ViGEmClient, hidapi, GameControllerDB and licences
 ```
@@ -435,7 +462,7 @@ it offline; an icon older than a week is fetched again in the background.
 
 - Windows' taskbar is hidden on the primary display only. A second monitor keeps its own.
 - The bar claims no work area: maximised windows run underneath it.
-- The API keys are plain text in `%APPDATA%\netshell\api.json`.
+- The API keys are plain text in `%APPDATA%\netstar-shell\api.json`.
 - Releases are unsigned, so SmartScreen may ask before the installer runs.
 - Programs are added through a file picker (`.exe`, `.lnk`, `.bat`, `.cmd`). A Store app has to be
   reached through a shortcut.
@@ -454,20 +481,20 @@ still compiles, and publish nothing. Only the newest three builds are kept, and 
 deletes its branch.
 
 The phone app follows the same shape, smaller: `stable` is its only branch, the `apk` check guards
-it, and a commit there publishes `build-<run>` with `netconnect.apk` attached.
+it, and a commit there publishes `build-<run>` with `netstar-remote.apk` attached.
 
 ## Repositories
 
 | Repository | What it is |
 | --- | --- |
-| `theskysanctum/NetShell` (this one) | The launcher: tray icon, launcher page, bar, controllers, keyboard, phone server |
-| `theskysanctum/netshell-core` | The shared, dependency-free core: platforms, cores, emulator detection and config writers |
-| `theskysanctum/netshell-connect` | The Android app that hosts the phone page |
-| `theskysanctum/netshell-store` | Installs emulators and tools from plain URLs and wires them |
-| `theskysanctum/netshell-downloads` | An aria2c queue for links, magnets and torrents |
-| `theskysanctum/netshell-rgsx` | The RGSX catalogue of platforms and games |
-| `theskysanctum/netshell-escapes` | Animated desktop wallpapers |
+| `theskysanctum/netstar-shell` (this one) | The launcher: tray icon, launcher page, bar, controllers, keyboard, phone server |
+| `theskysanctum/netstar-core` | The shared, dependency-free core: platforms, cores, emulator detection and config writers |
+| `theskysanctum/netstar-remote` | The Android app that hosts the phone page |
+| `theskysanctum/netstar-store` | Installs emulators and tools from plain URLs and wires them |
+| `theskysanctum/netstar-downloads` | An aria2c queue for links, magnets and torrents |
+| `theskysanctum/netstar-rgsx` | The RGSX catalogue of platforms and games |
+| `theskysanctum/netstar-escapes` | Animated desktop wallpapers |
 
-The core travels by being **vendored**: `netshell-core/tools/sync-to-app.sh <app>` copies it into the
-program at `vendor/netshell-core`, writes `CORE_VERSION` and gives `--check` to report drift. Each
+The core travels by being **vendored**: `netstar-core/tools/sync-to-app.sh <app>` copies it into the
+program at `vendor/netstar-core`, writes `CORE_VERSION` and gives `--check` to report drift. Each
 repository stands alone, so no program waits on another at runtime.

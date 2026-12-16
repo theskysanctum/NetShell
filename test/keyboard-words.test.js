@@ -60,7 +60,7 @@ test('the file it writes is the file the page reads', () => {
 })
 
 test('the dictionary in the tree is whole', () => {
-  const file = path.join(__dirname, '..', 'vendor', 'netshell-core', 'src', 'keyboard', 'words.js')
+  const file = path.join(__dirname, '..', 'vendor', 'netstar-core', 'src', 'keyboard', 'words.js')
   const window = {}
   new Function('window', fs.readFileSync(file, 'utf8'))(window)
   const list = window.KEYBOARD_WORDS

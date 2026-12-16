@@ -2,7 +2,7 @@
 
 // The launcher's own shelves, for a phone.
 //
-// NetShell Connect shows the same things the launcher draws — Applications, Extensions, Games, Hubs,
+// NetStar Remote shows the same things the launcher draws — Applications, Extensions, Games, Hubs,
 // Media and Shopping, in the order its tab row draws them — with the same sub-menus under them, and
 // starts one on the computer when a tile is tapped.
 // Nothing here keeps a list of its own: every shelf is built from the module the launcher itself
@@ -34,6 +34,23 @@ const HUB_CHIPS = [
   { id: 'cloud', label: 'Cloud' },
   { id: 'books', label: 'Books' },
 ]
+
+// The categories the launcher files its applications under, in the order its strip draws them. The
+// phone groups a shelf's tiles by them, the way the launcher's own list is grouped.
+const APP_CATEGORIES = [
+  { id: 'work', label: 'Work' },
+  { id: 'communication', label: 'Communication' },
+  { id: 'media', label: 'Media' },
+  { id: 'creative', label: 'Creative' },
+  { id: 'development', label: 'Development' },
+  { id: 'ai', label: 'AI' },
+  { id: 'learning', label: 'Learning' },
+  { id: 'utilities', label: 'Utilities' },
+  { id: 'internet', label: 'Internet' },
+  { id: 'other', label: 'Other' },
+]
+const APP_CATEGORY_LABEL = new Map(APP_CATEGORIES.map((row) => [row.id, row.label]))
+const APP_CATEGORY_RANK = new Map(APP_CATEGORIES.map((row, index) => [row.id, index]))
 
 function shopChips() {
   const seen = new Map()
@@ -81,6 +98,16 @@ function firstChip(entry) {
 const CACHE_MS = 15000
 const cache = new Map()
 
+// The order a list of names reads in on a phone: A to Z, with 2 before 10.
+const byName = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
+
+// A grouped list reads in the order the launcher draws its groups, then A to Z inside each one, so
+// the row above the tiles lists the groups the way the launcher's own strip does.
+function byGroup(rank) {
+  const place = (tile) => (rank.has(tile.group) ? rank.get(tile.group) : rank.size)
+  return (a, b) => place(a) - place(b) || byName.compare(String(a.name || ''), String(b.name || ''))
+}
+
 function cached(key, read) {
   const now = Date.now()
   const kept = cache.get(key)
@@ -108,12 +135,14 @@ function siteHost(url) {
   }
 }
 
-function siteTile(site, kind) {
+function siteTile(site, kind, group, groupLabel) {
   return {
     id: String(site.id ?? site.key ?? ''),
     name: text(site, ['name', 'title', 'label'], 'Untitled'),
     detail: siteHost(site.url) || text(site, ['section', 'category'], ''),
     kind,
+    group: String(group || ''),
+    groupLabel: String(groupLabel || ''),
   }
 }
 
@@ -127,7 +156,10 @@ async function siteGroups() {
   // site the user added can turn into one, and none of them can be edited away.
   const shopIds = new Set(shops.map((shop) => String(shop.id)))
   const hubs = all.filter((site) => !webApps.includes(site) && !shopIds.has(String(site.id)))
-  return { webApps, hubs }
+  // The sections of each kind travel with the sites, labels and all, so the phone groups a kind by
+  // the same sections the launcher draws.
+  const sorts = result.sorts && typeof result.sorts === 'object' ? result.sorts : {}
+  return { webApps, hubs, sorts }
 }
 
 async function programTiles() {
@@ -135,12 +167,18 @@ async function programTiles() {
   const rows = Array.isArray(list) ? list : Array.isArray(list && list.programs) ? list.programs : []
   return rows
     .filter((row) => row && (row.id !== undefined || row.path))
-    .map((row) => ({
-      id: String(row.id ?? row.path ?? ''),
-      name: text(row, ['name', 'title', 'label'], 'Untitled'),
-      detail: text(row, ['category', 'path'], 'Program'),
-      kind: 'program',
-    }))
+    .map((row) => {
+      const category = APP_CATEGORY_LABEL.has(row.category) ? row.category : 'other'
+      return {
+        id: String(row.id ?? row.path ?? ''),
+        name: text(row, ['name', 'title', 'label'], 'Untitled'),
+        detail: 'Program',
+        kind: 'program',
+        group: category,
+        groupLabel: APP_CATEGORY_LABEL.get(category),
+      }
+    })
+    .sort(byGroup(APP_CATEGORY_RANK))
 }
 
 // The Games tab's Stores chip: the shops it lists, its web games, and the games added on this
@@ -174,16 +212,25 @@ async function storeTiles() {
   return tiles
 }
 
-function shopTiles(chip) {
-  const wanted = String(chip || '')
+// The shops, filed by the kind of shop each one is. The whole list is read and the type in view
+// picks from it, so the row above the tiles can move between types without going back a step.
+function shopTiles() {
+  const types = shopChips()
+  const labels = new Map(types.map((row) => [row.id, row.label]))
+  const rank = new Map(types.map((row, index) => [row.id, index]))
   return (Array.isArray(shops) ? shops : [])
-    .filter((shop) => String(shop.type || 'other') === wanted)
-    .map((shop) => ({
-      id: String(shop.id ?? ''),
-      name: text(shop, ['name', 'title', 'label'], 'Untitled'),
-      detail: text(shop, ['type', 'kind'], 'Shop'),
-      kind: 'shop',
-    }))
+    .map((shop) => {
+      const type = String(shop.type || 'other')
+      return {
+        id: String(shop.id ?? ''),
+        name: text(shop, ['name', 'title', 'label'], 'Untitled'),
+        detail: siteHost(shop.url) || 'Shop',
+        kind: 'shop',
+        group: type,
+        groupLabel: labels.get(type) || type,
+      }
+    })
+    .sort(byGroup(rank))
 }
 
 // Extensions are the user's own programs in their own folder, so one list holds them all: the
@@ -280,10 +327,21 @@ async function titleTiles() {
   return tiles
 }
 
+// The sites of one kind, filed by the section they sit in. A site NetStar Shell ships carries no section
+// of its own, so it is filed with the services, the way the launcher files it.
 async function hubTiles(chip) {
-  const { hubs } = await siteGroups()
+  const { hubs, sorts } = await siteGroups()
   const wanted = String(chip || '')
-  return hubs.filter((site) => String(site.kind || '') === wanted).map((site) => siteTile(site, 'site'))
+  const sections = Array.isArray(sorts[wanted]) ? sorts[wanted] : []
+  const labels = new Map(sections.map((row) => [String(row.type), String(row.label)]))
+  const rank = new Map([...labels.keys()].map((id, index) => [id, index]))
+  return hubs
+    .filter((site) => String(site.kind || '') === wanted)
+    .map((site) => {
+      const type = String(site.type || 'services')
+      return siteTile(site, 'site', type, labels.get(type) || 'Services')
+    })
+    .sort(byGroup(rank))
 }
 
 // One shelf, one chip. An empty or unknown chip reads the shelf's first one, so a phone that has not
@@ -295,7 +353,12 @@ async function shelfTiles(shelf, chip) {
   if (entry.id === 'apps') {
     if (wanted === 'web') {
       const { webApps } = await siteGroups()
-      return webApps.map((site) => siteTile(site, 'site'))
+      return webApps
+        .map((site) => {
+          const category = APP_CATEGORY_LABEL.has(site.category) ? site.category : 'other'
+          return siteTile(site, 'site', category, APP_CATEGORY_LABEL.get(category))
+        })
+        .sort(byGroup(APP_CATEGORY_RANK))
     }
     return programTiles()
   }
@@ -303,7 +366,7 @@ async function shelfTiles(shelf, chip) {
   if (entry.id === 'games') return wanted === 'titles' ? titleTiles() : storeTiles()
   if (entry.id === 'hubs') return hubTiles(wanted)
   if (entry.id === 'media') return mediaTiles()
-  if (entry.id === 'shopping') return shopTiles(wanted)
+  if (entry.id === 'shopping') return shopTiles()
   return []
 }
 
@@ -322,16 +385,22 @@ async function shelves() {
   const console_ = await consoleView()
   const counts = []
   for (const shelf of SHELVES) {
-    let count = 0
-    try {
-      count = (await shelfTiles(shelf.id, firstChip(shelf))).length
-    } catch {
-      count = 0
+    // A level's number is every tile it holds, not only the first sort's: Games is its stores and its
+    // whole library, not its stores alone. The sorts come through the same short cache the phone's
+    // tiles do, and a tile listed under two sorts counts once.
+    const seen = new Set()
+    for (const sort of shelf.chips.length ? shelf.chips : [{ id: '' }]) {
+      try {
+        const list = await cached(`${shelf.id}:${sort.id}`, () => shelfTiles(shelf.id, sort.id))
+        for (const tile of list) seen.add(tile.id)
+      } catch {
+        // A sort that cannot be read costs its own tiles, not the rest of the level.
+      }
     }
     counts.push({
       id: shelf.id,
       label: shelf.label,
-      count,
+      count: seen.size,
       chips: shelf.chips,
       // True while the computer is in the console view and this shelf is one it does not draw.
       desktopOnly: Boolean(shelf.desktopOnly && console_),
@@ -365,12 +434,17 @@ async function tiles(shelf, chip, group, query) {
   const list = await cached(`${wanted}:${chosen}`, () => shelfTiles(wanted, chosen))
   const groups = groupsOf(list)
   const asked = groups.some((row) => row.id === group) ? String(group) : ''
-  const chosenGroup = asked || (groups.length ? groups[0].id : '')
+  // A shelf whose groups are its own chips — Shopping's types — opens on the chip that was pressed.
+  const chosenGroup =
+    asked || (groups.some((row) => row.id === chosen) ? chosen : groups.length ? groups[0].id : '')
   const text = String(query || '').trim().toLowerCase()
   // A search looks through the whole sort, across platforms: it is what a person turns to when they
-  // do not know which platform a title is filed under.
+  // do not know which platform a title is filed under. Its answer is one list by name, since the
+  // platforms it came from are no longer the way it is read.
   const rows = text
-    ? list.filter((tile) => String(tile.name || '').toLowerCase().includes(text))
+    ? list
+        .filter((tile) => String(tile.name || '').toLowerCase().includes(text))
+        .sort((a, b) => byName.compare(String(a.name || ''), String(b.name || '')))
     : list.filter((tile) => !chosenGroup || !tile.group || tile.group === chosenGroup)
   return { groups, tiles: rows, group: chosenGroup }
 }
@@ -406,8 +480,9 @@ async function launch(shelf, chipOrId, maybeId) {
     if (tile.kind === 'game') return (await gaming.launch(tile.id)) || { ok: true }
     if (tile.kind === 'added-game') return (await games.launch(tile.id)) || { ok: true }
     if (tile.kind === 'film') {
-      const file = media.filePath(tile.id) || tile.id
-      return (await player.open(file)) || { ok: true }
+      // A film tile's id is the film's own path — the row is built from the file it stands for — so
+      // the player is handed that and not the library's own file.
+      return (await player.open(String(tile.id || ''))) || { ok: true }
     }
     if (tile.kind === 'emulation') {
       // The id is "<platform>:<file>", which is what the library needs to start the right emulator

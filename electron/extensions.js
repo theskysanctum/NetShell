@@ -19,8 +19,8 @@ const { spawn, spawnSync } = require('node:child_process')
 //
 // The folder draws a tile on the launcher's Extensions tab, one row per extension, A to Z.
 //
-// Two places hold extension folders: %APPDATA%\NetShell\Extensions\<id>\ for the ones people write,
-// and the NetShell program folders beside the launcher (netshell-rgsx and the like), which carry the
+// Two places hold extension folders: %APPDATA%\NetStar Shell\Extensions\<id>\ for the ones people write,
+// and the NetStar Shell program folders beside the launcher (netstar-rgsx and the like), which carry the
 // manifest in their own repository. So a program is a tile of its own folder, not an entry in a list
 // here. A folder in the Extensions folder wins over a checkout of the same name.
 //
@@ -34,7 +34,7 @@ const { spawn, spawnSync } = require('node:child_process')
 // somewhere to go.
 function folder() {
   const { app } = require('electron')
-  const root = path.join(app.getPath('appData'), 'NetShell', 'Extensions')
+  const root = path.join(app.getPath('appData'), 'NetStar Shell', 'Extensions')
   try {
     fs.mkdirSync(root, { recursive: true })
   } catch {
@@ -48,9 +48,9 @@ function isId(name) {
   return /^[a-z0-9][a-z0-9_-]{0,63}$/.test(name)
 }
 
-/** A NetShell program folder: the manifest of its own is the only thing that makes it a tile. */
+/** A NetStar Shell program folder: the manifest of its own is the only thing that makes it a tile. */
 function isProgramFolder(name) {
-  return /^netshell-[a-z0-9][a-z0-9_-]{0,63}$/.test(name)
+  return /^netstar-[a-z0-9][a-z0-9_-]{0,63}$/.test(name)
 }
 
 function readDirectory(target) {
@@ -63,9 +63,9 @@ function readDirectory(target) {
 
 /** Where a program of the family may be checked out: inside the launcher's folder, then beside it. */
 function programBases() {
-  const netshellPrograms = require('./netshell-programs')
+  const netstarPrograms = require('./netstar-programs')
   try {
-    return [netshellPrograms.appBase(), netshellPrograms.siblingBase()]
+    return [netstarPrograms.appBase(), netstarPrograms.siblingBase()]
   } catch {
     return []
   }
@@ -188,8 +188,8 @@ function python() {
 
 /** Starts an app extension with the launcher's Electron, the way the program rail starts a program. */
 function launchApp(extension) {
-  const netshellPrograms = require('./netshell-programs')
-  const electron = netshellPrograms.runtime()
+  const netstarPrograms = require('./netstar-programs')
+  const electron = netstarPrograms.runtime()
   if (!electron.ok) return { ok: false, error: `${extension.name} cannot start: ${electron.error}.` }
   const child = spawn(electron.execPath, [extension.folder], { detached: true, stdio: 'ignore' })
   child.unref()

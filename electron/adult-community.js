@@ -3,7 +3,7 @@
 // Community lists of adult and gambling names, kept as a just-in-case layer behind the shelf's own
 // list.
 //
-// The shelf only knows the sites and games NetShell lists. Someone can reach an adult site that is
+// The shelf only knows the sites and games NetStar Shell lists. Someone can reach an adult site that is
 // not in the catalog at all, and gambling is held to the same rule: a betting or casino site belongs
 // behind the PIN. So two community lists ship beside the catalog. Both are Steven Black's hosts
 // files, names only, taken as snapshots at build time rather than fetched at start (a start that
@@ -24,7 +24,7 @@ const FILES = [
   path.join(__dirname, 'data', 'gambling-community.txt'),
 ]
 
-// Names the community lists catch that are not adult or gambling, and that NetShell offers as
+// Names the community lists catch that are not adult or gambling, and that NetStar Shell offers as
 // general sites elsewhere in the launcher. Blocking them would be a surprise, so they stay open
 // while the shelf is shut, the same way Newgrounds is left open on the shelf's own list.
 const ALLOW = new Set(['theindex.moe', 'kawaiifu.com', 'limetorrents.lol'])

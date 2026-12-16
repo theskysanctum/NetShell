@@ -1,6 +1,6 @@
 'use strict'
 
-// The Shopping sites that ship with NetShell: permanent built-ins like the Video and Music ones,
+// The Shopping sites that ship with NetStar Shell: permanent built-ins like the Video and Music ones,
 // drawn on the Shopping tab and filed by the kind of shop each one is. `type` is the category the
 // tab's chips filter on — marketplaces, electronics, computers, fashion, home, beauty, groceries,
 // books, music, outdoors, hobbies, deals and gifts — and it is the same word the Shopping

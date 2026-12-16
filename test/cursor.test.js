@@ -16,7 +16,7 @@ const ANSWER_MS = 15
 
 // A window helper that answers like the real one, only a moment later, and that remembers which
 // pointer each request asked for.
-const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'netshell-cursor-'))
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'netstar-cursor-'))
 const swaps = []
 let failNext = false
 

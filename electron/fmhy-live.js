@@ -1,6 +1,6 @@
 'use strict'
 
-// NetShell's own copy of the FMHY shelves, fetched from the wiki and kept in the user's store. The
+// NetStar Shell's own copy of the FMHY shelves, fetched from the wiki and kept in the user's store. The
 // harvest checked into the repo (electron/fmhy-sites.js) is the floor: it is the list the launcher
 // starts from, and this file replaces it once a newer one has arrived. A refresh that fails, or that
 // comes back far too small, changes nothing, so a bad afternoon upstream cannot empty the Hubs tab.

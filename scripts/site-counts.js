@@ -30,7 +30,7 @@ function readJson(file) {
   return require(path.join(root, file))
 }
 
-// The sites NetShell picks by hand sit in electron/apps.js, which loads Electron at the top, so the
+// The sites NetStar Shell picks by hand sit in electron/apps.js, which loads Electron at the top, so the
 // array is counted in its own text rather than required. Every row starts with "{ id: ".
 function handPicked() {
   const source = fs.readFileSync(path.join(root, 'electron', 'apps.js'), 'utf8')
@@ -57,12 +57,12 @@ function adultGames() {
 // The sentence under the number on the site. It names the Adult chip on purpose: those sites are in
 // the total, and the page would understate its own list if it did not say so.
 const SITE_WORDS =
-  'sites on the Hubs shelves, from NetShell, FMHY, The Index and the r/Piracy megathread, ' +
+  'sites on the Hubs shelves, from NetStar Shell, FMHY, The Index and the r/Piracy megathread, ' +
   'the Adult ones behind the chip included'
 
-// Every row on the Hubs tab: the hand-picked ones and the Adult list NetShell ships, then the three
+// Every row on the Hubs tab: the hand-picked ones and the Adult list NetStar Shell ships, then the three
 // harvests. The Adult rows are counted like the rest, since the chip draws them on the same shelves,
-// and the chip draws the adult rows of every list, not only the ones NetShell wrote by hand. A kind is
+// and the chip draws the adult rows of every list, not only the ones NetStar Shell wrote by hand. A kind is
 // the word in a row's type, which is what a chip's Category row filters on.
 function counts() {
   const hand = handPicked()
@@ -74,7 +74,7 @@ function counts() {
   const shops = readList('shopping-sites.js')
   const kids = adultGames()
   const parts = {
-    netshell: hand + xrated.length,
+    netstar: hand + xrated.length,
     adult: adultRows.length,
     adultKinds: new Set(adultRows.map((row) => row.type || 'other')).size,
     fmhy: fmhy.length,
@@ -83,10 +83,10 @@ function counts() {
     shops: shops.length,
     shopKinds: new Set(shops.map((row) => row.type || 'other')).size,
     ...kids,
-    platforms: readJson('vendor/netshell-core/data/platforms.json').platforms.length,
-    cores: readJson('vendor/netshell-core/data/cores.json').cores.length,
+    platforms: readJson('vendor/netstar-core/data/platforms.json').platforms.length,
+    cores: readJson('vendor/netstar-core/data/cores.json').cores.length,
   }
-  const total = parts.netshell + parts.fmhy + parts.index + parts.megathread
+  const total = parts.netstar + parts.fmhy + parts.index + parts.megathread
   return { ...parts, total }
 }
 
@@ -109,9 +109,9 @@ function swaps(numbers) {
     },
     {
       file: readme,
-      from: /(\*\*Hubs\*\*: )([\d,]+)( sites NetShell ships)/,
-      to: `$1${n('netshell')}$3`,
-      want: n('netshell'),
+      from: /(\*\*Hubs\*\*: )([\d,]+)( sites NetStar Shell ships)/,
+      to: `$1${n('netstar')}$3`,
+      want: n('netstar'),
     },
     {
       file: readme,
@@ -155,11 +155,11 @@ function swaps(numbers) {
       // The same four numbers again, in the Hubs line of the shelf list further down the page.
       file: sitePage,
       from:
-        /(<b>Hubs<\/b> — )([\d,]+)( sites NetShell ships, )([\d,]+)( from FMHY, )([\d,]+)( from The Index and )([\d,]+)( from the megathread)/,
+        /(<b>Hubs<\/b> — )([\d,]+)( sites NetStar Shell ships, )([\d,]+)( from FMHY, )([\d,]+)( from The Index and )([\d,]+)( from the megathread)/,
       to: (...match) =>
-        `${match[1]}${n('netshell')}${match[3]}${n('fmhy')}${match[5]}` +
+        `${match[1]}${n('netstar')}${match[3]}${n('fmhy')}${match[5]}` +
         `${n('index')}${match[7]}${n('megathread')}${match[9]}`,
-      want: [n('netshell'), n('fmhy'), n('index'), n('megathread')],
+      want: [n('netstar'), n('fmhy'), n('index'), n('megathread')],
       groups: [2, 4, 6, 8],
     },
     {
@@ -255,7 +255,7 @@ function write(numbers) {
 if (require.main === module) {
   const numbers = counts()
   console.log(
-    `Hubs: ${format(numbers.netshell)} from NetShell, ${format(numbers.fmhy)} from FMHY, ` +
+    `Hubs: ${format(numbers.netstar)} from NetStar Shell, ${format(numbers.fmhy)} from FMHY, ` +
       `${format(numbers.index)} from The Index, ${format(numbers.megathread)} from the megathread — ` +
       `${format(numbers.total)} sites.`,
   )

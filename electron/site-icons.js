@@ -16,8 +16,8 @@ const { app } = require('electron')
 // download that fails leaves that chain in place rather than an empty shelf.
 // A mirror can be named for a test or a local copy of the bundle; the release asset is the default.
 const BUNDLE =
-  process.env.NETSHELL_SITE_ICONS_URL ||
-  'https://github.com/theskysanctum/NetShell/releases/download/site-icons/site-icons.zip'
+  process.env.NETSTAR_SITE_ICONS_URL ||
+  'https://github.com/theskysanctum/netstar-shell/releases/download/site-icons/site-icons.zip'
 const MARKER = '.ready'
 const TIMEOUT_MS = 120000
 const FORMATS = ['.png', '.svg', '.webp', '.jpg', '.gif', '.ico']
@@ -104,7 +104,7 @@ async function readFolder() {
 
 function unpack(zip, folder) {
   return new Promise((resolve, reject) => {
-    // Windows 11 has Expand-Archive, and NetShell runs nowhere else. It is one unpack of one file,
+    // Windows 11 has Expand-Archive, and NetStar Shell runs nowhere else. It is one unpack of one file,
     // so a hand-written zip reader would be more code to get wrong.
     const script = `Expand-Archive -LiteralPath '${zip.replace(/'/g, "''")}' -DestinationPath '${folder.replace(/'/g, "''")}' -Force`
     const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
@@ -127,7 +127,7 @@ async function download() {
     const bytes = Buffer.from(await response.arrayBuffer())
     if (!bytes.length) return
     await fsp.mkdir(iconDir(), { recursive: true })
-    const zip = path.join(app.getPath('temp'), `netshell-site-icons-${Date.now()}.zip`)
+    const zip = path.join(app.getPath('temp'), `netstar-site-icons-${Date.now()}.zip`)
     await fsp.writeFile(zip, bytes)
     try {
       await unpack(zip, iconDir())

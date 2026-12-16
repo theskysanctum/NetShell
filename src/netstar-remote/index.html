@@ -1,0 +1,315 @@
+<!doctype html>
+<!-- build 29: The remote shows at once, with no connect screen. The page joins the computer that
+     served it by itself. The Android app scans the Wi-Fi for that computer before it opens this
+     page, and Settings has a Search button to list the computers that answer and pick another.
+     Navigation is the screen the app opens on: media keys at the top, what is playing at the
+     bottom, and the cross pad with its foot row of five keys (red mouse, green pause, the launcher
+     button, yellow Windows and blue keyboard) centred between them, with room between each key.
+     The five keys curve in a U: the outer pair sits highest and the middle launcher button lowest,
+     where a thumb rests. Under them sit two round keys the same size as the coloured keys: the left
+     wears a back arrow facing left and sends Esc, which goes back in NetStar Shell's desktop view, and
+     the right wears a bookshelf and opens the shelves. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#0f1012" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>NetStar Remote</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <header class="head">
+      <button id="back" class="back" type="button" aria-label="Back to Navigation" hidden>←</button>
+      <span id="dot" class="dot" aria-hidden="true"></span>
+      <div class="head-text">
+        <strong id="title">NetStar Remote</strong>
+        <span id="state">Connecting…</span>
+      </div>
+      <!-- The gear at the top right corner opens the settings screen. -->
+      <button id="settings" class="settings" type="button" aria-label="Settings" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+        </svg>
+      </button>
+    </header>
+
+    <p id="log" class="note log" aria-live="polite"></p>
+
+    <main>
+      <div id="main" class="screens">
+        <section class="screen" data-screen="mouse" hidden>
+          <div id="pad" class="pad" aria-label="Trackpad">
+            <span class="pad-hint">
+              Drag to move · Tap to click · Hold to drag<br />
+              Scroll button (or two fingers) to scroll
+            </span>
+          </div>
+          <div class="pad-buttons">
+            <button id="left-click" class="primary" type="button">Left click</button>
+            <button id="right-click" class="ghost" type="button">Right</button>
+            <button id="scroll-toggle" class="ghost" type="button" aria-pressed="false">Scroll</button>
+          </div>
+        </section>
+
+        <section class="screen" data-screen="keys" hidden>
+          <div class="keys-bar">
+            <input
+              id="typing"
+              class="typing"
+              type="text"
+              placeholder="Type to the computer"
+              enterkeyhint="enter"
+              autocomplete="off"
+              spellcheck="false"
+              aria-label="Text to type on the computer"
+            />
+          </div>
+          <div class="mods" role="group" aria-label="Held keys">
+            <button class="mod" type="button" data-mod="ctrl">Ctrl</button>
+            <button class="mod" type="button" data-mod="alt">Alt</button>
+            <button class="mod" type="button" data-mod="shift">Shift</button>
+            <button class="mod" type="button" data-mod="win">Win</button>
+          </div>
+          <div class="keys-grid">
+            <button type="button" data-key="escape">Esc</button>
+            <button type="button" data-key="tab">Tab</button>
+            <button type="button" data-key="enter">Enter</button>
+            <button type="button" data-key="backspace">⌫</button>
+            <button type="button" data-key="arrowleft">←</button>
+            <button type="button" data-key="arrowup">↑</button>
+            <button type="button" data-key="arrowdown">↓</button>
+            <button type="button" data-key="arrowright">→</button>
+            <button type="button" data-combo="c:ctrl">Ctrl+C</button>
+            <button type="button" data-combo="v:ctrl">Ctrl+V</button>
+            <button type="button" data-combo="tab:alt">Alt+Tab</button>
+            <button type="button" data-key="win">Win</button>
+          </div>
+          <!-- The clipboard lives here, at the foot of the keyboard: the field is where text lives on
+               this remote, so the two buttons move text either way through it. The arrow between them
+               asks for the phone's keyboard again once it has been put away. -->
+          <div class="clip-row">
+            <button id="clip-get" class="ghost" type="button">Paste from computer</button>
+            <button id="raise-keys" class="ghost" type="button" aria-label="Show the phone keyboard">
+              ↑
+            </button>
+            <button id="clip-send" class="ghost" type="button">Copy to computer</button>
+          </div>
+        </section>
+
+        <!-- Media: the keyboard's own media keys, the cross pad that walks menus, the foot row and,
+             at the bottom, what is playing. -->
+        <section class="screen" data-screen="media" hidden>
+          <div class="keys-grid media-keys" role="group" aria-label="Media keys">
+            <button type="button" data-media="prevtrack" aria-label="Previous track">⏮</button>
+            <button type="button" data-media="playpause" aria-label="Play or pause">⏯</button>
+            <button type="button" data-media="stop" aria-label="Stop">⏹</button>
+            <button type="button" data-media="nexttrack" aria-label="Next track">⏭</button>
+          </div>
+
+          <!-- The cross pad and the key row below it sit together in the middle of the screen. -->
+          <div class="pad-cluster">
+          <div class="dpad" role="group" aria-label="Arrows and OK">
+            <!-- The arrows and the pad are one connected cross, with a round OK in the middle,
+                 like a TV remote's pad. The cross is drawn behind the buttons. OK sends Enter, the
+                 key a menu takes as its answer. -->
+            <div class="dpad-cross">
+              <svg class="cross" viewBox="0 0 208 208" aria-hidden="true" focusable="false">
+                <defs>
+                  <linearGradient id="cross-fill" x1="0" y1="0" x2="0" y2="1">
+                    <stop class="cross-stop-light" offset="0" />
+                    <stop class="cross-stop-dark" offset="1" />
+                  </linearGradient>
+                </defs>
+                <path
+                  class="cross-body"
+                  d="M84 4L124 4Q142 4 142 22L142 56Q142 66 152 66L186 66Q204 66 204 84L204 124Q204 142 186 142L152 142Q142 142 142 152L142 186Q142 204 124 204L84 204Q66 204 66 186L66 152Q66 142 56 142L22 142Q4 142 4 124L4 84Q4 66 22 66L56 66Q66 66 66 56L66 22Q66 4 84 4Z"
+                />
+                <circle class="hub-groove" cx="104" cy="104" r="45" />
+                <circle class="hub-rim" cx="104" cy="104" r="43" />
+              </svg>
+              <button type="button" class="up" data-key="arrowup" aria-label="Up">
+                <svg class="arrow-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 15l7-7 7 7" /></svg>
+              </button>
+              <button type="button" class="left" data-key="arrowleft" aria-label="Left">
+                <svg class="arrow-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" /></svg>
+              </button>
+              <button type="button" class="enter" data-key="enter">OK</button>
+              <button type="button" class="right" data-key="arrowright" aria-label="Right">
+                <svg class="arrow-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" /></svg>
+              </button>
+              <button type="button" class="down" data-key="arrowdown" aria-label="Down">
+                <svg class="arrow-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 9l7 7 7-7" /></svg>
+              </button>
+            </div>
+          </div>
+          <!-- Under the pad sits the foot row of five keys in a U shape: the round Mouse key and
+               round Keyboard key at the raised ends, the round pause key and round Windows key a
+               little lower, and the launcher button lowest in the middle where a thumb rests.
+               Mouse and Keyboard open their own screens. Pause opens the launcher's pause card. The
+               Windows key sends Ctrl+Esc, which opens the Windows Start menu, because a bare
+               Windows key belongs to NetStar Shell's own launcher. -->
+          <div class="nav-foot">
+            <button id="mouse-key" class="foot-key" type="button" data-remote="mouse" aria-label="Mouse">
+              <svg class="glyph line" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <rect x="6.5" y="3" width="11" height="18" rx="5.5" />
+                <path d="M12 7v4" />
+              </svg>
+            </button>
+            <button id="pause-menu" class="foot-key" type="button" aria-label="Pause menu">
+              <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <rect x="6" y="5" width="4.2" height="14" rx="1.6" />
+                <rect x="13.8" y="5" width="4.2" height="14" rx="1.6" />
+              </svg>
+            </button>
+            <button id="launcher-key" class="launcher-key primary" type="button" aria-label="Open the launcher">
+              <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <rect x="3" y="3" width="8" height="8" rx="1.7" />
+                <rect x="13" y="3" width="8" height="8" rx="1.7" />
+                <rect x="3" y="13" width="8" height="8" rx="1.7" />
+                <rect x="13" y="13" width="8" height="8" rx="1.7" />
+              </svg>
+            </button>
+            <button
+              id="win-key"
+              class="foot-key"
+              type="button"
+              data-combo="escape:ctrl"
+              aria-label="Windows key"
+              title="Windows key (Ctrl+Esc)"
+            >
+              <svg class="glyph win-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801" />
+              </svg>
+            </button>
+            <button id="keyboard-key" class="foot-key" type="button" data-remote="keys" aria-label="Keyboard">
+              <svg class="glyph line" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <rect x="2.5" y="6" width="19" height="12" rx="2.5" />
+                <path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7.5 14h9" />
+              </svg>
+            </button>
+          </div>
+          <!-- Under the five keys sit two round keys: the left wears a back arrow and sends Esc,
+               which steps back in NetStar Shell's desktop view, and the right wears a bookshelf and opens
+               the shelves. -->
+          <div class="nav-pair" role="group" aria-label="Back and shelves">
+            <button id="back-key" class="foot-key arrow-key" type="button" data-key="escape" aria-label="Back (Esc)" title="Back (Esc)">
+              <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
+              </svg>
+            </button>
+            <button id="shelves-key" class="foot-key arrow-key" type="button" data-remote="shelves" aria-label="Shelves" title="Shelves">
+              <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M4 3h2v18H4zM18 3h2v18h-2z" />
+                <path d="M4 10.2h16v1.7H4zM4 17.2h16v1.7H4z" />
+                <path d="M7.4 5h2.1v5.2H7.4zM10.8 3.8h2.1v6.4h-2.1zM14.3 6h2.1v4.2h-2.1z" />
+                <path d="M7.4 11.9h2.1v5.3H7.4zM10.8 11.2h2.1v6H10.8zM15.1 12.8h2.3v4.4h-2.3z" />
+              </svg>
+            </button>
+          </div>
+          </div>
+          <!-- What is playing, at the bottom of Navigation under the foot row: the picture the
+               player offers — album art, or the frame of a film — with the track under it. A player
+               that offers no picture leaves the room to the title. -->
+          <div id="now" class="now" aria-live="polite">
+            <img id="now-art" class="now-art" alt="" hidden />
+            <div class="now-text">
+              <strong id="now-title">Nothing is playing</strong>
+              <span id="now-artist"></span>
+              <span id="now-app"></span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Android apps: every app on the phone with an icon, listed by the Android app itself.
+             A browser has no bridge and says so instead. Tapping one opens it; the header arrow
+             comes back to Navigation. -->
+        <section class="screen" data-screen="android" hidden>
+          <h2>Android apps</h2>
+          <div id="android-apps" class="tiles apps" role="list" aria-label="Android apps"></div>
+          <p id="android-note" class="note" hidden></p>
+        </section>
+
+        <!-- Settings: the facts the phone holds about the link to the computer. -->
+        <section class="screen" data-screen="settings" hidden>
+          <div class="remotes">
+            <div class="remote">
+              <span class="remote-text">
+                <strong>Computer</strong>
+                <span id="setting-host"></span>
+              </span>
+            </div>
+            <div class="remote">
+              <span class="remote-text">
+                <strong>Address</strong>
+                <span id="setting-address"></span>
+              </span>
+            </div>
+            <div class="remote">
+              <span class="remote-text">
+                <strong>This phone</strong>
+                <span id="setting-phone"></span>
+              </span>
+            </div>
+            <div class="remote">
+              <span class="remote-text">
+                <strong>Connection</strong>
+                <span id="setting-state"></span>
+              </span>
+            </div>
+          </div>
+          <button id="find-computers" class="ghost" type="button">Search for computers</button>
+          <div id="computer-list" class="remotes" role="list" aria-label="Nearby computers" hidden></div>
+          <p id="computer-note" class="note" hidden></p>
+          <p class="note">
+            This phone finds the computer on the same Wi-Fi and joins it by itself. Search here to pick
+            another computer on the network.
+          </p>
+        </section>
+
+        <!-- Shelves: the launcher's top levels, in the order its tab row draws them. A level opens its
+             own sorts, and a sort opens its tiles. -->
+        <section class="screen" data-screen="shelves" hidden>
+          <div id="shelf-list" class="remotes" role="list" aria-label="Shelves"></div>
+        </section>
+
+        <!-- The sorts of the level in view: Native and Web under Applications, Stores and Titles
+             under Games. A level with one list opens its tiles instead of drawing this step. -->
+        <section class="screen" data-screen="sorts" hidden>
+          <h2 id="sort-title"></h2>
+          <div id="sort-list" class="remotes" role="list" aria-label="Sorts"></div>
+        </section>
+
+        <!-- Tiles: one shelf, one sort, and the platform in view in the heading. A sort whose tiles
+             carry platforms draws that row above the search field, where it holds the top of the
+             screen while the tiles scroll. -->
+        <section class="screen" data-screen="tiles" hidden>
+          <h2 id="tiles-title"></h2>
+          <div id="platforms" class="chips" role="tablist" aria-label="Groups" hidden></div>
+          <input
+            id="tiles-search"
+            class="search"
+            type="search"
+            placeholder="Search"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Search the tiles"
+          />
+          <p id="tiles-note" class="note">Loading…</p>
+          <div id="tiles-grid" class="tiles" role="list" aria-label="Tiles"></div>
+        </section>
+      </div>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>

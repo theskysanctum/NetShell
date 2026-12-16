@@ -4,7 +4,7 @@ const path = require('node:path')
 const { spawn } = require('node:child_process')
 const { app } = require('electron')
 
-// A website's own icon, kept as a data URL so it can be drawn inside NetShell (whose pages may not
+// A website's own icon, kept as a data URL so it can be drawn inside NetStar Shell (whose pages may not
 // load remote images) and shown on the bar without a round trip each time.
 //
 // The fetching runs in icons-worker.js, its own Node process: this side only reads the copy the
@@ -200,7 +200,7 @@ function refresh(url) {
 }
 
 // Anything without an icon of its own — a site behind a verification page, a window whose program
-// NetShell cannot read — still gets one: its initial in a shade of grey, so it sits with the rest of
+// NetStar Shell cannot read — still gets one: its initial in a shade of grey, so it sits with the rest of
 // the black-and-white icon set.
 function letterFor(label, seed) {
   const text = String(label || '').trim() || '?'

@@ -1,8 +1,8 @@
-// NetShell's own cues, drawn with Web Audio so they carry no files: a chime when the shell starts, a
+// NetStar Shell's own cues, drawn with Web Audio so they carry no files: a chime when the shell starts, a
 // rise when a phone connects, a fall when one drops, and a soft bell for a phone's notification. The
 // bar asks for them (electron/sfx.js) and this page is what makes the sound.
 (() => {
-  const api = window.netshellBar
+  const api = window.netstarBar
   if (!api || typeof api.onSound !== 'function') return
 
   let context = null

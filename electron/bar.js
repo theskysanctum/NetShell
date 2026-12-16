@@ -6,7 +6,7 @@ const { BrowserWindow, app, screen } = require('electron')
 const favicons = require('./favicons')
 const apps = require('./apps')
 const programs = require('./programs')
-const netshellPrograms = require('./netshell-programs')
+const netstarPrograms = require('./netstar-programs')
 const fullscreen = require('./fullscreen')
 const appbar = require('./taskbar')
 const sfx = require('./sfx')
@@ -15,8 +15,8 @@ const ui = require('./ui')
 const screenChoice = require('./screen-choice')
 const windowList = require('./windows')
 
-// NetShell's own taskbar: a strip along the bottom edge that lists the windows that are open and
-// brings one forward when clicked. Windows' own bar is auto-hidden while NetShell runs (see
+// NetStar Shell's own taskbar: a strip along the bottom edge that lists the windows that are open and
+// brings one forward when clicked. Windows' own bar is auto-hidden while NetStar Shell runs (see
 // taskbar.js). While the bar floats, it claims no work area, so maximised windows run underneath and
 // nothing resizes when it hides or comes back. While it is reserved, it holds its strip out of the
 // work area, so a maximised window stops above it.
@@ -53,7 +53,7 @@ let lastPayload = ''
 let lastSignature = ''
 let fullAt = 0
 let hiddenForFullscreen = false
-// Something of NetShell's own is open over the bar's strip; while it is, resting on the bottom edge
+// Something of NetStar Shell's own is open over the bar's strip; while it is, resting on the bottom edge
 // must not bring the bar back up over it.
 let panelHold = false
 // Whether Start 7 has the bar drawn at its smaller height; the panel reserves that strip below.
@@ -64,7 +64,7 @@ let reserved = false
 // An emulator started from the Emulation level owns the screen while it runs. The bar steps aside
 // for it the way it does for any fullscreen app, but without the second poll that keeps an alt-tab
 // from making it blink, and with no way back from the bottom edge: the game's own menu is the way out
-// of it, and nothing of NetShell's belongs over the game.
+// of it, and nothing of NetStar Shell's belongs over the game.
 let playHold = false
 // The launcher's grid is open over the whole display; the bar belongs on top of it and stays up.
 let launcherOpenNow = false
@@ -266,7 +266,7 @@ function autoHide() {
   })
 }
 
-// NetShell's own windows — the Wi-Fi, Bluetooth and Audio quick controls, and the question before a
+// NetStar Shell's own windows — the Wi-Fi, Bluetooth and Audio quick controls, and the question before a
 // window is closed — open over the bottom of the screen, where the bar floats. The bar gets out of
 // their way at once instead of covering them, then comes back the usual way, by the pointer resting
 // on the bottom edge.
@@ -395,7 +395,7 @@ function cursorTick() {
     return
   }
   if (autoHidden) {
-    // The bar stays down while NetShell's own panel has the bottom of the screen.
+    // The bar stays down while NetStar Shell's own panel has the bottom of the screen.
     if (panelHold || point.y < bottom - EDGE_PX) {
       restingSince = 0
       return
@@ -454,7 +454,7 @@ function create() {
   })
   barWin.setAlwaysOnTop(true, 'screen-saver')
   place()
-  // The bar's page is what makes NetShell's sounds, so the cues follow it when it is recreated, and
+  // The bar's page is what makes NetStar Shell's sounds, so the cues follow it when it is recreated, and
   // they wait for it to finish loading rather than being sent into an empty page.
   sfx.attach(barWin.webContents)
   barWin.loadFile(path.join(__dirname, '..', 'src', 'bar', 'index.html'))
@@ -466,7 +466,7 @@ function create() {
   })
   barWin.on('closed', () => {
     barWin = null
-    // The bar is meant to be on screen while NetShell runs: if something closed it, it comes back.
+    // The bar is meant to be on screen while NetStar Shell runs: if something closed it, it comes back.
     // One recreate is ever pending, so a window that closes twice cannot stack windows or timers.
     if (!timer || recreateTimer) return
     recreateTimer = setTimeout(() => {
@@ -549,7 +549,7 @@ async function programIcon(group) {
   return picture
 }
 
-// NetShell's own programs are separate apps that share one Electron binary, and so is any other
+// NetStar Shell's own programs are separate apps that share one Electron binary, and so is any other
 // Electron app started from the rail or by hand: the executable says nothing about which program a
 // window belongs to, and keying a group on it folded all of them into one button wearing whichever
 // name came first. The process is the program: every window of one Electron app shares its pid, and
@@ -678,7 +678,7 @@ async function pollGroups() {
   // The launcher and this bar are not apps; nothing in their list is the user's work.
   lastFocusedWindow = String(found.focusedWindow || '0')
   const workWindow = found.items.find((item) => String(item.hwnd) === lastFocusedWindow)
-  if (workWindow && !isNetshellWindow(workWindow)) focusReturn = lastFocusedWindow
+  if (workWindow && !isNetStarWindow(workWindow)) focusReturn = lastFocusedWindow
   const mine = found.items.filter((item) => item.pid !== process.pid)
   const list = groupWindows(mine, found.focused, found.focusedWindow)
   groups.clear()
@@ -710,12 +710,12 @@ async function build(listing) {
     // button says what the user calls the thing rather than what the window calls itself.
     const app = group.web ? null : appFor(group, entries)
     const site = group.web ? siteFor(group.windows[0].title, sites) : null
-    // NetShell's own programs share the launcher's Electron, so no path in them matches an Apps
+    // NetStar Shell's own programs share the launcher's Electron, so no path in them matches an Apps
     // entry: the process the rail started says which program it is, and the window title covers
     // one started by hand. Either way the button wears the glyph that program's tile wears.
     const shipped =
       app === null && !group.web
-        ? netshellPrograms.forWindow({
+        ? netstarPrograms.forWindow({
             pid: group.windows[0].pid,
             title: group.windows[0].title,
             exe: group.exe,
@@ -799,7 +799,7 @@ async function pressWindow(key) {
   if (!current) return { ok: false }
   const target = current.hwnd
   // Nothing has taken the foreground since the button raised it, so this click puts it away again.
-  // The foreground has to be the bar itself, not just this process: NetShell's fake Progman also
+  // The foreground has to be the bar itself, not just this process: NetStar Shell's fake Progman also
   // belongs to this process, but clicking a button from the bare desktop must raise the app.
   const raisedByUs =
     lastUsed.get(group.key) === target && (beforeClick === '0' || beforeClick === String(handle()))
@@ -840,16 +840,16 @@ async function navTarget() {
     const found = await windowList.windows()
     const focused = String(found.focusedWindow || '0')
     const item = found.items.find((entry) => String(entry.hwnd) === focused)
-    if (item && !isNetshellWindow(item)) return focused
+    if (item && !isNetStarWindow(item)) return focused
   } catch {
     // The helper may be restarting: the window the last poll saw is the next best answer.
   }
   return lastFocusedWindow && lastFocusedWindow !== '0' ? lastFocusedWindow : ''
 }
 
-// NetShell's own windows are Electron's. They hold the keyboard when the launcher or the bar is
+// NetStar Shell's own windows are Electron's. They hold the keyboard when the launcher or the bar is
 // clicked, and a Back sent there goes nowhere.
-function isNetshellWindow(item) {
+function isNetStarWindow(item) {
   return String(item.exe || '').toLowerCase() === String(process.execPath || '').toLowerCase()
 }
 
@@ -890,7 +890,7 @@ let fullscreenPolls = 0
 
 function syncVisibility() {
   if (!barWin || barWin.isDestroyed()) return
-  // The launcher is a fullscreen window of NetShell's own: only another program's fullscreen window
+  // The launcher is a fullscreen window of NetStar Shell's own: only another program's fullscreen window
   // makes the bar step aside.
   // An emulation session counts as the fullscreen app it is, from the moment it is known rather than
   // after the second poll that keeps an alt-tab from making the bar blink.
@@ -914,7 +914,7 @@ function syncVisibility() {
 // The bar asks for nothing: it is pushed a fresh list whenever the set of windows changes.
 async function refresh() {
   if (!barWin || barWin.isDestroyed()) return
-  // The shell can put its bar back (a display change, say); it is not wanted while NetShell runs.
+  // The shell can put its bar back (a display change, say); it is not wanted while NetStar Shell runs.
   appbar.ensureHidden()
   syncVisibility()
   settle()

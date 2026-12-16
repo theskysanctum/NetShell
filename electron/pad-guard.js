@@ -1,6 +1,6 @@
 'use strict'
 
-// A PC game NetShell starts can be guarded for as long as it runs: while one of its windows is open
+// A PC game NetStar Shell starts can be guarded for as long as it runs: while one of its windows is open
 // the bridge's virtual pad stays unplugged and the pointer mapping stands aside, the way both do for
 // the emulators.
 //
@@ -10,10 +10,10 @@
 // same few seconds is left alone. The name rather than the whole path is what counts, because a
 // Windows app can be started by a stub that hands off to its packaged copy.
 //
-// Which games asked is written down as they ask, because the window handles are not: a NetShell
+// Which games asked is written down as they ask, because the window handles are not: a NetStar Shell
 // restarted (or killed and started again) beside a guarded game would otherwise have forgotten the
 // guard and plug its pad in next to the controller that game reads itself. The names are dropped
-// again as soon as the game's last window closes, and at once if its "Hold NetShell's pad back" is
+// again as soon as the game's last window closes, and at once if its "Hold NetStar Shell's pad back" is
 // switched off in the Edit dialog, so the file holds only games that are running and still asking.
 
 const path = require('node:path')
@@ -166,7 +166,7 @@ function observe(items) {
       continue
     }
     // Its windows are gone, or never came: the guard goes with them. `seen` covers a game that has
-    // closed since NetShell started; the delay covers a launch that failed while the launcher was
+    // closed since NetStar Shell started; the delay covers a launch that failed while the launcher was
     // killed before the game came up.
     if (entry.seen || now - entry.askedAt > ARM_MS) {
       asked.delete(image)

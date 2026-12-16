@@ -4,7 +4,7 @@
 // focus. It follows the PS3 XMB keyboard: a
 // large staggered key grid, a text preview with a caret above it, and a hint line. The window never
 // takes focus (focusable: false, shown inactive), ignores the mouse, and every key goes out through
-// SendInput, so it works system-wide instead of only inside NetShell.
+// SendInput, so it works system-wide instead of only inside NetStar Shell.
 //
 // Controls: D-pad moves, A types the selected key, X is backspace, Y is space, R3 is
 // shift (tap for one key, double-tap to lock), the right stick moves the window around, and B closes
@@ -146,7 +146,7 @@ function create() {
     minimizable: false,
     maximizable: false,
     fullscreenable: false,
-    // Never takes focus from the window the text is going to, the way NetShell's WS_EX_NOACTIVATE
+    // Never takes focus from the window the text is going to, the way NetStar Shell's WS_EX_NOACTIVATE
     // keyboard does not.
     focusable: false,
     webPreferences: {
@@ -158,8 +158,8 @@ function create() {
   // A controller drives it; a click would land in whatever is underneath, not on a key.
   runtime.win.setIgnoreMouseEvents(true)
   // The grid is the core's, shared with Play and any later program; this window and its typing are
-  // NetShell's door into it.
-  runtime.win.loadFile(path.join(__dirname, '..', 'vendor', 'netshell-core', 'src', 'keyboard', 'index.html'))
+  // NetStar Shell's door into it.
+  runtime.win.loadFile(path.join(__dirname, '..', 'vendor', 'netstar-core', 'src', 'keyboard', 'index.html'))
   runtime.win.on('closed', () => {
     runtime.win = null
     runtime.open = false
@@ -290,7 +290,7 @@ function poll() {
   }
 
   if (!runtime.open) {
-    // L3 opens it from anywhere, so it needs no other button held with it. Nothing else in NetShell
+    // L3 opens it from anywhere, so it needs no other button held with it. Nothing else in NetStar Shell
     // uses the stick click, and the press is read on its edge so holding it cannot reopen the
     // keyboard the moment it is closed. A pad owner in front — Play, an emulator, a guarded game —
     // is the exception: there the stick click belongs to whatever is playing, and a keyboard over

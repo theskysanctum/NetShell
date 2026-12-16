@@ -177,7 +177,7 @@ body {
   color: rgba(255, 255, 255, 0.6);
 }
 
-/* The focused row is the one A acts on: the accent leads, the same as every other NetShell focus.
+/* The focused row is the one A acts on: the accent leads, the same as every other NetStar Shell focus.
    It steps right by its own padding rather than shifting: a moved row carries its right edge past
    the scrolling band and is cut off there, which showed up as the card clipping on the right. */
 .row.focused {

@@ -43,7 +43,7 @@ function argument(name, fallback) {
 }
 
 const auditFile = path.resolve(argument('audit', path.join(__dirname, '..', 'dist', 'site-audit.json')))
-const folder = path.resolve(argument('dir', path.join(process.env.APPDATA || '', 'netshell', 'site-icons')))
+const folder = path.resolve(argument('dir', path.join(process.env.APPDATA || '', 'netstar-shell', 'site-icons')))
 const concurrency = Math.max(1, Number(argument('concurrency', 6)) || 6)
 const minSide = Math.max(48, Number(argument('min', 128)) || 128)
 const timeout = Math.max(2000, Number(argument('timeout', 8000)) || 8000)

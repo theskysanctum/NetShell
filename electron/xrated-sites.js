@@ -1,6 +1,6 @@
 'use strict'
 
-// The Adult sites that ship with NetShell: permanent built-ins, like the Video and Music ones.
+// The Adult sites that ship with NetStar Shell: permanent built-ins, like the Video and Music ones.
 // They cannot be edited or removed — editSite and removeSite refuse any id starting with "builtin:" —
 // and while the parental section is shut the whole list is out of what the page is sent.
 //

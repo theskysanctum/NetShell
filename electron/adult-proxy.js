@@ -2,9 +2,9 @@
 
 // The adult block that Brave follows.
 //
-// NetShell does not draw the web: a site opens in Brave, and Brave reads its proxy from the user's
+// NetStar Shell does not draw the web: a site opens in Brave, and Brave reads its proxy from the user's
 // own Windows settings. So the block is a small proxy on loopback, set as this user's proxy while
-// NetShell runs. Every request passes straight through it, except the hosts behind the Adult shelf,
+// NetStar Shell runs. Every request passes straight through it, except the hosts behind the Adult shelf,
 // which are answered with a refusal while the shelf is shut. The PIN opens the shelf, and the same
 // proxy then lets them through — Brave reads the proxy setting while it runs, so nothing has to be
 // restarted. That is the reason this is a proxy and not a Browser policy: a policy is read once, at
@@ -48,7 +48,7 @@ function hostOf(row) {
 }
 
 /**
- * The hosts behind the Adult shelf: every adult site and adult game NetShell lists. A host that a
+ * The hosts behind the Adult shelf: every adult site and adult game NetStar Shell lists. A host that a
  * general list uses too is left out — blocking all of Newgrounds over one adult game on it would be
  * a different promise from the one the shelf makes.
  */
@@ -122,7 +122,7 @@ function createProxy({ open = () => false, blocked = blockedHosts(), port = 0, a
     }
     if (!target || (target.protocol !== 'http:' && target.protocol !== 'https:')) {
       response.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' })
-      response.end('NetShell proxy: that is not a web address.')
+      response.end('NetStar Shell proxy: that is not a web address.')
       return
     }
     if (judge(target.hostname)) {
@@ -156,7 +156,7 @@ function createProxy({ open = () => false, blocked = blockedHosts(), port = 0, a
     upstream.on('error', () => {
       if (!response.headersSent) {
         response.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' })
-        response.end('NetShell proxy: the site did not answer.')
+        response.end('NetStar Shell proxy: the site did not answer.')
         return
       }
       response.destroy()
@@ -368,7 +368,7 @@ function keepGuard() {
     })
     guard.unref()
   } catch {
-    // No keeper: the next start of NetShell still puts the setting right.
+    // No keeper: the next start of NetStar Shell still puts the setting right.
     guard = null
   }
 }

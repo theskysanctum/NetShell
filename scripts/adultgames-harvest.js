@@ -11,7 +11,7 @@
 //   node scripts/adultgames-harvest.js --dry-run  fetch and report, write nothing
 //
 // One site is one tile: a site filed under six sections is still one entry, kept by its slug, and
-// the section it is listed first under is the one it is drawn under. The sites NetShell already has
+// the section it is listed first under is the one it is drawn under. The sites NetStar Shell already has
 // a tile for are dropped — Nutaku and the rest of the shops, F95zone and the rest of the shelf,
 // Gamcore on Entertainment — because the chip that is open is where those are found. A post with no
 // outside address keeps Best Porn Games' own page for it.
@@ -117,7 +117,7 @@ const SKIP = new Set([
   'newgrounds',
 ])
 
-// Titles whose whole subject is sex with a child character, drawn or not. NetShell does not carry
+// Titles whose whole subject is sex with a child character, drawn or not. NetStar Shell does not carry
 // them, so the harvest leaves them out and a later run cannot put one back.
 const DROP = new Set(['babysitting cream'])
 
