@@ -1,11 +1,14 @@
-# NetStar Shell
+# NetStar Launcher
 
-A launcher for a whole Windows PC, built with Electron and plain web files. It sits in the
+The Windows version (formerly NetStar Shell) is a launcher for a whole Windows PC, built with Electron and plain web files. It sits in the
 notification area, opens over the desktop, and puts your programs, sites, films, shops and games on
 one screen. A controller or the keyboard and mouse both drive it.
 
-NetStar Shell also draws its own bar along the bottom edge, in place of the taskbar, and a phone can work
+NetStar Launcher also draws its own bar along the bottom edge, in place of the taskbar, and a phone can work
 the computer through the NetStar Remote app.
+
+This repository also holds the Android version of NetStar Launcher. See [ANDROID.md](ANDROID.md) for
+the Android home screen app and its build steps.
 
 ## Run it
 

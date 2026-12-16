@@ -31,3 +31,9 @@ src/netstar-remote/netstar-remote.apk
 
 # Escapes is its own repo, kept beside this one while it is worked on.
 /netstar-escapes/
+
+# Android build output for the NetStar Launcher Android version.
+android/build/
+android/*.apk
+android/*.apk.idsig
+android/debug.keystore

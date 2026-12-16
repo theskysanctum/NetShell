@@ -182,7 +182,7 @@ function readSections(html) {
 
 async function page(name) {
   const response = await fetch('https://rentry.org/megathread-' + name, {
-    headers: { 'user-agent': 'NetStar Shell megathread harvest (+https://github.com/theskysanctum/netstar-shell)' },
+    headers: { 'user-agent': 'NetStar Shell megathread harvest (+https://github.com/theskysanctum/netstar-launcher)' },
   })
   if (!response.ok) throw new Error('megathread-' + name + ' came back ' + response.status)
   return response.text()

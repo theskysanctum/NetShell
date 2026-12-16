@@ -1,0 +1,219 @@
+(function (NS) {
+  'use strict';
+
+  NS.state = {
+    palette: NS.DEFAULT_PALETTE,
+    apps: [],
+    appsVersion: -1,
+    pinned: [],
+    wallpaperActive: false,
+    is24Hour: false,
+    modal: null,
+    pickerChecked: new Set()
+  };
+  NS.els = {};
+
+  NS.$ = function (id) {
+    return document.getElementById(id);
+  };
+
+  NS.bridge = function () {
+    return window.NetStar || null;
+  };
+
+  /**
+   * Reads the bridge only when something changed. The Android side caches the app list and icons
+   * and bumps its version when a package is added, removed or replaced; the page keeps the parsed
+   * apps and the rendered rows otherwise.
+   */
+  NS.refreshData = function () {
+    var state = NS.state;
+    var api = NS.bridge();
+    var result = {
+      appsChanged: false,
+      pinnedChanged: false,
+      paletteChanged: false,
+      wallpaperChanged: false
+    };
+    if (!api) {
+      return result;
+    }
+
+    var version = -1;
+    try {
+      version = api.getAppsVersion ? api.getAppsVersion() : -1;
+    } catch (error) {
+      version = -1;
+    }
+    if (version !== state.appsVersion) {
+      var apps = [];
+      try {
+        apps = JSON.parse(api.getApps() || '[]');
+      } catch (error) {
+        apps = [];
+      }
+      if (!Array.isArray(apps)) {
+        apps = [];
+      }
+      state.apps = apps.filter(function (app) {
+        return app && typeof app.key === 'string' && typeof app.label === 'string';
+      });
+      state.appsVersion = version;
+      result.appsChanged = true;
+    }
+
+    var savedPinned = [];
+    try {
+      savedPinned = JSON.parse(api.getPinned() || '[]');
+    } catch (error) {
+      savedPinned = [];
+    }
+    if (!Array.isArray(savedPinned)) {
+      savedPinned = [];
+    }
+
+    var byKey = {};
+    state.apps.forEach(function (app) {
+      byKey[app.key] = app;
+    });
+    var clean = [];
+    savedPinned.forEach(function (key) {
+      if (byKey[key] && clean.indexOf(key) === -1) {
+        clean.push(key);
+      }
+    });
+    if (clean.length !== savedPinned.length) {
+      api.setPinned(clean.join('\n'));
+    }
+    var pinnedChanged = clean.length !== state.pinned.length ||
+      clean.some(function (key, index) {
+        return key !== state.pinned[index];
+      });
+    if (pinnedChanged) {
+      state.pinned = clean;
+      result.pinnedChanged = true;
+    }
+
+    var nowWallpaper = false;
+    try {
+      nowWallpaper = api.isEscapesWallpaperActive ? !!api.isEscapesWallpaperActive() : false;
+    } catch (error) {
+      nowWallpaper = false;
+    }
+    if (nowWallpaper !== state.wallpaperActive) {
+      state.wallpaperActive = nowWallpaper;
+      result.wallpaperChanged = true;
+    }
+
+    var savedPalette = '';
+    try {
+      savedPalette = api.getPalette() || '';
+    } catch (error) {
+      savedPalette = '';
+    }
+    var nextPalette = /^#[0-9a-fA-F]{6}$/.test(savedPalette)
+      ? savedPalette.toLowerCase()
+      : NS.DEFAULT_PALETTE;
+    if (nextPalette !== state.palette) {
+      state.palette = nextPalette;
+      result.paletteChanged = true;
+    }
+
+    return result;
+  };
+
+  NS.updateClock = function () {
+    var now = new Date();
+    var minutes = String(now.getMinutes()).padStart(2, '0');
+    var hours = now.getHours();
+    var time;
+    if (NS.state.is24Hour) {
+      time = String(hours).padStart(2, '0') + ':' + minutes;
+    } else {
+      time = (hours % 12 || 12) + ':' + minutes;
+    }
+    NS.els.clock.textContent = time;
+    try {
+      NS.els.date.textContent = new Intl.DateTimeFormat(undefined, {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      }).format(now);
+    } catch (error) {
+      NS.els.date.textContent = now.toLocaleDateString();
+    }
+  };
+
+  /** Shows the phone wallpaper behind glass panels while an Escapes live wallpaper is set. */
+  NS.applyWallpaperMode = function (active) {
+    document.documentElement.classList.toggle('show-wallpaper', !!active);
+    document.body.classList.toggle('show-wallpaper', !!active);
+  };
+
+  /** Runs when Home is shown again: touch only the parts whose data changed. */
+  function refreshAndRender() {
+    var changes = NS.refreshData();
+    if (changes.wallpaperChanged) {
+      NS.applyWallpaperMode(NS.state.wallpaperActive);
+    }
+    if (changes.paletteChanged || changes.appsChanged) {
+      NS.applyTheme(NS.state.palette, NS.els.backdrop);
+    }
+    if (changes.appsChanged || changes.pinnedChanged) {
+      NS.renderApps();
+    }
+    NS.updateClock();
+    if (NS.state.modal === 'settings' && NS.openSettingsModal) {
+      NS.openSettingsModal();
+    }
+  }
+
+  window.netstarOnResume = function () {
+    refreshAndRender();
+  };
+
+  window.netstarHandleBack = function () {
+    if (NS.state.modal) {
+      NS.closeModal();
+      return true;
+    }
+    return false;
+  };
+
+  function init() {
+    NS.els.backdrop = NS.$('backdrop');
+    NS.els.clock = NS.$('clock');
+    NS.els.date = NS.$('date');
+    NS.els.themeButton = NS.$('themeButton');
+    NS.els.settingsButton = NS.$('settingsButton');
+    NS.els.netstarButton = NS.$('netstarButton');
+    NS.els.addAppsButton = NS.$('addAppsButton');
+    NS.els.emptyHome = NS.$('emptyHome');
+    NS.els.appList = NS.$('appList');
+    NS.els.modalRoot = NS.$('modalRoot');
+
+    var api = NS.bridge();
+    if (api) {
+      try {
+        NS.state.is24Hour = !!api.is24Hour();
+      } catch (error) {
+        NS.state.is24Hour = false;
+      }
+    }
+
+    NS.bindStatic();
+    NS.refreshData();
+    NS.applyWallpaperMode(NS.state.wallpaperActive);
+    NS.applyTheme(NS.state.palette, NS.els.backdrop);
+    NS.renderApps();
+    NS.updateClock();
+    setInterval(NS.updateClock, 1000);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})(window.NS);
