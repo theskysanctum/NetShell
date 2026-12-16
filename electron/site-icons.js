@@ -17,7 +17,7 @@ const { app } = require('electron')
 // A mirror can be named for a test or a local copy of the bundle; the release asset is the default.
 const BUNDLE =
   process.env.NETSTAR_SITE_ICONS_URL ||
-  'https://github.com/theskysanctum/netstar-shell/releases/download/site-icons/site-icons.zip'
+  'https://github.com/theskysanctum/netstar-launcher/releases/download/site-icons/site-icons.zip'
 const MARKER = '.ready'
 const TIMEOUT_MS = 120000
 const FORMATS = ['.png', '.svg', '.webp', '.jpg', '.gif', '.ico']
