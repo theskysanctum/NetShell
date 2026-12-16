@@ -10,165 +10,382 @@
 <meta property="og:description" content="Every NetStar app, device and tool on one page: NetStar Shell, NetStar Remote, NetStar Adapt, NetStar Launcher, NetStar Play, NetStar Escapes, NetCare and more.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://theskysanctum.com/netstar-shell/">
+<meta name="theme-color" content="#090B12">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#070A0F;--bg2:#0D121A;--panel:#111822;--line:rgba(255,255,255,.11);--text:#F4F7FF;--soft:#C9D2E3;--muted:#93A0B5;--yellow:#FFC428;--orange:#FF7A24;--pink:#F23463;--cyan:#86D2F2;--display:"Rajdhani","Segoe UI",system-ui,sans-serif}
+:root{
+  --night:#090B12;
+  --night-2:#0E111B;
+  --panel:#121624;
+  --panel-2:#171C2E;
+  --line:rgba(175,200,235,.14);
+  --line-strong:rgba(175,200,235,.26);
+  --ink:#F7F8FC;
+  --soft:#CDD5E7;
+  --muted:#8E99B2;
+  --gold:#FFD43B;
+  --amber:#FFB22E;
+  --orange:#FF8A2A;
+  --coral:#FF5B3D;
+  --pink:#F0336A;
+  --magenta:#D92B70;
+  --ice:#9BE0F7;
+  --cyan:#6FD3F5;
+  --cyan-deep:#36A9D8;
+  --warm:linear-gradient(105deg,var(--gold) 0%,var(--orange) 46%,var(--pink) 100%);
+  --warm-soft:linear-gradient(105deg,rgba(255,212,59,.18),rgba(255,138,42,.13) 46%,rgba(240,51,106,.16));
+  --display:"Outfit","Segoe UI",system-ui,sans-serif;
+  --body:"DM Sans","Segoe UI",system-ui,sans-serif;
+}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth;background:var(--bg);scroll-padding-top:4.8rem}
-body{margin:0;color:var(--soft);font:400 1.0625rem/1.65 Inter,"Segoe UI",system-ui,sans-serif;background:
-radial-gradient(900px 520px at 12% -8%, rgba(255,196,40,.13), transparent 55%),
-radial-gradient(900px 640px at 92% 4%, rgba(242,52,99,.10), transparent 52%),
-radial-gradient(800px 520px at 50% 110%, rgba(134,210,242,.08), transparent 55%),
-linear-gradient(rgba(255,255,255,.022) 1px, transparent 1px) 0 0/100% 3rem,
-linear-gradient(90deg, rgba(255,255,255,.022) 1px, transparent 1px) 0 0/3rem 100%,
-var(--bg)}
-a{color:var(--cyan)}
-:focus-visible{outline:3px solid var(--yellow);outline-offset:3px}
-.wrap{width:min(100% - 2.5rem,68rem);margin-inline:auto}
-.bar{position:sticky;top:0;z-index:20;background:rgba(7,10,15,.86);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
-.bar .wrap{display:flex;align-items:center;gap:.4rem 1.4rem;flex-wrap:wrap;padding:.75rem 0}
-.brand{display:flex;align-items:center;gap:.6rem;margin-right:auto;color:var(--text);text-decoration:none;font:700 1.2rem/1 var(--display);letter-spacing:.03em;text-transform:uppercase}
-.brand img{width:30px;height:30px;display:block}
-.bar nav{display:flex;gap:.2rem 1.25rem;flex-wrap:wrap;align-items:center}
-.bar nav a{color:var(--soft);font-weight:600;text-decoration:none;padding:.35rem 0;border-bottom:2px solid transparent}
-.bar nav a:hover{border-color:var(--yellow);color:var(--text)}
-.bar nav a.dl{background:var(--yellow);color:#141008;padding:.5rem .9rem;border:0;clip-path:polygon(0 0,calc(100% - .55rem) 0,100% .55rem,100% 100%,.55rem 100%,0 calc(100% - .55rem));font-weight:800}
-.hero{padding:3.8rem 0 2.6rem}
-.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:2rem;align-items:center}
-.kicker{display:inline-flex;align-items:center;gap:.55rem;color:#FFE39A;font-size:.75rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
-.kicker::before{content:"";width:.55rem;height:.55rem;background:var(--yellow);box-shadow:0 0 10px rgba(255,196,40,.7);transform:rotate(45deg)}
-h1{margin:.9rem 0 0;color:var(--text);font:700 clamp(2.6rem,6vw,4.7rem)/.98 var(--display);letter-spacing:-.01em;text-transform:uppercase}
-.hero p{margin:1.1rem 0 0;max-width:35rem;font-size:1.13rem;color:var(--soft)}
-.hero .logo{margin:0;padding:1rem;border:1px solid var(--line);border-radius:1.2rem;background:linear-gradient(145deg, rgba(255,196,40,.08), rgba(17,24,34,.9) 45%, rgba(134,210,242,.06));box-shadow:0 24px 60px rgba(0,0,0,.45)}
-.hero .logo img{display:block;width:100%;height:auto}
-.acts{display:flex;gap:.8rem;flex-wrap:wrap;margin-top:1.6rem}
-.btn{display:inline-block;padding:.78rem 1.1rem;font:700 .98rem var(--display);letter-spacing:.04em;text-transform:uppercase;text-decoration:none;border:1px solid var(--line);border-radius:.45rem;color:var(--text);background:rgba(255,255,255,.035);transition:transform .12s ease,border-color .12s ease}
-.btn:hover{transform:translateY(-2px);border-color:rgba(255,196,40,.65)}
-.btn.main{color:#151009;background:linear-gradient(100deg,var(--yellow),#ff9a30);border-color:transparent}
-section{padding:1.4rem 0 1rem}
-h2{margin:0;color:var(--text);font:700 clamp(1.65rem,3.4vw,2.35rem)/1.05 var(--display);letter-spacing:.01em;text-transform:uppercase}
-.lede{margin:.55rem 0 1.35rem;max-width:48rem;color:var(--muted)}
-.group{margin:1.9rem 0 0}
-.group h3{margin:0 0 .7rem;color:#FFE39A;font:700 .86rem/1 var(--display);letter-spacing:.16em;text-transform:uppercase}
-.list{list-style:none;margin:0;padding:0;display:grid;gap:.65rem}
-.row{display:grid;grid-template-columns:3.25rem minmax(0,1fr) auto;gap:.9rem 1rem;align-items:center;padding:1rem 1.05rem;border:1px solid var(--line);border-radius:.9rem;background:linear-gradient(135deg, rgba(255,255,255,.035), rgba(17,24,34,.72));color:inherit;text-decoration:none;transition:border-color .14s ease,transform .14s ease}
-.row:hover{border-color:rgba(255,196,40,.6);transform:translateY(-2px)}
-.row .tile{display:flex;align-items:center;justify-content:center;width:3.25rem;height:3.25rem;border-radius:.7rem;background:#0B1018;border:1px solid var(--line);color:#FFE39A;font:700 1rem/1 var(--display);letter-spacing:.03em}
-.row b{display:block;color:var(--text);font:700 1.35rem/1.2 var(--display);letter-spacing:.01em}
-.row span{display:block;color:var(--muted);font-size:.98rem;line-height:1.45}
-.row em{font-style:normal;font-weight:700;color:var(--yellow);white-space:nowrap;font-size:.85rem;text-transform:uppercase;letter-spacing:.08em}
-.row .tag{display:inline-block;margin-left:.45rem;padding:.12rem .42rem;border:1px solid var(--line);border-radius:.3rem;color:var(--soft);font:600 .68rem/1.2 Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;vertical-align:middle}
-.facts{list-style:none;margin:1.6rem 0 0;padding:1.1rem 1.2rem;border:1px solid var(--line);border-radius:1rem;background:rgba(17,24,34,.68);display:grid;gap:.6rem}
-.facts li{display:grid;grid-template-columns:8rem minmax(0,1fr);gap:1rem;align-items:baseline}
-.facts li.wide{display:block;color:var(--muted);font-size:.95rem}
-.facts b{color:var(--text);font:700 .95rem/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase}
-.facts li>span{color:var(--muted);font-size:.95rem}
-.about{margin-top:2.6rem;padding:1.4rem;border:1px solid var(--line);border-radius:1rem;background:rgba(17,24,34,.55)}
-.about p{margin:.5rem 0 0}
-footer{margin-top:2.2rem;padding:1.4rem 0 2.4rem;border-top:1px solid var(--line);color:var(--muted);font-size:.92rem}
-footer .wrap{display:flex;gap:.5rem 1.3rem;flex-wrap:wrap;align-items:center}
-footer a{color:var(--soft);font-weight:600;text-decoration:none}
-footer a:hover{color:var(--yellow)}
-@media (max-width:48rem){.hero .wrap{grid-template-columns:1fr}.hero .logo{order:-1;max-width:34rem}.row{grid-template-columns:3rem minmax(0,1fr)}.row em{grid-column:2}.facts li{grid-template-columns:1fr;gap:.1rem}}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.row{transition:none}}
+html{scroll-behavior:smooth;background:var(--night);scroll-padding-top:5.2rem}
+body{
+  margin:0;
+  color:var(--soft);
+  font:400 1.0625rem/1.68 var(--body);
+  background:
+    radial-gradient(1050px 720px at 92% -8%,rgba(111,211,245,.17),transparent 58%),
+    radial-gradient(980px 680px at 0 8%,rgba(255,138,42,.15),transparent 55%),
+    radial-gradient(900px 700px at 55% 108%,rgba(240,51,106,.12),transparent 60%),
+    linear-gradient(rgba(155,224,247,.028) 1px,transparent 1px) 0 0/100% 4rem,
+    linear-gradient(90deg,rgba(155,224,247,.028) 1px,transparent 1px) 0 0/4rem 100%,
+    var(--night);
+}
+a{color:var(--ice)}
+::selection{background:rgba(255,212,59,.9);color:#141008}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:3px;border-radius:.25rem}
+.wrap{width:min(100% - 2.5rem,72rem);margin-inline:auto}
+.hero-copy,.logo-stage{min-width:0}
+.grad{background:var(--warm);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Header */
+.top{position:sticky;top:0;z-index:30;background:rgba(9,11,18,.84);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top::after{content:"";display:block;height:1px;background:linear-gradient(90deg,transparent,rgba(255,212,59,.55),rgba(240,51,106,.55),rgba(111,211,245,.55),transparent);opacity:.65}
+.top .wrap{display:flex;align-items:center;gap:.5rem 1.5rem;flex-wrap:wrap;padding:.72rem 0}
+.brand{display:inline-flex;align-items:center;gap:.65rem;margin-right:auto;color:var(--ink);text-decoration:none;font:800 1.28rem/1 var(--display);letter-spacing:.01em}
+.brand img{width:32px;height:32px;display:block}
+.top nav{display:flex;align-items:center;gap:.15rem 1.25rem;flex-wrap:wrap}
+.top nav a{color:var(--soft);text-decoration:none;font-weight:600;font-size:.96rem;padding:.35rem 0;border-bottom:2px solid transparent;transition:color .15s,border-color .15s}
+.top nav a:hover{color:var(--ink);border-color:var(--gold)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;padding:.8rem 1.2rem;border:1px solid var(--line-strong);border-radius:.75rem;color:var(--ink);background:rgba(255,255,255,.035);font:700 .9rem/1 var(--display);letter-spacing:.04em;text-transform:uppercase;text-decoration:none;transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease,background .15s ease}
+.btn:hover{transform:translateY(-2px);border-color:rgba(155,224,247,.6)}
+.btn.warm{background:var(--warm);border-color:transparent;color:#1A0E04;box-shadow:0 10px 28px rgba(240,51,106,.22)}
+.btn.warm:hover{box-shadow:0 14px 34px rgba(255,138,42,.32)}
+.btn.cyan{border-color:rgba(111,211,245,.5);color:var(--ice);background:rgba(111,211,245,.07)}
+.btn.cyan:hover{background:rgba(111,211,245,.13)}
+.top nav a.btn.warm{padding:.62rem .95rem;border-bottom:0;color:#1A0E04}
+.top nav a.btn.warm:hover{color:#1A0E04}
+
+/* Hero */
+.hero{position:relative;overflow:hidden;padding:4.5rem 0 3.2rem}
+.hero-traces{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.hero-grid{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);gap:2.8rem;align-items:center}
+.kicker{display:inline-flex;align-items:center;gap:.55rem;color:var(--ice);font:700 .75rem/1 var(--display);letter-spacing:.17em;text-transform:uppercase;padding:.42rem .7rem;border:1px solid rgba(111,211,245,.28);border-radius:999px;background:rgba(111,211,245,.06)}
+.kicker i{font-style:normal;color:var(--gold);font-size:.9rem;line-height:1}
+h1{margin:1.1rem 0 0;color:var(--ink);font:800 clamp(2.75rem,5.8vw,5rem)/.98 var(--display);letter-spacing:-.025em}
+.hero-copy p{margin:1.2rem 0 0;max-width:35rem;font-size:1.1rem;color:var(--soft)}
+.acts{display:flex;gap:.85rem;flex-wrap:wrap;margin-top:1.65rem}
+.pills{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1.5rem}
+.pill{display:inline-flex;align-items:center;gap:.42rem;padding:.32rem .62rem;border:1px solid var(--line);border-radius:.45rem;background:rgba(255,255,255,.025);font-size:.8rem;font-weight:600;color:var(--muted)}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--cyan)}
+.pill:nth-child(2)::before{background:var(--gold)}
+.pill:nth-child(3)::before{background:var(--pink)}
+.pill:nth-child(4)::before{background:var(--orange)}
+
+.logo-stage{position:relative;overflow:hidden;padding:2rem 1.6rem 1.35rem;border:1px solid rgba(255,255,255,.12);border-radius:1.4rem;background:linear-gradient(150deg,rgba(255,212,59,.11),rgba(18,22,36,.93) 43%,rgba(111,211,245,.10));box-shadow:0 28px 70px rgba(0,0,0,.52),inset 0 1px 0 rgba(255,255,255,.08)}
+.logo-stage::before,.logo-stage::after{content:"";position:absolute;width:64%;aspect-ratio:1;border-radius:50%;filter:blur(10px);pointer-events:none}
+.logo-stage::before{inset:-36% -18% auto auto;background:radial-gradient(circle,rgba(240,51,106,.24),transparent 65%)}
+.logo-stage::after{inset:auto auto -38% -18%;background:radial-gradient(circle,rgba(111,211,245,.22),transparent 65%)}
+.stage-traces{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.logo-stage figure{position:relative;z-index:1;margin:0;display:flex;justify-content:center;padding:1rem .2rem 1.1rem}
+.logo-stage img{display:block;width:100%;max-width:min(100%,540px);height:auto;filter:drop-shadow(0 12px 26px rgba(240,51,106,.26)) drop-shadow(0 5px 14px rgba(255,138,42,.2))}
+.stage-chips{position:relative;z-index:1;display:flex;justify-content:center;gap:.5rem;flex-wrap:wrap}
+.stage-chips span{display:inline-flex;align-items:center;gap:.4rem;padding:.3rem .62rem;border:1px solid var(--line);border-radius:999px;background:rgba(9,11,18,.55);color:var(--muted);font-size:.74rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.stage-chips span::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--gold)}
+.stage-chips span:nth-child(2)::before{background:var(--cyan)}
+.stage-chips span:nth-child(3)::before{background:var(--pink)}
+
+/* Sections */
+section{padding:1.5rem 0}
+.sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem 2rem;flex-wrap:wrap;margin-bottom:1.45rem}
+.eyebrow{display:inline-flex;align-items:center;gap:.55rem;color:var(--cyan);font:700 .74rem/1 var(--display);letter-spacing:.17em;text-transform:uppercase;margin-bottom:.65rem}
+.eyebrow::before{content:"";width:.55rem;height:.55rem;background:var(--gold);transform:rotate(45deg);box-shadow:0 0 10px rgba(255,212,59,.55)}
+h2{margin:0;color:var(--ink);font:800 clamp(1.9rem,3.8vw,2.75rem)/1.02 var(--display);letter-spacing:-.015em}
+.lede{margin:.55rem 0 0;max-width:46rem;color:var(--muted);font-size:1.02rem}
+.group{margin:2.1rem 0 0}
+.group:first-of-type{margin-top:0}
+.group-head{display:flex;align-items:center;gap:.75rem;margin-bottom:.8rem}
+.group-head h3{margin:0;color:var(--ink);font:700 .84rem/1 var(--display);letter-spacing:.16em;text-transform:uppercase}
+.group-head .dot{width:9px;height:9px;border-radius:50%;background:var(--warm);box-shadow:0 0 10px rgba(255,138,42,.55)}
+.group-head .rule{flex:1;height:1px;background:linear-gradient(90deg,rgba(255,212,59,.35),rgba(240,51,106,.22),transparent)}
+.group-head .count{color:var(--muted);font-size:.76rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+
+.cards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}
+.card{position:relative;display:flex;flex-direction:column;height:100%;padding:1.15rem 1.2rem 1.05rem;border:1px solid var(--line);border-radius:1rem;background:linear-gradient(160deg,rgba(255,255,255,.042),rgba(18,22,36,.82));color:inherit;text-decoration:none;overflow:hidden;transition:transform .16s ease,border-color .16s ease,background .16s ease,box-shadow .16s ease}
+.card::before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,var(--a),var(--b));opacity:.6}
+.card:hover{transform:translateY(-3px);border-color:rgba(155,224,247,.4);background:linear-gradient(160deg,rgba(255,255,255,.065),rgba(18,22,36,.93));box-shadow:0 16px 36px rgba(0,0,0,.28)}
+.card:hover::before{opacity:1}
+.card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}
+.mark{display:inline-flex;align-items:center;justify-content:center;width:3.1rem;height:3.1rem;flex:0 0 auto;border-radius:.75rem;background:linear-gradient(135deg,var(--a),var(--b));color:#120A04;font:800 1rem/1 var(--display);letter-spacing:.03em;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 8px 18px rgba(0,0,0,.22)}
+.arrow{display:inline-flex;align-items:center;justify-content:center;width:2rem;height:2rem;border:1px solid var(--line);border-radius:50%;color:var(--muted);font-size:.95rem;line-height:1;transition:border-color .15s,color .15s,background .15s}
+.card:hover .arrow{border-color:rgba(255,212,59,.5);color:var(--gold);background:rgba(255,212,59,.07)}
+.card-title{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;margin-top:.9rem}
+.card-title b{color:var(--ink);font:700 1.32rem/1.18 var(--display);letter-spacing:.005em}
+.tag{display:inline-flex;align-items:center;padding:.16rem .44rem;border:1px solid rgba(155,224,247,.26);border-radius:.32rem;background:rgba(111,211,245,.07);color:var(--ice);font:700 .64rem/1.2 var(--body);letter-spacing:.06em;text-transform:uppercase}
+.card p{margin:.55rem 0 1rem;color:var(--muted);font-size:.94rem;line-height:1.52;flex:1}
+.go{display:inline-flex;align-items:center;gap:.4rem;margin-top:auto;color:var(--a);font:700 .78rem/1 var(--display);letter-spacing:.11em;text-transform:uppercase}
+.go span{font-size:.95rem;line-height:1}
+.g-gold{--a:var(--gold);--b:var(--orange)}
+.g-orange{--a:var(--amber);--b:var(--coral)}
+.g-coral{--a:var(--coral);--b:var(--pink)}
+.g-pink{--a:#FF4D6D;--b:var(--magenta)}
+.g-cyan{--a:var(--ice);--b:var(--cyan-deep)}
+.g-mix{--a:var(--ice);--b:var(--orange)}
+.cards.archive .card{padding:.95rem 1.05rem;background:rgba(15,19,31,.62)}
+.cards.archive .mark{width:2.55rem;height:2.55rem;border-radius:.62rem;font-size:.85rem;opacity:.82}
+.cards.archive .card-title{margin-top:.7rem}
+.cards.archive .card-title b{font-size:1.15rem}
+.cards.archive .card p{margin-bottom:0;font-size:.9rem}
+
+/* Inside NetStar Shell */
+.shell-panel{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);gap:2.2rem;padding:2.35rem;border:1px solid transparent;border-radius:1.4rem;background:linear-gradient(var(--panel),var(--panel)) padding-box,linear-gradient(125deg,rgba(255,212,59,.7),rgba(240,51,106,.45) 48%,rgba(111,211,245,.7)) border-box;box-shadow:0 24px 60px rgba(0,0,0,.34)}
+.panel-traces{position:absolute;right:-2%;top:-4%;width:62%;height:112%;pointer-events:none;opacity:.75}
+.shell-intro,.shell-stats{position:relative;z-index:1}
+.shell-intro p{margin:.8rem 0 1.4rem;color:var(--muted)}
+.shell-intro h2 .grad{display:inline}
+.big-stat{margin-bottom:1.15rem;padding-bottom:1.15rem;border-bottom:1px solid var(--line)}
+.big-stat b{display:block;font:800 clamp(3.4rem,7vw,5rem)/.88 var(--display);letter-spacing:-.02em;background:var(--warm);-webkit-background-clip:text;background-clip:text;color:transparent}
+.big-stat span{display:block;margin-top:.65rem;max-width:35rem;color:var(--soft);font-size:.95rem;line-height:1.55}
+.stat-lines{list-style:none;margin:0;padding:0;display:grid;gap:.55rem}
+.stat-lines li{position:relative;padding-left:1.05rem;color:var(--muted);font-size:.9rem;line-height:1.5}
+.stat-lines li::before{content:"";position:absolute;left:0;top:.55em;width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px rgba(111,211,245,.65)}
+.stat-lines li:nth-child(2n)::before{background:var(--gold);box-shadow:0 0 8px rgba(255,212,59,.6)}
+.stat-lines li:nth-child(3n)::before{background:var(--pink);box-shadow:0 0 8px rgba(240,51,106,.65)}
+.stat-lines b{color:var(--ink);font-weight:700}
+.shell-extra{margin:1.05rem 0 0;padding-top:.95rem;border-top:1px solid var(--line);color:var(--ice);font-size:.84rem;line-height:1.5}
+
+/* About */
+.about-grid{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);gap:1.8rem 2.6rem;padding:2.2rem 0 .8rem;border-top:1px solid var(--line)}
+.about-grid p{margin:0 0 .85rem;color:var(--soft)}
+.about-grid p:last-of-type{margin-bottom:1.2rem}
+.about-links{display:flex;gap:.65rem;flex-wrap:wrap}
+.about-links a{display:inline-flex;align-items:center;gap:.4rem;padding:.55rem .8rem;border:1px solid var(--line);border-radius:.6rem;color:var(--ink);background:rgba(255,255,255,.03);font-weight:600;font-size:.88rem;text-decoration:none;transition:border-color .15s,color .15s}
+.about-links a:hover{border-color:rgba(255,212,59,.5);color:var(--gold)}
+
+/* Footer */
+footer{margin-top:2rem;border-top:1px solid var(--line);background:rgba(9,11,18,.6)}
+.footer-inner{display:flex;align-items:center;gap:.6rem 1.4rem;flex-wrap:wrap;padding:1.5rem 0 2.1rem;color:var(--muted);font-size:.88rem}
+.footer-brand{display:inline-flex;align-items:center;gap:.5rem;color:var(--ink);font:800 1.05rem/1 var(--display);text-decoration:none}
+.footer-brand img{width:24px;height:24px;display:block}
+.footer-inner nav{display:flex;gap:1.1rem;flex-wrap:wrap;margin-left:auto}
+.footer-inner a{color:var(--soft);text-decoration:none;font-weight:600}
+.footer-inner a:hover{color:var(--gold)}
+
+@media (max-width:56rem){
+  .hero-grid{grid-template-columns:minmax(0,1fr)}
+  .logo-stage{order:2;max-width:44rem;width:100%}
+  .shell-panel{grid-template-columns:1fr;gap:1.6rem;padding:1.65rem}
+  .about-grid{grid-template-columns:1fr}
+}
+@media (max-width:46rem){
+  body{font-size:1rem}
+  .hero{padding:2.8rem 0 2rem}
+  .cards{grid-template-columns:1fr}
+  .footer-inner nav{margin-left:0}
+  body{overflow-x:hidden}
+  .top .wrap{gap:.4rem .9rem}
+  .top nav{width:100%;gap:.3rem .85rem}
+  .top nav a{font-size:.86rem}
+  .top nav a.btn.warm{margin-left:auto;padding:.58rem .82rem;font-size:.78rem}
+  .logo-stage{padding:1.25rem 1rem 1rem;border-radius:1.1rem}
+  .shell-panel{padding:1.35rem}
+  .about-grid{padding-top:1.5rem}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .btn,.card,.arrow,.about-links a{transition:none}
+  .btn:hover,.card:hover{transform:none}
+}
 </style>
 </head>
 <body>
-<div class="bar"><div class="wrap">
-<a class="brand" href="#top"><img src="favicon.svg" alt="">NetStar</a>
+
+<div class="top"><div class="wrap">
+<a class="brand" href="#top"><img src="favicon.svg" alt="" width="32" height="32">NetStar</a>
 <nav aria-label="Main">
 <a href="#projects">Projects</a>
 <a href="#shell">Inside Shell</a>
 <a href="#about">About</a>
 <a href="https://github.com/theskysanctum">GitHub</a>
-<a class="dl" href="https://github.com/theskysanctum/netstar-shell/releases/latest">Download</a>
+<a class="btn warm" href="https://github.com/theskysanctum/netstar-shell/releases/latest">Download</a>
 </nav>
 </div></div>
 
-<header class="hero" id="top"><div class="wrap">
-<div>
-<div class="kicker">App and device ecosystem</div>
-<h1>Everything NetStar, on one page.</h1>
-<p>NetStar is a massive app and device ecosystem for your PC, phone and couch. One look, one shared core and one family of tools for work, play, media and care.</p>
-<div class="acts">
-<a class="btn main" href="https://github.com/theskysanctum/netstar-shell/releases/latest">Download NetStar Shell</a>
-<a class="btn" href="#projects">See all projects</a>
+<header class="hero" id="top">
+<svg class="hero-traces" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">
+    <path d="M-30 116h190l34 34h164l26-26h138" stroke="#FFD43B" opacity=".3"/>
+    <path d="M-30 150h156l30 30h150l26 26h96" stroke="#FF8A2A" opacity=".22"/>
+    <path d="M1470 556h-188l-34-34h-154l-26 26h-108" stroke="#6FD3F5" opacity=".34"/>
+    <path d="M1470 594h-166l-30-30h-142" stroke="#F0336A" opacity=".28"/>
+    <path d="M770 12v86l28 28v106" stroke="#9BE0F7" opacity=".2"/>
+    <path d="M84 742v-78l26-26v-88" stroke="#FFD43B" opacity=".18"/>
+  </g>
+  <g fill="none" stroke-width="2">
+    <circle cx="354" cy="124" r="4" stroke="#FFD43B" opacity=".55"/>
+    <circle cx="348" cy="180" r="4" stroke="#FF8A2A" opacity=".5"/>
+    <circle cx="1086" cy="522" r="4" stroke="#6FD3F5" opacity=".6"/>
+    <circle cx="1090" cy="564" r="4" stroke="#F0336A" opacity=".55"/>
+    <circle cx="798" cy="98" r="3.5" stroke="#9BE0F7" opacity=".5"/>
+  </g>
+</svg>
+<div class="wrap hero-grid">
+  <div class="hero-copy">
+    <span class="kicker"><i>★</i> Massive app + device ecosystem</span>
+    <h1>All of <span class="grad">NetStar</span>.<br>One ecosystem.</h1>
+    <p>NetStar is a massive app and device ecosystem for your PC and phone. It joins work, play, media, downloads and daily care under one shared core and one bold look.</p>
+    <div class="acts">
+      <a class="btn warm" href="https://github.com/theskysanctum/netstar-shell/releases/latest">Download NetStar Shell</a>
+      <a class="btn cyan" href="#projects">Explore every project</a>
+    </div>
+    <div class="pills" aria-label="NetStar runs on">
+      <span class="pill">Windows</span>
+      <span class="pill">Android</span>
+      <span class="pill">Shared core</span>
+      <span class="pill">One family</span>
+    </div>
+  </div>
+  <div class="logo-stage">
+    <svg class="stage-traces" viewBox="0 0 560 320" preserveAspectRatio="none" aria-hidden="true">
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">
+        <path d="M18 58h78l22 22h92" stroke="#FFD43B" opacity=".42"/>
+        <path d="M18 82h64l20 20h74" stroke="#FF8A2A" opacity=".3"/>
+        <path d="M542 254h-82l-22-22h-88" stroke="#6FD3F5" opacity=".48"/>
+        <path d="M542 278h-64l-20-20h-64" stroke="#F0336A" opacity=".34"/>
+      </g>
+      <g fill="#FFD43B" opacity=".62">
+        <circle cx="118" cy="58" r="2.8"/><circle cx="210" cy="80" r="2.8"/>
+      </g>
+      <g fill="#6FD3F5" opacity=".7">
+        <circle cx="460" cy="254" r="2.8"/><circle cx="350" cy="232" r="2.8"/>
+      </g>
+      <g fill="#F0336A" opacity=".6">
+        <circle cx="394" cy="278" r="2.5"/>
+      </g>
+    </svg>
+    <figure><img src="netstar-logo.png" width="1103" height="251" alt="NetStar"></figure>
+    <div class="stage-chips" aria-hidden="true"><span>Apps</span><span>Devices</span><span>Tools</span></div>
+  </div>
 </div>
-</div>
-<figure class="logo"><img src="netstar-logo.png" width="1103" height="251" alt="NetStar"></figure>
-</div></header>
+</header>
 
 <main>
 <section id="projects"><div class="wrap">
-<h2>Projects</h2>
-<p class="lede">Every app, device tool and library in the NetStar family.</p>
+  <div class="sec-head">
+    <div>
+      <div class="eyebrow">Projects</div>
+      <h2>Every piece of the family.</h2>
+      <p class="lede">Apps, device helpers, wallpapers, games, downloads and care, all in one place.</p>
+    </div>
+  </div>
 
-<div class="group">
-<h3>Apps and devices</h3>
-<ul class="list">
-<li><a class="row" href="https://github.com/theskysanctum/netstar-shell/releases/latest"><span class="tile">NS</span><div><b>NetStar Shell <span class="tag">Windows</span></b><span>Your whole PC on one screen: programs, sites, films, shops and games, with its own bar and a console view for a controller.</span></div><em>Download</em></a></li>
-<li><a class="row" href="https://github.com/theskysanctum/netstar-remote/releases/latest"><span class="tile">NR</span><div><b>NetStar Remote <span class="tag">Android</span></b><span>Turns a phone into NetStar Shell's trackpad, keyboard and notification relay.</span></div><em>Get APK</em></a></li>
-<li><a class="row" href="https://theskysanctum.com/netstar-adapt/"><span class="tile">NA</span><div><b>NetStar Adapt <span class="tag">Android</span></b><span>Turns a phone into a USB network adapter with a dark, one-screen helper.</span></div><em>Open site</em></a></li>
-<li><a class="row" href="https://github.com/theskysanctum/netstar-launcher"><span class="tile">NL</span><div><b>NetStar Launcher <span class="tag">Android</span></b><span>A simple Android home screen for the NetStar family, with the NetStar banner, your apps and themes.</span></div><em>GitHub</em></a></li>
-<li><a class="row" href="https://github.com/theskysanctum/netstar-play"><span class="tile">NP</span><div><b>NetStar Play <span class="tag">Desktop</span></b><span>A fullscreen, pad-driven frontend for the emulated game library, started from NetStar Shell's rail.</span></div><em>GitHub</em></a></li>
-<li><a class="row" href="https://github.com/theskysanctum/netstar-escapes"><span class="tile">NE</span><div><b>NetStar Escapes <span class="tag">Decor</span></b><span>Wallpaper scenes for your desktop, with scenes that move with the room and with the music.</span></div><em>GitHub</em></a></li>
-<li><a class="row" href="https://github.com/theskysanctum/netstar-escapes-android"><span class="tile">EA</span><div><b>NetStar Escapes Android <span class="tag">Android</span></b><span>HTML and video live wallpapers for the phone, with a wallpaper library.</span></div><em>GitHub</em></a></li>
-<li><a class="row" href="https://theskysanctum.com/netcare/"><span class="tile">NC</span><div><b>NetCare <span class="tag">Android and web</span></b><span>Self-care skills in plain words, with a planner, reminders, mood check-ins and a diary.</span></div><em>Open site</em></a></li>
-</ul>
-</div>
+  <div class="group">
+    <div class="group-head"><span class="dot"></span><h3>Apps and devices</h3><span class="rule"></span><span class="count">8 projects</span></div>
+    <ul class="cards">
+      <li><a class="card g-gold" href="https://github.com/theskysanctum/netstar-shell/releases/latest"><div class="card-top"><span class="mark">NS</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Shell</b><span class="tag">Windows</span></div><p>Your whole PC on one screen: programs, sites, films, shops and games, with its own bar and a console view for a controller.</p><span class="go">Download <span aria-hidden="true">↗</span></span></a></li>
+      <li><a class="card g-orange" href="https://github.com/theskysanctum/netstar-remote/releases/latest"><div class="card-top"><span class="mark">NR</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Remote</b><span class="tag">Android</span></div><p>Turns a phone into NetStar Shell's trackpad, keyboard and notification relay.</p><span class="go">Get APK <span aria-hidden="true">↗</span></span></a></li>
+      <li><a class="card g-cyan" href="https://theskysanctum.com/netstar-adapt/"><div class="card-top"><span class="mark">NA</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Adapt</b><span class="tag">Android</span></div><p>Turns a phone into a USB network adapter with a dark, one-screen helper.</p><span class="go">Open site <span aria-hidden="true">↗</span></span></a></li>
+      <li><a class="card g-pink" href="https://github.com/theskysanctum/netstar-launcher"><div class="card-top"><span class="mark">NL</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Launcher</b><span class="tag">Android</span></div><p>A simple Android home screen for the NetStar family, with the NetStar banner, your apps and themes.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
+      <li><a class="card g-coral" href="https://github.com/theskysanctum/netstar-play"><div class="card-top"><span class="mark">NP</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Play</b><span class="tag">Desktop</span></div><p>A fullscreen, pad-driven frontend for the emulated game library, started from NetStar Shell's rail.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
+      <li><a class="card g-mix" href="https://github.com/theskysanctum/netstar-escapes"><div class="card-top"><span class="mark">NE</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Escapes</b><span class="tag">Decor</span></div><p>Wallpaper scenes for your desktop, with scenes that move with the room and with the music.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
+      <li><a class="card g-cyan" href="https://github.com/theskysanctum/netstar-escapes-android"><div class="card-top"><span class="mark">EA</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Escapes Android</b><span class="tag">Android</span></div><p>HTML and video live wallpapers for the phone, with a wallpaper library.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
+      <li><a class="card g-pink" href="https://theskysanctum.com/netcare/"><div class="card-top"><span class="mark">NC</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetCare</b><span class="tag">Android + web</span></div><p>Self-care skills in plain words, with a planner, reminders, mood check-ins and a diary. Part of the NetStar family.</p><span class="go">Open site <span aria-hidden="true">↗</span></span></a></li>
+    </ul>
+  </div>
 
-<div class="group">
-<h3>Core and tools</h3>
-<ul class="list">
-<li><a class="row" href="https://github.com/theskysanctum/netstar-core"><span class="tile">CO</span><div><b>NetStar Core</b><span>The shared platform table, RetroArch core map and emulator config helpers that the apps run on.</span></div><em>GitHub</em></a></li>
-<li><a class="row" href="https://github.com/theskysanctum/netstar-store"><span class="tile">ST</span><div><b>NetStar Store</b><span>Installs emulators and tools from plain URLs, then wires them together with the core.</span></div><em>GitHub</em></a></li>
-<li><a class="row" href="https://github.com/theskysanctum/netstar-downloads"><span class="tile">DL</span><div><b>NetStar Downloads</b><span>An aria2c queue that files finished ROMs into the right platform folders.</span></div><em>GitHub</em></a></li>
-<li><a class="row" href="https://github.com/theskysanctum/netstar-rgsx"><span class="tile">RG</span><div><b>NetStar RGSX</b><span>Browses a third-party catalogue of platforms and games.</span></div><em>GitHub</em></a></li>
-<li><a class="row" href="https://github.com/theskysanctum/netstar-extensions"><span class="tile">EX</span><div><b>NetStar Extensions</b><span>Extra NetStar tools in one folder, including Disc Builder and Disc Loader.</span></div><em>GitHub</em></a></li>
-</ul>
-</div>
+  <div class="group">
+    <div class="group-head"><span class="dot" style="background:var(--cyan)"></span><h3>Core and tools</h3><span class="rule"></span><span class="count">5 projects</span></div>
+    <ul class="cards">
+      <li><a class="card g-gold" href="https://github.com/theskysanctum/netstar-core"><div class="card-top"><span class="mark">CO</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Core</b></div><p>The shared platform table, RetroArch core map and emulator config helpers that the apps run on.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
+      <li><a class="card g-orange" href="https://github.com/theskysanctum/netstar-store"><div class="card-top"><span class="mark">ST</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Store</b></div><p>Installs emulators and tools from plain URLs, then wires them together with the core.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
+      <li><a class="card g-cyan" href="https://github.com/theskysanctum/netstar-downloads"><div class="card-top"><span class="mark">DL</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Downloads</b></div><p>An aria2c queue that files finished ROMs into the right platform folders.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
+      <li><a class="card g-coral" href="https://github.com/theskysanctum/netstar-rgsx"><div class="card-top"><span class="mark">RG</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar RGSX</b></div><p>Browses a third-party catalogue of platforms and games.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
+      <li><a class="card g-pink" href="https://github.com/theskysanctum/netstar-extensions"><div class="card-top"><span class="mark">EX</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Extensions</b></div><p>Extra NetStar tools in one folder, including Disc Builder and Disc Loader.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
+    </ul>
+  </div>
 
-<div class="group">
-<h3>Archived</h3>
-<ul class="list">
-<li><a class="row" href="https://github.com/theskysanctum/netstar-roms"><span class="tile">RM</span><div><b>NetStar ROMs <span class="tag">Archived</span></b><span>Its window now lives in NetStar Play.</span></div><em>GitHub</em></a></li>
-<li><a class="row" href="https://github.com/theskysanctum/netstar-setup"><span class="tile">SU</span><div><b>NetStar Setup <span class="tag">Archived</span></b><span>Its window now lives in NetStar Play.</span></div><em>GitHub</em></a></li>
-</ul>
-</div>
+  <div class="group">
+    <div class="group-head"><span class="dot" style="background:var(--muted)"></span><h3>Archived</h3><span class="rule"></span><span class="count">2 projects</span></div>
+    <ul class="cards archive">
+      <li><a class="card g-mix" href="https://github.com/theskysanctum/netstar-roms"><div class="card-top"><span class="mark">RM</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar ROMs</b><span class="tag">Archived</span></div><p>Its window now lives in NetStar Play.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
+      <li><a class="card g-cyan" href="https://github.com/theskysanctum/netstar-setup"><div class="card-top"><span class="mark">SU</span><span class="arrow" aria-hidden="true">↗</span></div><div class="card-title"><b>NetStar Setup</b><span class="tag">Archived</span></div><p>Its window now lives in NetStar Play.</p><span class="go">GitHub <span aria-hidden="true">↗</span></span></a></li>
+    </ul>
+  </div>
 </div></section>
 
 <section id="shell"><div class="wrap">
-<h2>Inside NetStar Shell</h2>
-<p class="lede">The Windows launcher that started the family. It carries its own bar, two views and a shelf for the things you use every day.</p>
-<ul class="facts">
-<li><b>Hubs</b><span><b>1,691</b><span>sites on the Hubs shelves, from NetStar Shell, FMHY, The Index and the r/Piracy megathread, the Adult ones behind the chip included</span></span></li>
-<li class="wide"><b>Hubs</b> — 330 sites NetStar Shell ships, 1,122 from FMHY, 177 from The Index and 62 from the megathread</li>
-<li class="wide">Adult chip — 248 adult sites in 18 kinds on Hubs</li>
-<li class="wide">Games shelf — one shelf for every game, and 595 adult games on the Games shelf</li>
-<li class="wide"><b>Shopping</b> — 105 shops in 17 kinds, from marketplaces to books, music and deals. One shelf, one kind at a time: 105 shops in 17 kinds, one kind at a time.</li>
-<li><b>Emulation</b> — 195 platforms and 61 cores in the shipped core</li>
-<li><b>Look and control</b> — one theme picked from 128 colours, a controller from the couch or a keyboard and mouse at the desk</li>
-</ul>
-<p style="margin-top:1rem"><a class="btn" href="https://github.com/theskysanctum/netstar-shell">NetStar Shell on GitHub</a></p>
+  <div class="shell-panel">
+    <svg class="panel-traces" viewBox="0 0 640 460" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">
+        <path d="M660 54h-120l-28 28h-150l-24-24h-126" stroke="#FFD43B" opacity=".28"/>
+        <path d="M660 86h-104l-24 24h-130" stroke="#F0336A" opacity=".22"/>
+        <path d="M660 396h-160l-30-30h-134l-24 24h-78" stroke="#6FD3F5" opacity=".3"/>
+      </g>
+      <g fill="none" stroke-width="2">
+        <circle cx="512" cy="82" r="4" stroke="#FFD43B" opacity=".45"/>
+        <circle cx="500" cy="366" r="4" stroke="#6FD3F5" opacity=".5"/>
+      </g>
+    </svg>
+    <div class="shell-intro">
+      <div class="eyebrow">Inside the launcher</div>
+      <h2><span class="grad">NetStar Shell</span></h2>
+      <p>The Windows launcher that started the family. It carries its own bar, a console view for the couch and a shelf for the things you use every day.</p>
+      <a class="btn cyan" href="https://github.com/theskysanctum/netstar-shell">NetStar Shell on GitHub</a>
+    </div>
+    <div class="shell-stats">
+      <div class="big-stat"><b>1,691</b><span>sites on the Hubs shelves, from NetStar Shell, FMHY, The Index and the r/Piracy megathread, the Adult ones behind the chip included</span></div>
+      <ul class="stat-lines">
+        <li><b>Hubs</b> — 330 sites NetStar Shell ships, 1,122 from FMHY, 177 from The Index and 62 from the megathread</li>
+        <li>Adult chip — 248 adult sites in 18 kinds on Hubs</li>
+        <li>Games shelf — one shelf for every game, and 595 adult games on the Games shelf</li>
+        <li><b>Shopping</b> — 105 shops in 17 kinds, from marketplaces to books, music and deals. One shelf, one kind at a time: 105 shops in 17 kinds, one kind at a time.</li>
+        <li><b>Emulation</b> — 195 platforms and 61 cores in the shipped core</li>
+      </ul>
+      <p class="shell-extra">One theme picked from 128 colours · a controller from the couch or a keyboard and mouse at the desk</p>
+    </div>
+  </div>
 </div></section>
 
 <section id="about"><div class="wrap">
-<h2>About NetStar</h2>
-<div class="about">
-<p>NetStar is a massive app and device ecosystem from The Sky Sanctum. It runs on Windows and Android, covers the desktop, the phone, the couch and the emulated game library, and keeps one shared core and one look across its apps.</p>
-<p>New pieces join the family over time. The projects live on <a href="https://github.com/theskysanctum">GitHub</a>, and this page lists them all.</p>
-</div>
+  <div class="about-grid">
+    <div>
+      <div class="eyebrow">About</div>
+      <h2>One family. <span class="grad">One look.</span></h2>
+    </div>
+    <div>
+      <p>NetStar is a massive app and device ecosystem from The Sky Sanctum. It runs on Windows and Android, covers the desktop, the phone, the couch and the emulated game library, and keeps one shared core and one bold look across its apps.</p>
+      <p>New pieces join the family over time. Every project lives on GitHub, and this page lists them all.</p>
+      <div class="about-links">
+        <a href="https://github.com/theskysanctum">GitHub <span aria-hidden="true">↗</span></a>
+        <a href="https://theskysanctum.com/">The Sky Sanctum <span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+  </div>
 </div></section>
 </main>
 
-<footer><div class="wrap">
-<span>NetStar • a project of The Sky Sanctum</span>
-<a href="https://github.com/theskysanctum">GitHub</a>
-<a href="https://theskysanctum.com/">The Sky Sanctum</a>
-<a href="#top">Back to top</a>
+<footer><div class="wrap footer-inner">
+  <a class="footer-brand" href="#top"><img src="favicon.svg" alt="" width="24" height="24">NetStar</a>
+  <span>NetStar • a project of The Sky Sanctum</span>
+  <nav aria-label="Footer">
+    <a href="https://github.com/theskysanctum">GitHub</a>
+    <a href="https://theskysanctum.com/">The Sky Sanctum</a>
+    <a href="#top">Back to top</a>
+  </nav>
 </div></footer>
 </body>
 </html>
