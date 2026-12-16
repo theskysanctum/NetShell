@@ -1,5 +1,6 @@
 {
-  "name": "netstar-shell",
+  "name": "netstar-launcher",
+  "productName": "NetStar Launcher",
   "version": "0.1.0",
   "private": true,
   "description": "A tray-based, controller-friendly app and web launcher for Windows, built with Electron and web tech",

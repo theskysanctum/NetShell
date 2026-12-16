@@ -112,7 +112,7 @@ function dllFromZip(buffer) {
 
 function download(url, redirects = REDIRECTS) {
   return new Promise((resolve, reject) => {
-    const request = https.get(url, { headers: { 'user-agent': 'NetStar Shell' } }, (response) => {
+    const request = https.get(url, { headers: { 'user-agent': 'NetStar Launcher' } }, (response) => {
       const status = response.statusCode || 0
       if (status >= 300 && status < 400 && response.headers.location) {
         response.resume()

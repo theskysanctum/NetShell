@@ -27,14 +27,14 @@ jobs:
   installer:
     runs-on: windows-latest
     steps:
-      - name: Check out NetStar Shell
+      - name: Check out NetStar Launcher
         uses: actions/checkout@v7
 
       # The installer lays the launcher down with one program beside it: the Store, which installs
       # every other program (Play, Downloads, RGSX, Escapes) into the same folder with this same
-      # runtime. netstar-shell.iss reads it as ..\netstar-store from installer/, which is the checkout
+      # runtime. netstar-launcher.iss reads it as ..\netstar-store from installer/, which is the checkout
       # root, so it is cloned into this workspace (the .gitignore already covers that folder, which
-      # is how it sits on a working machine too). Its own node_modules is not needed: netstar-shell.iss
+      # is how it sits on a working machine too). Its own node_modules is not needed: netstar-launcher.iss
       # leaves that out of the install, and the runtime it starts comes from this project's
       # node_modules.
       #
@@ -99,7 +99,7 @@ jobs:
             $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
           }
           if (-not (Test-Path $iscc)) { throw "ISCC.exe not found at $iscc" }
-          & $iscc 'installer\netstar-shell.iss'
+          & $iscc 'installer\netstar-launcher.iss'
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
           Get-ChildItem dist | Format-Table Name, Length
 
@@ -110,7 +110,7 @@ jobs:
       - name: Check the installer
         shell: pwsh
         run: |
-          $installers = @(Get-ChildItem dist -Filter 'NetStar-Shell-Setup-*.exe' -ErrorAction SilentlyContinue)
+          $installers = @(Get-ChildItem dist -Filter 'NetStar-Launcher-Setup-*.exe' -ErrorAction SilentlyContinue)
           if ($installers.Count -eq 0) { throw 'The build produced no installer in dist, so there is nothing to release.' }
           $minimum = 40MB
           foreach ($file in $installers) {
@@ -128,13 +128,13 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: build-${{ github.run_number }}
-          name: NetStar Shell build ${{ github.run_number }}
+          name: NetStar Launcher build ${{ github.run_number }}
           body: |
-            The NetStar Shell installer, built from ${{ github.sha }} on ${{ github.ref_name }}.
+            The NetStar Launcher installer, built from ${{ github.sha }} on ${{ github.ref_name }}.
 
             Run it and it lays the launcher down with the programs that work beside it, and can fetch
             the Ninite bundle of usual programs in the same pass.
-          files: dist/NetStar-Shell-Setup-*.exe
+          files: dist/NetStar-Launcher-Setup-*.exe
           fail_on_unmatched_files: true
 
       # Every build is a 130 MB installer, and one per commit would fill the releases page with

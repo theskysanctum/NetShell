@@ -68,7 +68,7 @@ function send(message) {
 
 // --- Asking the computer for something --------------------------------------------------------
 //
-// Everything the phone wants from NetStar Shell itself goes through one shape: a call with a method and
+// Everything the phone wants from NetStar Launcher itself goes through one shape: a call with a method and
 // its arguments, answered by one result carrying the same id. The desktop side decides which methods
 // exist, so the phone never has to know how the launcher reads its shelves or starts a tile.
 
@@ -642,7 +642,7 @@ function openSettings() {
 el('settings').addEventListener('click', () => pushScreen('settings'))
 
 // The search button asks the Android app for the same UDP probe the app starts with, then lists
-// every NetStar Shell computer that answers. A tap on one opens its page in the app. A browser has no
+// every NetStar Launcher computer that answers. A tap on one opens its page in the app. A browser has no
 // bridge to scan the network, so it says where the search lives.
 async function searchComputers() {
   const button = el('find-computers')
@@ -669,7 +669,7 @@ async function searchComputers() {
   }
   button.disabled = false
   if (!Array.isArray(found) || found.length === 0) {
-    line.textContent = 'No computer answered. Keep this phone on the same Wi-Fi as NetStar Shell.'
+    line.textContent = 'No computer answered. Keep this phone on the same Wi-Fi as NetStar Launcher.'
     return
   }
   line.hidden = true
@@ -706,7 +706,7 @@ el('find-computers').addEventListener('click', searchComputers)
 
 if (el('open-android')) el('open-android').addEventListener('click', () => pushScreen('android'))
 
-// The button under the pad is the taskbar launcher button: it shows or hides the NetStar Shell launcher.
+// The button under the pad is the taskbar launcher button: it shows or hides the NetStar Launcher launcher.
 el('launcher-key').addEventListener('click', async () => {
   const result = await call('launcher.toggle')
   if (!result.ok) say(result.error)

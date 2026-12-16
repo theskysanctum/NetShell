@@ -4,7 +4,7 @@ const path = require('node:path')
 const { BrowserWindow, ipcMain, screen } = require('electron')
 const ui = require('./ui')
 
-// A right click on NetStar Shell's bar asks first. The question is a small window of its own, one at a
+// A right click on NetStar Launcher's bar asks first. The question is a small window of its own, one at a
 // time: a second right click while it is open does nothing, so a stray double-click cannot stack
 // dialogs or start two closes.
 const WIDTH = 460
@@ -64,7 +64,7 @@ function ask(title) {
     fullscreenable: false,
     skipTaskbar: true,
     alwaysOnTop: true,
-    title: 'NetStar Shell close',
+    title: 'NetStar Launcher close',
     webPreferences: {
       preload: path.join(__dirname, 'confirm-preload.js'),
       contextIsolation: true,

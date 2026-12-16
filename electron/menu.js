@@ -51,11 +51,11 @@ const ROWS = [
   { id: 'volume-up', section: 'System', label: 'Volume up', icon: 'volume_up' },
   { id: 'volume-down', section: 'System', label: 'Volume down', icon: 'volume_down' },
   { id: 'volume-mute', section: 'System', label: 'Mute', icon: 'volume_off' },
-  { id: 'restart', section: 'System', label: 'Restart NetStar Shell', icon: 'restart_alt' },
+  { id: 'restart', section: 'System', label: 'Restart NetStar Launcher', icon: 'restart_alt' },
 ]
 
 // What each row asks the Windows helper for: the keyboard's own media and volume keys, so whatever is
-// playing answers them and NetStar Shell never has to know who that is.
+// playing answers them and NetStar Launcher never has to know who that is.
 const KEYS = {
   'media-playpause': 'playpause',
   'media-next': 'next',

@@ -382,7 +382,7 @@ const POWER_ACTIONS = [
 // tray icon to quit from. Kiosk mode is the one thing that takes it away again.
 function powerActionList() {
   if (prefs.kiosk) return POWER_ACTIONS
-  return [...POWER_ACTIONS, { id: 'exit', label: 'Exit NetStar Shell' }]
+  return [...POWER_ACTIONS, { id: 'exit', label: 'Exit NetStar Launcher' }]
 }
 
 // Kiosk mode is the one preference that changes a menu rather than the look, so its switch says what
@@ -391,8 +391,8 @@ function renderKiosk() {
   if (!kioskToggle) return
   kioskToggle.textContent = prefs.kiosk ? 'Turn off kiosk mode' : 'Turn on kiosk mode'
   kioskNote.textContent = prefs.kiosk
-    ? 'Kiosk mode is on: the power menu has no Exit NetStar Shell, so the bar stays up until this switch is turned off.'
-    : 'Kiosk mode hides Exit NetStar Shell from the power menu, so the bar cannot be closed from NetStar Shell itself. Everything else stays usable, and this switch turns it back off.'
+    ? 'Kiosk mode is on: the power menu has no Exit NetStar Launcher, so the bar stays up until this switch is turned off.'
+    : 'Kiosk mode hides Exit NetStar Launcher from the power menu, so the bar cannot be closed from NetStar Launcher itself. Everything else stays usable, and this switch turns it back off.'
 }
 
 function renderSounds() {
@@ -519,7 +519,7 @@ function refreshPowerActions() {
 kioskToggle.addEventListener('click', async () => {
   const turningOn = !prefs.kiosk
   // With a parental PIN in use, the kiosk switch is behind the same PIN as the shelf: otherwise the
-  // one control that hides Exit NetStar Shell could be changed by the person it is meant to keep in.
+  // one control that hides Exit NetStar Launcher could be changed by the person it is meant to keep in.
   if (api && typeof api.parental === 'function') {
     let saved = null
     try {
@@ -1466,7 +1466,7 @@ function extensionPrograms() {
 
 // What the tab says with no extension folder to show.
 function emptyExtensionsText() {
-  return `No extensions yet. Put a folder with an extension.json in ${'%APPDATA%'}\\NetStar Shell\\Extensions.`
+  return `No extensions yet. Put a folder with an extension.json in your Extensions folder.`
 }
 
 function selectedAppCategory() {
@@ -1837,7 +1837,7 @@ function renderSearch(query) {
   searchGrid.hidden = true
   if (!api) {
     emptyEl.hidden = false
-    emptyEl.textContent = 'This window only works inside NetStar Shell. Start it with npm start.'
+    emptyEl.textContent = 'This window only works inside NetStar Launcher. Start it with npm start.'
     return
   }
   if (!loaded) {
@@ -2219,7 +2219,7 @@ function renderMedia() {
 
   if (!api) {
     emptyEl.hidden = false
-    emptyEl.textContent = 'This window only works inside NetStar Shell. Start it with npm start.'
+    emptyEl.textContent = 'This window only works inside NetStar Launcher. Start it with npm start.'
     return
   }
   if (!mediaLoaded) {
@@ -2357,7 +2357,7 @@ function render() {
 
   if (!api) {
     emptyEl.hidden = false
-    emptyEl.textContent = 'This window only works inside NetStar Shell. Start it with npm start.'
+    emptyEl.textContent = 'This window only works inside NetStar Launcher. Start it with npm start.'
     return
   }
 
@@ -3373,7 +3373,7 @@ const SECTIONS = {
   wifi: { title: 'Wi-Fi', subtitle: 'Wireless networks, radio and saved profiles.' },
   bluetooth: { title: 'Bluetooth', subtitle: 'Radio, paired devices and pairing.' },
   audio: { title: 'Audio', subtitle: 'Output, input, volume and mute.' },
-      display: { title: 'Display', subtitle: 'The screen NetStar Shell uses, plus monitors and the primary display.' },
+      display: { title: 'Display', subtitle: 'The screen NetStar Launcher uses, plus monitors and the primary display.' },
   power: { title: 'Power', subtitle: 'Battery, power plans and shut down actions.' },
   family: {
     title: 'Family Management',
@@ -3386,7 +3386,7 @@ const SECTIONS = {
   devices: { title: 'Devices', subtitle: 'The NetStar Remote phone app, and the phones paired with this computer.' },
   credentials: {
     title: 'API',
-    subtitle: 'The keys for the services NetStar Shell talks to.',
+    subtitle: 'The keys for the services NetStar Launcher talks to.',
   },
   advanced: {
     title: 'Advanced',
@@ -4102,7 +4102,7 @@ async function loadPrefs() {
   renderSounds()
   renderForceView()
   // The menu was drawn from the defaults before the saved preferences arrived, so kiosk mode only
-  // takes Exit NetStar Shell away here.
+  // takes Exit NetStar Launcher away here.
   refreshPowerActions()
 }
 
@@ -4447,7 +4447,7 @@ async function checkForUpdates() {
   }
   if (result.newer && result.latest && result.latest.url) {
     updateNote.textContent = result.latest.setup
-      ? `${result.latest.name} is newer than this build. Installing it closes NetStar Shell and starts it again when the setup is done.`
+      ? `${result.latest.name} is newer than this build. Installing it closes NetStar Launcher and starts it again when the setup is done.`
       : `${result.latest.name} is newer than this build, but that release carries no installer.`
     updateOpen.hidden = !result.latest.setup
     updatePage.hidden = false
@@ -7313,7 +7313,7 @@ profileImport.addEventListener('click', async () => {
   if (!result || result.cancelled) return
   profileNote.hidden = false
   profileNote.textContent = result.ok
-    ? 'Profile restored. NetStar Shell is restarting to read it.'
+    ? 'Profile restored. NetStar Launcher is restarting to read it.'
     : result.error || 'The profile could not be restored.'
 })
 
@@ -7330,7 +7330,7 @@ if (api && typeof api.onUpdateStatus === 'function') {
         : `Downloading ${message.name || 'the installer'}…`
       return
     }
-    if (message.phase === 'install') updateNote.textContent = 'Downloaded. Closing NetStar Shell to install…'
+    if (message.phase === 'install') updateNote.textContent = 'Downloaded. Closing NetStar Launcher to install…'
   })
 }
 
@@ -7353,7 +7353,7 @@ updateOpen.addEventListener('click', async () => {
   }
   updateOpen.hidden = true
   updatePage.hidden = true
-  updateNote.textContent = 'Installing. NetStar Shell closes now and comes back when the setup is done.'
+  updateNote.textContent = 'Installing. NetStar Launcher closes now and comes back when the setup is done.'
 })
 
 updatePage.addEventListener('click', () => {

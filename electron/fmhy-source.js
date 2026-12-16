@@ -2,7 +2,7 @@
 
 // The FMHY shelves, read from the wiki's own markdown. This module does the reading and the parsing
 // and nothing else, so the harvest that is checked into the repo (scripts/fmhy-harvest.js) and the
-// refresh NetStar Shell runs for itself (electron/fmhy-live.js) take the list the same way. FMHY moves its
+// refresh NetStar Launcher runs for itself (electron/fmhy-live.js) take the list the same way. FMHY moves its
 // sections and its sites; one parser means the two can never disagree about what the wiki lists.
 //
 // Only the sections that point at a site to watch, listen to or read are taken. FMHY's tools, clients,
@@ -161,7 +161,7 @@ function slug(text) {
 }
 
 async function readPage(page) {
-  const response = await fetch(SOURCE + page + '.md', { headers: { 'user-agent': 'NetStar Shell FMHY harvest' } })
+  const response = await fetch(SOURCE + page + '.md', { headers: { 'user-agent': 'NetStar Launcher FMHY harvest' } })
   if (!response.ok) throw new Error(page + '.md: HTTP ' + response.status)
   return response.text()
 }
