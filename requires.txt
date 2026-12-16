@@ -1,4 +1,4 @@
-# NetStar Shell external requirements
+# NetStar Launcher external requirements
 # The installer must install or include every application marked required = true below.
 # Paths are checked in the order listed. Keep these in sync with electron/required-apps.js.
 

@@ -1,6 +1,6 @@
 'use strict'
 
-// NetStar Shell's notifications, ported from GridShell's ScreenshotToastWindow: a dark card in the
+// NetStar Launcher's notifications, ported from GridShell's ScreenshotToastWindow: a dark card in the
 // top-right corner of the working area with the accent as a hairline, sliding in from the right
 // while it fades up, gone again after a few seconds. It never takes the keyboard or the foreground
 // — Notifications are not something to be interrupted by — and clicking one runs its action.
@@ -122,7 +122,7 @@ function open() {
     // A notification must never take the keyboard from what the user is doing.
     focusable: false,
     hasShadow: false,
-    title: 'NetStar Shell notification',
+    title: 'NetStar Launcher notification',
     webPreferences: {
       preload: path.join(__dirname, 'toast-preload.js'),
       contextIsolation: true,

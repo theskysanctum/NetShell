@@ -6,7 +6,7 @@ out/
 .freebuff/
 
 # Credentials never live in the repository: they are entered in Settings → API and stored in the
-# NetStar Shell profile as userData/api.json (IGDB can also come from NETSTAR_IGDB_CLIENT_ID and
+# NetStar Launcher profile as userData/api.json (IGDB can also come from NETSTAR_IGDB_CLIENT_ID and
 # NETSTAR_IGDB_CLIENT_SECRET). These patterns are the belt to that brace, in case a copy is ever
 # dropped in here while testing.
 igdb.json

@@ -38,7 +38,7 @@ let heard = false
 // Resolves when the helper's first line arrives, or after a moment, so the first ask waits for it.
 let firstLine = null
 let firstLineDone = null
-// The picture of the film on screen in NetStar Shell's own player, and when it was taken.
+// The picture of the film on screen in NetStar Launcher's own player, and when it was taken.
 let frame = null
 
 /**
@@ -52,7 +52,7 @@ function appName(raw) {
   name = name.replace(/\.exe$/i, '')
   name = name.replace(/_[a-z0-9]{13}$/i, '')
   // The launcher itself can hold a media session, and "electron" says nothing to a person.
-  if (/^electron$/i.test(name)) return 'NetStar Shell'
+  if (/^electron$/i.test(name)) return 'NetStar Launcher'
   return name
 }
 
@@ -142,7 +142,7 @@ function start() {
 }
 
 /**
- * A film on screen in NetStar Shell's own player. That window is part of this program and Windows does not
+ * A film on screen in NetStar Launcher's own player. That window is part of this program and Windows does not
  * offer it as a media session, so it is read here, and the picture is a picture of the frame itself —
  * a screencap — taken no more often than every second and a half.
  */
@@ -172,14 +172,14 @@ async function filmAnswer() {
     title: state.title,
     artist: '',
     album: '',
-    app: 'NetStar Shell',
+    app: 'NetStar Launcher',
     status: state.playing ? 'Playing' : state.ended ? 'Ended' : 'Paused',
     artKey: frame ? frame.key : '',
   }
 }
 
 /**
- * What is playing now. A film in NetStar Shell's own player wins, because it is what the person just
+ * What is playing now. A film in NetStar Launcher's own player wins, because it is what the person just
  * started; otherwise it is what Windows' media session says. The first ask waits a moment for the
  * helper's first line, so the page draws the track rather than "nothing" while it is starting.
  */

@@ -2,7 +2,7 @@
 
 // The Games tab's own entries: the games added by hand.
 //
-// Three kinds, because NetStar Shell starts them in three different ways:
+// Three kinds, because NetStar Launcher starts them in three different ways:
 //   pc    an executable or shortcut, started and maximized (launch-maximized.js)
 //   rom   a file for one platform, started by the vendored core. These are the entries added before
 //         emulation moved into the launcher: nothing adds one now, but they still edit and start.
@@ -363,7 +363,7 @@ async function update(id, input = {}) {
 
   if (entry.kind === 'rom' && hasText(input.platform)) {
     const platform = core.platforms.find(String(input.platform))
-    if (platform === null) return { ok: false, error: `"${input.platform}" is not a platform NetStar Shell knows.` }
+    if (platform === null) return { ok: false, error: `"${input.platform}" is not a platform NetStar Launcher knows.` }
     entry.platform = platform.slug
   }
 

@@ -18,6 +18,9 @@ const {
   Tray,
 } = require('electron')
 
+// Keep the profile folder from before the rename, so existing settings and user data keep working.
+app.setPath('userData', path.join(app.getPath('appData'), 'netstar-shell'))
+
 const apiKeys = require('./api-keys')
 const autostart = require('./autostart')
 const buildInfo = require('./build-info')
@@ -122,7 +125,7 @@ const extensions = require('./extensions')
 const { wiring } = require('../vendor/netstar-core')
 const winkey = require('./winkey')
 
-// The bar's page makes NetStar Shell's cues, and none of them follows a click of the user's, so the
+// The bar's page makes NetStar Launcher's cues, and none of them follows a click of the user's, so the
 // autoplay policy would hold the first ones back and leave the start-up chime silent.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 
@@ -153,7 +156,7 @@ let tray = null
 let quitting = false
 // Set while Windows is ending the session: nothing in here may delay a sign-out.
 let sessionEnding = false
-// Read from the saved preferences: whether the menus offer a way out of NetStar Shell at all.
+// Read from the saved preferences: whether the menus offer a way out of NetStar Launcher at all.
 let kioskMode = false
 // Read from the saved preferences: whether the controller picks the launcher's view.
 let viewStyle = 'auto'
@@ -174,7 +177,7 @@ function phoneThemeOf(saved) {
 // lets that one request past the refusal in before-quit. Nothing else sets it: the Exit item and every
 // other way out still meet kiosk mode's hold.
 let quitRequested = false
-// A pad owner reads the controller itself: every emulator NetStar Shell knows how to wire. While one is
+// A pad owner reads the controller itself: every emulator NetStar Launcher knows how to wire. While one is
 // open the virtual pad is unplugged and the pointer mapping stands aside, so the owner sees one real
 // controller and answers to it instead of to a second, virtual one.
 const EMULATOR_EXES = new Set(
@@ -185,7 +188,7 @@ const EMULATOR_EXES = new Set(
 
 /**
  * The window a game is in right now — an emulator or a guarded title that owns the pad and is in
- * front — or null. The popup menu offers to leave it; NetStar Shell is never that window.
+ * front — or null. The popup menu offers to leave it; NetStar Launcher is never that window.
  */
 async function gameInFront() {
   try {
@@ -206,7 +209,7 @@ function isPadOwner(item) {
   return EMULATOR_EXES.has(path.win32.basename(String(item.exe || '').toLowerCase()))
 }
 
-// RetroArch reads NetStar Shell's virtual Xbox pad — its config is wired to XInput, which sees nothing
+// RetroArch reads NetStar Launcher's virtual Xbox pad — its config is wired to XInput, which sees nothing
 // else here — so its window must not take that pad away. Every other emulator opens the real
 // controller itself, and for those the bridge still stands down.
 function readsVirtualPad(item) {
@@ -243,7 +246,7 @@ function logRenderer(win, tag) {
   })
 }
 
-// Windows' own taskbar is hidden while NetStar Shell runs and taskbar.js widens the work area to the whole
+// Windows' own taskbar is hidden while NetStar Launcher runs and taskbar.js widens the work area to the whole
 // display, so the launcher covers the display: no strip of desktop shows below it while the bar is
 // away. The page keeps its own elements clear of the bar, which floats over the bottom edge.
 function overlayBounds() {
@@ -330,7 +333,7 @@ function layout() {
   overlayWin.setBounds(overlayStyle === 'menu' ? menuBounds() : overlayBounds())
 }
 
-// NetStar Shell is a tray app that keeps a launcher in front on request. The launcher is a
+// NetStar Launcher is a tray app that keeps a launcher in front on request. The launcher is a
 // fullscreen window, so while it is open it covers the desktop icons and whatever was
 // behind it; picking a tile or toggling it puts it away again and your app comes back.
 // The launcher's own file manager: a window of its own over the display, opened from the header's
@@ -441,7 +444,7 @@ function createOverlay() {
   overlayWin.on('show', syncLauncher)
   overlayWin.on('hide', syncLauncher)
   overlayWin.on('closed', syncLauncher)
-  // Closing the window only puts the launcher away: the tray icon keeps NetStar Shell running. A Windows
+  // Closing the window only puts the launcher away: the tray icon keeps NetStar Launcher running. A Windows
   // logoff or shutdown is the exception — there the window is allowed to go, so nothing is left
   // animating a launcher during a session that is already ending.
   overlayWin.on('close', (event) => {
@@ -614,19 +617,19 @@ function applyTrayMenu() {
     { label: 'Guide card', click: () => guideCard().catch(() => {}) },
     { label: 'Settings…', click: () => showSettings('wifi', 'tray') },
   ]
-  if (!kioskMode) template.push({ type: 'separator' }, { label: 'Quit NetStar Shell', click: () => app.quit() })
+  if (!kioskMode) template.push({ type: 'separator' }, { label: 'Quit NetStar Launcher', click: () => app.quit() })
   tray.setContextMenu(Menu.buildFromTemplate(template))
 }
 
 function createTray() {
   if (tray) return
   tray = new Tray(asset('tray.png'))
-  tray.setToolTip(`NetStar Shell — launcher (${TOGGLE_SHORTCUT}), guide card (${GUIDE_SHORTCUT})`)
+  tray.setToolTip(`NetStar Launcher — launcher (${TOGGLE_SHORTCUT}), guide card (${GUIDE_SHORTCUT})`)
   applyTrayMenu()
   tray.on('click', toggleOverlay)
 }
 
-// NetStar Shell's own taskbar, tray host and Windows-key hook are what make it feel like a shell. They come
+// NetStar Launcher's own taskbar, tray host and Windows-key hook are what make it feel like a shell. They come
 // up when the app starts and stay for the session, and Explorer keeps running underneath the whole
 // time: nothing here changes what Windows starts or any registry value.
 function clearDesktopWatch() {
@@ -648,7 +651,7 @@ function activateShell() {
   const desktopHost = progman.start()
   if (desktopHost.ok) console.log('Desktop: Progman/WorkerW host ready')
   else if (desktopHost.error) console.warn(`Desktop: ${desktopHost.error}`)
-  // Explorer can be stopped and started while NetStar Shell is running. The check is free while it is up:
+  // Explorer can be stopped and started while NetStar Launcher is running. The check is free while it is up:
   // if Explorer's Progman is present there is nothing to do, and the process query only runs while
   // the stand-in host is up or Explorer is in transition.
   clearDesktopWatch()
@@ -673,13 +676,13 @@ function activateShell() {
     })
   }, 2000)
   bar.start()
-  // The Windows key opens NetStar Shell instead of Windows' Start menu; Win+<key> still works.
+  // The Windows key opens NetStar Launcher instead of Windows' Start menu; Win+<key> still works.
   winkey.start(toggleOverlay)
-  // The desktop's own right-click menu lands in the top left corner while NetStar Shell's bar keeps the
+  // The desktop's own right-click menu lands in the top left corner while NetStar Launcher's bar keeps the
   // taskbar window hidden, so the desktop does not offer one.
   desktopClick.start()
   shellActive = true
-  console.log('Shell: switched to NetStar Shell')
+  console.log('Shell: switched to NetStar Launcher')
 }
 
 function spawnDetached(file, args) {
@@ -698,7 +701,7 @@ function explorerRunning() {
 // If Explorer has gone while the bar was up, quitting would leave the session with no taskbar and no
 // desktop, so it is started again on the way out. The check has to be synchronous: will-quit cannot
 // wait, and a second explorer.exe while Explorer is already up would open a folder window instead.
-// Windows' own bar is auto-hidden while NetStar Shell runs, and Explorer keeps that setting: a logoff or
+// Windows' own bar is auto-hidden while NetStar Launcher runs, and Explorer keeps that setting: a logoff or
 // shutdown that never reaches will-quit would leave the Windows taskbar hidden for the next sign-in.
 // It is put back as soon as the session is known to be ending, and again on the way out. Both callers
 // can run, so this is safe to call twice.
@@ -727,7 +730,7 @@ function handDesktopBack() {
   }
 }
 
-// Explorer is the shell and stays it: NetStar Shell only draws its own bar over the desktop. A start that
+// Explorer is the shell and stays it: NetStar Launcher only draws its own bar over the desktop. A start that
 // leaves no bar goes back to the plain desktop instead of a screen with nothing on it.
 async function desktopFallback(reason) {
   console.warn(`Bar: ${reason}; leaving Explorer's desktop in charge`)
@@ -782,7 +785,7 @@ async function pickImage(title, buttonLabel, maxSize, options) {
 }
 
 function pickStartIcon() {
-  return pickImage('Choose a NetStar Shell button image', 'Use image', 128)
+  return pickImage('Choose a NetStar Launcher button image', 'Use image', 128)
 }
 
 function pickIcon() {
@@ -793,7 +796,7 @@ function pickBackdrop() {
   return pickImage('Choose a backdrop picture', 'Use picture', 1920, { jpegQuality: 80, maxChars: 1500000 })
 }
 
-// Ending the session: these are Windows' own commands, run only after the confirmation below. NetStar Shell
+// Ending the session: these are Windows' own commands, run only after the confirmation below. NetStar Launcher
 // is not started by Windows, so nothing here comes back until the user opens it again.
 const POWER_COMMANDS = {
   signout: { verb: 'Sign out', args: ['/l'] },
@@ -802,7 +805,7 @@ const POWER_COMMANDS = {
 }
 
 // The window a confirmation belongs to: the launcher when it is open, the bar otherwise. A dialog
-// with no parent can end up behind NetStar Shell's own always-on-top windows, which looks like a frozen
+// with no parent can end up behind NetStar Launcher's own always-on-top windows, which looks like a frozen
 // shell and no way to end the session.
 function dialogParent() {
   const shown = BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed() && win.isVisible())
@@ -810,7 +813,7 @@ function dialogParent() {
 }
 
 // Ending the session asks first, but never with showMessageBoxSync: that blocks the main process, so
-// a dialog that is not visible leaves NetStar Shell unresponsive and the sign-out never happens.
+// a dialog that is not visible leaves NetStar Launcher unresponsive and the sign-out never happens.
 async function confirmPowerAction(action) {
   const command = POWER_COMMANDS[action]
   if (!command) return { ok: false, error: `Unknown action: ${action}` }
@@ -819,7 +822,7 @@ async function confirmPowerAction(action) {
     buttons: ['Cancel', command.verb],
     defaultId: 0,
     cancelId: 0,
-    title: 'NetStar Shell',
+    title: 'NetStar Launcher',
     message: `${command.verb} this PC now?`,
     detail: 'Open apps will lose unsaved work.',
   }
@@ -856,7 +859,7 @@ function systemAction(action) {
       // Quitting is safe either way: Explorer is the shell, and the bar hands the taskbar back on its
       // way out (see will-quit). Kiosk mode is the exception, and the refusal is here as well as in the
       // menu so an old menu cannot get round it.
-      if (kioskMode) return { ok: false, error: 'Kiosk mode keeps NetStar Shell running.' }
+      if (kioskMode) return { ok: false, error: 'Kiosk mode keeps NetStar Launcher running.' }
       setTimeout(() => app.quit(), 0)
       return { ok: true }
     case 'restart-shell':
@@ -925,9 +928,9 @@ async function exportProfile() {
   const parent = dialogParent()
   const stamp = new Date().toISOString().slice(0, 10)
   const result = await dialog.showSaveDialog(parent, {
-    title: 'Export NetStar Shell profile',
+    title: 'Export NetStar Launcher profile',
     defaultPath: path.join(app.getPath('documents'), `netstar-profile-${stamp}.json`),
-    filters: [{ name: 'NetStar Shell profile', extensions: ['json'] }],
+    filters: [{ name: 'NetStar Launcher profile', extensions: ['json'] }],
   })
   if (result.canceled || !result.filePath) return { ok: false, cancelled: true }
   try {
@@ -941,30 +944,30 @@ async function exportProfile() {
 async function importProfile() {
   const parent = dialogParent()
   const result = await dialog.showOpenDialog(parent, {
-    title: 'Import a NetStar Shell profile',
+    title: 'Import a NetStar Launcher profile',
     properties: ['openFile'],
-    filters: [{ name: 'NetStar Shell profile', extensions: ['json'] }],
+    filters: [{ name: 'NetStar Launcher profile', extensions: ['json'] }],
   })
   if (result.canceled || !result.filePaths.length) return { ok: false, cancelled: true }
   let profile
   try {
     profile = JSON.parse(await fsp.readFile(result.filePaths[0], 'utf8'))
   } catch {
-    return { ok: false, error: 'That file is not a NetStar Shell profile.' }
+    return { ok: false, error: 'That file is not a NetStar Launcher profile.' }
   }
   if (!profile || profile.format !== 'netstar-profile' || !profile.stores || typeof profile.stores !== 'object') {
-    return { ok: false, error: 'That file is not a NetStar Shell profile.' }
+    return { ok: false, error: 'That file is not a NetStar Launcher profile.' }
   }
   const known = Object.keys(profile.stores).filter((name) => PROFILE_NAMES.includes(name))
-  if (!known.length) return { ok: false, error: 'That profile has nothing NetStar Shell recognises in it.' }
+  if (!known.length) return { ok: false, error: 'That profile has nothing NetStar Launcher recognises in it.' }
   const choice = await dialog.showMessageBox(parent, {
     type: 'warning',
     buttons: ['Cancel', 'Replace and restart'],
     defaultId: 0,
     cancelId: 0,
-    title: 'NetStar Shell',
+    title: 'NetStar Launcher',
     message: 'Replace this profile with the one in the file?',
-    detail: 'Settings, tiles, games and parental controls are replaced. NetStar Shell restarts to read them. API keys are not in a profile and are left as they are.',
+    detail: 'Settings, tiles, games and parental controls are replaced. NetStar Launcher restarts to read them. API keys are not in a profile and are left as they are.',
   })
   if (choice.response !== 1) return { ok: false, cancelled: true }
   try {
@@ -989,7 +992,7 @@ async function diagnostics() {
   const pointerState = pointer.status()
   const displayChoice = screenChoice.choices().find((entry) => entry.current) || null
   const lines = [
-    `NetStar Shell ${app.getVersion()} (${buildInfo.describe()})`,
+    `NetStar Launcher ${app.getVersion()} (${buildInfo.describe()})`,
     `Electron ${process.versions.electron} · ${process.platform} ${process.arch}`,
     `Windows ${process.getSystemVersion ? process.getSystemVersion() : 'unknown'}`,
     `Windowed: ${WINDOWED} · shell active: ${shellActive}`,
@@ -1292,7 +1295,7 @@ function registerIpc() {
   })
   // Where the games are read from and where emulators are installed, with the drive pools beside
   // them (see gaming-paths.js). The file is shared, so a folder picked here is the one the other
-  // NetStar Shell programs read too.
+  // NetStar Launcher programs read too.
   ipcMain.handle('gaming:paths', () => gamingPaths.describe())
   ipcMain.handle('gaming:choose-path', async (_event, kind) => {
     const picked = await gamingPaths.choose(String(kind || ''), overlayWin)
@@ -1357,7 +1360,7 @@ function registerIpc() {
     if (result && result.ok) hideOverlay()
     return result
   })
-  // The header's Files key: NetStar Shell's own file manager. It opens no Windows window, so no
+  // The header's Files key: NetStar Launcher's own file manager. It opens no Windows window, so no
   // pad-driven XInput window comes with it.
   ipcMain.handle('shell:open-files', () => {
     showFiles()
@@ -1405,7 +1408,7 @@ function registerIpc() {
       return { ok: false, error: String((error && error.message) || error) }
     }
   })
-  // A click on NetStar Shell's bar maximises that app (or minimises it when it already has the
+  // A click on NetStar Launcher's bar maximises that app (or minimises it when it already has the
   // foreground) and puts the launcher away; a right click closes it.
   ipcMain.handle('bar:launcher', () => {
     toggleOverlay()
@@ -1454,7 +1457,7 @@ function registerIpc() {
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  // Starting NetStar Shell again just brings the launcher up. `--quit` is the installer's handshake: it
+  // Starting NetStar Launcher again just brings the launcher up. `--quit` is the installer's handshake: it
   // asks the running copy to stand down before its files are replaced.
   app.on('second-instance', (_event, argv) => {
     if (Array.isArray(argv) && argv.includes('--quit')) {
@@ -1589,7 +1592,7 @@ if (!app.requestSingleInstanceLock()) {
       'link.state': () => netstarRemote.state(),
     })
     netstarRemote.start()
-    // In windowed mode Windows' own taskbar is left alone, so NetStar Shell keeps a tray icon to reach the
+    // In windowed mode Windows' own taskbar is left alone, so NetStar Launcher keeps a tray icon to reach the
     // launcher from its corner. createTray() also applies the kiosk state the startup read settled.
     if (WINDOWED) createTray()
     else startShell()
@@ -1633,7 +1636,7 @@ if (!app.requestSingleInstanceLock()) {
     const bridge = gamepad.start()
     if (bridge.failure) console.warn(`Controller bridge off: ${bridge.failure}`)
     else console.log('Controller bridge ready')
-    // NetStar Shell is the only process that can read the pad, so it hands the samples on to the
+    // NetStar Launcher is the only process that can read the pad, so it hands the samples on to the
     // programs that read it from here (pad-feed.js). Nothing listens most of the time, which costs a
     // sample a tick.
     padFeed.start()
@@ -1667,7 +1670,7 @@ if (!app.requestSingleInstanceLock()) {
     })
     if (mapped.failure) console.warn(`Controller pointer off: ${mapped.failure}`)
     else console.log('Controller pointer ready')
-    // NetStar Shell opens its launcher from the controller's Start/Menu button. The same edge-trigger
+    // NetStar Launcher opens its launcher from the controller's Start/Menu button. The same edge-trigger
     // lives here, and is suppressed over a fullscreen game so the game keeps that button.
     controller.start({
       onStart: () => {
@@ -1758,7 +1761,7 @@ if (!app.requestSingleInstanceLock()) {
           // An emulator left open behind another window is not reading the pad either: only an owner
           // that is the window in front takes the samples away, which is the one case where the same
           // stick would move two programs.
-          // NetStar Shell's own windows — the guide panel, the keyboard, a toast — take that focus for a
+          // NetStar Launcher's own windows — the guide panel, the keyboard, a toast — take that focus for a
           // moment, and an owner behind one of them has not lost the front, so the launcher does not
           // read a panel's presses and start a second game.
           const front = fullscreen.foregroundWindow()
@@ -1768,7 +1771,7 @@ if (!app.requestSingleInstanceLock()) {
           elsewhere = owners.some(
             (item) => String(item.hwnd) === String(front) || frontIsNetStar,
           )
-          // An owner behind one of NetStar Shell's own panels has not lost the front, but the keyboard is
+          // An owner behind one of NetStar Launcher's own panels has not lost the front, but the keyboard is
           // not for it either: only the owner that really is in front keeps the stick click.
           owned = owners.some((item) => String(item.hwnd) === String(front))
         } catch {
@@ -1847,7 +1850,7 @@ if (!app.requestSingleInstanceLock()) {
         }
       })
       .catch(() => {})
-    // The Hubs shelves are NetStar Shell's own copy of FMHY. It is read when the copy in the store is a day
+    // The Hubs shelves are NetStar Launcher's own copy of FMHY. It is read when the copy in the store is a day
     // old, behind the launcher rather than in front of it: a read that fails, or that comes back short,
     // changes nothing and the harvest checked into the repo keeps drawing the tab.
     fmhyLive
@@ -1862,12 +1865,12 @@ if (!app.requestSingleInstanceLock()) {
         await appList.reloadSites()
       })
       .catch(() => {})
-    console.log(`NetStar Shell ready${WINDOWED ? ' (windowed mode)' : ''}`)
+    console.log(`NetStar Launcher ready${WINDOWED ? ' (windowed mode)' : ''}`)
     sfx.play('startup')
   })
 
   app.on('before-quit', (event) => {
-    // Kiosk mode holds against every way out, not just NetStar Shell's own Exit: Alt+F4 on the last
+    // Kiosk mode holds against every way out, not just NetStar Launcher's own Exit: Alt+F4 on the last
     // window, a window closed from the taskbar, or an app.quit from anywhere else lands here. Only
     // the Settings switch clears the flag; a Windows logoff or shutdown sets sessionEnding first, so
     // it still goes through and the cleanup below still runs. The installer's handshake is the other
@@ -1904,7 +1907,7 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   // On Windows a closed last window quits the app. Kiosk mode keeps the bar up instead, so a window
-  // closed out from under NetStar Shell cannot take the shell with it; a session that is already ending
+  // closed out from under NetStar Launcher cannot take the shell with it; a session that is already ending
   // needs no quit of ours.
   app.on('window-all-closed', () => {
     if (kioskMode || sessionEnding) return

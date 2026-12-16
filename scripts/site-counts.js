@@ -29,7 +29,7 @@ function readJson(file) {
   return require(path.join(root, file))
 }
 
-// The sites NetStar Shell picks by hand sit in electron/apps.js, which loads Electron at the top, so the
+// The sites NetStar Launcher picks by hand sit in electron/apps.js, which loads Electron at the top, so the
 // array is counted in its own text rather than required. Every row starts with "{ id: ".
 function handPicked() {
   const source = fs.readFileSync(path.join(root, 'electron', 'apps.js'), 'utf8')
@@ -53,9 +53,9 @@ function adultGames() {
   return { shopRows, handListed, catalogued, adultGames: handListed + catalogued }
 }
 
-// Every row on the Hubs tab: the hand-picked ones and the Adult list NetStar Shell ships, then the three
+// Every row on the Hubs tab: the hand-picked ones and the Adult list NetStar Launcher ships, then the three
 // harvests. The Adult rows are counted like the rest, since the chip draws them on the same shelves,
-// and the chip draws the adult rows of every list, not only the ones NetStar Shell wrote by hand. A kind is
+// and the chip draws the adult rows of every list, not only the ones NetStar Launcher wrote by hand. A kind is
 // the word in a row's type, which is what a chip's Category row filters on.
 function counts() {
   const hand = handPicked()
@@ -96,7 +96,7 @@ function swaps(numbers) {
   return [
     {
       file: readme,
-      from: /(\*\*Hubs\*\*: )([\d,]+)( sites NetStar Shell ships)/,
+      from: /(\*\*Hubs\*\*: )([\d,]+)( sites NetStar Launcher ships)/,
       to: `$1${n('netstar')}$3`,
       want: n('netstar'),
     },
@@ -197,7 +197,7 @@ function write(numbers) {
 if (require.main === module) {
   const numbers = counts()
   console.log(
-    `Hubs: ${format(numbers.netstar)} from NetStar Shell, ${format(numbers.fmhy)} from FMHY, ` +
+    `Hubs: ${format(numbers.netstar)} from NetStar Launcher, ${format(numbers.fmhy)} from FMHY, ` +
       `${format(numbers.index)} from The Index, ${format(numbers.megathread)} from the megathread — ` +
       `${format(numbers.total)} sites.`,
   )

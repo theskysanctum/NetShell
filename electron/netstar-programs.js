@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { spawn } = require('node:child_process')
 
-// NetStar Shell's own programs, shipped as permanent tiles on the Apps tab.
+// NetStar Launcher's own programs, shipped as permanent tiles on the Apps tab.
 //
 // Each is a separate repository and a separate Electron app. The launcher does not load their
 // code, read their settings or talk to them at runtime: it starts one the way it starts any other
@@ -100,7 +100,7 @@ function isReady(directory) {
 /** The programs present on this machine, as the Apps tab's permanent entries. */
 function available(base, { packaged = isPackaged() } = {}) {
   // A packaged launcher has no Electron runtime to lend a program, so these tiles could never
-  // start anything: showing them would be a row of buttons that only relaunch NetStar Shell.
+  // start anything: showing them would be a row of buttons that only relaunch NetStar Launcher.
   if (packaged) return []
 
   const present = []
@@ -143,7 +143,7 @@ function isPackaged() {
 /**
  * The Electron runtime a program can be started with, or why there is none.
  *
- * A program is an app folder handed to Electron as its first argument. A packaged NetStar Shell is the
+ * A program is an app folder handed to Electron as its first argument. A packaged NetStar Launcher is the
  * opposite of that: its own executable is a self-contained app that ignores extra paths, so starting
  * a program with it would only relaunch the launcher. So the runtime has to be an unpackaged one,
  * and it has to actually be Electron rather than some renamed launcher binary.
@@ -208,7 +208,7 @@ function forWindow({ pid = 0, title = '', exe = '' } = {}) {
 /** Starts a shipped program with this Electron runtime, detached from the launcher's life. */
 function launch(id, options = {}) {
   const program = PROGRAMS.find((candidate) => candidate.id === id)
-  if (program === undefined) return { ok: false, error: 'That is not a NetStar Shell program.' }
+  if (program === undefined) return { ok: false, error: 'That is not a NetStar Launcher program.' }
 
   const directory = locate(program, options.base)
   if (!directory) {
@@ -241,7 +241,7 @@ function launch(id, options = {}) {
  */
 function launchBackground(id, options = {}) {
   const program = PROGRAMS.find((candidate) => candidate.id === id)
-  if (program === undefined) return { ok: false, error: 'That is not a NetStar Shell program.' }
+  if (program === undefined) return { ok: false, error: 'That is not a NetStar Launcher program.' }
 
   const directory = locate(program, options.base)
   if (!directory) {

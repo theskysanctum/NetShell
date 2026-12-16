@@ -1,7 +1,7 @@
-Upstream notice for material derived into NetStar Shell.
+Upstream notice for material derived into NetStar Launcher.
 
-NetStar Shell began as GridShell and was rebranded; parts of its code, layout and bundled assets come
-from that project. The MIT notice below is reproduced as that licence requires. NetStar Shell branding
+NetStar Launcher began as GridShell and was rebranded; parts of its code, layout and bundled assets come
+from that project. The MIT notice below is reproduced as that licence requires. NetStar Launcher branding
 applies to this project; it does not replace this attribution.
 
 ---

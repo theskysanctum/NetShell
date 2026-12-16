@@ -1,15 +1,15 @@
-; NetStar Shell's installer.
+; NetStar Launcher's installer.
 ;
-;   "C:\Users\<you>\AppData\Local\Programs\Inno Setup 6\ISCC.exe" installer\netstar-shell.iss
+;   "C:\Users\<you>\AppData\Local\Programs\Inno Setup 6\ISCC.exe" installer\netstar-launcher.iss
 ;
 ; It lays the launcher down as the repository has it — the app folders plus the Electron runtime in
 ; node_modules — because the programs beside it are started with that same runtime (electron.exe and
 ; an app folder), which is also what makes their tiles appear on the Apps tab. Alongside them it runs
 ; one Ninite installer, so a fresh PC also gets the usual Windows programs in the same sitting: the
-; bundle carries Brave, which NetStar Shell needs, so that part is not a tick box. It also offers
+; bundle carries Brave, which NetStar Launcher needs, so that part is not a tick box. It also offers
 ; RecompLauncher's own setup, so its launcher tile on the Games tab is live from the start.
 
-#define AppName "NetStar Shell"
+#define AppName "NetStar Launcher"
 #define AppVersion "0.1.0"
 #define AppPublisher "theskysanctum"
 #define ElectronExe "node_modules\electron\dist\electron.exe"
@@ -32,7 +32,7 @@ DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 OutputDir=..\dist
-OutputBaseFilename=NetStar-Shell-Setup-{#AppVersion}
+OutputBaseFilename=NetStar-Launcher-Setup-{#AppVersion}
 Compression=lzma2/max
 SolidCompression=yes
 ; The wizard is dark to match the launcher it installs.
@@ -77,14 +77,19 @@ Source: "..\netstar-remote.js"; DestDir: "{app}"; Flags: ignoreversion
 ; ships at the top level, which is what those programs find when they start. createallsubdirs is not
 ; used, so skipping it leaves no empty node_modules folder behind.
 ; Only the Store is laid down beside the launcher: every other program — Play, Downloads, RGSX and
-; Escapes — is installed from it, into this same folder, and started with this same runtime. NetStar Shell
+; Escapes — is installed from it, into this same folder, and started with this same runtime. NetStar Launcher
 ; ROMs and NetStar Setup are gone altogether: their library, folders and wiring are screens inside
 ; Play now.
 Source: "..\netstar-store\*"; DestDir: "{app}\netstar-store"; Excludes: "node_modules\*,*.log,.git\*"; Flags: ignoreversion recursesubdirs
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#ElectronExe}"; Parameters: "."; WorkingDir: "{app}"; Comment: "NetStar Shell"
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#ElectronExe}"; Parameters: "."; WorkingDir: "{app}"; Comment: "NetStar Launcher"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#ElectronExe}"; Parameters: "."; WorkingDir: "{app}"; Tasks: desktopicon
+
+[InstallDelete]
+; Remove the old name's shortcuts after the rename, so only NetStar Launcher stays in the menus.
+Type: files; Name: "{autoprograms}\NetStar Shell.lnk"
+Type: files; Name: "{autodesktop}\NetStar Shell.lnk"
 
 [Run]
 ; The bundle from ninite.com is the free installer: /silent, /allusers and /disableautoupdate are
@@ -152,7 +157,7 @@ begin
     Waited := Waited + PollMs;
   end;
   if LauncherRunning then
-    Result := 'NetStar Shell did not close, so its files cannot be replaced yet. Close NetStar Shell and run'
+    Result := 'NetStar Launcher did not close, so its files cannot be replaced yet. Close NetStar Launcher and run'
       + ' this installer again.';
 end;
 
@@ -160,7 +165,7 @@ procedure InitializeWizard;
 begin
   ExtrasPage := CreateDownloadPage(
     'Getting the usual programs ready',
-    'NetStar Shell downloads the Ninite bundle, and RecompLauncher''s setup when it is ticked, and then'
+    'NetStar Launcher downloads the Ninite bundle, and RecompLauncher''s setup when it is ticked, and then'
     + ' installs what arrived.',
     nil);
   ExtrasPage.ShowBaseNameInsteadOfUrl := True;
@@ -219,7 +224,7 @@ begin
   DeleteFile(ExtrasFile(Name));
   SuppressibleMsgBox(
     What + ' answered with a web page instead of its installer, so it was not downloaded.'
-    + ' NetStar Shell will install without it.' + #13#10 + #13#10
+    + ' NetStar Launcher will install without it.' + #13#10 + #13#10
     + 'Run this installer again later to add it.', mbError, MB_OK, IDOK);
 end;
 
@@ -252,7 +257,7 @@ begin
         Result := False
       else
         SuppressibleMsgBox(
-          'The programs could not be downloaded (' + GetExceptionMessage + '), so NetStar Shell will install'
+          'The programs could not be downloaded (' + GetExceptionMessage + '), so NetStar Launcher will install'
           + ' without them.' + #13#10 + #13#10
           + 'Run this installer again on a PC with a connection to add them.',
           mbError, MB_OK, IDOK);

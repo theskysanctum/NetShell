@@ -17,7 +17,7 @@ const QRCode = require('qrcode')
 const sendinput = require('./sendinput')
 const { readJsonSync, writeJsonSync } = require('./store-file')
 
-// What NetStar Remote needs from whatever runs it: a folder for its files and a clipboard. NetStar Shell hands
+// What NetStar Remote needs from whatever runs it: a folder for its files and a clipboard. NetStar Launcher hands
 // it Electron's; the standalone entry (netstar-remote.js at the top of the repository) hands it its own,
 // so the same server runs with or without the shell.
 const host = {
@@ -65,8 +65,8 @@ function useElectronHost() {
 
 const PORT = 8787
 // The phone app finds this computer without an address typed into it: it sends one small UDP probe
-// to the network and every NetStar Shell on it answers with its name and port. Nothing secret is in the
-// answer, so another device on the network learns only that a computer here runs NetStar Shell.
+// to the network and every NetStar Launcher on it answers with its name and port. Nothing secret is in the
+// answer, so another device on the network learns only that a computer here runs NetStar Launcher.
 const DISCOVERY_PORT = 8786
 const DISCOVERY_PROBE = 'NETSTAR-REMOTE/1'
 const WEB_ROOT = path.join(__dirname, '..', 'src', 'netstar-remote')
@@ -347,7 +347,7 @@ async function latestRelease() {
   let response
   try {
     response = await fetch(APP_RELEASE, {
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'NetStar Shell' },
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'NetStar Launcher' },
       signal: AbortSignal.timeout(10_000),
     })
   } catch (error) {
@@ -503,7 +503,7 @@ function appUnavailablePage(reason) {
       <h1>NetStar Remote is not ready yet</h1>
       <p>This computer has not got a copy of the app to give you: ${why}.</p>
       <p>
-        On the computer, open NetStar Shell's <strong>Settings → Devices</strong> and press
+        On the computer, open NetStar Launcher's <strong>Settings → Devices</strong> and press
         <strong>Check now</strong>, then load this address again.
       </p>
     </main>
@@ -1268,7 +1268,7 @@ function start() {
     if (localOnly) {
       // Said plainly, with no address and no code: both would be for a phone that cannot arrive.
       console.warn(
-        'NetStar Remote: only this computer can reach the phone app — port 8787 came up on 127.0.0.1 instead of the network, so there is no address or pairing code to give a phone. Start NetStar Shell without the listener hook that keeps servers on this machine and both come back.',
+        'NetStar Remote: only this computer can reach the phone app — port 8787 came up on 127.0.0.1 instead of the network, so there is no address or pairing code to give a phone. Start NetStar Launcher without the listener hook that keeps servers on this machine and both come back.',
       )
     } else {
       console.log(`NetStar Remote: http://${address()}:${PORT} · code ${code}`)
