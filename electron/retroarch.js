@@ -9,7 +9,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 
-// What netshell-retroarch.cfg binds: F2 saves, F4 loads.
+// What netstar-retroarch.cfg binds: F2 saves, F4 loads.
 const SAVE_KEY = 0x71
 const LOAD_KEY = 0x73
 const SAVE_MS = 3000 // a state is on disk well before this is up

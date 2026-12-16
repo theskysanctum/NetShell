@@ -2,7 +2,7 @@
 
 const { contextBridge, ipcRenderer } = require('electron')
 
-contextBridge.exposeInMainWorld('netshellToast', {
+contextBridge.exposeInMainWorld('netstarToast', {
   prefs: () => ipcRenderer.invoke('shell:prefs'),
   cards: (callback) => {
     ipcRenderer.on('toast:cards', (_event, cards) => callback(cards || []))

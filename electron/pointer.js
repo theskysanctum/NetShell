@@ -1,7 +1,7 @@
 'use strict'
 
 // The desktop pointer and a few shortcuts, from a controller: the job JoyXoff used to do through
-// the virtual pad, done by NetShell itself.
+// the virtual pad, done by NetStar Shell itself.
 //
 // The left stick moves the cursor; the south face button (X on a DualSense, A on an Xbox pad) holds
 // the left mouse button and the east face (Circle, B) holds the right; the right stick scrolls — up
@@ -13,8 +13,9 @@
 // and keyboard input to Windows: whatever has focus gets it.
 //
 // Four things keep it out of the way. A fullscreen window in front (a game, a video, F11) switches
-// it off, using the same test the bar uses to step aside; a pad owner — NetShell Play, or an
-// emulator — puts it aside while that program is open, because those read the pad themselves;
+// it off, using the same test the bar uses to step aside; a pad owner — an emulator, or a PC game
+// that asked for the guard — puts it aside while that program is open, because those read the pad
+// themselves;
 // the on-screen keyboard pauses it while that is up; and the launcher's settings have a switch.
 // In every case a held mouse button is let go first, so a trigger held when a game comes up
 // cannot leave the desktop in a drag.
@@ -288,7 +289,7 @@ function takeWheel(axis) {
 function tick() {
   const sample = runtime.read ? runtime.read() : null
 
-  // A pad owner has the pad, so the mapping lets go — except while NetShell's own launcher is in
+  // A pad owner has the pad, so the mapping lets go — except while NetStar Shell's own launcher is in
   // front, which is opened from the pad and has to stay usable with it.
   const owned = runtime.padOwned && !runtime.launcherOpen()
   // The card the guide button opens reads the same stick and face buttons as a menu of its own, so
@@ -372,8 +373,8 @@ function tick() {
   runtime.lastButtons = held
 }
 
-// NetShell Play and the emulators read the pad themselves, so the mapping stands aside while one
-// is open: its buttons are that program's, not the desktop's, and a mouse button held as it opened
+// The emulators read the pad themselves, so the mapping stands aside while one is open: its buttons
+// are that program's, not the desktop's, and a mouse button held as it opened
 // is let go rather than left down behind it. The launcher is the exception, since the pad opens it.
 function setPadOwned(on) {
   const next = Boolean(on)

@@ -1,8 +1,8 @@
 # Credits
 
-NetShell is the continuation of GridShell under NetShell branding. The launcher, bar, controller
+NetStar Shell is the continuation of GridShell under NetStar Shell branding. The launcher, bar, controller
 support and on-screen keyboard were carried over from that project and are presented here as
-NetShell's own; the upstream MIT notice is in [LICENSE-UPSTREAM.txt](LICENSE-UPSTREAM.txt).
+NetStar Shell's own; the upstream MIT notice is in [LICENSE-UPSTREAM.txt](LICENSE-UPSTREAM.txt).
 
 Third-party assets keep their own licences and are unmodified:
 
@@ -15,6 +15,6 @@ Third-party assets keep their own licences and are unmodified:
 | GameControllerDB | zlib | `vendor/GameControllerDB/LICENSE.txt` |
 | ViGEmBus driver | not bundled; installed by the user | — |
 
-Tools that a NetShell app bundles later (`aria2c.exe`, `chdman.exe`, `7za.exe`,
+Tools that a NetStar Shell app bundles later (`aria2c.exe`, `chdman.exe`, `7za.exe`,
 `extract-xiso.exe`) are not in this repository; each app that ships one carries its licence file
 next to it.

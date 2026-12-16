@@ -58,7 +58,7 @@ test('a PIN is 4 to 8 digits and only its salted hash is compared', () => {
 })
 
 test('the JSON store writes atomically and falls back to the last good copy', async () => {
-  const folder = await fsp.mkdtemp(path.join(os.tmpdir(), 'netshell-test-'))
+  const folder = await fsp.mkdtemp(path.join(os.tmpdir(), 'netstar-test-'))
   const file = path.join(folder, 'settings.json')
   try {
     await store.writeJson(file, { first: true })

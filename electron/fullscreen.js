@@ -4,7 +4,7 @@ const koffi = require('koffi')
 const screenChoice = require('./screen-choice')
 
 // A window that covers the whole display is fullscreen — a game, a video, a browser's F11 — and
-// NetShell's bar gets out of its way. The bar claims no work area, so a maximised window covers the
+// NetStar Shell's bar gets out of its way. The bar claims no work area, so a maximised window covers the
 // display too; it is only maximised, though, and Windows says so with IsZoomed.
 const FS_RECT = koffi.struct('FS_RECT', { left: 'int32', top: 'int32', right: 'int32', bottom: 'int32' })
 const FS_INT = koffi.struct('FS_INT', { value: 'int32' })
@@ -56,7 +56,7 @@ function load() {
 }
 
 function displayRect() {
-  // Electron works in DIPs; the shell's window rectangles are pixels. This is the display NetShell
+  // Electron works in DIPs; the shell's window rectangles are pixels. This is the display NetStar Shell
   // was told to live on, so a game on the television is the one the bar steps aside for.
   const display = screenChoice.display()
   const scale = display.scaleFactor || 1
@@ -70,7 +70,7 @@ function displayRect() {
   }
 }
 
-// A window of NetShell's own is never the fullscreen app the shell gives way to: the launcher fills
+// A window of NetStar Shell's own is never the fullscreen app the shell gives way to: the launcher fills
 // the display by design, and Windows can keep it as the foreground window for a while after it
 // hides. Read as a game, it parks the pointer and the Start button until some other window takes
 // focus, which is exactly how the pad "freezes" after the launcher slides away.
@@ -86,7 +86,7 @@ function own(hWnd) {
   }
 }
 
-// A window the user can bring to the front at all. The wallpaper behind everything — NetShell's and
+// A window the user can bring to the front at all. The wallpaper behind everything — NetStar Shell's and
 // any other desktop app's — fills the display and never takes focus, so a fallback that goes looking
 // for "the window with the screen" must not mistake it for the fullscreen app the pad stands down
 // for: the desktop covers the screen all the time.
@@ -172,11 +172,15 @@ function isFullscreenOnShellDisplay() {
     // Fullscreen is a question about what is in front: with no foreground window there is only a
     // window filling the screen to go on, and no window at all means the desktop has the screen.
     // A hidden window is not in front of anything — Windows can still name one for a moment after
-    // it goes — and neither is one of NetShell's own.
+    // it goes — and neither is one of NetStar Shell's own.
     if (!foreground || !windows.visible(foreground) || own(foreground)) return Boolean(screenFillingWindow())
     // The desktop covers the display but is not an app asking for room. This is just as true for
-    // NetShell's own Progman as for Explorer's.
+    // NetStar Shell's own Progman as for Explorer's.
     if (SHELL_CLASSES.has(className(windows, foreground))) return false
+    // A window that never takes focus is an overlay, not an app the user is in: the desktop
+    // wallpaper, and Windows' own Game Bar widgets, both fill the screen and both leave the bar
+    // where it is. Read as a game, either one parks the bar for as long as it sits in front.
+    if (!activatable(windows, foreground)) return false
     return covers(windows, foreground, displayRect())
   } catch {
     return false

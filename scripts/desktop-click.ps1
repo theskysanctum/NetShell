@@ -1,6 +1,6 @@
-# NetShell's desktop right-click helper.
+# NetStar Shell's desktop right-click helper.
 # Windows 11 draws Explorer's context menus in a host that travels with the taskbar window, and
-# NetShell keeps that window hidden, so the desktop's menu opens in the top left corner of the screen
+# NetStar Shell keeps that window hidden, so the desktop's menu opens in the top left corner of the screen
 # instead of where it was clicked. Until that is sorted out the desktop simply does not answer a right
 # click: a low-level mouse hook drops right-button messages while the point is over the desktop.
 # Reads "quit" on stdin to stop.

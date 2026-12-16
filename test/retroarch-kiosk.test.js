@@ -6,7 +6,7 @@ const os = require('node:os')
 const path = require('node:path')
 const test = require('node:test')
 
-const wiring = require('../vendor/netshell-core/src/emulator-wiring')
+const wiring = require('../vendor/netstar-core/src/emulator-wiring')
 
 // Port 1 has to ask for the bridge's pad, and the numbers have to be the Xbox 360 profile's. The pad
 // has stopped working four times when one of these lines moved, so the block is pinned here. The
@@ -45,7 +45,7 @@ async function kioskIn(dir, padIndex) {
 }
 
 test('the RetroArch kiosk puts the bridge pad in port 1 and keeps autodetection off', async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'netshell-kiosk-'))
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'netstar-kiosk-'))
   try {
     const lines = await kioskIn(dir, 1)
 
@@ -68,7 +68,7 @@ test('the RetroArch kiosk puts the bridge pad in port 1 and keeps autodetection 
 })
 
 test('the port 1 index follows the pad count instead of staying fixed', async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'netshell-kiosk-'))
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'netstar-kiosk-'))
   try {
     // One controller is connected: the bridge's pad is plugged in after it, so it is second.
     assert.ok((await kioskIn(dir, 1)).includes('input_player1_joypad_index = "1"'))

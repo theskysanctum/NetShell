@@ -1,6 +1,6 @@
 'use strict'
 
-// The Adult sites that ship with NetShell: permanent built-ins, like the Video and Music ones.
+// The Adult sites that ship with NetStar Shell: permanent built-ins, like the Video and Music ones.
 // They cannot be edited or removed — editSite and removeSite refuse any id starting with "builtin:" —
 // and while the parental section is shut the whole list is out of what the page is sent.
 //
@@ -34,7 +34,7 @@ module.exports = [
   { id: 'xr-redtube-com', name: "RedTube", url: 'https://redtube.com/', kind: 'xrated', type: 'tube', tier: 'freemium' },
   { id: 'xr-spankbang-com', name: "SpankBang", url: 'https://spankbang.com/', kind: 'xrated', type: 'tube', tier: 'freemium' },
   { id: 'xr-tik-porn', name: "Tik Porn", url: 'https://tik.porn/', kind: 'xrated', type: 'tube', tier: 'free' },
-  { id: 'xr-tube8-com', name: "Tube8", url: 'https://tube8.com/', kind: 'xrated', type: 'tube', tier: 'free' },
+  { id: 'xr-tube8-com', name: "Tube8", url: 'http://tube8.com/', kind: 'xrated', type: 'tube', tier: 'free' },
   { id: 'xr-txxx-com', name: "TXXX", url: 'https://txxx.com/', kind: 'xrated', type: 'tube', tier: 'free' },
   { id: 'xr-xfree-com', name: "xfree.com", url: 'https://xfree.com/', kind: 'xrated', type: 'tube', tier: 'free' },
   { id: 'xr-xhamster-com', name: "xHamster", url: 'https://xhamster.com/', kind: 'xrated', type: 'tube', tier: 'freemium' },
@@ -43,7 +43,6 @@ module.exports = [
   { id: 'xr-xvideos-com', name: "XVideos", url: 'https://xvideos.com/', kind: 'xrated', type: 'tube', tier: 'freemium' },
   { id: 'xr-yesporn-vip', name: "YesPornVip", url: 'https://yesporn.vip/', kind: 'xrated', type: 'tube', tier: 'premium' },
   { id: 'xr-youjizz-com', name: "YouJizz", url: 'https://youjizz.com/', kind: 'xrated', type: 'tube', tier: 'free' },
-  { id: 'xr-youporn-com', name: "YouPorn", url: 'https://youporn.com/', kind: 'xrated', type: 'tube', tier: 'freemium' },
   { id: 'xr-sxyprn-com', name: "YourPorn", url: 'https://sxyprn.com/', kind: 'xrated', type: 'tube', tier: 'free' },
 
   // Studios — 33
@@ -51,9 +50,7 @@ module.exports = [
   { id: 'xr-adulttime-com', name: "AdultTime", url: 'https://adulttime.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
   { id: 'xr-backroomcastingcouch-com', name: "Backroom Casting Couch", url: 'https://backroomcastingcouch.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
   { id: 'xr-bangbros-com', name: "BangBros", url: 'https://bangbros.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
-  { id: 'xr-brazzers-com', name: "Brazzers", url: 'https://brazzers.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
   { id: 'xr-czechav-com', name: "CzechAV", url: 'https://czechav.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
-  { id: 'xr-digitalplayground-com', name: "Digital Playground", url: 'https://digitalplayground.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
   { id: 'xr-evilangel-com', name: "Evil Angel", url: 'https://evilangel.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
   { id: 'xr-exploitedcollegegirls-com', name: "Exploited College Girls", url: 'https://exploitedcollegegirls.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
   { id: 'xr-familystrokes-com', name: "Family Strokes", url: 'https://familystrokes.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
@@ -61,8 +58,7 @@ module.exports = [
   { id: 'xr-freeuse-com', name: "FreeUse", url: 'https://freeuse.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
   { id: 'xr-iknowthatgirl-com', name: "I Know That Girl", url: 'https://iknowthatgirl.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
   { id: 'xr-javhd-com', name: "JAVHD", url: 'https://javhd.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
-  { id: 'xr-letsdoeit-com', name: "LetsDoeIt", url: 'https://letsdoeit.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
-  { id: 'xr-mofos-com', name: "Mofos", url: 'https://mofos.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
+  { id: 'xr-mofos-com', name: "Mofos", url: 'http://mofos.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
   { id: 'xr-mylf-com', name: "MYLF", url: 'https://mylf.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
   { id: 'xr-naughtyamerica-com', name: "Naughty America", url: 'https://naughtyamerica.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
   { id: 'xr-netvideogirls-com', name: "NetVideoGirls", url: 'https://netvideogirls.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
@@ -71,11 +67,10 @@ module.exports = [
   { id: 'xr-pornplus-com', name: "Porn+", url: 'https://pornplus.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
   { id: 'xr-pornbox-com', name: "PornBox", url: 'https://pornbox.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
   { id: 'xr-puretaboo-com', name: "PureTaboo", url: 'https://puretaboo.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
-  { id: 'xr-realitykings-com', name: "Reality Kings", url: 'https://realitykings.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
-  { id: 'xr-spicevids-com', name: "SpiceVids", url: 'https://spicevids.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
+  { id: 'xr-realitykings-com', name: "Reality Kings", url: 'http://realitykings.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
   { id: 'xr-swappz-com', name: "Swappz", url: 'https://swappz.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
   { id: 'xr-teamskeet-com', name: "TeamSkeet", url: 'https://teamskeet.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
-  { id: 'xr-trueamateurs-com', name: "True Amateurs", url: 'https://trueamateurs.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
+  { id: 'xr-trueamateurs-com', name: "True Amateurs", url: 'https://www.trueamateurs.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
   { id: 'xr-vixen-com', name: "Vixen", url: 'https://vixen.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
   { id: 'xr-vixenplus-com', name: "Vixen Plus", url: 'https://vixenplus.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
   { id: 'xr-wifebucket-com', name: "Wife Bucket", url: 'https://wifebucket.com/', kind: 'xrated', type: 'studio', tier: 'premium' },
@@ -107,7 +102,6 @@ module.exports = [
   // AI — 49
   { id: 'xr-ablx-space', name: "ABLX", url: 'https://ablx.space/', kind: 'xrated', type: 'ai', tier: 'freemium' },
   { id: 'xr-animatorhub-ai', name: "Animator Hub", url: 'https://animatorhub.ai/', kind: 'xrated', type: 'ai', tier: 'freemium' },
-  { id: 'xr-brazzers-ai', name: "Brazzers AI", url: 'https://brazzers.ai/', kind: 'xrated', type: 'ai', tier: 'freemium' },
   { id: 'xr-candy-ai', name: "Candy AI", url: 'https://candy.ai/', kind: 'xrated', type: 'ai', tier: 'freemium' },
   { id: 'xr-candyporn-ai', name: "CandyPorn AI", url: 'https://candyporn.ai/', kind: 'xrated', type: 'ai', tier: 'freemium' },
   { id: 'xr-clothoff-xxx', name: "ClothOff", url: 'https://clothoff.xxx/', kind: 'xrated', type: 'ai', tier: 'freemium' },
@@ -197,8 +191,7 @@ module.exports = [
   { id: 'xr-benaughty-com', name: "BeNaughty", url: 'https://benaughty.com/', kind: 'xrated', type: 'hookup', tier: 'premium' },
   { id: 'xr-fling-com', name: "Fling.com", url: 'https://fling.com/', kind: 'xrated', type: 'hookup', tier: 'premium' },
 
-  // Boorus — 16
-  { id: 'xr-allthefallen-moe', name: "AllTheFallen", url: 'https://booru.allthefallen.moe/', kind: 'xrated', type: 'booru', tier: 'free' },
+  // Boorus — 15
   { id: 'xr-anime-pictures-net', name: "Anime-Pictures", url: 'https://anime-pictures.net/', kind: 'xrated', type: 'booru', tier: 'free' },
   { id: 'xr-booru-org', name: "Booru.org", url: 'https://booru.org/', kind: 'xrated', type: 'booru', tier: 'free' },
   { id: 'xr-danbooru-donmai-us', name: "Danbooru", url: 'https://danbooru.donmai.us/', kind: 'xrated', type: 'booru', tier: 'free' },
@@ -257,7 +250,6 @@ module.exports = [
   { id: 'xr-nutaku-net', name: "Nutaku", url: 'https://nutaku.net/', kind: 'xrated', type: 'interactive', tier: 'freemium' },
 
   // Audio and stories — 5
-  { id: 'xr-asstr-org', name: "ASSTR", url: 'https://asstr.org/', kind: 'xrated', type: 'audio', tier: 'free' },
   { id: 'xr-gonewildaudio', name: "GoneWildAudio", url: 'https://www.reddit.com/r/gonewildaudio/', kind: 'xrated', type: 'audio', tier: 'free' },
   { id: 'xr-literotica-com', name: "Literotica", url: 'https://www.literotica.com/', kind: 'xrated', type: 'audio', tier: 'free' },
   { id: 'xr-dipseastories-com', name: "Dipsea", url: 'https://www.dipseastories.com/', kind: 'xrated', type: 'audio', tier: 'premium' },

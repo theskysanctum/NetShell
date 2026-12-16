@@ -1,7 +1,7 @@
 'use strict'
 
-// NetShell runs without a console, so anything that goes wrong has to leave a trail. The console is
-// mirrored into `%APPDATA%\netshell\logs\netshell.log`, rotated once it reaches a megabyte, and the
+// NetStar Shell runs without a console, so anything that goes wrong has to leave a trail. The console is
+// mirrored into `%APPDATA%\netstar-shell\logs\netstar-shell.log`, rotated once it reaches a megabyte, and the
 // About pane can open the folder or copy a short diagnostics report.
 
 const fs = require('node:fs')
@@ -22,7 +22,7 @@ function folder() {
 }
 
 function filePath() {
-  return path.join(folder(), 'netshell.log')
+  return path.join(folder(), 'netstar-shell.log')
 }
 
 function line(level, args) {

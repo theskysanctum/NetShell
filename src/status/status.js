@@ -1,6 +1,6 @@
 'use strict'
 
-const api = window.netshell
+const api = window.netstar
 const panelInfo = {
   audio: { title: 'Audio', icon: 'volume_up' },
   wifi: { title: 'Wi-Fi', icon: 'wifi' },
@@ -708,7 +708,7 @@ noticeReply.addEventListener('submit', async (event) => {
 const info = panelInfo[panel] || panelInfo.audio
 statusTitle.textContent = info.title
 statusIcon.textContent = info.icon
-document.title = `NetShell ${info.title}`
+document.title = `NetStar Shell ${info.title}`
 document.body.dataset.panel = panel
 audioPane.hidden = panel !== 'audio'
 wifiPane.hidden = panel !== 'wifi'
@@ -717,8 +717,8 @@ notificationsPane.hidden = panel !== 'notifications'
 // The notifications list has no settings page of its own.
 if (panel === 'notifications') openSettings.hidden = true
 
-if (api && typeof api.prefs === 'function' && typeof window.applyNetShellTheme === 'function') {
-  const applyPrefs = (next) => window.applyNetShellTheme(next || {})
+if (api && typeof api.prefs === 'function' && typeof window.applyNetStarTheme === 'function') {
+  const applyPrefs = (next) => window.applyNetStarTheme(next || {})
   api.prefs().then(applyPrefs).catch(() => {})
   if (typeof api.onPrefs === 'function') api.onPrefs(applyPrefs)
 }

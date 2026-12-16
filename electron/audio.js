@@ -2,16 +2,16 @@
 
 const koffi = require('koffi')
 
-// Windows Core Audio through COM, called directly with koffi. This is the same API NetShell
+// Windows Core Audio through COM, called directly with koffi. This is the same API NetStar Shell
 // wraps; no PowerShell, .NET, or Windows Settings page is involved.
-const AUDIO_GUID = koffi.struct('NETSHELL_AUDIO_GUID', {
+const AUDIO_GUID = koffi.struct('NETSTAR_AUDIO_GUID', {
   Data1: 'uint32',
   Data2: 'uint16',
   Data3: 'uint16',
   Data4: koffi.array('uint8', 8),
 })
-const PROPERTYKEY = koffi.struct('NETSHELL_AUDIO_PROPERTYKEY', { fmtid: AUDIO_GUID, pid: 'uint32' })
-const PROPVARIANT = koffi.struct('NETSHELL_AUDIO_PROPVARIANT', {
+const PROPERTYKEY = koffi.struct('NETSTAR_AUDIO_PROPERTYKEY', { fmtid: AUDIO_GUID, pid: 'uint32' })
+const PROPVARIANT = koffi.struct('NETSTAR_AUDIO_PROPVARIANT', {
   vt: 'uint16',
   w1: 'uint16',
   w2: 'uint16',
@@ -58,10 +58,10 @@ const PKEY_FRIENDLY_NAME = {
 const ole32 = koffi.load('ole32.dll')
 const CoInitializeEx = ole32.func('int32 CoInitializeEx(void *reserved, uint32 flags)')
 const CoCreateInstance = ole32.func(
-  'int32 CoCreateInstance(NETSHELL_AUDIO_GUID *clsid, void *outer, uint32 context, NETSHELL_AUDIO_GUID *iid, _Out_ void **out)',
+  'int32 CoCreateInstance(NETSTAR_AUDIO_GUID *clsid, void *outer, uint32 context, NETSTAR_AUDIO_GUID *iid, _Out_ void **out)',
 )
 const CoTaskMemFree = ole32.func('void CoTaskMemFree(void *ptr)')
-const PropVariantClear = ole32.func('int32 PropVariantClear(NETSHELL_AUDIO_PROPVARIANT *value)')
+const PropVariantClear = ole32.func('int32 PropVariantClear(NETSTAR_AUDIO_PROPVARIANT *value)')
 
 const M = {
   release: koffi.proto('uint32 Release(void *self)'),
@@ -70,10 +70,10 @@ const M = {
   getCount: koffi.proto('int32 GetCount(void *self, _Out_ uint32 *count)'),
   item: koffi.proto('int32 Item(void *self, uint32 index, _Out_ void **device)'),
   openStore: koffi.proto('int32 OpenPropertyStore(void *self, uint32 access, _Out_ void **store)'),
-  getValue: koffi.proto('int32 GetValue(void *self, NETSHELL_AUDIO_PROPERTYKEY *key, NETSHELL_AUDIO_PROPVARIANT *value)'),
+  getValue: koffi.proto('int32 GetValue(void *self, NETSTAR_AUDIO_PROPERTYKEY *key, NETSTAR_AUDIO_PROPVARIANT *value)'),
   getId: koffi.proto('int32 GetId(void *self, _Out_ void **id)'),
   activate: koffi.proto(
-    'int32 Activate(void *self, NETSHELL_AUDIO_GUID *iid, uint32 context, void *params, _Out_ void **out)',
+    'int32 Activate(void *self, NETSTAR_AUDIO_GUID *iid, uint32 context, void *params, _Out_ void **out)',
   ),
   getVolume: koffi.proto('int32 GetMasterVolumeLevelScalar(void *self, _Out_ float *level)'),
   setVolume: koffi.proto('int32 SetMasterVolumeLevelScalar(void *self, float level, void *context)'),

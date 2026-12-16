@@ -4,7 +4,7 @@
 // Windows pairing wizard closes, so it must never run on the launcher's main process.
 const koffi = require('koffi')
 
-const SYSTEMTIME = koffi.struct('NETSHELL_BT_WORKER_SYSTEMTIME', {
+const SYSTEMTIME = koffi.struct('NETSTAR_BT_WORKER_SYSTEMTIME', {
   wYear: 'uint16',
   wMonth: 'uint16',
   wDayOfWeek: 'uint16',
@@ -14,7 +14,7 @@ const SYSTEMTIME = koffi.struct('NETSHELL_BT_WORKER_SYSTEMTIME', {
   wSecond: 'uint16',
   wMilliseconds: 'uint16',
 })
-const BLUETOOTH_DEVICE_INFO = koffi.struct('NETSHELL_BT_WORKER_DEVICE_INFO', {
+const BLUETOOTH_DEVICE_INFO = koffi.struct('NETSTAR_BT_WORKER_DEVICE_INFO', {
   dwSize: 'uint32',
   Address: 'uint64',
   ulClassofDevice: 'uint32',
@@ -27,7 +27,7 @@ const BLUETOOTH_DEVICE_INFO = koffi.struct('NETSHELL_BT_WORKER_DEVICE_INFO', {
 })
 const bth = koffi.load('bthprops.cpl')
 const BluetoothAuthenticateDevice = bth.func(
-  'uint32 BluetoothAuthenticateDevice(void *parent, void *radio, NETSHELL_BT_WORKER_DEVICE_INFO *info, str16 passkey, uint32 length)',
+  'uint32 BluetoothAuthenticateDevice(void *parent, void *radio, NETSTAR_BT_WORKER_DEVICE_INFO *info, str16 passkey, uint32 length)',
 )
 
 function respond(payload) {

@@ -1,5 +1,5 @@
-# NetShell's Windows-key helper.
-# A low-level keyboard hook that keeps the bare Windows key for NetShell and prints "win" when it is
+# NetStar Shell's Windows-key helper.
+# A low-level keyboard hook that keeps the bare Windows key for NetStar Shell and prints "win" when it is
 # tapped. Win+<key> combinations still reach Windows: when another key arrives while Windows is held
 # down, the Windows press is replayed to the system so the combination works as usual.
 # Reads "quit" on stdin to stop.

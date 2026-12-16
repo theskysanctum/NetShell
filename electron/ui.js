@@ -2,7 +2,7 @@
 
 const screenChoice = require('./screen-choice')
 
-// NetShell is used as a living-room shell as often as a desktop one. The short side of the work
+// NetStar Shell is used as a living-room shell as often as a desktop one. The short side of the work
 // area drives the window sizes so a 720p display gets the same readable proportions as a 4K one,
 // and a rotated display gets the same treatment as the landscape version.
 const SHORT_SIDE = 900
@@ -27,7 +27,7 @@ function px(value, display) {
   return Math.round(Number(value || 0) * metrics(display).scale)
 }
 
-// NetShell's overlays are transparent, frameless windows placed while they are still hidden. Windows
+// NetStar Shell's overlays are transparent, frameless windows placed while they are still hidden. Windows
 // can drop the bounds such a window was given and show it at the top left instead, and even when the
 // window itself lands correctly a transparent window keeps painting on the surface it was first
 // drawn on — it is a relayout that moves the content, not the bounds. Re-applying the frame once the

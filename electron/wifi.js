@@ -10,22 +10,22 @@ const koffi = require('koffi')
 const NETSH = 'netsh.exe'
 const CACHE_MS = 2500
 
-const WLAN_GUID = koffi.struct('NETSHELL_WLAN_GUID', {
+const WLAN_GUID = koffi.struct('NETSTAR_WLAN_GUID', {
   Data1: 'uint32',
   Data2: 'uint16',
   Data3: 'uint16',
   Data4: koffi.array('uint8', 8),
 })
-const DOT11_SSID = koffi.struct('NETSHELL_DOT11_SSID', {
+const DOT11_SSID = koffi.struct('NETSTAR_DOT11_SSID', {
   uSSIDLength: 'uint32',
   ucSSID: koffi.array('uint8', 32),
 })
-const WLAN_INTERFACE_INFO = koffi.struct('NETSHELL_WLAN_INTERFACE_INFO', {
+const WLAN_INTERFACE_INFO = koffi.struct('NETSTAR_WLAN_INTERFACE_INFO', {
   InterfaceGuid: WLAN_GUID,
   strInterfaceDescription: koffi.array('uint16', 256),
   isState: 'int32',
 })
-const WLAN_AVAILABLE_NETWORK = koffi.struct('NETSHELL_WLAN_AVAILABLE_NETWORK', {
+const WLAN_AVAILABLE_NETWORK = koffi.struct('NETSTAR_WLAN_AVAILABLE_NETWORK', {
   strProfileName: koffi.array('uint16', 256),
   dot11Ssid: DOT11_SSID,
   dot11BssType: 'int32',
@@ -42,12 +42,12 @@ const WLAN_AVAILABLE_NETWORK = koffi.struct('NETSHELL_WLAN_AVAILABLE_NETWORK', {
   dwFlags: 'uint32',
   dwReserved: 'uint32',
 })
-const WLAN_PHY_RADIO_STATE = koffi.struct('NETSHELL_WLAN_PHY_RADIO_STATE', {
+const WLAN_PHY_RADIO_STATE = koffi.struct('NETSTAR_WLAN_PHY_RADIO_STATE', {
   dwPhyIndex: 'uint32',
   dot11SoftwareRadioState: 'int32',
   dot11HardwareRadioState: 'int32',
 })
-const WLAN_RADIO_STATE = koffi.struct('NETSHELL_WLAN_RADIO_STATE', {
+const WLAN_RADIO_STATE = koffi.struct('NETSTAR_WLAN_RADIO_STATE', {
   dwNumberOfPhys: 'uint32',
   PhyRadioState: koffi.array(WLAN_PHY_RADIO_STATE, 64),
 })
@@ -59,15 +59,15 @@ const WlanOpenHandle = wlan.func(
 const WlanCloseHandle = wlan.func('uint32 WlanCloseHandle(void *handle, void *reserved)')
 const WlanFreeMemory = wlan.func('void WlanFreeMemory(void *memory)')
 const WlanEnumInterfaces = wlan.func('uint32 WlanEnumInterfaces(void *handle, void *reserved, _Out_ void **list)')
-const WlanScan = wlan.func('uint32 WlanScan(void *handle, NETSHELL_WLAN_GUID *guid, void *ssid, void *ie, void *reserved)')
+const WlanScan = wlan.func('uint32 WlanScan(void *handle, NETSTAR_WLAN_GUID *guid, void *ssid, void *ie, void *reserved)')
 const WlanGetAvailableNetworkList = wlan.func(
-  'uint32 WlanGetAvailableNetworkList(void *handle, NETSHELL_WLAN_GUID *guid, uint32 flags, void *reserved, _Out_ void **list)',
+  'uint32 WlanGetAvailableNetworkList(void *handle, NETSTAR_WLAN_GUID *guid, uint32 flags, void *reserved, _Out_ void **list)',
 )
 const WlanQueryInterface = wlan.func(
-  'uint32 WlanQueryInterface(void *handle, NETSHELL_WLAN_GUID *guid, int32 opcode, void *reserved, _Out_ uint32 *size, _Out_ void **data, _Out_ int32 *type)',
+  'uint32 WlanQueryInterface(void *handle, NETSTAR_WLAN_GUID *guid, int32 opcode, void *reserved, _Out_ uint32 *size, _Out_ void **data, _Out_ int32 *type)',
 )
 const WlanSetInterface = wlan.func(
-  'uint32 WlanSetInterface(void *handle, NETSHELL_WLAN_GUID *guid, int32 opcode, uint32 size, void *data, void *reserved)',
+  'uint32 WlanSetInterface(void *handle, NETSTAR_WLAN_GUID *guid, int32 opcode, uint32 size, void *data, void *reserved)',
 )
 
 let client = null
@@ -358,7 +358,7 @@ async function connect(input) {
     if (network.secured && !String(network.password || '')) {
       return { ok: false, needsPassword: true, error: 'This network needs a password.' }
     }
-    const file = path.join(os.tmpdir(), `netshell-wifi-${randomUUID()}.xml`)
+    const file = path.join(os.tmpdir(), `netstar-wifi-${randomUUID()}.xml`)
     try {
       await fsp.writeFile(file, profileXml(ssid, Boolean(network.secured), network.password), 'utf8')
       const add = await run(NETSH, ['wlan', 'add', 'profile', `filename=${file}`, 'user=all'], 10000)

@@ -6,7 +6,7 @@ const { spawn } = require('node:child_process')
 const { app } = require('electron')
 
 // scripts/desktop-click.ps1 installs a low-level mouse hook that drops right clicks on the desktop.
-// Explorer's own context menus land in the top left corner while NetShell's bar keeps its taskbar
+// Explorer's own context menus land in the top left corner while NetStar Shell's bar keeps its taskbar
 // window hidden, so the desktop does not offer one at all.
 let child = null
 let stopped = false
@@ -45,7 +45,7 @@ function startChild() {
   })
   proc.on('exit', () => {
     if (child === proc) child = null
-    // A hook goes away with its process; bring it back unless NetShell is shutting down, or unless
+    // A hook goes away with its process; bring it back unless NetStar Shell is shutting down, or unless
     // there is no script to start.
     if (!stopped && !unavailable) setTimeout(startChild, 1500)
   })

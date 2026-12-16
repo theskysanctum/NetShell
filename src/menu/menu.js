@@ -4,7 +4,7 @@
 // asks the launcher to run the focused one. Movement comes from the pad (the launcher sends it) or
 // from the arrow keys, so the panel can be driven with a keyboard on a desk as well as a couch.
 
-const api = window.netshell
+const api = window.netstar
 
 const rowsEl = document.getElementById('rows')
 const gameEl = document.getElementById('game')
@@ -309,8 +309,8 @@ if (api && typeof api.menuState === 'function') refresh()
 // The card wears the shell's theme like every other window: the accent on its focused row, the font
 // the user picked, and a wash of the same colour behind the title. The card is hidden rather than
 // destroyed between uses, so a theme changed in Settings reaches it while it is out of sight.
-if (window.applyNetShellTheme) {
-  const applyPrefs = (prefs) => window.applyNetShellTheme(prefs || {})
+if (window.applyNetStarTheme) {
+  const applyPrefs = (prefs) => window.applyNetStarTheme(prefs || {})
   if (api && typeof api.prefs === 'function') {
     api.prefs()
       .then(applyPrefs)

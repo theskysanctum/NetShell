@@ -1,0 +1,932 @@
+:root {
+  color-scheme: dark;
+  --bg: #08090b;
+  --card: #131519;
+  --card-2: #191c21;
+  --line: rgba(255, 255, 255, 0.09);
+  --ink: #ffffff;
+  --muted: #ffffff;
+  /* The accent and its shades are written by the page from the computer's own theme (see
+     applyTheme in app.js). These values are what the app wears before that answer arrives, and
+     every accent in this file reads them, so the whole app moves when the computer's colour does. */
+  --accent: #38bdf8;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(56, 189, 248, 0.08);
+  --accent-line: rgba(56, 189, 248, 0.45);
+  --accent-glow: rgba(56, 189, 248, 0.85);
+  --blend-fill: linear-gradient(180deg, var(--accent), var(--shade-500));
+  --blend-fill-reverse: linear-gradient(180deg, var(--shade-400), var(--shade-500));
+  --shade-100: #d6f1fe;
+  --shade-200: #a6e4fd;
+  --shade-300: #6ed1fb;
+  --shade-400: #38bdf8;
+  --shade-500: #2787b0;
+  --shade-600: #18526b;
+  /* The launcher's three font choices, as stacks: the phone has no copy of the launcher's files, so
+     each name falls through to what the phone already has. */
+  --font-stack: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --radius-lg: 18px;
+  --radius: 14px;
+  --radius-sm: 11px;
+  --elev: 0 18px 40px -22px rgba(0, 0, 0, 0.9);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-stack);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  /* The trackpad screen owns the window, so the page itself never scrolls. */
+  height: 100dvh;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  /* A pull at the top or the bottom of a screen must not bounce the page itself. */
+  overscroll-behavior: none;
+}
+
+.head {
+  display: flex;
+  /* The keys take the second line under the title, so a narrow phone never pushes them off the
+     right edge. */
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: calc(12px + env(safe-area-inset-top)) 16px 6px;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #6b7280;
+  box-shadow: 0 0 0 4px rgb(107 114 128 / 20%);
+  flex: none;
+}
+
+.dot.on {
+  background: #34d399;
+  box-shadow: 0 0 0 4px rgb(52 211 153 / 20%);
+}
+
+.dot.off {
+  background: #f87171;
+  box-shadow: 0 0 0 4px rgb(248 113 113 / 20%);
+}
+
+.head-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.head-text strong {
+  font-size: 17px;
+  letter-spacing: 0.2px;
+}
+
+#state {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* The gear at the top right corner of the header, which opens the settings screen. */
+.settings {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--muted);
+}
+
+.settings:active {
+  border-color: var(--accent-line);
+}
+
+.settings svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* --- the remotes ------------------------------------------------------------------------------ */
+
+/* The arrow that comes back, beside the computer's name. It sits in a grid cell so the glyph is
+   centred in the square whatever the font's own baseline is. */
+.back {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1;
+}
+
+.back:active {
+  border-color: var(--accent-line);
+}
+
+.remotes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+/* One remote per row: a mark, its name and a line that says what it does. */
+.remote {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 15px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(170deg, var(--card-2), var(--card));
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  box-shadow: var(--elev);
+}
+
+.remote:active {
+  border-color: var(--accent-line);
+}
+
+.remote-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--shade-300);
+  font-size: 18px;
+}
+
+.remote-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.remote-text strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.remote-text span {
+  color: var(--muted);
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 12px 0;
+}
+
+.log {
+  min-height: 18px;
+  padding: 0 16px;
+}
+
+.card {
+  background: linear-gradient(170deg, var(--card-2), var(--card));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: var(--elev);
+}
+
+h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+p {
+  margin: 0;
+}
+
+.note {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+button {
+  font: inherit;
+  font-weight: 600;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  padding: 12px 16px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03)), var(--card-2);
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform 90ms ease, background 120ms ease, border-color 120ms ease;
+}
+
+button:active {
+  transform: scale(0.985);
+}
+
+button.primary {
+  border-color: transparent;
+  background: var(--blend-fill);
+  color: var(--accent-ink);
+  box-shadow: 0 12px 26px -16px var(--accent-glow);
+}
+
+button.ghost {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+input,
+textarea {
+  font: inherit;
+  width: 100%;
+  background: #0c0e12;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  resize: vertical;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+input:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--shade-400);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+body.pinged {
+  animation: ping 420ms ease;
+}
+
+@keyframes ping {
+  0% {
+    background: var(--bg);
+  }
+  30% {
+    background: var(--accent-soft);
+  }
+  100% {
+    background: var(--bg);
+  }
+}
+
+/* --- Screens: one function each, the trackpad and the keyboard each owning a window -------------- */
+
+.screens {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.screen {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+/* The trackpad takes the window, so a finger has room and nothing else competes for it. */
+.screen[data-screen='mouse'] {
+  overflow: hidden;
+}
+
+/* The keyboard takes the window the same way: the key grid fills what is left of the height, so
+   nothing on this screen scrolls — not when the phone's keyboard rises over it either, because the
+   page's viewport shrinks instead (see the viewport meta). The keys start under the field and grow
+   down to the clips at the foot of the screen, where the thumbs are. */
+.screen[data-screen='keys'] {
+  overflow: hidden;
+  gap: 8px;
+}
+
+.keys-bar {
+  display: flex;
+  gap: 8px;
+}
+
+.keys-bar .typing {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The arrow between the clipboard buttons asks for the phone's keyboard again once it has been put
+   away: a field cannot raise it without a tap. It stays narrow, so the two worded buttons keep their
+   room. */
+#raise-keys {
+  flex: none;
+  width: 44px;
+  padding: 12px 0;
+  font-size: 16px;
+}
+
+.screen[data-screen='keys'] .keys-grid {
+  flex: 1;
+  min-height: 0;
+  grid-auto-rows: minmax(0, 1fr);
+}
+
+.screen[data-screen='keys'] .keys-grid button {
+  min-height: 0;
+  padding: 4px;
+}
+
+/* The clipboard, at the foot of the keyboard. */
+.clip-row {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+
+.clip-row button {
+  flex: 1;
+  padding: 12px 8px;
+  font-size: 12.5px;
+}
+
+.pad-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.pad-buttons button {
+  flex: 1;
+  padding: 14px 4px;
+  font-size: 14px;
+}
+
+/* The trackpad: everything between the header and the buttons is the surface. */
+.pad {
+  flex: 1 1 auto;
+  min-height: 120px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(circle at 50% 40%, var(--accent-soft), transparent 65%),
+    linear-gradient(180deg, var(--card-2), var(--card));
+  box-shadow: var(--elev);
+  /* The finger is the pointer here: the browser must not pan or zoom the page instead. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: contain;
+}
+
+.pad:active {
+  border-color: var(--accent-line);
+}
+
+.pad-hint {
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: center;
+  color: #5c6673;
+  pointer-events: none;
+}
+
+.mods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mod.on,
+button.on {
+  background: var(--blend-fill-reverse);
+  color: var(--accent-ink);
+  border-color: transparent;
+  box-shadow: 0 10px 22px -14px var(--accent-glow);
+}
+
+.keys-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.keys-grid button {
+  padding: 12px 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Navigation, the screen the app opens on: the keyboard's own media keys at its top, what is
+   playing in the middle, and the cross pad where the thumbs are. */
+.screen[data-screen='media'] {
+  gap: 10px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+}
+
+.media-keys {
+  flex: none;
+}
+
+.media-keys button {
+  padding: 18px 4px;
+  font-size: 24px;
+}
+
+
+
+/* What is playing, at the bottom of Navigation under the foot row: the picture the player offers —
+   album art, or the frame of a film — and the track under it. A player with no picture leaves the
+   room to its title. It stays compact so the pad and keys keep their space above it. */
+.now {
+  flex: none;
+  min-height: 0;
+  max-height: 30vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.now-art {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-width: 100%;
+  max-height: min(20vh, 140px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--elev);
+  object-fit: contain;
+}
+
+.now-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  text-align: center;
+}
+
+.now-text strong {
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.now-text span {
+  font-size: 12px;
+  color: var(--muted);
+  opacity: 0.75;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The cross pad and the key row below it sit together in the middle of the screen, between the
+   media keys above and what is playing below. */
+.pad-cluster {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* The pad is a cross: the four arms are one connected piece with rounded tips, and a round OK sits
+   in the middle inside a groove. */
+.dpad {
+  --pad-size: clamp(180px, 54vw, 208px);
+  flex: none;
+  display: flex;
+  justify-content: center;
+}
+
+.dpad-cross {
+  position: relative;
+  width: var(--pad-size);
+  height: var(--pad-size);
+}
+
+/* The cross and its hub groove are drawn behind the arrow buttons and OK. */
+.cross {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.45));
+}
+
+.cross-body {
+  fill: url(#cross-fill);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+
+.cross-stop-light {
+  stop-color: var(--card-2);
+}
+
+.cross-stop-dark {
+  stop-color: var(--card);
+}
+
+.hub-groove {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.55);
+  stroke-width: 3;
+}
+
+.hub-rim {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.07);
+  stroke-width: 1.5;
+}
+
+/* Each arrow is a tap area on its own arm of the cross. */
+.dpad-cross button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.dpad-cross .up,
+.dpad-cross .left,
+.dpad-cross .right,
+.dpad-cross .down {
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+}
+
+.dpad-cross .up:active,
+.dpad-cross .left:active,
+.dpad-cross .right:active,
+.dpad-cross .down:active {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.dpad-cross .up {
+  top: 1.9%;
+  left: 31.7%;
+  width: 36.6%;
+  height: 26%;
+}
+
+.dpad-cross .down {
+  bottom: 1.9%;
+  left: 31.7%;
+  width: 36.6%;
+  height: 26%;
+}
+
+.dpad-cross .left {
+  left: 1.9%;
+  top: 31.7%;
+  width: 26%;
+  height: 36.6%;
+}
+
+.dpad-cross .right {
+  right: 1.9%;
+  top: 31.7%;
+  width: 26%;
+  height: 36.6%;
+}
+
+.arrow-glyph {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dpad-cross .enter {
+  inset: 0;
+  margin: auto;
+  width: 34.6%;
+  height: 34.6%;
+  border-radius: 50%;
+  font-size: 17px;
+}
+
+/* The foot of Navigation: the round Mouse key, the round pause key, the launcher button, the round
+   Windows key and the round Keyboard key. The row and its keys shrink on a narrow phone so all
+   five stay on one line. The keys curve in a U: the outer pair sits highest and the launcher
+   button in the middle lowest, where a thumb naturally rests. */
+.nav-foot {
+  flex: none;
+  align-self: center;
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(12px, 4vw, 22px);
+}
+
+/* The step down from the raised ends to the middle of the U. */
+#mouse-key,
+#keyboard-key {
+  margin-top: 0;
+}
+
+#pause-menu,
+#win-key {
+  margin-top: clamp(6px, 2.4vw, 10px);
+}
+
+.nav-foot #launcher-key {
+  margin-top: clamp(11px, 4.8vw, 20px);
+}
+
+.foot-key {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 13.5vw, 56px);
+  height: clamp(44px, 13.5vw, 56px);
+  padding: 0;
+  border-radius: 50%;
+  color: var(--key-ink, var(--ink));
+  border-color: var(--key-edge, var(--line));
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0)),
+    var(--key, var(--card-2));
+  box-shadow: 0 12px 22px -14px var(--key-glow, rgba(0, 0, 0, 0.4));
+}
+
+/* The four round keys keep fixed colours: red Mouse, green Pause, yellow Windows, blue Keyboard. */
+#mouse-key {
+  --key: #ef4444;
+  --key-ink: #ffffff;
+  --key-edge: rgba(239, 68, 68, 0.7);
+  --key-glow: rgba(239, 68, 68, 0.55);
+}
+
+#pause-menu {
+  --key: #22c55e;
+  --key-ink: #ffffff;
+  --key-edge: rgba(34, 197, 94, 0.7);
+  --key-glow: rgba(34, 197, 94, 0.55);
+}
+
+#win-key {
+  --key: #facc15;
+  --key-ink: #221a03;
+  --key-edge: rgba(250, 204, 21, 0.75);
+  --key-glow: rgba(250, 204, 21, 0.5);
+}
+
+#keyboard-key {
+  --key: #3b82f6;
+  --key-ink: #ffffff;
+  --key-edge: rgba(59, 130, 246, 0.7);
+  --key-glow: rgba(59, 130, 246, 0.55);
+}
+
+/* Under the U row sit two round keys the same size as the coloured keys: the left wears a back
+   arrow that faces out to the left and sends Esc, which steps back in NetStar Shell's desktop view, and
+   the right wears a bookshelf and opens the shelves. */
+.nav-pair {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 3vw, 18px);
+}
+
+.foot-key .glyph {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+.foot-key .glyph.line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.foot-key .win-glyph {
+  width: 21px;
+  height: 21px;
+}
+
+/* The launcher button under the pad: a rounded square with the taskbar launcher's default grid
+   glyph, filled with the accent the way the bar's button is. */
+.launcher-key {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 13.5vw, 56px);
+  height: clamp(44px, 13.5vw, 56px);
+  padding: 0;
+  border-radius: var(--radius);
+}
+
+.launcher-key .glyph {
+  width: 26px;
+  height: 26px;
+  fill: currentColor;
+}
+
+/* The platforms of the sort in view, above its grid: one plate of small names that scrolls sideways,
+   because a library can hold more platforms than a phone's width can show. */
+.chips {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: none;
+}
+
+.chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  flex: 0 0 auto;
+  padding: 6px 11px;
+  font-size: clamp(11px, 2.9vw, 12px);
+  font-weight: 500;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.chip.on {
+  background: var(--blend-fill);
+  color: var(--accent-ink);
+}
+
+/* On the tiles screen the row is the banner: it holds the top of the screen while the tiles scroll
+   under it, so the platform in view is never scrolled away. The plate is opaque, so nothing shows
+   through it. */
+.screen[data-screen='tiles'] .chips {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  /* The plate floats over the grid, so a tile would show through the gap under it as it scrolls past.
+     The plate scrolls sideways, which clips anything painted inside it, so the gap is painted by its
+     outline instead: that sits outside the plate and takes the page's own colour. */
+  outline: 12px solid var(--bg);
+}
+
+/* The search field under the platform row: it narrows the tiles already on the phone, so typing costs
+   no round trip to the computer. */
+.search {
+  flex: none;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+/* --- Settings: the facts the phone holds, one row each, and the buttons under them ------------ */
+
+.screen[data-screen='settings'] .remote {
+  padding: 12px 16px;
+}
+
+.screen[data-screen='settings'] #find-computers {
+  flex: none;
+  padding: 13px 8px;
+}
+
+/* --- Android apps: the phone's own apps, an icon over each name --------------------------------- */
+
+.screen[data-screen='android'] {
+  gap: 10px;
+}
+
+.apps {
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+}
+
+.tile.app {
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 12px 6px;
+}
+
+.app-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: contain;
+}
+
+/* --- Tiles: the grid under the shelves ---------------------------------------------------------- */
+
+.screen[data-screen='tiles'] {
+  gap: 10px;
+  padding-bottom: 8px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(102px, 1fr));
+  gap: 8px;
+  align-content: start;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: flex-start;
+  padding: 12px;
+  min-height: 68px;
+  text-align: left;
+  border-radius: var(--radius);
+  background: linear-gradient(170deg, var(--card-2), var(--card));
+}
+
+.tile:active {
+  border-color: var(--accent-line);
+}
+
+.tile-name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.tile-detail {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+

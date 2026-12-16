@@ -2,7 +2,7 @@
 
 // The browser games catalogued by FMHY (https://fmhy.net/), taken from its gaming page, where they
 // are already filed by genre. Each genre is one of the Games tab's categories, so these games are
-// drawn on the Web chip beside the ones NetShell ships.
+// drawn on the Web chip beside the ones NetStar Shell ships.
 //
 // The eighteen genre sections under "► Browser Games" were read, and so were the one-off games
 // listed above the first genre heading: those are filed by hand, from the line FMHY gives each one,
@@ -49,9 +49,7 @@ module.exports = [
   { id: 'wg-freegames-org', name: 'FreeGames', url: 'https://freegames.org/', category: 'arcade' },
   { id: 'wg-gamezhero-com', name: 'GamezHero', url: 'https://www.gamezhero.com/', category: 'arcade' },
   { id: 'wg-webgames-me', name: 'Web Games', url: 'https://webgames.me/', category: 'arcade' },
-  { id: 'wg-yandex-com', name: 'Yandex Games', url: 'https://yandex.com/games/', category: 'arcade' },
-  { id: 'wg-playhop-com', name: 'PlayHob', url: 'https://playhop.com/', category: 'arcade' },
-  { id: 'wg-allwebgames-com', name: 'All Web Games', url: 'https://allwebgames.com/', category: 'arcade' },
+  { id: 'wg-yandex-com', name: 'Yandex Games', url: 'https://yandex.com/', category: 'arcade' },
   { id: 'wg-yell0wsuit-page', name: 'yell0wsuit', url: 'https://yell0wsuit.page/games.html', category: 'arcade' },
   { id: 'wg-play-games-com', name: 'Play Games', url: 'https://www.play-games.com/', category: 'arcade' },
   { id: 'wg-gamepix-com', name: 'GamePix', url: 'https://www.gamepix.com/', category: 'arcade' },
@@ -63,9 +61,7 @@ module.exports = [
   { id: 'wg-iogames-space', name: 'iogames.space', url: 'https://iogames.space/', category: 'arcade' },
   { id: 'wg-iogames-party', name: 'IOGames', url: 'https://iogames.party/', category: 'arcade' },
   { id: 'wg-kevin-games', name: 'Kevin Games', url: 'https://kevin.games/', category: 'arcade' },
-  { id: 'wg-html5-thebestarcadescript-com', name: 'TheBestarcade', url: 'https://html5.thebestarcadescript.com/', category: 'arcade' },
   { id: 'wg-albinoblacksheep-com', name: 'AlbinoBlackSheep', url: 'https://www.albinoblacksheep.com/games/', category: 'arcade' },
-  { id: 'wg-ub66-vercel-app', name: 'UB66', url: 'https://ub66.vercel.app/', category: 'arcade' },
   { id: 'wg-playlin-io', name: 'Playlin', url: 'https://playlin.io/', category: 'arcade' },
   { id: 'wg-listdle-com', name: 'Listdle', url: 'https://listdle.com/', category: 'arcade' },
   { id: 'wg-spatial-io', name: 'Spatial', url: 'https://www.spatial.io/', category: 'arcade' },
@@ -75,7 +71,6 @@ module.exports = [
   { id: 'wg-asahi-net-or-jp', name: 'ABA Games', url: 'https://www.asahi-net.or.jp/~cs8k-cyu/browser.html', category: 'arcade' },
   { id: 'wg-browsercraft-com', name: 'Browser Craft', url: 'https://browsercraft.com/', category: 'arcade' },
   { id: 'wg-js13kgames-com', name: 'Js13kGames', url: 'https://js13kgames.com/games', category: 'arcade' },
-  { id: 'wg-deepnight-net', name: 'Deepnight', url: 'https://deepnight.net/', category: 'arcade' },
   { id: 'wg-watabou-itch-io', name: 'watabou', url: 'https://watabou.itch.io/', category: 'arcade' },
   { id: 'wg-dan-ball-jp', name: 'DAN-BALL', url: 'https://dan-ball.jp/en/', category: 'arcade' },
   { id: 'wg-games-by-will-com', name: 'Games by Will', url: 'https://games-by-will.com/', category: 'arcade' },
@@ -97,7 +92,6 @@ module.exports = [
   // Hack & Slash — 1
   { id: 'wg-sumikiri-vercel-app', name: 'SUMIKIRI', url: 'https://sumikiri.vercel.app/', category: 'hack-and-slash' },
   // Adventure — the text adventures — 22
-  { id: 'wg-laingame-net', name: 'Lain Game', url: 'https://laingame.net/', category: 'adventure' },
   { id: 'wg-woe-industries-itch-io', name: 'You Have Not Died Of Dysentery', url: 'https://woe-industries.itch.io/you-have-not-died-of-dysentery', category: 'adventure' },
   { id: 'wg-across-multiverse-com', name: 'The Multiverse', url: 'https://across-multiverse.com/', category: 'adventure' },
   { id: 'wg-messenger-abeto-co', name: 'Messenger', url: 'https://messenger.abeto.co/', category: 'adventure' },
@@ -166,7 +160,6 @@ module.exports = [
   { id: 'wg-vector-game', name: 'Vector', url: 'https://vector.game/', category: 'platformer' },
   { id: 'wg-pixelrun-localplayer-dev', name: 'Pixel Run', url: 'https://pixelrun.localplayer.dev/', category: 'platformer' },
   { id: 'wg-thvariableyt-github-io', name: 'Pixel Quest RPG', url: 'https://thvariableyt.github.io/Pixel-Quest-Deluxe/', category: 'platformer' },
-  { id: 'wg-dorime-udany-net', name: 'Tales of Dorime', url: 'https://dorime.udany.net/', category: 'platformer' },
   { id: 'wg-princejs-com', name: 'PrinceJS', url: 'https://princejs.com/', category: 'platformer' },
   // Sports & Racing — 14
   { id: 'wg-snek-vunderkind-vercel-app', name: 'TENNIS!', url: 'https://snek-vunderkind.vercel.app/games/tennis.html', category: 'sports' },
@@ -258,7 +251,6 @@ module.exports = [
   { id: 'wg-webmc-xyz', name: 'WebMC', url: 'https://webmc.xyz/', category: 'sandbox' },
   { id: 'wg-client-eaglercraft-win', name: 'EaglerCraftX', url: 'https://client.eaglercraft.win/', category: 'sandbox' },
   { id: 'wg-mess-eu-org', name: 'MessCraft', url: 'https://mess.eu.org/', category: 'sandbox' },
-  { id: 'wg-craft-hira-im', name: 'Hiracraft', url: 'https://craft.hira.im/', category: 'sandbox' },
   { id: 'wg-radmanplays-github-io', name: 'Classic Launcher', url: 'https://radmanplays.github.io/classic-launcher/', category: 'sandbox' },
   { id: 'wg-classicube-net', name: 'ClassiCube', url: 'https://www.classicube.net/', category: 'sandbox' },
   { id: 'wg-miniblox-io', name: 'MiniBlox', url: 'https://miniblox.io/', category: 'sandbox' },
@@ -278,7 +270,7 @@ module.exports = [
   { id: 'wg-guessme-io', name: 'GuessMe', url: 'https://guessme.io/', category: 'tabletop' },
   { id: 'wg-gamingcouch-com', name: 'GamingCouch', url: 'https://gamingcouch.com/', category: 'tabletop' },
   { id: 'wg-doot-games', name: 'Doot', url: 'https://doot.games/', category: 'tabletop' },
-  { id: 'wg-couchplay-tv', name: 'Couchplay', url: 'https://www.couchplay.tv/index_en.php', category: 'tabletop' },
+  { id: 'wg-couchplay-tv', name: 'Couchplay', url: 'https://www.couchplay.tv/', category: 'tabletop' },
   { id: 'wg-whatsamook-games', name: 'What\'s A Mook?', url: 'https://whatsamook.games/', category: 'tabletop' },
   { id: 'wg-billiards-tailuge-workers-dev', name: 'Billiards Pool Game', url: 'https://billiards.tailuge.workers.dev/lobby', category: 'tabletop' },
   { id: 'wg-toughlovearena-com', name: 'Tough Love Arena', url: 'https://toughlovearena.com/', category: 'tabletop' },
@@ -286,7 +278,7 @@ module.exports = [
   { id: 'wg-pandabomber-gg', name: 'PandaBomber', url: 'https://pandabomber.gg/', category: 'tabletop' },
   { id: 'wg-gameofbombs-com', name: 'Game Of Bombs', url: 'https://gameofbombs.com/', category: 'tabletop' },
   { id: 'wg-windage-online', name: 'Windage', url: 'https://windage.online/', category: 'tabletop' },
-  { id: 'wg-scorch2000-com', name: 'Scorch2000', url: 'http://www.scorch2000.com/', category: 'tabletop' },
+  { id: 'wg-scorch2000-com', name: 'Scorch2000', url: 'http://scorch2000.com/', category: 'tabletop' },
   { id: 'wg-rocketgoal-io', name: 'RocketGoal', url: 'https://rocketgoal.io/', category: 'tabletop' },
   { id: 'wg-golfparty-io', name: 'Golf Party', url: 'https://golfparty.io/', category: 'tabletop' },
   { id: 'wg-minigolfclub-io', name: 'Mini Golf Club', url: 'https://minigolfclub.io/', category: 'tabletop' },
@@ -305,7 +297,6 @@ module.exports = [
   { id: 'wg-yucata-de', name: 'Yucata', url: 'https://www.yucata.de/en/', category: 'tabletop' },
   { id: 'wg-galeragames-com', name: 'GaleraGames', url: 'https://galeragames.com/', category: 'tabletop' },
   { id: 'wg-foony-com', name: 'Foony', url: 'https://foony.com/', category: 'tabletop' },
-  { id: 'wg-pomme-us', name: 'Pomme', url: 'https://pomme.us/', category: 'tabletop' },
   { id: 'wg-pixoguess-com', name: 'Pixoguess', url: 'https://pixoguess.com/', category: 'tabletop' },
   { id: 'wg-ai-bingo-lipsumar-io', name: 'AI Bingo', url: 'https://ai-bingo.lipsumar.io/', category: 'tabletop' },
   { id: 'wg-deeeep-io', name: 'Deeeep.io', url: 'https://deeeep.io/', category: 'tabletop' },
@@ -333,7 +324,6 @@ module.exports = [
   { id: 'wg-jstris-jezevec10-com', name: 'Jstris', url: 'https://jstris.jezevec10.com/', category: 'puzzle' },
   { id: 'wg-tetraesports-com', name: 'Tetra eSports', url: 'https://tetraesports.com/', category: 'puzzle' },
   { id: 'wg-notrisfoes-com', name: 'Notris Foes', url: 'https://notrisfoes.com/', category: 'puzzle' },
-  { id: 'wg-nestris-org', name: 'nestris', url: 'https://nestris.org/', category: 'puzzle' },
   { id: 'wg-akouzoukos-com', name: 'Apotris', url: 'https://akouzoukos.com/apotris/play/', category: 'puzzle' },
   { id: 'wg-lazytetris-com', name: 'LazyTetris', url: 'https://lazytetris.com/', category: 'puzzle' },
   { id: 'wg-farter-cn', name: 'Tetr.js', url: 'http://farter.cn/tetr.js/', category: 'puzzle' },
@@ -435,7 +425,6 @@ module.exports = [
   { id: 'wg-edmdle-vercel-app', name: 'EDMdle', url: 'https://edmdle.vercel.app/', category: 'trivia' },
   { id: 'wg-musicle-fun', name: 'Musicle', url: 'https://musicle.fun/', category: 'trivia' },
   { id: 'wg-cluesbysam-com', name: 'CluesBySam', url: 'https://cluesbysam.com/', category: 'trivia' },
-  { id: 'wg-whatlang-fun', name: 'whatlang', url: 'https://whatlang.fun/', category: 'trivia' },
   { id: 'wg-poeltl-nbpa-com', name: 'Poeltl', url: 'https://poeltl.nbpa.com/', category: 'trivia' },
   { id: 'wg-higherlowergame-com', name: 'The Higher Lower Game', url: 'https://www.higherlowergame.com/', category: 'trivia' },
   { id: 'wg-googlefeud-com', name: 'Google Feud', url: 'https://googlefeud.com/', category: 'trivia' },
@@ -491,7 +480,7 @@ module.exports = [
   { id: 'wg-adarkroom-doublespeakgames-com', name: 'A Dark Room', url: 'https://adarkroom.doublespeakgames.com/', category: 'idle' },
   { id: 'wg-warclicks-com', name: 'WarClicks', url: 'https://warclicks.com/', category: 'idle' },
   { id: 'wg-armory-machine-whipple-ninja', name: 'Armory & Machine (Web)', url: 'https://armory-machine.whipple.ninja/', category: 'idle' },
-  { id: 'wg-goblin-bet', name: 'Goblin Bet', url: 'https://goblin.bet/', category: 'idle' },
+  { id: 'wg-goblin-bet', name: 'Goblin Bet', url: 'http://goblin.bet/', category: 'idle' },
   { id: 'wg-nagshell-github-io', name: 'The First Alkahistorian', url: 'https://nagshell.github.io/elemental-inception-incremental/', category: 'idle' },
   { id: 'wg-factoryidle-com', name: 'FactoryIdle', url: 'https://factoryidle.com/', category: 'idle' },
   { id: 'wg-ivark-github-io', name: 'Antimatter Dimensions', url: 'https://ivark.github.io/', category: 'idle' },

@@ -6,7 +6,7 @@ const { readJson, writeJson } = require('./store-file')
 
 // DualSense trigger-motor presets, one per trigger. These are the static effects DS4Windows
 // exposes: a fixed resistance, a pulse and a full-click stop. A real game normally owns these
-// motors; NetShell uses the virtual Xbox pad, so on the desktop it can only offer a fixed effect.
+// motors; NetStar Shell uses the virtual Xbox pad, so on the desktop it can only offer a fixed effect.
 const MODES = new Set(['off', 'rigid', 'pulse', 'fullClick'])
 const DEFAULTS = { left: { mode: 'off', strength: 60 }, right: { mode: 'off', strength: 60 } }
 

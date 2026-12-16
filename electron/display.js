@@ -2,9 +2,9 @@
 
 const koffi = require('koffi')
 
-// Windows display modes through user32, the same Win32 surface NetShell uses. No .NET and no
+// Windows display modes through user32, the same Win32 surface NetStar Shell uses. No .NET and no
 // Settings page: the panels call these directly.
-const DEVMODE = koffi.struct('NETSHELL_DEVMODE', {
+const DEVMODE = koffi.struct('NETSTAR_DEVMODE', {
   dmDeviceName: koffi.array('uint16', 32),
   dmSpecVersion: 'uint16',
   dmDriverVersion: 'uint16',
@@ -37,7 +37,7 @@ const DEVMODE = koffi.struct('NETSHELL_DEVMODE', {
   dmPanningHeight: 'uint32',
 })
 
-const DISPLAY_DEVICE = koffi.struct('NETSHELL_DISPLAY_DEVICE', {
+const DISPLAY_DEVICE = koffi.struct('NETSTAR_DISPLAY_DEVICE', {
   cb: 'uint32',
   DeviceName: koffi.array('uint16', 32),
   DeviceString: koffi.array('uint16', 128),
@@ -48,13 +48,13 @@ const DISPLAY_DEVICE = koffi.struct('NETSHELL_DISPLAY_DEVICE', {
 
 const user32 = koffi.load('user32.dll')
 const EnumDisplayDevices = user32.func(
-  'int32 EnumDisplayDevicesW(str16 device, uint32 number, _Out_ NETSHELL_DISPLAY_DEVICE *info, uint32 flags)',
+  'int32 EnumDisplayDevicesW(str16 device, uint32 number, _Out_ NETSTAR_DISPLAY_DEVICE *info, uint32 flags)',
 )
 const EnumDisplaySettings = user32.func(
-  'int32 EnumDisplaySettingsW(str16 device, int32 mode, _Out_ NETSHELL_DEVMODE *modeInfo)',
+  'int32 EnumDisplaySettingsW(str16 device, int32 mode, _Out_ NETSTAR_DEVMODE *modeInfo)',
 )
 const ChangeDisplaySettingsEx = user32.func(
-  'int32 ChangeDisplaySettingsExW(str16 device, NETSHELL_DEVMODE *modeInfo, uint64 hwnd, uint32 flags, void *param)',
+  'int32 ChangeDisplaySettingsExW(str16 device, NETSTAR_DEVMODE *modeInfo, uint64 hwnd, uint32 flags, void *param)',
 )
 
 const ENUM_CURRENT_SETTINGS = -1
@@ -71,13 +71,13 @@ const DISPLAY_DEVICE_PRIMARY_DEVICE = 0x00000004
 // COM API here, not .NET: WmiMonitorBrightness reports the panel's current level and
 // WmiMonitorBrightnessMethods/WmiSetBrightness changes it. External monitors fall back to the
 // Dxva2 physical-monitor API, which uses DDC/CI.
-const WMI_GUID = koffi.struct('NETSHELL_DISPLAY_WMI_GUID', {
+const WMI_GUID = koffi.struct('NETSTAR_DISPLAY_WMI_GUID', {
   Data1: 'uint32',
   Data2: 'uint16',
   Data3: 'uint16',
   Data4: koffi.array('uint8', 8),
 })
-const WMI_VARIANT = koffi.struct('NETSHELL_DISPLAY_WMI_VARIANT', {
+const WMI_VARIANT = koffi.struct('NETSTAR_DISPLAY_WMI_VARIANT', {
   vt: 'uint16',
   w1: 'uint16',
   w2: 'uint16',
@@ -107,38 +107,38 @@ const CoSetProxyBlanket = ole32.func(
   'int32 CoSetProxyBlanket(void *proxy, uint32 authn, uint32 authz, void *principal, uint32 authnLevel, uint32 impLevel, void *authInfo, uint32 capabilities)',
 )
 const CoCreateInstance = ole32.func(
-  'int32 CoCreateInstance(NETSHELL_DISPLAY_WMI_GUID *clsid, void *outer, uint32 context, NETSHELL_DISPLAY_WMI_GUID *iid, _Out_ void **out)',
+  'int32 CoCreateInstance(NETSTAR_DISPLAY_WMI_GUID *clsid, void *outer, uint32 context, NETSTAR_DISPLAY_WMI_GUID *iid, _Out_ void **out)',
 )
 const SysAllocString = oleaut32.func('void *SysAllocString(str16 value)')
 const SysFreeString = oleaut32.func('void SysFreeString(void *value)')
-const VariantClear = oleaut32.func('int32 VariantClear(NETSHELL_DISPLAY_WMI_VARIANT *value)')
+const VariantClear = oleaut32.func('int32 VariantClear(NETSTAR_DISPLAY_WMI_VARIANT *value)')
 
 const WMI = {
-  release: koffi.proto('uint32 NetShellDisplayWmiRelease(void *self)'),
+  release: koffi.proto('uint32 NetStarDisplayWmiRelease(void *self)'),
   connect: koffi.proto(
-    'int32 NetShellDisplayWmiConnect(void *self, void *resource, void *user, void *password, void *locale, int32 flags, void *authority, void *ctx, _Out_ void **services)',
+    'int32 NetStarDisplayWmiConnect(void *self, void *resource, void *user, void *password, void *locale, int32 flags, void *authority, void *ctx, _Out_ void **services)',
   ),
   execQuery: koffi.proto(
-    'int32 NetShellDisplayWmiExecQuery(void *self, void *language, void *query, int32 flags, void *ctx, _Out_ void **enumerator)',
+    'int32 NetStarDisplayWmiExecQuery(void *self, void *language, void *query, int32 flags, void *ctx, _Out_ void **enumerator)',
   ),
   next: koffi.proto(
-    'int32 NetShellDisplayWmiNext(void *self, int32 timeout, uint32 count, _Out_ void **objects, _Out_ uint32 *returned)',
+    'int32 NetStarDisplayWmiNext(void *self, int32 timeout, uint32 count, _Out_ void **objects, _Out_ uint32 *returned)',
   ),
   get: koffi.proto(
-    'int32 NetShellDisplayWmiGet(void *self, str16 name, int32 flags, NETSHELL_DISPLAY_WMI_VARIANT *value, void *type, void *flavor)',
+    'int32 NetStarDisplayWmiGet(void *self, str16 name, int32 flags, NETSTAR_DISPLAY_WMI_VARIANT *value, void *type, void *flavor)',
   ),
   put: koffi.proto(
-    'int32 NetShellDisplayWmiPut(void *self, str16 name, int32 flags, NETSHELL_DISPLAY_WMI_VARIANT *value, int32 type)',
+    'int32 NetStarDisplayWmiPut(void *self, str16 name, int32 flags, NETSTAR_DISPLAY_WMI_VARIANT *value, int32 type)',
   ),
   getObject: koffi.proto(
-    'int32 NetShellDisplayWmiGetObject(void *self, void *path, int32 flags, void *ctx, _Out_ void **object, void *callResult)',
+    'int32 NetStarDisplayWmiGetObject(void *self, void *path, int32 flags, void *ctx, _Out_ void **object, void *callResult)',
   ),
   getMethod: koffi.proto(
-    'int32 NetShellDisplayWmiGetMethod(void *self, str16 name, int32 flags, _Out_ void **inSignature, _Out_ void **outSignature)',
+    'int32 NetStarDisplayWmiGetMethod(void *self, str16 name, int32 flags, _Out_ void **inSignature, _Out_ void **outSignature)',
   ),
-  spawn: koffi.proto('int32 NetShellDisplayWmiSpawn(void *self, int32 flags, _Out_ void **instance)'),
+  spawn: koffi.proto('int32 NetStarDisplayWmiSpawn(void *self, int32 flags, _Out_ void **instance)'),
   execMethod: koffi.proto(
-    'int32 NetShellDisplayWmiExecMethod(void *self, void *path, void *method, int32 flags, void *ctx, void *inParams, _Out_ void **outParams, void *callResult)',
+    'int32 NetStarDisplayWmiExecMethod(void *self, void *path, void *method, int32 flags, void *ctx, void *inParams, _Out_ void **outParams, void *callResult)',
   ),
 }
 
@@ -306,7 +306,7 @@ function wmiSetBrightness(percent) {
   }
 }
 
-const PHYSICAL_MONITOR = koffi.struct('NETSHELL_DISPLAY_PHYSICAL_MONITOR', {
+const PHYSICAL_MONITOR = koffi.struct('NETSTAR_DISPLAY_PHYSICAL_MONITOR', {
   hPhysicalMonitor: 'uint64',
   szPhysicalMonitorDescription: koffi.array('uint16', 128),
 })
@@ -316,14 +316,14 @@ const GetNumberOfPhysicalMonitorsFromHMONITOR = dxva2.func(
   'int32 GetNumberOfPhysicalMonitorsFromHMONITOR(uint64 monitor, _Out_ uint32 *count)',
 )
 const GetPhysicalMonitorsFromHMONITOR = dxva2.func(
-  'int32 GetPhysicalMonitorsFromHMONITOR(uint64 monitor, uint32 count, _Out_ NETSHELL_DISPLAY_PHYSICAL_MONITOR *monitors)',
+  'int32 GetPhysicalMonitorsFromHMONITOR(uint64 monitor, uint32 count, _Out_ NETSTAR_DISPLAY_PHYSICAL_MONITOR *monitors)',
 )
 const GetMonitorBrightness = dxva2.func(
   'int32 GetMonitorBrightness(uint64 monitor, _Out_ uint32 *minimum, _Out_ uint32 *current, _Out_ uint32 *maximum)',
 )
 const SetMonitorBrightness = dxva2.func('int32 SetMonitorBrightness(uint64 monitor, uint32 value)')
 const DestroyPhysicalMonitors = dxva2.func(
-  'int32 DestroyPhysicalMonitors(uint32 count, NETSHELL_DISPLAY_PHYSICAL_MONITOR *monitors)',
+  'int32 DestroyPhysicalMonitors(uint32 count, NETSTAR_DISPLAY_PHYSICAL_MONITOR *monitors)',
 )
 
 function dxva2Physical() {
@@ -508,7 +508,7 @@ function setResolution(deviceName, width, height, refresh) {
 }
 
 // Makes a monitor primary by moving the desktop origin to it, then committing every position in
-// one pass. This mirrors NetShell's SetPrimary.
+// one pass. This mirrors NetStar Shell's SetPrimary.
 function setPrimary(deviceName) {
   const list = monitors()
   const target = list.find((monitor) => monitor.deviceName === deviceName)

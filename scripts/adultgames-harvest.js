@@ -11,7 +11,7 @@
 //   node scripts/adultgames-harvest.js --dry-run  fetch and report, write nothing
 //
 // One site is one tile: a site filed under six sections is still one entry, kept by its slug, and
-// the section it is listed first under is the one it is drawn under. The sites NetShell already has
+// the section it is listed first under is the one it is drawn under. The sites NetStar Shell already has
 // a tile for are dropped — Nutaku and the rest of the shops, F95zone and the rest of the shelf,
 // Gamcore on Entertainment — because the chip that is open is where those are found. A post with no
 // outside address keeps Best Porn Games' own page for it.
@@ -23,6 +23,7 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
+const siteCounts = require('./site-counts')
 
 const root = path.join(__dirname, '..')
 const target = path.join(root, 'electron', 'adultgames-sites.js')
@@ -116,6 +117,10 @@ const SKIP = new Set([
   'newgrounds',
 ])
 
+// Titles whose whole subject is sex with a child character, drawn or not. NetStar Shell does not carry
+// them, so the harvest leaves them out and a later run cannot put one back.
+const DROP = new Set(['babysitting cream'])
+
 // The order a game's sections are weighed in, from the one that tells the most about it to the
 // catch-alls: a game listed under RPG and the 2024 list is an RPG, not Other.
 const PREFER = [
@@ -189,6 +194,7 @@ async function harvest() {
   // first section it was listed under is kept, and no second tile is made for it.
   const posts = new Map()
   const skipped = new Set()
+  const dropped = new Set()
   for (let index = 0; index < sections.length; index += BATCH) {
     const batch = sections.slice(index, index + BATCH)
     const pages = await Promise.all(
@@ -209,6 +215,10 @@ async function harvest() {
         if (!slug || !name) continue
         if (SKIP.has(name.toLowerCase())) {
           skipped.add(name)
+          continue
+        }
+        if (DROP.has(name.toLowerCase())) {
+          dropped.add(name)
           continue
         }
         if (!posts.has(slug)) posts.set(slug, { id: `bpg-${slug}`, name, url: addressOf(post), sections: new Set() })
@@ -242,6 +252,7 @@ async function harvest() {
 
   console.log(`Best Porn Games: ${entries.length} sites in ${sections.length} sections`)
   console.log(`  kept ${kept}, added ${addedEntries.length}, removed ${removed.length}, already shipped here ${skipped.size}`)
+  if (dropped.size) console.log(`  left out on purpose: ${[...dropped].join(', ')}`)
   for (const entry of addedEntries) console.log(`  + ${entry.name} — ${entry.url}`)
   for (const entry of removed) console.log(`  - ${entry.name} — ${entry.url}`)
 
@@ -262,6 +273,10 @@ async function harvest() {
       `module.exports = [\n${body}\n]\n`,
   )
   console.log(`wrote ${path.relative(root, target)}`)
+  // A new list changes the figures the README and the site print, so they are put in step here rather
+  // than left for someone to remember.
+  siteCounts.write(siteCounts.counts())
+  console.log('docs/index.html and README.md now say the new figures.')
 }
 
 function quote(value) {

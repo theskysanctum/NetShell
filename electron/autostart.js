@@ -1,6 +1,6 @@
 'use strict'
 
-// Start NetShell with Windows, without becoming the Windows shell. Electron writes the per-user Run
+// Start NetStar Shell with Windows, without becoming the Windows shell. Electron writes the per-user Run
 // entry, so there is no elevation and no Winlogon value to repair if it goes wrong.
 
 const { app } = require('electron')

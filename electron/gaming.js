@@ -238,7 +238,7 @@ const CATALOG = [
 ]
 
 // The adult browser games and portals, drawn on the Games tab's Adult chip beside the adult shops.
-// The shops NetShell already ships (Nutaku, DLsite, Kagura, JAST, MangaGamer) and the adult sites on the
+// The shops NetStar Shell already ships (Nutaku, DLsite, Kagura, JAST, MangaGamer) and the adult sites on the
 // Entertainment tab (Gamcore, F95zone, Nutaku) are not repeated here: one site is one tile, and the
 // chip that is open is the place to find it.
 const ADULT_WEB_GAMES = [

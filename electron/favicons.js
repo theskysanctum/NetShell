@@ -4,7 +4,7 @@ const path = require('node:path')
 const { spawn } = require('node:child_process')
 const { app } = require('electron')
 
-// A website's own icon, kept as a data URL so it can be drawn inside NetShell (whose pages may not
+// A website's own icon, kept as a data URL so it can be drawn inside NetStar Shell (whose pages may not
 // load remote images) and shown on the bar without a round trip each time.
 //
 // The fetching runs in icons-worker.js, its own Node process: this side only reads the copy the
@@ -24,6 +24,9 @@ let worker = null
 let loading = null
 let output = ''
 let dead = false
+// Whether icons reached this side before the worker said it was ready. The cache is tens of
+// megabytes, so the wait for it can end while the rest is still arriving.
+let streamed = false
 
 function cachePath() {
   return path.join(app.getPath('userData'), 'favicon-cache.json')
@@ -79,10 +82,17 @@ function handle(line, ready) {
   if (!message || typeof message !== 'object') return
   if (message.ev === 'icons') {
     for (const entry of message.icons || []) take(entry)
+    if ((message.icons || []).length) streamed = true
     return
   }
   if (message.ev === 'ready') {
     ready()
+    // The hand-over can outlast the wait for it. Listeners are told once it is all here, so the
+    // tiles built in the meantime take their real icons in place of the initials they were given.
+    if (streamed) {
+      streamed = false
+      notify('')
+    }
     return
   }
   if (message.ev !== 'icon' || !message.origin) return
@@ -190,7 +200,7 @@ function refresh(url) {
 }
 
 // Anything without an icon of its own — a site behind a verification page, a window whose program
-// NetShell cannot read — still gets one: its initial in a shade of grey, so it sits with the rest of
+// NetStar Shell cannot read — still gets one: its initial in a shade of grey, so it sits with the rest of
 // the black-and-white icon set.
 function letterFor(label, seed) {
   const text = String(label || '').trim() || '?'

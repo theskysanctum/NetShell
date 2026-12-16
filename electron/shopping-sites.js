@@ -1,6 +1,6 @@
 'use strict'
 
-// The Shopping sites that ship with NetShell: permanent built-ins like the Video and Music ones,
+// The Shopping sites that ship with NetStar Shell: permanent built-ins like the Video and Music ones,
 // drawn on the Shopping tab and filed by the kind of shop each one is. `type` is the category the
 // tab's chips filter on — marketplaces, electronics, computers, fashion, home, beauty, groceries,
 // books, music, outdoors, hobbies, deals and gifts — and it is the same word the Shopping
@@ -112,7 +112,6 @@ module.exports = [
   { id: 'shop-llewellyn', name: 'Llewellyn', url: 'https://www.llewellyn.com/', kind: 'shopping', type: 'spiritual' },
   { id: 'shop-azuregreen', name: 'AzureGreen', url: 'https://www.azuregreen.net/', kind: 'shopping', type: 'spiritual' },
   { id: 'shop-13-moons', name: '13 Moons', url: 'https://www.13moons.com/', kind: 'shopping', type: 'spiritual' },
-  { id: 'shop-crystal-vaults', name: 'Crystal Vaults', url: 'https://www.crystalvaults.com/', kind: 'shopping', type: 'spiritual' },
   { id: 'shop-energy-muse', name: 'Energy Muse', url: 'https://www.energymuse.com/', kind: 'shopping', type: 'spiritual' },
   // The magic and the left hand path: the occult shops, the altars and the ritual supplies.
   { id: 'shop-luciferian-apotheca', name: 'Luciferian Apotheca', url: 'https://luciferianapotheca.com/', kind: 'shopping', type: 'occult' },

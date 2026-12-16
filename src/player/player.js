@@ -15,6 +15,17 @@ const FADE_MS = 2600
 
 let fadeTimer = 0
 let noteTimer = 0
+let reported = 0
+
+// What the film is doing, handed to the main process so the phone's media remote can show it: the
+// title comes from the file there, so only the playing state travels.
+function report() {
+  if (!api || typeof api.state !== 'function') return
+  const now = Date.now()
+  if (now - reported < 900) return
+  reported = now
+  api.state({ playing: !film.paused && !film.ended, ended: film.ended })
+}
 
 function showBand(message) {
   band.classList.add('on')
@@ -56,6 +67,8 @@ function open(file) {
   })
   paint()
   showBand(HINT)
+  reported = 0
+  report()
 }
 
 function toggle() {
@@ -91,11 +104,28 @@ if (api) {
   })
 }
 
-film.addEventListener('timeupdate', paint)
-film.addEventListener('loadedmetadata', paint)
-film.addEventListener('play', () => showBand(''))
-film.addEventListener('pause', () => showBand('Paused'))
-film.addEventListener('ended', () => showBand('The end'))
+film.addEventListener('timeupdate', () => {
+  paint()
+  report()
+})
+film.addEventListener('loadedmetadata', () => {
+  paint()
+  reported = 0
+  report()
+})
+film.addEventListener('play', () => {
+  showBand('')
+  reported = 0
+  report()
+})
+film.addEventListener('pause', () => {
+  showBand('Paused')
+  report()
+})
+film.addEventListener('ended', () => {
+  showBand('The end')
+  report()
+})
 // A click on the picture is the same as A, so a mouse can drive it too.
 film.addEventListener('click', toggle)
 document.addEventListener('keydown', (event) => {
@@ -105,10 +135,10 @@ document.addEventListener('keydown', (event) => {
   else if (event.key === 'ArrowRight') seek(10)
 })
 
-if (window.applyNetShellTheme) {
+if (window.applyNetStarTheme) {
   if (api && typeof api.prefs === 'function') {
     api.prefs()
-      .then((prefs) => window.applyNetShellTheme(prefs || {}))
+      .then((prefs) => window.applyNetStarTheme(prefs || {}))
       .catch(() => {})
   }
 }

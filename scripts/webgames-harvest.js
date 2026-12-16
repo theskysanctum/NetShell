@@ -215,7 +215,7 @@ function tidyUrl(raw) {
   }
 }
 
-// The web games NetShell already ships, taken from the list in gaming.js: a site listed twice is one
+// The web games NetStar Shell already ships, taken from the list in gaming.js: a site listed twice is one
 // tile, and the shipped ones keep their hand-written category.
 function shippedHosts() {
   const hosts = new Set()
@@ -327,7 +327,7 @@ function moduleText(rows) {
     '',
     '// The browser games catalogued by FMHY (https://fmhy.net/), taken from its gaming page, where they',
     '// are already filed by genre. Each genre is one of the Games tab\'s categories, so these games are',
-    '// drawn on the Web chip beside the ones NetShell ships.',
+    '// drawn on the Web chip beside the ones NetStar Shell ships.',
     '//',
     '// The eighteen genre sections under "► Browser Games" were read, and so were the one-off games',
     '// listed above the first genre heading: those are filed by hand, from the line FMHY gives each one,',
@@ -425,7 +425,7 @@ async function main() {
   console.log(
     'left out: ' +
       shippedOut +
-      ' NetShell already ships, ' +
+      ' NetStar Shell already ships, ' +
       blockedOut +
       ' repositories, shops or chats, ' +
       shortcutOut +

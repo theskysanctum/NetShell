@@ -3,7 +3,7 @@
 // The Entertainment shelves carry the free sites catalogued by FMHY (https://fmhy.net/), and this
 // rebuilds that list from the wiki's own markdown. electron/fmhy-sites.js is the output, checked in
 // so a launcher build never touches the network and the list can be read in a diff. The reading and
-// parsing live in electron/fmhy-source.js, which NetShell also runs by itself to keep the shelves
+// parsing live in electron/fmhy-source.js, which NetStar Shell also runs by itself to keep the shelves
 // current between builds (electron/fmhy-live.js).
 //
 //   node scripts/fmhy-harvest.js            rewrite electron/fmhy-sites.js, saying what changed
@@ -15,6 +15,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { harvestAll, MINIMUM, ORDER, sortsOf, hostOf } = require('../electron/fmhy-source')
+const siteCounts = require('./site-counts')
 
 const root = path.join(__dirname, '..')
 const target = path.join(root, 'electron', 'fmhy-sites.js')
@@ -24,7 +25,7 @@ function stringLiteral(value) {
   return "'" + value.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"
 }
 
-// Every address NetShell already ships by hand. The FMHY file itself is not read, so a rerun compares
+// Every address NetStar Shell already ships by hand. The FMHY file itself is not read, so a rerun compares
 // against the same list every time.
 function shippedHosts() {
   const hosts = new Set()
@@ -89,11 +90,11 @@ function moduleText(rows) {
     '// The rest of the Entertainment shelves, taken from FMHY (https://fmhy.net/): its streaming, live TV,',
     '// radio, music and reading pages. Only the sections that point at a site to watch, listen to or read',
     "// were taken; FMHY's tools, clients, torrent indexers, Telegram channels and NSFW page were left out.",
-    '// One row per host, no host NetShell already ships, and every row is free or freemium as FMHY lists',
+    '// One row per host, no host NetStar Shell already ships, and every row is free or freemium as FMHY lists',
     '// it: a site its notes call paid or subscription is marked freemium.',
     '//',
     '// Every id is prefixed fmhy- so these can be told apart from the shipped few, and nothing here is',
-    '// fetched at build time: the list is the harvest, checked into the repo. NetShell refreshes its own',
+    '// fetched at build time: the list is the harvest, checked into the repo. NetStar Shell refreshes its own',
     '// copy from the same pages at start (electron/fmhy-live.js), so this file is the floor, not the only',
     '// list the launcher can show.',
     '//',
@@ -155,7 +156,7 @@ async function main() {
     return counts
   }, {})
   console.log('harvested ' + added.length + ' sites from FMHY: ' + JSON.stringify(kinds))
-  console.log('left out: ' + shippedOut + ' hosts NetShell already ships, ' + refused + ' refused')
+  console.log('left out: ' + shippedOut + ' hosts NetStar Shell already ships, ' + refused + ' refused')
   console.log('new since the file: ' + fresh.length + (fresh.length ? ' (' + fresh.slice(0, 5).map((row) => row.name).join(', ') + ')' : ''))
   console.log('gone since the file: ' + gone.length + (gone.length ? ' (' + gone.slice(0, 5).map((row) => row.name).join(', ') + ')' : ''))
 
@@ -165,6 +166,10 @@ async function main() {
   }
   fs.writeFileSync(target, moduleText(added))
   console.log('wrote ' + path.relative(root, target))
+  // A new list changes the figures the README and the site print, so they are put in step here rather
+  // than left for someone to remember.
+  siteCounts.write(siteCounts.counts())
+  console.log('docs/index.html and README.md now say the new figures.')
 }
 
 main().catch((error) => {

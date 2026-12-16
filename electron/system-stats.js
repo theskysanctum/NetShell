@@ -1,6 +1,6 @@
 'use strict'
 
-// What NetShell is using on this PC, for the About pane: its own processes' memory, what the PC has
+// What NetStar Shell is using on this PC, for the About pane: its own processes' memory, what the PC has
 // free, and the graphics card. The memory numbers are asked of Electron itself, which costs nothing.
 // The video memory comes from Windows' GPU performance counters, which costs a PowerShell start, so
 // that answer is kept for a few seconds and is only read while the pane is open.
@@ -22,7 +22,7 @@ const TIMEOUT_MS = 8000
 
 // 'local usage' is the video memory Windows attributes to a process on its adapter, and it is the
 // one counter that is there for an Electron process: its 'dedicated usage' is reported as zero when
-// the compositor keeps its buffers in system memory. $pid is PowerShell's own id, so NetShell's
+// the compositor keeps its buffers in system memory. $pid is PowerShell's own id, so NetStar Shell's
 // processes come in as another name.
 const SCRIPT = [
   "param([string]$Pids = '')",
@@ -57,7 +57,7 @@ let gpuRead = { at: 0, value: null }
 
 function writeScript() {
   if (scriptFile && fs.existsSync(scriptFile)) return scriptFile
-  scriptFile = path.join(os.tmpdir(), `netshell-about-${process.pid}.ps1`)
+  scriptFile = path.join(os.tmpdir(), `netstar-about-${process.pid}.ps1`)
   fs.writeFileSync(scriptFile, SCRIPT, 'utf8')
   return scriptFile
 }
@@ -108,7 +108,7 @@ function readGpu(pids) {
   })
 }
 
-// NetShell's own processes: the main one, its GPU and renderer processes, and the helpers. Working set
+// NetStar Shell's own processes: the main one, its GPU and renderer processes, and the helpers. Working set
 // is the memory Windows has to keep for a process, which is the number to show a person.
 function memoryOf(metrics) {
   let used = 0

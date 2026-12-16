@@ -4,7 +4,7 @@ const { execFile } = require('node:child_process')
 const koffi = require('koffi')
 
 const kernel32 = koffi.load('kernel32.dll')
-const SYSTEM_POWER_STATUS = koffi.struct('NETSHELL_SYSTEM_POWER_STATUS', {
+const SYSTEM_POWER_STATUS = koffi.struct('NETSTAR_SYSTEM_POWER_STATUS', {
   ACLineStatus: 'uint8',
   BatteryFlag: 'uint8',
   BatteryLifePercent: 'uint8',
@@ -12,7 +12,7 @@ const SYSTEM_POWER_STATUS = koffi.struct('NETSHELL_SYSTEM_POWER_STATUS', {
   BatteryLifeTime: 'uint32',
   BatteryFullLifeTime: 'uint32',
 })
-const GetSystemPowerStatus = kernel32.func('int32 GetSystemPowerStatus(_Out_ NETSHELL_SYSTEM_POWER_STATUS *status)')
+const GetSystemPowerStatus = kernel32.func('int32 GetSystemPowerStatus(_Out_ NETSTAR_SYSTEM_POWER_STATUS *status)')
 
 let cached = null
 let cachedAt = 0

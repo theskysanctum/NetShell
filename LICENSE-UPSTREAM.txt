@@ -1,7 +1,7 @@
-Upstream notice for material derived into NetShell.
+Upstream notice for material derived into NetStar Shell.
 
-NetShell began as GridShell and was rebranded; parts of its code, layout and bundled assets come
-from that project. The MIT notice below is reproduced as that licence requires. NetShell branding
+NetStar Shell began as GridShell and was rebranded; parts of its code, layout and bundled assets come
+from that project. The MIT notice below is reproduced as that licence requires. NetStar Shell branding
 applies to this project; it does not replace this attribution.
 
 ---

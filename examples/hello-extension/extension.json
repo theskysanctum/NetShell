@@ -1,0 +1,8 @@
+{
+  "name": "Hello",
+  "description": "Answers a name with a greeting",
+  "version": "1.0.0",
+  "kind": "python",
+  "entry": "main.py",
+  "glyph": "extension"
+}

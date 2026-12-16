@@ -2,10 +2,10 @@
 
 // The Games tab's own entries: the games added by hand.
 //
-// Three kinds, because NetShell starts them in three different ways:
+// Three kinds, because NetStar Shell starts them in three different ways:
 //   pc    an executable or shortcut, started and maximized (launch-maximized.js)
 //   rom   a file for one platform, started by the vendored core. These are the entries added before
-//         NetShell Play took emulation over: nothing adds one now, but they still edit and start.
+//         emulation moved into the launcher: nothing adds one now, but they still edit and start.
 //   web   an address, opened in a Brave app window (apps.launchUrl)
 //
 // The store is this app's own file, userData/games.json; nothing here is written to the Apps store
@@ -17,12 +17,13 @@ const { app, dialog } = require('electron')
 
 const apps = require('./apps')
 const favicons = require('./favicons')
+const siteIcons = require('./site-icons')
 const { readJson, writeJson } = require('./store-file')
 const apiKeys = require('./api-keys')
 const parental = require('./parental')
 const padGuard = require('./pad-guard')
 const { launchMaximized } = require('./launch-maximized')
-const core = require('../vendor/netshell-core')
+const core = require('../vendor/netstar-core')
 
 const KINDS = ['pc', 'rom', 'web']
 
@@ -213,7 +214,10 @@ async function iconFor(entry) {
       return ''
     }
   }
-  if (entry.kind === 'web') return favicons.peek(entry.url) || favicons.letter(entry.url, entry.name)
+  // The logo folder first, as the site tiles do: the full-size art is sharp on a plate.
+  if (entry.kind === 'web') {
+    return siteIcons.peek(entry.url) || favicons.peek(entry.url) || favicons.letter(entry.url, entry.name)
+  }
   return ''
 }
 
@@ -241,12 +245,12 @@ function platforms() {
 }
 
 // IGDB is the one source of covers that needs credentials: the pair is entered in Settings →
-// Credentials (see api-keys.js), or set NETSHELL_IGDB_CLIENT_ID and NETSHELL_IGDB_CLIENT_SECRET for
+// Credentials (see api-keys.js), or set NETSTAR_IGDB_CLIENT_ID and NETSTAR_IGDB_CLIENT_SECRET for
 // a development run. Without them a lookup answers from the sources that need no key.
 function igdbCredentials() {
   const fromEnv = {
-    clientId: process.env.NETSHELL_IGDB_CLIENT_ID || '',
-    clientSecret: process.env.NETSHELL_IGDB_CLIENT_SECRET || '',
+    clientId: process.env.NETSTAR_IGDB_CLIENT_ID || '',
+    clientSecret: process.env.NETSTAR_IGDB_CLIENT_SECRET || '',
   }
   if (fromEnv.clientId && fromEnv.clientSecret) return fromEnv
 
@@ -359,7 +363,7 @@ async function update(id, input = {}) {
 
   if (entry.kind === 'rom' && hasText(input.platform)) {
     const platform = core.platforms.find(String(input.platform))
-    if (platform === null) return { ok: false, error: `"${input.platform}" is not a platform NetShell knows.` }
+    if (platform === null) return { ok: false, error: `"${input.platform}" is not a platform NetStar Shell knows.` }
     entry.platform = platform.slug
   }
 

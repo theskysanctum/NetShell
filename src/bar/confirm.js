@@ -1,17 +1,17 @@
 'use strict'
 
-const api = window.netshellConfirm
+const api = window.netstarConfirm
 
 if (api && api.prefs) {
   api.prefs()
-    .then((prefs) => window.applyNetShellTheme(prefs || {}))
+    .then((prefs) => window.applyNetStarTheme(prefs || {}))
     .catch(() => {})
 }
 
 // The window's own title is handed over in the query string by electron/confirm.js.
 const title = new URLSearchParams(window.location.search).get('title') || 'this window'
 document.getElementById('name').textContent = title
-document.title = `NetShell close: ${title}`
+document.title = `NetStar Shell close: ${title}`
 
 const answer = (close) => {
   if (api) api.answer(close)

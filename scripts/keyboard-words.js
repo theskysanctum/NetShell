@@ -1,6 +1,6 @@
 'use strict'
 
-// Rebuilds the on-screen keyboard's dictionary, vendor/netshell-core/src/keyboard/words.js.
+// Rebuilds the on-screen keyboard's dictionary, vendor/netstar-core/src/keyboard/words.js.
 // The words come from FrequencyWords (MIT licence), en_50k, 2018:
 // https://github.com/hermitdave/FrequencyWords
 //
@@ -14,7 +14,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const SOURCE = 'https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt'
-const TARGET = path.join(__dirname, '..', 'vendor', 'netshell-core', 'src', 'keyboard', 'words.js')
+const TARGET = path.join(__dirname, '..', 'vendor', 'netstar-core', 'src', 'keyboard', 'words.js')
 const LIMIT = 20000
 const SHORTEST = 2
 const LONGEST = 18

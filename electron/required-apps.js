@@ -21,7 +21,7 @@ function inRoamingAppData(...parts) {
   return ROAMING_APPDATA ? [path.join(ROAMING_APPDATA, ...parts)] : []
 }
 
-// Brave is the one required program: NetShell's web apps open in it, so its tile is on the Apps tab
+// Brave is the one required program: NetStar Shell's web apps open in it, so its tile is on the Apps tab
 // whether or not it is installed, and a press says it is missing. Keep it in sync with requires.txt.
 const BRAVE_PATHS = [
   ...inProgramFiles('BraveSoftware', 'Brave-Browser', 'Application', 'brave.exe'),

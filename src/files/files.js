@@ -1,11 +1,11 @@
 'use strict'
 
-// NetShell's file manager: two panes, each with its own folder. A click in a pane makes it the one
+// NetStar Shell's file manager: two panes, each with its own folder. A click in a pane makes it the one
 // the keys work on. Copy marks an item there and Paste puts it in the other pane; Enter or a double
 // click opens, Backspace goes up, Alt+Left goes back, F2 renames, Delete moves the item to the
 // Recycle Bin, Ctrl+C and Ctrl+V copy and paste, and Escape closes the card in front or the window.
 
-const api = window.netshell || {}
+const api = window.netstar || {}
 
 const closeButton = document.getElementById('close')
 const menuEl = document.getElementById('menu')
@@ -225,6 +225,8 @@ async function show(pane, targetFolder) {
   pane.crumb.textContent = pane.folder
   pane.entries = result.entries
   draw(pane)
+  // Another folder is another list: it opens at its top, not where the last one was left.
+  pane.list.scrollTop = 0
   return true
 }
 
@@ -245,6 +247,7 @@ async function showPlaces(pane) {
   pane.crumb.textContent = ''
   pane.entries = [...places.folders, ...places.drives]
   draw(pane)
+  pane.list.scrollTop = 0
 }
 
 // The folder being shown again after something in it changed.
@@ -460,10 +463,10 @@ document.addEventListener('keydown', (event) => {
   }
 })
 
-// The window wears the shell's theme like every other NetShell window: the saved font, accent,
+// The window wears the shell's theme like every other NetStar Shell window: the saved font, accent,
 // secondary and backdrop, read once and again whenever the settings say they moved.
-if (typeof window.applyNetShellTheme === 'function') {
-  const applyPrefs = (prefs) => window.applyNetShellTheme(prefs || {})
+if (typeof window.applyNetStarTheme === 'function') {
+  const applyPrefs = (prefs) => window.applyNetStarTheme(prefs || {})
   if (api && typeof api.prefs === 'function') api.prefs().then(applyPrefs).catch(() => {})
   if (api && typeof api.onPrefs === 'function') api.onPrefs(applyPrefs)
 }

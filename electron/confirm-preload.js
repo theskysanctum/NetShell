@@ -2,7 +2,7 @@
 
 const { contextBridge, ipcRenderer } = require('electron')
 
-contextBridge.exposeInMainWorld('netshellConfirm', {
+contextBridge.exposeInMainWorld('netstarConfirm', {
   prefs: () => ipcRenderer.invoke('shell:prefs'),
   answer: (close) => ipcRenderer.send('confirm:answer', Boolean(close)),
 })

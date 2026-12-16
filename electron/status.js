@@ -65,7 +65,7 @@ function create() {
     maximizable: false,
     fullscreenable: false,
     thickFrame: false,
-    title: 'NetShell quick controls',
+    title: 'NetStar Shell quick controls',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

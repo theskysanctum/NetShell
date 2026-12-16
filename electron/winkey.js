@@ -5,7 +5,7 @@ const path = require('node:path')
 const { spawn } = require('node:child_process')
 const { app } = require('electron')
 
-// scripts/winkey.ps1 installs a low-level keyboard hook: the bare Windows key belongs to NetShell
+// scripts/winkey.ps1 installs a low-level keyboard hook: the bare Windows key belongs to NetStar Shell
 // while it runs, and Win+<key> combinations still reach Windows. The helper says "win" on a tap;
 // this turns that into the launcher's toggle.
 let child = null
