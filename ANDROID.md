@@ -44,7 +44,9 @@ only the apps you add yourself. There is no app drawer.
 - **Send phone notifications to Windows.** Settings has a **Send to Windows** section. Turn on
   **Allow notification access** so Android lets NetStar read this phone's notifications. Then tap
   **Search for computers**, choose the NetStar Launcher computer on the same Wi-Fi, and the phone
-  joins it by itself with no code to type, the same automatic pairing NetStar Remote uses. Tap
+  joins it by itself with no code to type, the same automatic pairing NetStar Remote uses. If the
+  search finds no computer, type the address shown on Windows in **Settings → Devices** (for
+  example `192.168.4.24`) and tap **Connect to this address**. Tap
   **Send test notification to Windows** to check the link. **Forget this computer** removes the
   pairing. While the phone is paired and access is on, each phone notification goes to NetStar
   Launcher on Windows as a notification card, even when this app is in the background or closed.
@@ -88,7 +90,7 @@ permission.
 
 ## Releases
 
-The current release candidate is `android-1.0.0-rc6` (version name `1.0.0-rc6`). Pushing a tag that
+The current release candidate is `android-1.0.0-rc7` (version name `1.0.0-rc7`). Pushing a tag that
 starts with `android-` runs the Android APK workflow and publishes a GitHub prerelease with
 `NetStarLauncher.apk` attached. The download page at
 <https://theskysanctum.com/netstar-launcher/download/> links to that APK directly.
