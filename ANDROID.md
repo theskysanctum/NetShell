@@ -48,7 +48,10 @@ only the apps you add yourself. There is no app drawer.
   **Send test notification to Windows** to check the link. **Forget this computer** removes the
   pairing. While the phone is paired and access is on, each phone notification goes to NetStar
   Launcher on Windows as a notification card, even when this app is in the background or closed.
-  NetStar does not forward its own notifications or ongoing ones (music, calls).
+  NetStar does not forward its own notifications or ongoing ones (music, calls). The phone also
+  keeps a live link open to the paired computer in a quiet foreground service, so Settings →
+  Devices on Windows shows the phone as **Connected**. A reply typed to a phone notification on
+  Windows then arrives on the phone as a notification.
 - **Cached app list.** The app list and icons are built once and kept in memory. Returning Home
   reuses them without rebuilding rows; the list refreshes only after an app is installed, removed
   or replaced.
@@ -85,7 +88,7 @@ permission.
 
 ## Releases
 
-The current release candidate is `android-1.0.0-rc5` (version name `1.0.0-rc5`). Pushing a tag that
+The current release candidate is `android-1.0.0-rc6` (version name `1.0.0-rc6`). Pushing a tag that
 starts with `android-` runs the Android APK workflow and publishes a GitHub prerelease with
 `NetStarLauncher.apk` attached. The download page at
 <https://theskysanctum.com/netstar-launcher/download/> links to that APK directly.
@@ -126,15 +129,23 @@ request and uploads the APK as the `netstar-launcher` artifact.
 - `android/src/com/netstar/launcher/NotificationReceiver.java` — accepts pushed notifications.
 - `android/src/com/netstar/launcher/Discovery.java` — the UDP probe on port 8786 that finds NetStar
   Launcher computers on the same Wi-Fi, the same probe NetStar Remote sends.
+- `android/src/com/netstar/launcher/LinkSocket.java` — the small WebSocket client used by the
+  one-shot pairing check and by the live link: upgrade, masked text frames, ping and pong, JSON
+  messages.
 - `android/src/com/netstar/launcher/PairingClient.java` — joins a computer over its WebSocket at
   `/ws`: `hello` with the saved token, or the server's automatic join when there is no token yet.
+- `android/src/com/netstar/launcher/LinkService.java` — the quiet foreground service that keeps the
+  WebSocket open while paired. It sends `hello` (or `auto` when there is no token), answers
+  `expired` by joining again, heartbeats with a ping, reconnects on a drop or a network change, and
+  posts a reply from Windows as a local notification.
 - `android/src/com/netstar/launcher/RemoteLink.java` — stores the computer address, pairing token
   and name in the `relay` preferences; posts notifications and the Settings test to `/notify`.
 - `android/src/com/netstar/launcher/NotificationRelay.java` — the notification listener service
   that forwards each phone notification to the paired computer in the background.
 - `android/AndroidManifest.xml` — `HOME` role, launcher entry, package visibility for the
   NetStar apps, local notification permission, internet permission for the local link to Windows,
-  the notification listener service and the permission that opens the system uninstall screen.
+  the notification listener service, the foreground link service (`connectedDevice`) and the
+  permission that opens the system uninstall screen.
 - `android/res/xml/network_security_config.xml` — allows plain HTTP to the paired LAN computer.
 - `android/res/` — app icon, dark window style and colours. No native screen layouts.
 - `scripts/build-android.sh` — SDK-only build script.
@@ -163,6 +174,9 @@ request and uploads the APK as the `netstar-launcher` artifact.
   computer in Settings. `NotificationRelay` then posts each notification to the computer's
   `http://<computer>:8787/notify` with the token. The computer's phone server is the same one NetStar
   Remote uses, so Settings → Devices on Windows lists this phone and shows its last notification.
+  While paired, `LinkService` keeps a WebSocket at `http://<computer>:8787/ws` open, so the same
+  Devices list shows the phone as connected (`reachable: true`). A reply from Windows arrives on
+  that socket as `{t:'reply', title, text}` and `LinkService` posts it as a local notification.
 - The WebView bridge is exposed as `window.NetStar`. Methods: `getApps`, `getAppsVersion`,
   `getPinned`, `setPinned`, `getPalette`, `setPalette`, `isInstalled`, `isEscapesWallpaperActive`,
   `is24Hour`, `openTile`, `launchApp`, `appInfo`, `uninstall`, `toast`, `notificationsEnabled`,

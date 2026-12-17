@@ -108,11 +108,9 @@ final class RemoteLink {
                 return out;
             }
             String host = result.host == null || result.host.isEmpty() ? hostOf(base) : result.host;
-            saved.edit()
-                    .putString(KEY_ADDRESS, base)
-                    .putString(KEY_TOKEN, result.token)
-                    .putString(KEY_HOST, host)
-                    .apply();
+            savePairing(context, base, result.token, host);
+            // Keep the live link open from now on, so Windows shows this phone as connected.
+            LinkService.startOrReconnect(context);
             out.put("ok", true);
             out.put("address", base);
             out.put("host", host);
@@ -128,7 +126,48 @@ final class RemoteLink {
     }
 
     static void forget(Context context) {
+        LinkService.stop(context);
         prefs(context).edit().remove(KEY_ADDRESS).remove(KEY_TOKEN).remove(KEY_HOST).apply();
+    }
+
+    /** The saved computer address, or an empty string when no computer is saved. */
+    static String relayAddress(Context context) {
+        try {
+            return prefs(context).getString(KEY_ADDRESS, "");
+        } catch (Exception error) {
+            return "";
+        }
+    }
+
+    /** The saved computer name, or an empty string before the first connection. */
+    static String relayHost(Context context) {
+        try {
+            return prefs(context).getString(KEY_HOST, "");
+        } catch (Exception error) {
+            return "";
+        }
+    }
+
+    /** True when a computer address and a pairing token are both saved. */
+    static boolean isPaired(Context context) {
+        return !relayAddress(context).isEmpty() && !relayToken(context).isEmpty();
+    }
+
+    static void savePairing(Context context, String address, String token, String host) {
+        prefs(context).edit()
+                .putString(KEY_ADDRESS, address)
+                .putString(KEY_TOKEN, token)
+                .putString(KEY_HOST, host)
+                .apply();
+    }
+
+    static void saveHost(Context context, String host) {
+        prefs(context).edit().putString(KEY_HOST, host).apply();
+    }
+
+    /** Drops the token but keeps the address, so the service can join again by itself. */
+    static void clearToken(Context context) {
+        prefs(context).edit().remove(KEY_TOKEN).apply();
     }
 
     /** Sends one test notification to the paired computer, to check the link from Settings. */

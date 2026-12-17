@@ -190,6 +190,8 @@ public class MainActivity extends Activity {
         super.onResume();
         applyWallpaperMode();
         refreshPage();
+        // A paired computer gets a live link again after a reboot or if Android stopped the service.
+        LinkService.ensureStarted(this);
     }
 
     @Override
