@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download NetStar Launcher</title>
+<meta name="description" content="Download NetStar Launcher for Windows 11 or Android. The buttons download the setup file or the APK directly from GitHub.">
+<link rel="canonical" href="https://theskysanctum.com/netstar-launcher/download/">
+<meta name="theme-color" content="#090B12">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --night:#090B12;
+  --panel:#121624;
+  --panel-2:#171C2E;
+  --line:rgba(175,200,235,.14);
+  --line-strong:rgba(175,200,235,.26);
+  --ink:#F7F8FC;
+  --soft:#CDD5E7;
+  --muted:#8E99B2;
+  --gold:#FFD43B;
+  --amber:#FFB22E;
+  --orange:#FF8A2A;
+  --coral:#FF5B3D;
+  --pink:#F0336A;
+  --magenta:#D92B70;
+  --ice:#9BE0F7;
+  --cyan:#6FD3F5;
+  --cyan-deep:#36A9D8;
+  --warm:linear-gradient(105deg,var(--gold) 0%,var(--orange) 46%,var(--pink) 100%);
+  --display:"Outfit","Segoe UI",system-ui,sans-serif;
+  --body:"DM Sans","Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;background:var(--night);scroll-padding-top:5.2rem}
+body{
+  margin:0;
+  color:var(--soft);
+  font:400 1.0625rem/1.68 var(--body);
+  background:
+    radial-gradient(1050px 720px at 92% -8%,rgba(111,211,245,.17),transparent 58%),
+    radial-gradient(980px 680px at 0 8%,rgba(255,138,42,.15),transparent 55%),
+    radial-gradient(900px 700px at 55% 108%,rgba(240,51,106,.12),transparent 60%),
+    linear-gradient(rgba(155,224,247,.028) 1px,transparent 1px) 0 0/100% 4rem,
+    linear-gradient(90deg,rgba(155,224,247,.028) 1px,transparent 1px) 0 0/4rem 100%,
+    var(--night);
+}
+a{color:var(--ice)}
+::selection{background:rgba(255,212,59,.9);color:#141008}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:3px;border-radius:.25rem}
+.wrap{width:min(100% - 2.5rem,72rem);margin-inline:auto}
+.grad{background:var(--warm);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* Header */
+.top{position:sticky;top:0;z-index:30;background:rgba(9,11,18,.84);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top::after{content:"";display:block;height:1px;background:linear-gradient(90deg,transparent,rgba(255,212,59,.55),rgba(240,51,106,.55),rgba(111,211,245,.55),transparent);opacity:.65}
+.top .wrap{display:flex;align-items:center;gap:.5rem 1.5rem;flex-wrap:wrap;padding:.72rem 0}
+.brand{display:inline-flex;align-items:center;gap:.65rem;margin-right:auto;color:var(--ink);text-decoration:none;font:800 1.28rem/1 var(--display);letter-spacing:.01em}
+.brand img{width:32px;height:32px;display:block}
+.top nav{display:flex;align-items:center;gap:.15rem 1.25rem;flex-wrap:wrap}
+.top nav a{color:var(--soft);text-decoration:none;font-weight:600;font-size:.96rem;padding:.35rem 0;border-bottom:2px solid transparent;transition:color .15s,border-color .15s}
+.top nav a:hover,.top nav a[aria-current="page"]{color:var(--ink);border-color:var(--gold)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;padding:.8rem 1.2rem;border:1px solid var(--line-strong);border-radius:.75rem;color:var(--ink);background:rgba(255,255,255,.035);font:700 .9rem/1 var(--display);letter-spacing:.04em;text-transform:uppercase;text-decoration:none;transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease,background .15s ease}
+.btn:hover{transform:translateY(-2px);border-color:rgba(155,224,247,.6)}
+.btn.warm{background:var(--warm);border-color:transparent;color:#1A0E04;box-shadow:0 10px 28px rgba(240,51,106,.22)}
+.btn.warm:hover{box-shadow:0 14px 34px rgba(255,138,42,.32)}
+.btn.cyan{border-color:rgba(111,211,245,.5);color:var(--ice);background:rgba(111,211,245,.07)}
+.btn.cyan:hover{background:rgba(111,211,245,.13)}
+.btn.big{padding:1rem 1.35rem;font-size:.98rem;width:100%}
+
+/* Hero */
+.hero{padding:3.8rem 0 1.4rem}
+.kicker{display:inline-flex;align-items:center;gap:.55rem;color:var(--ice);font:700 .75rem/1 var(--display);letter-spacing:.17em;text-transform:uppercase;padding:.42rem .7rem;border:1px solid rgba(111,211,245,.28);border-radius:999px;background:rgba(111,211,245,.06)}
+.kicker i{font-style:normal;color:var(--gold);font-size:.9rem;line-height:1}
+h1{margin:1rem 0 0;color:var(--ink);font:800 clamp(2.5rem,5.4vw,4.6rem)/.98 var(--display);letter-spacing:-.025em}
+.hero p{margin:1.1rem 0 0;max-width:40rem;font-size:1.1rem;color:var(--soft)}
+h2{margin:0;color:var(--ink);font:800 clamp(1.7rem,3.4vw,2.5rem)/1.04 var(--display);letter-spacing:-.015em}
+
+/* Download cards */
+.downloads{padding:1.2rem 0 1rem}
+.dl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.dl-card{position:relative;display:flex;flex-direction:column;padding:1.5rem 1.5rem 1.35rem;border:1px solid var(--line);border-radius:1.15rem;background:linear-gradient(160deg,rgba(255,255,255,.045),rgba(18,22,36,.86));overflow:hidden}
+.dl-card::before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,var(--a),var(--b));opacity:.75}
+.dl-card.win{--a:var(--gold);--b:var(--orange)}
+.dl-card.android{--a:var(--ice);--b:var(--cyan-deep)}
+.dl-head{display:flex;align-items:center;gap:.95rem}
+.mark{display:inline-flex;align-items:center;justify-content:center;width:3.4rem;height:3.4rem;flex:0 0 auto;border-radius:.85rem;background:linear-gradient(135deg,var(--a),var(--b));color:#120A04;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 8px 18px rgba(0,0,0,.22)}
+.mark svg{width:1.8rem;height:1.8rem;display:block}
+.dl-head h2{font-size:1.75rem;line-height:1.1}
+.meta{margin:.2rem 0 0;color:var(--muted);font-size:.9rem;font-weight:600}
+.dl-card>p{margin:1rem 0 .9rem;color:var(--soft);font-size:.98rem;line-height:1.58}
+.facts{list-style:none;margin:0 0 1.25rem;padding:0;display:flex;flex-direction:column;gap:.32rem;font-size:.9rem;color:var(--muted)}
+.facts li{display:flex;align-items:center;gap:.5rem}
+.facts li::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--a);flex:0 0 auto}
+.dl-card .btn{margin-top:auto}
+.alt{display:inline-block;margin-top:.85rem;color:var(--muted);font-size:.88rem;font-weight:600;text-decoration:none}
+.alt:hover{color:var(--gold)}
+.tag{display:inline-flex;align-self:flex-start;margin-top:1rem;align-items:center;padding:.2rem .5rem;border:1px solid rgba(155,224,247,.26);border-radius:.35rem;background:rgba(111,211,245,.07);color:var(--ice);font:700 .66rem/1.2 var(--body);letter-spacing:.07em;text-transform:uppercase}
+.dl-card .tag{margin:0 0 1rem}
+.note{margin:1.1rem 0 0;padding:.9rem 1rem;border:1px solid var(--line);border-radius:.85rem;background:rgba(255,255,255,.025);color:var(--muted);font-size:.88rem;line-height:1.55}
+.note b{color:var(--soft)}
+
+/* Snapshots */
+section.shots{padding:2.2rem 0 .6rem}
+.eyebrow{display:inline-flex;align-items:center;gap:.55rem;color:var(--cyan);font:700 .74rem/1 var(--display);letter-spacing:.17em;text-transform:uppercase;margin-bottom:.65rem}
+.eyebrow::before{content:"";width:.55rem;height:.55rem;background:var(--gold);transform:rotate(45deg);box-shadow:0 0 10px rgba(255,212,59,.55)}
+.lede{margin:.55rem 0 1.35rem;max-width:46rem;color:var(--muted);font-size:1.02rem}
+.shots h2{margin-bottom:.55rem}
+.gallery{display:grid;gap:1rem}
+.gallery.console{grid-template-columns:repeat(2,minmax(0,1fr))}
+.gallery.menu{grid-template-columns:repeat(4,minmax(0,1fr))}
+.gallery.phones{grid-template-columns:repeat(5,minmax(0,1fr));gap:1.1rem}
+.gallery figure{margin:0;display:flex;flex-direction:column;gap:.55rem}
+.gallery img{display:block;width:100%;height:auto;border:1px solid var(--line);background:#0b0e13;box-shadow:0 14px 34px rgba(0,0,0,.34)}
+.gallery.console img,.gallery.menu img{border-radius:.85rem}
+.gallery.phones img{border-radius:1.6rem;border-color:rgba(175,200,235,.22)}
+.gallery.bar img{border-radius:.7rem}
+.gallery figcaption{color:var(--muted);font-size:.84rem;line-height:1.4}
+.gallery figcaption b{display:block;color:var(--soft);font-weight:600}
+.shots .sub{margin:2.1rem 0 .9rem;color:var(--ink);font:700 1.05rem/1.2 var(--display);letter-spacing:.07em;text-transform:uppercase}
+.shots .sub:first-of-type{margin-top:0}
+
+footer{margin-top:3rem;border-top:1px solid var(--line);background:rgba(9,11,18,.6)}
+.footer-inner{display:flex;align-items:center;gap:.6rem 1.4rem;flex-wrap:wrap;padding:1.5rem 0 2.1rem;color:var(--muted);font-size:.88rem}
+.footer-brand{display:inline-flex;align-items:center;gap:.5rem;color:var(--ink);font:800 1.05rem/1 var(--display);text-decoration:none}
+.footer-brand img{width:24px;height:24px;display:block}
+.footer-inner nav{display:flex;gap:1.1rem;flex-wrap:wrap;margin-left:auto}
+.footer-inner a{color:var(--soft);text-decoration:none;font-weight:600}
+.footer-inner a:hover{color:var(--gold)}
+
+@media (max-width:58rem){
+  .gallery.menu{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gallery.phones{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:46rem){
+  body{font-size:1rem;overflow-x:hidden}
+  .hero{padding:2.7rem 0 1rem}
+  .dl-grid{grid-template-columns:1fr}
+  .gallery.console{grid-template-columns:1fr}
+  .gallery.phones{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .footer-inner nav{margin-left:0}
+  .top .wrap{gap:.4rem .9rem}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .btn{transition:none}
+  .btn:hover{transform:none}
+}
+</style>
+</head>
+<body>
+
+<div class="top"><div class="wrap">
+<a class="brand" href="../"><img src="../favicon.svg" alt="" width="32" height="32">NetStar</a>
+<nav aria-label="Main">
+<a href="../">Overview</a>
+<a href="./" aria-current="page">Download</a>
+<a href="https://github.com/theskysanctum/netstar-launcher">GitHub</a>
+</nav>
+</div></div>
+
+<header class="hero"><div class="wrap">
+<span class="kicker"><i>★</i> NetStar Launcher downloads</span>
+<h1>Download <span class="grad">NetStar Launcher</span>.</h1>
+<p>Pick Windows or Android. Each button downloads the file directly from the GitHub release, with no extra page in between.</p>
+</div></header>
+
+<main>
+<section class="downloads"><div class="wrap">
+<div class="dl-grid">
+  <article class="dl-card win">
+    <div class="dl-head">
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 5.5 11 4.3v7H3zM12 4.1 21 3v8.3h-9zM3 12.7h8v7L3 18.5zM12 12.7h9V21l-9-1.2z" fill="#1A0E04"/></svg></span>
+      <div>
+        <h2>Windows</h2>
+        <p class="meta">NetStar Launcher 0.1.0 · setup file</p>
+      </div>
+    </div>
+    <p>The Windows launcher sits in the notification area and lays out your programs, sites, films, shops and games on one screen. It also draws its own bar in place of the taskbar.</p>
+    <ul class="facts">
+      <li>Windows 11, 64-bit only</li>
+      <li>8 GB of memory or more</li>
+      <li>About 135 MB; needs Brave Browser and can fetch common programs during setup</li>
+    </ul>
+    <a class="btn warm big" href="https://github.com/theskysanctum/netstar-launcher/releases/latest/download/NetStar-Launcher-Setup-0.1.0.exe">Download for Windows</a>
+    <a class="alt" href="https://github.com/theskysanctum/netstar-launcher/releases">See all Windows builds on GitHub</a>
+  </article>
+
+  <article class="dl-card android">
+    <span class="tag">Release candidate</span>
+    <div class="dl-head">
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7.1 9.4a4.9 4.9 0 0 1 9.8 0zM8.6 7.8 6.9 6l.8-.8 1.8 2zM15.4 7.8l1.7-1.8-.8-.8-1.8 2z" fill="#120A04"/><rect x="7.1" y="10.2" width="9.8" height="7.6" rx="1.7" fill="#120A04"/><rect x="4.5" y="10.6" width="2" height="6" rx="1" fill="#120A04"/><rect x="17.5" y="10.6" width="2" height="6" rx="1" fill="#120A04"/><rect x="9" y="17.2" width="2.2" height="4.2" rx="1.1" fill="#120A04"/><rect x="12.8" y="17.2" width="2.2" height="4.2" rx="1.1" fill="#120A04"/><circle cx="9.7" cy="8.3" r=".7" fill="#9BE0F7"/><circle cx="14.3" cy="8.3" r=".7" fill="#9BE0F7"/></svg></span>
+      <div>
+        <h2>Android</h2>
+        <p class="meta">NetStar Launcher 1.0.0 RC 1 · APK</p>
+      </div>
+    </div>
+    <p>A simple home screen for your phone. It opens the NetStar menu, keeps the apps you add on the home screen, and has the same 128 theme colours as the family.</p>
+    <ul class="facts">
+      <li>Android 8 (API 26) or newer</li>
+      <li>About 350 KB APK</li>
+      <li>Release candidate: test build before the final 1.0.0 release</li>
+    </ul>
+    <a class="btn cyan big" href="https://github.com/theskysanctum/netstar-launcher/releases/download/android-1.0.0-rc1/NetStarLauncher.apk">Download for Android</a>
+    <a class="alt" href="https://github.com/theskysanctum/netstar-launcher/releases/tag/android-1.0.0-rc1">Read the release notes on GitHub</a>
+  </article>
+</div>
+<p class="note"><b>Before you install:</b> Windows may show a SmartScreen warning because the setup is not signed. On Android, allow your browser or file manager to install unknown apps, then open the APK to install it. The Android app uses a test key, so keep the same APK for later updates.</p>
+</div></section>
+
+<section class="shots" id="windows-snapshots"><div class="wrap">
+  <div class="eyebrow">Snapshots</div>
+  <h2>Windows, from its own pages.</h2>
+  <p class="lede">Each picture is taken from the HTML pages that make up the Windows launcher: the console view, the menu view and the bar.</p>
+
+  <h3 class="sub">Console view</h3>
+  <div class="gallery console">
+    <figure><img src="../img/console-games.png" width="1536" height="864" alt="Games tab in the Windows console view" loading="lazy"><figcaption><b>Games</b>Stores and titles on one shelf.</figcaption></figure>
+    <figure><img src="../img/console-hubs.png" width="1536" height="864" alt="Hubs tab in the Windows console view" loading="lazy"><figcaption><b>Hubs</b>Video and other sites on the shelf.</figcaption></figure>
+    <figure><img src="../img/console-music.png" width="1536" height="864" alt="Music chip in the Windows console view" loading="lazy"><figcaption><b>Music</b>The Hubs tab filtered to music sites.</figcaption></figure>
+    <figure><img src="../img/bar.png" width="1044" height="160" alt="The Windows bar" loading="lazy"><figcaption><b>Bar</b>The bar along the bottom edge, with the launcher button and open windows.</figcaption></figure>
+  </div>
+
+  <h3 class="sub">Menu view</h3>
+  <div class="gallery menu">
+    <figure><img src="../img/menu-home.png" width="920" height="1200" alt="Windows launcher menu home" loading="lazy"><figcaption><b>Home</b>The six kinds on the first screen.</figcaption></figure>
+    <figure><img src="../img/menu-games.png" width="920" height="1200" alt="Games in the Windows launcher menu view" loading="lazy"><figcaption><b>Games</b>Stores in the menu panel.</figcaption></figure>
+    <figure><img src="../img/menu-hubs.png" width="920" height="1200" alt="Hubs in the Windows launcher menu view" loading="lazy"><figcaption><b>Hubs</b>Video sites in the menu panel.</figcaption></figure>
+    <figure><img src="../img/menu-shopping.png" width="920" height="1200" alt="Shopping in the Windows launcher menu view" loading="lazy"><figcaption><b>Shopping</b>Marketplaces in the menu panel.</figcaption></figure>
+  </div>
+</div></section>
+
+<section class="shots" id="android-snapshots"><div class="wrap">
+  <div class="eyebrow">Snapshots</div>
+  <h2>Android, from its own page.</h2>
+  <p class="lede">Each picture is taken from the single local WebView page packed into the APK. Sample apps stand in for the phone's own apps.</p>
+  <div class="gallery phones">
+    <figure><img src="../img/android-home.png" width="490" height="932" alt="Android home screen with the NetStar banner and app list" loading="lazy"><figcaption><b>Home</b>NetStar banner, clock and your apps.</figcaption></figure>
+    <figure><img src="../img/android-netstar-menu.png" width="490" height="932" alt="NetStar menu on Android" loading="lazy"><figcaption><b>NetStar menu</b>Adapter, Escapes and Remote.</figcaption></figure>
+    <figure><img src="../img/android-add-apps.png" width="490" height="932" alt="Add apps picker on Android" loading="lazy"><figcaption><b>Add apps</b>Tick the apps for the home screen.</figcaption></figure>
+    <figure><img src="../img/android-theme.png" width="490" height="932" alt="Theme colour picker on Android" loading="lazy"><figcaption><b>Theme colour</b>All 128 NetStar colours.</figcaption></figure>
+    <figure><img src="../img/android-settings.png" width="490" height="932" alt="Settings on Android" loading="lazy"><figcaption><b>Settings</b>Notifications and test message.</figcaption></figure>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap footer-inner">
+  <a class="footer-brand" href="../"><img src="../favicon.svg" alt="" width="24" height="24">NetStar</a>
+  <span>NetStar • a project of The Sky Sanctum</span>
+  <nav aria-label="Footer">
+    <a href="../">Overview</a>
+    <a href="https://github.com/theskysanctum/netstar-launcher/releases">Releases</a>
+    <a href="https://theskysanctum.com/">The Sky Sanctum</a>
+  </nav>
+</div></footer>
+</body>
+</html>
