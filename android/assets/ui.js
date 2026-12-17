@@ -689,6 +689,68 @@
           });
         }, 40);
       });
+
+      // When the Wi-Fi search finds nothing, the address shown on Windows can be typed instead.
+      var manualNote = document.createElement('div');
+      manualNote.className = 'settings-note';
+      manualNote.textContent = 'If the search finds no computer, type its address. Open NetStar Launcher on Windows and read the address in Settings → Devices. Example: 192.168.4.24';
+      parts.body.appendChild(manualNote);
+
+      var addressInput = document.createElement('input');
+      addressInput.type = 'text';
+      addressInput.className = 'settings-input';
+      addressInput.placeholder = '192.168.4.24';
+      addressInput.setAttribute('inputmode', 'url');
+      addressInput.setAttribute('autocapitalize', 'off');
+      addressInput.setAttribute('autocomplete', 'off');
+      addressInput.setAttribute('autocorrect', 'off');
+      addressInput.setAttribute('spellcheck', 'false');
+      addressInput.setAttribute('aria-label', 'Computer address');
+      parts.body.appendChild(addressInput);
+
+      var addressNote = document.createElement('div');
+      addressNote.className = 'settings-note';
+      addressNote.hidden = true;
+      parts.body.appendChild(addressNote);
+
+      var connectByAddress = addSettingsAction(parts.body, 'Connect to this address', function () {
+        var typed = String(addressInput.value || '').trim();
+        if (!typed) {
+          addressNote.hidden = false;
+          addressNote.textContent = 'Type the computer address first.';
+          return;
+        }
+        addressInput.blur();
+        connectByAddress.disabled = true;
+        connectByAddress.textContent = 'Connecting…';
+        addressNote.hidden = false;
+        addressNote.textContent = 'Connecting to ' + typed + '…';
+        setTimeout(function () {
+          var result = { ok: false, error: 'Could not connect to that computer.' };
+          try {
+            var parsed = parseBridgeJson(api.connectComputer(typed), null);
+            if (parsed) {
+              result = parsed;
+            }
+          } catch (error) {
+            // Keep the friendly error above.
+          }
+          if (result.ok) {
+            api.toast('Connected to ' + (result.host || typed) + '.');
+            openSettingsModal();
+          } else {
+            connectByAddress.disabled = false;
+            connectByAddress.textContent = 'Connect to this address';
+            addressNote.textContent = result.error || 'Could not connect to that computer.';
+          }
+        }, 40);
+      });
+
+      addressInput.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+          connectByAddress.click();
+        }
+      });
     }
 
     showModal(parts);
