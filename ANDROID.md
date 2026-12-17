@@ -77,7 +77,7 @@ permission.
 
 ## Releases
 
-The current release candidate is `android-1.0.0-rc3` (version name `1.0.0-rc3`). Pushing a tag that
+The current release candidate is `android-1.0.0-rc4` (version name `1.0.0-rc4`). Pushing a tag that
 starts with `android-` runs the Android APK workflow and publishes a GitHub prerelease with
 `NetStarLauncher.apk` attached. The download page at
 <https://theskysanctum.com/netstar-launcher/download/> links to that APK directly.
@@ -95,9 +95,10 @@ bash scripts/build-android.sh
 
 The script uses `aapt2`, `javac`, `d8`, `zipalign` and `apksigner`, and writes
 `android/NetStarLauncher.apk`. `aapt2 link -A android/assets` packs the WebView page into the
-APK. If `android/debug.keystore` is missing, the script creates the throwaway debug key (store and
-key pass `android`) so later builds install over earlier ones. The key is not a secret and not a
-publisher identity.
+APK. `android/debug.keystore` is committed on purpose: local builds and CI builds use this one
+throwaway debug key (store and key pass `android`), so a new APK installs over the previous one and
+keeps the saved home apps. The key is not a secret and not a publisher identity. If the file is
+missing, the script creates a new throwaway key.
 
 The GitHub Actions workflow (`.github/workflows/android-apk.yml`) runs the same build on every push and pull
 request and uploads the APK as the `netstar-launcher` artifact.

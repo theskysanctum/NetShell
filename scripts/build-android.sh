@@ -83,8 +83,9 @@ cp "$OUT/base.apk" "$OUT/unsigned.apk"
 (cd "$OUT/dex" && "$JAR" uf ../unsigned.apk .)
 "$BT/zipalign$EXE" -f -p 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
 
-# One key, kept beside the project so every build installs over the previous one. It is the
-# throwaway debug key (store and key password "android"), not a secret and not a publisher identity.
+# One fixed test key, committed in the repository like NetStar Remote's, so local builds and CI
+# builds share it and a new APK installs over the previous one. It is the throwaway debug key
+# (store and key password "android"), not a secret and not a publisher identity.
 KEYSTORE="android/debug.keystore"
 if [ ! -f "$KEYSTORE" ]; then
   "$KEYTOOL" -genkeypair -noprompt \
