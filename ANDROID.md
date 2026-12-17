@@ -77,7 +77,7 @@ permission.
 
 ## Releases
 
-The current release candidate is `android-1.0.0-rc2` (version name `1.0.0-rc2`). Pushing a tag that
+The current release candidate is `android-1.0.0-rc3` (version name `1.0.0-rc3`). Pushing a tag that
 starts with `android-` runs the Android APK workflow and publishes a GitHub prerelease with
 `NetStarLauncher.apk` attached. The download page at
 <https://theskysanctum.com/netstar-launcher/download/> links to that APK directly.
@@ -128,8 +128,8 @@ request and uploads the APK as the `netstar-launcher` artifact.
 
 - The launcher uses package `com.netstar.launcher`.
 - NetStar Remote is queried as `com.netstar.remote`; NetStar Adapt is queried as
-  `com.netstar.adapt` (NetStar Adapt's existing application ID); NetStar Escapes is
-  queried as `com.netstar.escapes`.
+  `com.netstar.adapt` and also `com.example.usbnetworkadapter`, the package name its published
+  Phone2Net APK still uses; NetStar Escapes is queried as `com.netstar.escapes`.
 - When the current live wallpaper belongs to `com.netstar.escapes`, the launcher makes its
   window transparent so the wallpaper shows behind the glass panels (`show-wallpaper` class on
   the page). It checks again every time Home is shown.
