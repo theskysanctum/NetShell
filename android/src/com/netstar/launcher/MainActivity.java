@@ -41,6 +41,9 @@ public class MainActivity extends Activity {
 
     private static final String NETSTAR_REMOTE_PACKAGE = "com.netstar.remote";
     private static final String NETSTAR_ADAPT_PACKAGE = "com.netstar.adapt";
+    // The published NetStar Adapt APK still uses its Phone2Net package name, so the launcher
+    // opens whichever of the two is installed.
+    private static final String PHONE2NET_PACKAGE = "com.example.usbnetworkadapter";
     private static final String NETSTAR_REMOTE_RELEASES =
             "https://github.com/theskysanctum/netstar-remote/releases/latest";
     private static final String NETSTAR_ADAPT_RELEASES =
@@ -313,11 +316,13 @@ public class MainActivity extends Activity {
 
     void openTile(String which) {
         if ("netstar-adapt".equals(which)) {
-            openAppOrRelease(NETSTAR_ADAPT_PACKAGE, NETSTAR_ADAPT_RELEASES);
+            openAppOrRelease(
+                    new String[]{NETSTAR_ADAPT_PACKAGE, PHONE2NET_PACKAGE},
+                    NETSTAR_ADAPT_RELEASES);
         } else if ("netstar-remote".equals(which)) {
-            openAppOrRelease(NETSTAR_REMOTE_PACKAGE, NETSTAR_REMOTE_RELEASES);
+            openAppOrRelease(new String[]{NETSTAR_REMOTE_PACKAGE}, NETSTAR_REMOTE_RELEASES);
         } else if ("escapes".equals(which)) {
-            openAppOrRelease(ESCAPES_PACKAGE, ESCAPES_RELEASES);
+            openAppOrRelease(new String[]{ESCAPES_PACKAGE}, ESCAPES_RELEASES);
         }
     }
 
@@ -443,17 +448,24 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void openAppOrRelease(final String packageName, final String releasesUrl) {
-        final Intent launch = getPackageManager().getLaunchIntentForPackage(packageName);
+    private void openAppOrRelease(String[] packageNames, final String releasesUrl) {
+        Intent launch = null;
+        for (String packageName : packageNames) {
+            launch = getPackageManager().getLaunchIntentForPackage(packageName);
+            if (launch != null) {
+                break;
+            }
+        }
         if (launch == null) {
             openUrlExternally(releasesUrl);
             return;
         }
+        final Intent target = launch;
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
                 try {
-                    startActivity(launch);
+                    startActivity(target);
                 } catch (Exception error) {
                     openUrlExternallyNow(releasesUrl);
                 }
