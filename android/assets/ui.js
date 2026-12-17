@@ -395,6 +395,56 @@
     showModal(parts);
   }
 
+  function parseBridgeJson(raw, fallback) {
+    try {
+      var value = JSON.parse(raw || '');
+      if (value && typeof value === 'object') {
+        return value;
+      }
+    } catch (error) {
+      // Fall through to the fallback.
+    }
+    return fallback;
+  }
+
+  function addSettingsAction(parent, label, onClick) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'settings-action';
+    button.textContent = label;
+    button.addEventListener('click', onClick);
+    parent.appendChild(button);
+    return button;
+  }
+
+  function settingsSwitchRow(titleText, hintText, checked, onClick) {
+    var row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'settings-row';
+    row.setAttribute('role', 'switch');
+    row.setAttribute('aria-checked', checked ? 'true' : 'false');
+
+    var text = document.createElement('span');
+    text.className = 'settings-text';
+    var title = document.createElement('span');
+    title.className = 'settings-title';
+    title.textContent = titleText;
+    var hint = document.createElement('span');
+    hint.className = 'settings-hint';
+    hint.textContent = hintText;
+    text.appendChild(title);
+    text.appendChild(hint);
+
+    var toggle = document.createElement('span');
+    toggle.className = 'switch';
+    toggle.setAttribute('aria-hidden', 'true');
+
+    row.appendChild(text);
+    row.appendChild(toggle);
+    row.addEventListener('click', onClick);
+    return row;
+  }
+
   function openSettingsModal() {
     var state = NS.state;
     var api = NS.bridge();
@@ -417,40 +467,21 @@
     section.textContent = 'NOTIFICATIONS';
     parts.body.appendChild(section);
 
-    var row = document.createElement('button');
-    row.type = 'button';
-    row.className = 'settings-row';
-    row.setAttribute('role', 'switch');
-    row.setAttribute('aria-checked', enabled ? 'true' : 'false');
-
-    var text = document.createElement('span');
-    text.className = 'settings-text';
-    var title = document.createElement('span');
-    title.className = 'settings-title';
-    title.textContent = 'Allow notifications';
-    var hint = document.createElement('span');
-    hint.className = 'settings-hint';
-    hint.textContent = 'Let NetStar show notifications pushed to this home screen.';
-    text.appendChild(title);
-    text.appendChild(hint);
-
-    var toggle = document.createElement('span');
-    toggle.className = 'switch';
-    toggle.setAttribute('aria-hidden', 'true');
-
-    row.appendChild(text);
-    row.appendChild(toggle);
-    row.addEventListener('click', function () {
-      if (!api) {
-        return;
+    parts.body.appendChild(settingsSwitchRow(
+      'Allow notifications',
+      'Let NetStar show notifications pushed to this home screen.',
+      enabled,
+      function () {
+        if (!api) {
+          return;
+        }
+        if (enabled) {
+          api.openNotificationSettings();
+        } else {
+          api.requestNotificationPermission();
+        }
       }
-      if (enabled) {
-        api.openNotificationSettings();
-      } else {
-        api.requestNotificationPermission();
-      }
-    });
-    parts.body.appendChild(row);
+    ));
 
     var note = document.createElement('div');
     note.className = 'settings-note';
@@ -474,6 +505,191 @@
       api.sendTestNotification();
     });
     parts.body.appendChild(test);
+
+    // Send this phone's notifications to a paired NetStar Launcher on Windows, joined the same way
+    // NetStar Remote joins it: search the Wi-Fi, tap a computer, no code to type.
+    var relaySection = document.createElement('div');
+    relaySection.className = 'settings-section';
+    relaySection.textContent = 'SEND TO WINDOWS';
+    parts.body.appendChild(relaySection);
+
+    var relay = { paired: false, address: '', host: '', deviceName: '', notificationAccess: false };
+    if (api && typeof api.relayStatus === 'function') {
+      try {
+        var savedRelay = parseBridgeJson(api.relayStatus(), null);
+        if (savedRelay) {
+          relay = savedRelay;
+        }
+      } catch (error) {
+        // Keep the unpaired defaults.
+      }
+    }
+    var access = false;
+    if (api && typeof api.relayNotificationsEnabled === 'function') {
+      try {
+        access = !!api.relayNotificationsEnabled();
+      } catch (error) {
+        access = false;
+      }
+    }
+
+    parts.body.appendChild(settingsSwitchRow(
+      'Allow notification access',
+      'Let NetStar send notifications from this phone to your Windows computer.',
+      access,
+      function () {
+        if (api && typeof api.openRelayNotificationSettings === 'function') {
+          api.openRelayNotificationSettings();
+        }
+      }
+    ));
+
+    var accessNote = document.createElement('div');
+    accessNote.className = 'settings-note';
+    accessNote.textContent = access
+      ? 'Notification access is on. Phone notifications go to the computer.'
+      : 'Turn this on so NetStar can read phone notifications and send them to Windows.';
+    parts.body.appendChild(accessNote);
+
+    if (!api || typeof api.findComputers !== 'function' || typeof api.connectComputer !== 'function') {
+      var unavailable = document.createElement('div');
+      unavailable.className = 'settings-note';
+      unavailable.textContent = 'Connecting to Windows is available in the NetStar Launcher Android app.';
+      parts.body.appendChild(unavailable);
+      showModal(parts);
+      return;
+    }
+
+    if (relay.paired) {
+      var connectedNote = document.createElement('div');
+      connectedNote.className = 'settings-note';
+      connectedNote.textContent = 'Connected to ' + (relay.host || relay.address) +
+        '. Phone notifications go to NetStar Launcher on Windows.';
+      parts.body.appendChild(connectedNote);
+
+      var testWindows = addSettingsAction(parts.body, 'Send test notification to Windows', function () {
+        if (typeof api.sendTestRelay !== 'function') {
+          return;
+        }
+        testWindows.disabled = true;
+        testWindows.textContent = 'Sending…';
+        setTimeout(function () {
+          var result = { ok: false, error: 'Could not send the test.' };
+          try {
+            var parsed = parseBridgeJson(api.sendTestRelay(), null);
+            if (parsed) {
+              result = parsed;
+            }
+          } catch (error) {
+            // Keep the friendly error above.
+          }
+          testWindows.disabled = false;
+          testWindows.textContent = 'Send test notification to Windows';
+          if (result.ok) {
+            api.toast('Test sent to ' + (relay.host || relay.address) + '.');
+          } else {
+            api.toast(result.error || 'Could not send the test.');
+          }
+        }, 40);
+      });
+
+      addSettingsAction(parts.body, 'Forget this computer', function () {
+        try {
+          if (typeof api.forgetComputer === 'function') {
+            api.forgetComputer();
+          }
+        } catch (error) {
+          // The settings screen below still shows the saved pair until it is forgotten.
+        }
+        api.toast('Forgot ' + (relay.host || relay.address) + '.');
+        openSettingsModal();
+      });
+    } else {
+      var relayNote = document.createElement('div');
+      relayNote.className = 'settings-note';
+      relayNote.textContent = 'Connect to NetStar Launcher on Windows to send phone notifications there. Both devices must be on the same Wi-Fi.';
+      parts.body.appendChild(relayNote);
+
+      var computerList = document.createElement('div');
+      parts.body.appendChild(computerList);
+
+      var searchNote = document.createElement('div');
+      searchNote.className = 'settings-note';
+      searchNote.hidden = true;
+      parts.body.appendChild(searchNote);
+
+      var search = addSettingsAction(parts.body, 'Search for computers', function () {
+        search.disabled = true;
+        search.textContent = 'Searching the Wi-Fi…';
+        searchNote.hidden = false;
+        searchNote.textContent = 'Searching the Wi-Fi…';
+        computerList.textContent = '';
+        setTimeout(function () {
+          var found = [];
+          try {
+            var parsed = JSON.parse(api.findComputers() || '[]');
+            if (Array.isArray(parsed)) {
+              found = parsed;
+            }
+          } catch (error) {
+            found = [];
+          }
+          search.disabled = false;
+          search.textContent = 'Search for computers';
+          if (!found.length) {
+            searchNote.textContent = 'No computer answered. Keep this phone on the same Wi-Fi as NetStar Launcher on Windows.';
+            return;
+          }
+          searchNote.hidden = true;
+          found.forEach(function (entry) {
+            if (!entry || !entry.address) {
+              return;
+            }
+            var name = entry.name || entry.address;
+            var row = document.createElement('button');
+            row.type = 'button';
+            row.className = 'settings-row settings-link';
+
+            var rowText = document.createElement('span');
+            rowText.className = 'settings-text';
+            var rowTitle = document.createElement('span');
+            rowTitle.className = 'settings-title';
+            rowTitle.textContent = name;
+            var rowHint = document.createElement('span');
+            rowHint.className = 'settings-hint';
+            rowHint.textContent = entry.address;
+            rowText.appendChild(rowTitle);
+            rowText.appendChild(rowHint);
+            row.appendChild(rowText);
+
+            row.addEventListener('click', function () {
+              row.disabled = true;
+              searchNote.hidden = false;
+              searchNote.textContent = 'Connecting to ' + name + '…';
+              setTimeout(function () {
+                var result = { ok: false, error: 'Could not connect to that computer.' };
+                try {
+                  var parsed = parseBridgeJson(api.connectComputer(entry.address), null);
+                  if (parsed) {
+                    result = parsed;
+                  }
+                } catch (error) {
+                  // Keep the friendly error above.
+                }
+                if (result.ok) {
+                  api.toast('Connected to ' + (result.host || name) + '.');
+                  openSettingsModal();
+                } else {
+                  row.disabled = false;
+                  searchNote.textContent = result.error || 'Could not connect to that computer.';
+                }
+              }, 40);
+            });
+            computerList.appendChild(row);
+          });
+        }, 40);
+      });
+    }
 
     showModal(parts);
   }

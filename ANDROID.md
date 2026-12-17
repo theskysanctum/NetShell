@@ -41,6 +41,14 @@ only the apps you add yourself. There is no app drawer.
 - **Settings.** Tap the gear in the top right to open Settings. Turn on **Allow notifications** to let
   NetStar show notifications pushed to it, and tap **Send test notification** to check. Android 13
   and newer asks for notification permission the first time.
+- **Send phone notifications to Windows.** Settings has a **Send to Windows** section. Turn on
+  **Allow notification access** so Android lets NetStar read this phone's notifications. Then tap
+  **Search for computers**, choose the NetStar Launcher computer on the same Wi-Fi, and the phone
+  joins it by itself with no code to type, the same automatic pairing NetStar Remote uses. Tap
+  **Send test notification to Windows** to check the link. **Forget this computer** removes the
+  pairing. While the phone is paired and access is on, each phone notification goes to NetStar
+  Launcher on Windows as a notification card, even when this app is in the background or closed.
+  NetStar does not forward its own notifications or ongoing ones (music, calls).
 - **Cached app list.** The app list and icons are built once and kept in memory. Returning Home
   reuses them without rebuilding rows; the list refreshes only after an app is installed, removed
   or replaced.
@@ -77,7 +85,7 @@ permission.
 
 ## Releases
 
-The current release candidate is `android-1.0.0-rc4` (version name `1.0.0-rc4`). Pushing a tag that
+The current release candidate is `android-1.0.0-rc5` (version name `1.0.0-rc5`). Pushing a tag that
 starts with `android-` runs the Android APK workflow and publishes a GitHub prerelease with
 `NetStarLauncher.apk` attached. The download page at
 <https://theskysanctum.com/netstar-launcher/download/> links to that APK directly.
@@ -116,8 +124,18 @@ request and uploads the APK as the `netstar-launcher` artifact.
   uninstall, notification permission and test notification.
 - `android/src/com/netstar/launcher/Notifications.java` — notification channel and posting.
 - `android/src/com/netstar/launcher/NotificationReceiver.java` — accepts pushed notifications.
+- `android/src/com/netstar/launcher/Discovery.java` — the UDP probe on port 8786 that finds NetStar
+  Launcher computers on the same Wi-Fi, the same probe NetStar Remote sends.
+- `android/src/com/netstar/launcher/PairingClient.java` — joins a computer over its WebSocket at
+  `/ws`: `hello` with the saved token, or the server's automatic join when there is no token yet.
+- `android/src/com/netstar/launcher/RemoteLink.java` — stores the computer address, pairing token
+  and name in the `relay` preferences; posts notifications and the Settings test to `/notify`.
+- `android/src/com/netstar/launcher/NotificationRelay.java` — the notification listener service
+  that forwards each phone notification to the paired computer in the background.
 - `android/AndroidManifest.xml` — `HOME` role, launcher entry, package visibility for the
-  NetStar apps, notification permission and the permission that opens the system uninstall screen.
+  NetStar apps, local notification permission, internet permission for the local link to Windows,
+  the notification listener service and the permission that opens the system uninstall screen.
+- `android/res/xml/network_security_config.xml` — allows plain HTTP to the paired LAN computer.
 - `android/res/` — app icon, dark window style and colours. No native screen layouts.
 - `scripts/build-android.sh` — SDK-only build script.
 - `scripts/shots-android.js` — renders `android/assets/index.html` in Electron with sample apps and
@@ -135,13 +153,22 @@ request and uploads the APK as the `netstar-launcher` artifact.
   window transparent so the wallpaper shows behind the glass panels (`show-wallpaper` class on
   the page). It checks again every time Home is shown.
 - The launcher opens each app through its normal launcher intent. It does not read another app's
-  storage and does not need network permissions. The WebView loads only files from the APK's
-  assets; web links open in the phone's browser.
+  storage. The WebView loads only files from the APK's assets; web links open in the phone's
+  browser. The internet permission is used only on the local Wi-Fi, to search for NetStar Launcher
+  on Windows (UDP 8786), pair with it (WebSocket `/ws`) and post notifications (`/notify`). Plain
+  HTTP is allowed only for that local link, through `network_security_config.xml`. The pairing
+  token stays in the app's `relay` preferences and is sent only to that computer.
 - Pinned home apps and the theme colour are stored in the launcher's own preferences (`home`).
+- Phone notification forwarding is off until the user allows notification access and pairs with a
+  computer in Settings. `NotificationRelay` then posts each notification to the computer's
+  `http://<computer>:8787/notify` with the token. The computer's phone server is the same one NetStar
+  Remote uses, so Settings → Devices on Windows lists this phone and shows its last notification.
 - The WebView bridge is exposed as `window.NetStar`. Methods: `getApps`, `getAppsVersion`,
   `getPinned`, `setPinned`, `getPalette`, `setPalette`, `isInstalled`, `isEscapesWallpaperActive`,
   `is24Hour`, `openTile`, `launchApp`, `appInfo`, `uninstall`, `toast`, `notificationsEnabled`,
-  `requestNotificationPermission`, `openNotificationSettings`, `sendTestNotification`.
+  `requestNotificationPermission`, `openNotificationSettings`, `sendTestNotification`,
+  `relayStatus`, `findComputers`, `connectComputer`, `forgetComputer`,
+  `relayNotificationsEnabled`, `openRelayNotificationSettings`, `sendTestRelay`.
 - Push a notification from adb or another NetStar app (the notification appears only after the
   user allows notifications in Settings):
 

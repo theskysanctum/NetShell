@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.netstar.launcher"
-    android:versionCode="4"
-    android:versionName="1.0.0-rc4">
+    android:versionCode="5"
+    android:versionName="1.0.0-rc5">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
 
@@ -12,6 +12,10 @@
 
     <!-- Android 13 and newer asks the user before an app may post notifications. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Used only to reach NetStar Launcher on Windows on the same Wi-Fi: UDP search, the WebSocket
+         that pairs this phone, and the HTTP /notify request for each notification. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Android 11 and newer hide other apps unless they are declared here. The two package names
          are the NetStar apps the top tiles check for; the intent query is what lets the Add apps
@@ -35,6 +39,8 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/Theme.NetStarLauncher">
 
         <!-- One activity is both the home screen and a normal launcher entry. Keeping the two
@@ -57,6 +63,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Phone notifications reach the paired Windows computer through this, once the user grants
+             notification access. The binding permission is what keeps any other app from starting it. -->
+        <service
+            android:name=".NotificationRelay"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
 
         <!-- Other NetStar apps or adb can push a notification with this broadcast. -->
         <receiver

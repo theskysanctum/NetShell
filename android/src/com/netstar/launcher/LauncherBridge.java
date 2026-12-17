@@ -103,4 +103,39 @@ final class LauncherBridge {
     public void sendTestNotification() {
         host.sendTestNotification();
     }
+
+    @JavascriptInterface
+    public String relayStatus() {
+        return RemoteLink.status(host).toString();
+    }
+
+    @JavascriptInterface
+    public String findComputers() {
+        return RemoteLink.findComputers();
+    }
+
+    @JavascriptInterface
+    public String connectComputer(String address) {
+        return RemoteLink.connect(host, address).toString();
+    }
+
+    @JavascriptInterface
+    public void forgetComputer() {
+        RemoteLink.forget(host);
+    }
+
+    @JavascriptInterface
+    public boolean relayNotificationsEnabled() {
+        return RemoteLink.notificationAccessEnabled(host);
+    }
+
+    @JavascriptInterface
+    public void openRelayNotificationSettings() {
+        host.openRelayNotificationSettings();
+    }
+
+    @JavascriptInterface
+    public String sendTestRelay() {
+        return RemoteLink.sendTest(host).toString();
+    }
 }

@@ -88,7 +88,14 @@ window.NetStar = {
   notificationsEnabled: () => false,
   requestNotificationPermission: () => true,
   openNotificationSettings: () => true,
-  sendTestNotification: () => true
+  sendTestNotification: () => true,
+  relayStatus: () => JSON.stringify({ paired: false, address: '', host: '', deviceName: 'Android phone', notificationAccess: false }),
+  findComputers: () => '[]',
+  connectComputer: () => JSON.stringify({ ok: false, error: 'Not paired in this sample.' }),
+  forgetComputer: () => true,
+  relayNotificationsEnabled: () => false,
+  openRelayNotificationSettings: () => true,
+  sendTestRelay: () => JSON.stringify({ ok: false, error: 'Not paired in this sample.' })
 }
 `,
   'utf8'
