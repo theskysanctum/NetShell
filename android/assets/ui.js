@@ -86,7 +86,7 @@
       byKey[app.key] = app;
     });
 
-    state.pinned.forEach(function (key) {
+    NS.sortAppKeys(state.pinned, state.apps).forEach(function (key) {
       var app = byKey[key];
       if (!app) {
         return;
@@ -332,6 +332,7 @@
         next.push(app.key);
       }
     });
+    next = NS.sortAppKeys(next, state.apps);
     state.pinned = next;
     if (api) {
       api.setPinned(next.join('\n'));
@@ -362,9 +363,9 @@
     parts.body.appendChild(sub);
 
     addMenuItem(parts.body, 'Remove from home', function () {
-      state.pinned = state.pinned.filter(function (key) {
+      state.pinned = NS.sortAppKeys(state.pinned.filter(function (key) {
         return key !== app.key;
-      });
+      }), state.apps);
       var api = NS.bridge();
       if (api) {
         api.setPinned(state.pinned.join('\n'));

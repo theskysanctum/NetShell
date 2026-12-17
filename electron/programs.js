@@ -138,29 +138,35 @@ function startFolder() {
   return folders.filter(Boolean).find((folder) => folder)
 }
 
+// User-added programs read A to Z in the store, so a new one lands in its alphabetical place.
+function sortPrograms(programs) {
+  return programs.sort((a, b) =>
+    String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base', numeric: true }),
+  )
+}
+
 async function getStore() {
   if (store) return store
   try {
     const parsed = await readJson(storePath(), null)
     const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed && parsed.programs) ? parsed.programs : []
-    store = {
-      programs: list
-        .filter(
-          (item) =>
-            item &&
-            typeof item.id === 'string' &&
-            typeof item.name === 'string' &&
-            typeof item.target === 'string' &&
-            item.target.length > 0,
-        )
-        .map((item) => ({
-          id: item.id,
-          name: item.name,
-          target: item.target,
-          icon: cleanIcon(item.icon),
-          category: cleanAppCategory(item.category),
-        })),
-    }
+    const programs = list
+      .filter(
+        (item) =>
+          item &&
+          typeof item.id === 'string' &&
+          typeof item.name === 'string' &&
+          typeof item.target === 'string' &&
+          item.target.length > 0,
+      )
+      .map((item) => ({
+        id: item.id,
+        name: item.name,
+        target: item.target,
+        icon: cleanIcon(item.icon),
+        category: cleanAppCategory(item.category),
+      }))
+    store = { programs: sortPrograms(programs) }
   } catch {
     store = { programs: [] }
   }
@@ -319,6 +325,7 @@ async function add(parent, name, category) {
     category: cleanAppCategory(category),
   }
   current.programs.push(program)
+  sortPrograms(current.programs)
   await saveStore()
   // Read before the list goes out, so the new tile has its icon without waiting for Windows.
   await iconBase64(program)
@@ -377,6 +384,7 @@ async function update(id, input) {
   if (targetChanged || (input && Object.prototype.hasOwnProperty.call(input, 'icon'))) {
     await clearIconCache(id)
   }
+  sortPrograms(current.programs)
   await saveStore()
   // Read a fresh icon now when the program falls back to its file icon, so the tile updates at once.
   if (!program.icon) await iconBase64(program)

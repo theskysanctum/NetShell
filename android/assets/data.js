@@ -17,6 +17,39 @@
     return document.getElementById(id);
   };
 
+  var labelCollator = typeof Intl !== 'undefined' && Intl.Collator
+    ? new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
+    : null;
+
+  NS.compareLabels = function (left, right) {
+    var a = String(left || '');
+    var b = String(right || '');
+    if (labelCollator) {
+      return labelCollator.compare(a, b);
+    }
+    a = a.toLowerCase();
+    b = b.toLowerCase();
+    if (a < b) return -1;
+    if (a > b) return 1;
+    return 0;
+  };
+
+  /** Keeps home screen keys in A-to-Z order by the label the user sees. */
+  NS.sortAppKeys = function (keys, apps) {
+    var byKey = {};
+    (apps || []).forEach(function (app) {
+      if (app && typeof app.key === 'string') {
+        byKey[app.key] = app;
+      }
+    });
+    return (keys || []).slice().sort(function (left, right) {
+      var a = byKey[left] ? byKey[left].label : '';
+      var b = byKey[right] ? byKey[right].label : '';
+      var result = NS.compareLabels(a, b);
+      return result !== 0 ? result : NS.compareLabels(left, right);
+    });
+  };
+
   NS.bridge = function () {
     return window.NetStar || null;
   };
@@ -58,6 +91,10 @@
       state.apps = apps.filter(function (app) {
         return app && typeof app.key === 'string' && typeof app.label === 'string';
       });
+      state.apps.sort(function (left, right) {
+        var result = NS.compareLabels(left.label, right.label);
+        return result !== 0 ? result : NS.compareLabels(left.key, right.key);
+      });
       state.appsVersion = version;
       result.appsChanged = true;
     }
@@ -82,7 +119,12 @@
         clean.push(key);
       }
     });
-    if (clean.length !== savedPinned.length) {
+    clean = NS.sortAppKeys(clean, state.apps);
+    var orderChanged = clean.length !== savedPinned.length ||
+      clean.some(function (key, index) {
+        return key !== savedPinned[index];
+      });
+    if (orderChanged) {
       api.setPinned(clean.join('\n'));
     }
     var pinnedChanged = clean.length !== state.pinned.length ||

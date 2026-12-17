@@ -481,6 +481,14 @@ function cleanType(value) {
   return SITE_TYPES.has(type) ? type : ''
 }
 
+// User-added sites and web applications read A to Z in the store, so a new one lands in its
+// alphabetical place everywhere the list is read.
+function sortEntries(entries) {
+  return entries.sort((a, b) =>
+    String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base', numeric: true }),
+  )
+}
+
 function siteEntry(entry) {
   const section = entry.section === 'apps' ? 'apps' : 'web'
   return {
@@ -512,7 +520,7 @@ async function getStore() {
     const normalized = entries.filter(isSite).map(siteEntry)
     // An older store may already hold a site that is now one of NetStar Shell's defaults. The default
     // tile wins, so the duplicate is dropped instead of appearing in both grids.
-    const kept = normalized.filter((entry) => !isDefaultUrl(entry.url))
+    const kept = sortEntries(normalized.filter((entry) => !isDefaultUrl(entry.url)))
     // A valid JSON store can still be null (or a primitive); hasOwnProperty would throw on null.
     const hadDefaultBrowser =
       Boolean(parsed) &&
@@ -776,6 +784,7 @@ async function addSite(input) {
     // A site added to Adult keeps the sort of site it was added as, so it lands in that tab.
     type: cleanType(input && input.type),
   })
+  sortEntries(current.entries)
   await saveStore()
   return { ok: true, ...(await getSites()) }
 }
@@ -830,6 +839,7 @@ async function editSite(id, input) {
     entry.category = cleanAppCategory(input.category)
   }
   if (input && Object.prototype.hasOwnProperty.call(input, 'icon')) entry.icon = cleanIcon(input.icon)
+  sortEntries(current.entries)
   await saveStore()
   return { ok: true, ...(await getSites()) }
 }

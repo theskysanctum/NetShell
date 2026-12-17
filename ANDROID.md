@@ -77,7 +77,7 @@ permission.
 
 ## Releases
 
-The current release candidate is `android-1.0.0-rc1` (version name `1.0.0-rc1`). Pushing a tag that
+The current release candidate is `android-1.0.0-rc2` (version name `1.0.0-rc2`). Pushing a tag that
 starts with `android-` runs the Android APK workflow and publishes a GitHub prerelease with
 `NetStarLauncher.apk` attached. The download page at
 <https://theskysanctum.com/netstar-launcher/download/> links to that APK directly.
