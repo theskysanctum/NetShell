@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.netstar.launcher"
-    android:versionCode="5"
-    android:versionName="1.0.0-rc5">
+    android:versionCode="6"
+    android:versionName="1.0.0-rc6">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
 
@@ -16,6 +16,13 @@
     <!-- Used only to reach NetStar Launcher on Windows on the same Wi-Fi: UDP search, the WebSocket
          that pairs this phone, and the HTTP /notify request for each notification. -->
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- The live link stays open in a quiet foreground service so Windows shows this phone as
+         connected. Android 14 needs the connectedDevice type and a network-state permission. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
 
     <!-- Android 11 and newer hide other apps unless they are declared here. The two package names
          are the NetStar apps the top tiles check for; the intent query is what lets the Add apps
@@ -75,6 +82,13 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- Keeps the live WebSocket open to the paired computer. When it closes or the network
+             changes, the service reconnects by itself. -->
+        <service
+            android:name=".LinkService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
 
         <!-- Other NetStar apps or adb can push a notification with this broadcast. -->
         <receiver
