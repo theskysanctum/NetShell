@@ -32,8 +32,8 @@ src/netstar-remote/netstar-remote.apk
 # Escapes is its own repo, kept beside this one while it is worked on.
 /netstar-escapes/
 
-# Android build output for the NetStar Launcher Android version.
+# Android build output for the NetStar Launcher Android version. android/debug.keystore is tracked
+# on purpose: it is the one fixed test key used by local builds and CI builds.
 android/build/
 android/*.apk
 android/*.apk.idsig
-android/debug.keystore
