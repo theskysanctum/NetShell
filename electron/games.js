@@ -160,12 +160,19 @@ function cleanEntry(entry) {
   }
 }
 
+// Hand-added games read A to Z in the store, so a new one lands in its alphabetical place.
+function sortEntries(entries) {
+  return entries.sort((a, b) =>
+    String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base', numeric: true }),
+  )
+}
+
 async function getStore() {
   if (store) return store
   try {
     const parsed = await readJson(storePath(), null)
     const entries = Array.isArray(parsed) ? parsed : Array.isArray(parsed && parsed.entries) ? parsed.entries : []
-    store = { entries: entries.filter(isGame).map(cleanEntry) }
+    store = { entries: sortEntries(entries.filter(isGame).map(cleanEntry)) }
   } catch {
     store = { entries: [] }
   }
@@ -294,6 +301,7 @@ async function addPc(parent, name = '', options = {}) {
     padGuard: true,
   }
   current.entries.push(entry)
+  sortEntries(current.entries)
   await saveStore()
   // The cover is looked up after the answer is on its way, as for an emulated game.
   catchUpArt(entry).catch(() => {})
@@ -331,6 +339,7 @@ async function addWeb(input = {}) {
     art: null,
     category: cleanCategory(input.category),
   })
+  sortEntries(current.entries)
   await saveStore()
   return { ok: true, ...(await list()) }
 }
@@ -367,6 +376,7 @@ async function update(id, input = {}) {
     entry.platform = platform.slug
   }
 
+  sortEntries(current.entries)
   await saveStore()
   // The guard holds a game by the executable its target resolves to, so the target it was last armed
   // with is let go whenever it stops being the one that is guarded: the switch was turned off here,
