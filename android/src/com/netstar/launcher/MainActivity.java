@@ -434,6 +434,21 @@ public class MainActivity extends Activity {
         });
     }
 
+    void openRelayNotificationSettings() {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    startActivity(new Intent(
+                            android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+                } catch (Exception error) {
+                    // An unusual build without that screen has nothing to open.
+                    showToast("Could not open notification access settings");
+                }
+            }
+        });
+    }
+
     void sendTestNotification() {
         runOnUiThread(new Runnable() {
             @Override

@@ -670,6 +670,22 @@ button {
   background: rgba(var(--accent-rgb), 0.2);
 }
 
+.settings-action:disabled {
+  opacity: 0.6;
+}
+
+.settings-link::after {
+  content: '\203a';
+  flex: 0 0 auto;
+  color: var(--accent);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.settings-row:disabled {
+  opacity: 0.6;
+}
+
 /* Escapes live wallpaper ------------------------------------------------------------------- */
 
 /* While an Escapes live wallpaper is set, the phone wallpaper shows through the home window
