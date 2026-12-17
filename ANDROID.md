@@ -75,6 +75,13 @@ connection and about 1.8 GB of disk space. The emulator needs CPU virtualization
 is found, the script tries to install Google's AEHD driver and Windows asks for administrator
 permission.
 
+## Releases
+
+The current release candidate is `android-1.0.0-rc1` (version name `1.0.0-rc1`). Pushing a tag that
+starts with `android-` runs the Android APK workflow and publishes a GitHub prerelease with
+`NetStarLauncher.apk` attached. The download page at
+<https://theskysanctum.com/netstar-launcher/download/> links to that APK directly.
+
 ## Build
 
 The project has no Gradle and no third-party libraries. It needs JDK 17 and the Android SDK with
@@ -112,6 +119,8 @@ request and uploads the APK as the `netstar-launcher` artifact.
   NetStar apps, notification permission and the permission that opens the system uninstall screen.
 - `android/res/` — app icon, dark window style and colours. No native screen layouts.
 - `scripts/build-android.sh` — SDK-only build script.
+- `scripts/shots-android.js` — renders `android/assets/index.html` in Electron with sample apps and
+  saves the download page snapshots in `docs/img`.
 - `scripts/setup-windows.ps1` — one-step Windows setup: installs JDK, Android SDK and emulator,
   builds the APK and opens the launcher in an emulator window.
 
