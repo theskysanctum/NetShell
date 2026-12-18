@@ -138,16 +138,19 @@ func hasArg(args []string, want string) bool {
 }
 
 // launcherAssets serves the existing page from the embedded copy of src/ and
-// the theme files. The page opens at its real path, /src/desktop/index.html,
-// so every relative link (../ui-scale.js, ../../vendor/netstar-core/...,
+// the theme files. The page opens at its directory URL, /src/desktop/, so
+// every relative link (../ui-scale.js, ../../vendor/netstar-core/...,
 // desktop.css, desktop.js, ../wails-bridge.js) resolves exactly as it does
-// under Electron. The root URL redirects there.
+// under Electron. http.FileServer answers a direct /index.html request with a
+// 301 redirect, and WebKitGTK does not follow redirects on the wails://
+// scheme, so those paths are served as /src/desktop/ instead.
 func launcherAssets() http.Handler {
 	files := http.FileServer(http.FS(netstar.WebFiles()))
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if req.URL.Path == "/" || req.URL.Path == "/index.html" {
-			http.Redirect(w, req, "/src/desktop/index.html", http.StatusFound)
-			return
+		switch req.URL.Path {
+		case "/", "/index.html", "/src/desktop/index.html":
+			req = req.Clone(req.Context())
+			req.URL.Path = "/src/desktop/"
 		}
 		files.ServeHTTP(w, req)
 	})
@@ -244,14 +247,7 @@ func main() {
 		MinWidth:         640,
 		MinHeight:        480,
 		BackgroundColour: application.NewRGB(6, 7, 15),
-		URL:              "/src/desktop/index.html",
-		// WebKitGTK 6.0 only has Always and Never; without a GPU driver (Xvfb,
-		// VMs, remote sessions) forced acceleration leaves the page blank. The
-		// launcher is mostly static text and blur, so software rendering is
-		// fast enough and paints on every setup.
-		Linux: application.LinuxWindow{
-			WebviewGpuPolicy: application.WebviewGpuPolicyNever,
-		},
+		URL:              "/src/desktop/",
 	})
 	r.setWindow(window)
 

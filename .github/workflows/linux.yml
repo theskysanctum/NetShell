@@ -132,7 +132,6 @@ jobs:
           # dbus-proxy child exits and takes the launcher down. A desktop
           # install keeps the sandbox on; only this headless test turns it off.
           WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: '1'
-          NETSTAR_WAILS_DEBUG: '1'
         run: |
           bash scripts/verify-linux-runtime.sh ubuntu-24.04 /usr/local/bin/netstar-launcher
 
@@ -236,7 +235,6 @@ jobs:
           # WebKit's bubblewrap sandbox cannot start there. A desktop install
           # keeps the sandbox on; only this container test turns it off.
           WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: '1'
-          NETSTAR_WAILS_DEBUG: '1'
         run: |
           bash scripts/verify-linux-runtime.sh fedora-45 /usr/local/bin/netstar-launcher
 
