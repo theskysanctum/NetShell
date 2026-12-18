@@ -86,6 +86,11 @@
     recents: () => call('Recents').then((items) => items || []),
     addRecent: (entry) => call('AddRecent', entry || {}).then((items) => items || []),
     clearRecents: () => call('ClearRecents').then((items) => items || []),
+    parental: () => call('Parental'),
+    setParental: (input) => call('SetParental', input || {}),
+    unlockParental: (pin) => call('UnlockParental', String(pin || '')),
+    checkParental: (pin) => call('CheckParental', String(pin || '')),
+    lockParental: () => call('LockParental'),
     info: () => call('Info'),
     capabilities: () => call('Capabilities'),
     hide: () => call('Hide'),
@@ -107,6 +112,7 @@
     },
     onClosing: (callback) => on('shell:closing', () => callback()),
     onPrefs: (callback) => on('shell:prefs-changed', (saved) => callback(saved)),
+    onParental: (callback) => on('shell:parental', () => callback()),
     onOpenSettings: (callback) => on('shell:open-settings', (section) => callback(section)),
 
     // Stores that the portable services do not serve yet.
@@ -116,7 +122,6 @@
     gaming: () => Promise.resolve({ games: [], webGames: [] }),
     myGames: () => Promise.resolve([]),
     gamePlatforms: () => Promise.resolve([]),
-    parental: () => Promise.resolve({ pinSet: false, hidden: false, unlocked: false }),
     leds: () => Promise.resolve(null),
     triggers: () => Promise.resolve(null),
     pointer: () => Promise.resolve(null),

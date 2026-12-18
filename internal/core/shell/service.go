@@ -10,6 +10,7 @@ import (
 
 	"github.com/theskysanctum/netstar-launcher/internal/core/apikeys"
 	"github.com/theskysanctum/netstar-launcher/internal/core/launcherplace"
+	"github.com/theskysanctum/netstar-launcher/internal/core/parental"
 	"github.com/theskysanctum/netstar-launcher/internal/core/recents"
 	"github.com/theskysanctum/netstar-launcher/internal/core/settings"
 	"github.com/theskysanctum/netstar-launcher/internal/platform"
@@ -25,6 +26,7 @@ type Shell struct {
 	keys     *apikeys.Store
 	place    *launcherplace.Store
 	recents  *recents.Store
+	parental *parental.Store
 
 	// HideWindow puts the launcher away without quitting.
 	HideWindow func()
@@ -32,13 +34,15 @@ type Shell struct {
 	QuitApp func()
 	// PrefsChanged is called after settings are saved, so other readers hear it.
 	PrefsChanged func(map[string]any)
+	// ParentalChanged is called when the Adult section locks or opens.
+	ParentalChanged func(unlocked bool)
 
 	mu sync.Mutex
 }
 
 // New returns the shell service for the given profile folder.
 func New(profileDir string, version string, windowed bool) *Shell {
-	return &Shell{
+	s := &Shell{
 		version:  version,
 		windowed: windowed,
 		caps:     platform.Current(),
@@ -47,6 +51,13 @@ func New(profileDir string, version string, windowed bool) *Shell {
 		place:    launcherplace.New(profileDir),
 		recents:  recents.New(profileDir),
 	}
+	s.parental = parental.New(profileDir)
+	s.parental.OnChange = func(unlocked bool) {
+		if s.ParentalChanged != nil {
+			s.ParentalChanged(unlocked)
+		}
+	}
+	return s
 }
 
 // Info describes this build for the About pane.
@@ -129,6 +140,34 @@ func (s *Shell) AddRecent(entry map[string]any) []map[string]any {
 // ClearRecents empties the recent list.
 func (s *Shell) ClearRecents() []map[string]any {
 	return s.recents.Clear()
+}
+
+// Parental returns the PIN state and whether the Adult section is open.
+func (s *Shell) Parental() map[string]any {
+	return s.parental.State()
+}
+
+// SetParental sets, changes or removes the PIN, or moves the hide switch.
+func (s *Shell) SetParental(input map[string]any) map[string]any {
+	if input == nil {
+		input = map[string]any{}
+	}
+	return s.parental.Save(input)
+}
+
+// UnlockParental opens the Adult section for this session after a correct PIN.
+func (s *Shell) UnlockParental(pin string) map[string]any {
+	return s.parental.Unlock(pin)
+}
+
+// CheckParental checks a PIN without opening the Adult section.
+func (s *Shell) CheckParental(pin string) map[string]any {
+	return s.parental.Check(pin)
+}
+
+// LockParental closes the Adult section again.
+func (s *Shell) LockParental() map[string]any {
+	return s.parental.Lock()
 }
 
 // Hide puts the launcher away; the tray icon and hotkey bring it back.
