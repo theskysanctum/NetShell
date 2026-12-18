@@ -428,13 +428,22 @@ body.has-programs .xrated-types {
    more above or below. It is the strip's own mask, so it adds no element and no space, and each
    edge's fade goes as soon as there is nothing beyond it. */
 .xrated-types.has-more {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
 }
 .xrated-types.has-more-above {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22px);
   mask-image: linear-gradient(to bottom, transparent, #000 22px);
 }
 /* One mask with both fades: two mask layers would composite additively and cancel them out. */
 .xrated-types.has-more.has-more-above {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 22px,
+    #000 calc(100% - 22px),
+    transparent
+  );
   mask-image: linear-gradient(
     to bottom,
     transparent,
@@ -601,12 +610,21 @@ body.has-programs .xrated-types {
 /* The column carries the fades the strips used to: a sort or a cost past either edge is seen to be
    there instead of being cut square. */
 .web-sorts.has-more {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
 }
 .web-sorts.has-more-above {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22px);
   mask-image: linear-gradient(to bottom, transparent, #000 22px);
 }
 .web-sorts.has-more.has-more-above {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 22px,
+    #000 calc(100% - 22px),
+    transparent
+  );
   mask-image: linear-gradient(
     to bottom,
     transparent,

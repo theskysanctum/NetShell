@@ -236,6 +236,13 @@ func main() {
 		MinHeight:        480,
 		BackgroundColour: application.NewRGB(6, 7, 15),
 		URL:              "/src/desktop/index.html",
+		// WebKitGTK 6.0 only has Always and Never; without a GPU driver (Xvfb,
+		// VMs, remote sessions) forced acceleration leaves the page blank. The
+		// launcher is mostly static text and blur, so software rendering is
+		// fast enough and paints on every setup.
+		Linux: application.LinuxWindow{
+			WebviewGpuPolicy: application.WebviewGpuPolicyNever,
+		},
 	})
 	r.setWindow(window)
 

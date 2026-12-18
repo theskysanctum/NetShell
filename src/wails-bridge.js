@@ -110,7 +110,12 @@
     // state in this callback; without it the whole page stays off screen.
     onShown: (callback) => {
       const off = on('shell:shown', () => callback())
-      requestAnimationFrame(() => callback())
+      requestAnimationFrame(() => {
+        callback()
+        // The Linux runtime check waits for this log line, so it proves the
+        // page scripts ran and the Wails bridge answered.
+        call('Log', 'page shown').catch(() => {})
+      })
       return off
     },
     onClosing: (callback) => on('shell:closing', () => callback()),

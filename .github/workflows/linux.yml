@@ -127,6 +127,11 @@ jobs:
           desktop-file-validate /usr/share/applications/netstar-launcher.desktop
 
       - name: Run the installed launcher under Xvfb
+        env:
+          # A hosted runner cannot create WebKit's bubblewrap sandbox, so the
+          # dbus-proxy child exits and takes the launcher down. A desktop
+          # install keeps the sandbox on; only this headless test turns it off.
+          WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: '1'
         run: |
           bash scripts/verify-linux-runtime.sh ubuntu-24.04 /usr/local/bin/netstar-launcher
 

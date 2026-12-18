@@ -30,6 +30,8 @@ fi
 
 status=0
 export DISPLAY=:99
+# The headless runner has no accessibility bus; quiet the GTK warning.
+export GTK_A11Y=none
 Xvfb :99 -screen 0 1920x1080x24 -ac +extension GLX +render -noreset >"$out/xvfb.log" 2>&1 &
 xvfb_pid=$!
 app_pid=""
@@ -53,9 +55,10 @@ app_pid=$!
 echo "launcher started as pid $app_pid"
 
 # Give WebKit time to load the page, run its first bridge calls and fetch the
-# background site icons before the screenshot.
+# background site icons before the screenshot. The bridge logs "page shown"
+# once the page scripts run and a Wails call answers.
 for _ in $(seq 1 30); do
-  if grep -q "netstar: NetStar Remote" "$out/app.log" 2>/dev/null; then break; fi
+  if grep -q "netstar page: page shown" "$out/app.log" 2>/dev/null; then break; fi
   alive "$app_pid" || break
   sleep 0.5
 done
@@ -92,6 +95,10 @@ shot windowed || echo "WARN: could not take a screenshot"
 cp "$out/app.log" "$out/app-windowed.log"
 
 # Check the logs before quitting so they are saved even if --quit fails.
+if ! grep -q "netstar page: page shown" "$out/app.log"; then
+  echo "FAIL: the launcher page did not load"
+  status=1
+fi
 if grep -q "netstar page: bridge call failed" "$out/app.log"; then
   echo "FAIL: a page bridge call failed"
   grep "netstar page: bridge call failed" "$out/app.log" || true

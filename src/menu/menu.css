@@ -23,6 +23,7 @@ body {
   color: var(--text);
   font-family: var(--font);
   overflow: hidden;
+  -webkit-user-select: none;
   user-select: none;
   /* The card is a couch surface: the pad walks it, so the pointer is not drawn over it at all. A
      mouse still clicks a row, but nothing here asks the player to aim. */
