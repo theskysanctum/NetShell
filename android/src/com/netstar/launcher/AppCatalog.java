@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
@@ -20,6 +21,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -27,18 +29,31 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 /**
  * Keeps the phone's launchable apps in memory and on disk. The list is built once and reused on
- * every Home return; it is rebuilt only when the launcher reports a package change. App icons are
- * made only for the home apps that need them, so a cold start does not wait for every app icon.
+ * every Home return; it is rebuilt only when the launcher reports a package change or the saved
+ * list does not match the apps on the phone. App icons are made only for the home apps that need
+ * them, so a cold start does not wait for every app icon.
  */
 final class AppCatalog {
 
     private static final int ICON_PX = 72;
     private static final String CACHE_FILE = "apps.json";
+
+    /** The saved list together with the signature of the app list it was built from. */
+    private static final class SavedCache {
+        final String signature;
+        final String appsJson;
+
+        SavedCache(String signature, String appsJson) {
+            this.signature = signature;
+            this.appsJson = appsJson;
+        }
+    }
 
     private final Context context;
     private final Map<String, String> iconCache = new HashMap<>();
@@ -55,18 +70,26 @@ final class AppCatalog {
             if (cachedJson != null) {
                 return cachedJson;
             }
-        }
-        String saved = readCache();
-        if (saved != null) {
-            synchronized (lock) {
-                cachedJson = saved;
+            PackageManager packageManager = context.getPackageManager();
+            List<ResolveInfo> resolved = queryLauncherApps(packageManager);
+            String signature = resolved == null
+                    ? null
+                    : computeSignature(packageManager, resolved);
+            SavedCache saved = readCache();
+            if (saved != null && signature != null && signature.equals(saved.signature)) {
+                cachedJson = saved.appsJson;
                 return cachedJson;
             }
-        }
-        String json = loadAppsJson();
-        writeCache(json);
-        synchronized (lock) {
+            // A missing, old-format or mismatched cache is rebuilt from the phone's apps.
+            List<ResolveInfo> list = resolved == null
+                    ? Collections.<ResolveInfo>emptyList()
+                    : resolved;
+            String json = loadAppsJson(packageManager, list);
+            if (signature != null) {
+                writeCache(signature, json);
+            }
             cachedJson = json;
+            iconCache.clear();
             version++;
             return cachedJson;
         }
@@ -84,8 +107,8 @@ final class AppCatalog {
             cachedJson = null;
             iconCache.clear();
             version++;
+            deleteCache();
         }
-        deleteCache();
     }
 
     /** One app icon as a data URL, made on demand and kept for this process. Blocking. */
@@ -115,11 +138,85 @@ final class AppCatalog {
         return icon;
     }
 
+    private List<ResolveInfo> queryLauncherApps(PackageManager packageManager) {
+        Intent launcher = new Intent(Intent.ACTION_MAIN);
+        launcher.addCategory(Intent.CATEGORY_LAUNCHER);
+        try {
+            return packageManager.queryIntentActivities(launcher, 0);
+        } catch (Exception error) {
+            return null;
+        }
+    }
+
+    /**
+     * A digest of the launchable apps the phone has now: component, label and last update time of
+     * each app's package, plus the language. A saved list is used only when its digest matches.
+     */
+    @SuppressWarnings("deprecation")
+    private String computeSignature(PackageManager packageManager, List<ResolveInfo> resolved) {
+        String ownPackage = context.getPackageName();
+        Set<String> seen = new HashSet<>();
+        Map<String, Long> updatedAt = new HashMap<>();
+        List<String> entries = new ArrayList<>();
+        for (ResolveInfo info : resolved) {
+            ActivityInfo activity = info.activityInfo;
+            if (activity == null || activity.packageName == null || activity.name == null) {
+                continue;
+            }
+            if (ownPackage.equals(activity.packageName)) {
+                continue;
+            }
+            String key = activity.packageName + "/" + activity.name;
+            if (!seen.add(key)) {
+                continue;
+            }
+            String label = "";
+            try {
+                CharSequence rawLabel = info.loadLabel(packageManager);
+                if (rawLabel != null) {
+                    label = rawLabel.toString().trim();
+                }
+            } catch (Exception ignored) {
+                // Keep the empty label in the digest.
+            }
+            Long updated = updatedAt.get(activity.packageName);
+            if (updated == null) {
+                long time = 0;
+                try {
+                    PackageInfo packageInfo = packageManager.getPackageInfo(activity.packageName, 0);
+                    time = packageInfo.lastUpdateTime;
+                } catch (Exception ignored) {
+                    // A missing package info still leaves the key and label in the digest.
+                }
+                updated = time;
+                updatedAt.put(activity.packageName, updated);
+            }
+            entries.add(key + "|" + label + "|" + updated);
+        }
+        Collections.sort(entries);
+        StringBuilder text = new StringBuilder();
+        text.append(Locale.getDefault().toString()).append('\n');
+        for (String entry : entries) {
+            text.append(entry).append('\n');
+        }
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(text.toString().getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder(hash.length * 2);
+            for (byte value : hash) {
+                hex.append(String.format(Locale.US, "%02x", value & 0xff));
+            }
+            return hex.toString();
+        } catch (Exception error) {
+            return text.toString();
+        }
+    }
+
     private File cacheFile() {
         return new File(context.getFilesDir(), CACHE_FILE);
     }
 
-    private String readCache() {
+    private SavedCache readCache() {
         File file = cacheFile();
         if (!file.isFile()) {
             return null;
@@ -134,7 +231,17 @@ final class AppCatalog {
                 out.write(buffer, 0, count);
             }
             String text = new String(out.toByteArray(), StandardCharsets.UTF_8);
-            return text.startsWith("[") ? text : null;
+            if (!text.startsWith("{")) {
+                // An older cache file has no signature, so it cannot be trusted.
+                return null;
+            }
+            JSONObject root = new JSONObject(text);
+            String signature = root.optString("signature", "");
+            JSONArray apps = root.optJSONArray("apps");
+            if (signature.isEmpty() || apps == null) {
+                return null;
+            }
+            return new SavedCache(signature, apps.toString());
         } catch (Exception error) {
             return null;
         } finally {
@@ -148,11 +255,14 @@ final class AppCatalog {
         }
     }
 
-    private void writeCache(String json) {
+    private void writeCache(String signature, String json) {
         FileOutputStream out = null;
         try {
+            JSONObject root = new JSONObject();
+            root.put("signature", signature);
+            root.put("apps", new JSONArray(json));
             out = new FileOutputStream(cacheFile());
-            out.write(json.getBytes(StandardCharsets.UTF_8));
+            out.write(root.toString().getBytes(StandardCharsets.UTF_8));
         } catch (Exception ignored) {
             // A failed cache write only means the next cold start builds the list again.
         } finally {
@@ -177,18 +287,7 @@ final class AppCatalog {
         }
     }
 
-    private String loadAppsJson() {
-        PackageManager packageManager = context.getPackageManager();
-        Intent launcher = new Intent(Intent.ACTION_MAIN);
-        launcher.addCategory(Intent.CATEGORY_LAUNCHER);
-
-        List<ResolveInfo> resolved;
-        try {
-            resolved = packageManager.queryIntentActivities(launcher, 0);
-        } catch (Exception error) {
-            resolved = Collections.emptyList();
-        }
-
+    private String loadAppsJson(PackageManager packageManager, List<ResolveInfo> resolved) {
         final class Row {
             final String key;
             final String packageName;

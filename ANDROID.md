@@ -54,9 +54,12 @@ only the apps you add yourself. There is no app drawer.
   keeps a live link open to the paired computer in a quiet foreground service, so Settings →
   Devices on Windows shows the phone as **Connected**. A reply typed to a phone notification on
   Windows then arrives on the phone as a notification.
-- **Cached app list.** The app list is built once, saved on the phone and kept in memory. Returning
-  Home reuses it without rebuilding rows; the list refreshes only after an app is installed, removed
-  or replaced. Icons are made only for the apps on the home screen, so the home apps appear quickly.
+- **Cached app list.** The app list is built once, saved on the phone and kept in memory. The
+  saved list carries a fingerprint of the phone's launchable apps and is used only when it still
+  matches, so an app installed while the launcher was closed appears at the next start. Returning
+  Home reuses the list without rebuilding rows; the list refreshes after an app is installed,
+  removed or replaced. Icons are made only for the apps on the home screen, so the home apps
+  appear quickly.
 - **Clock and date** at the top. Back closes the keyboard first, then an open dialog. On the home
   screen Back stays put; when the launcher was opened as a normal app, Back returns to the screen
   before it.
@@ -92,7 +95,7 @@ permission.
 
 ## Releases
 
-The current release candidate is `android-1.0.0-rc8` (version name `1.0.0-rc8`). Pushing a tag that
+The current release candidate is `android-1.0.0-rc9` (version name `1.0.0-rc9`). Pushing a tag that
 starts with `android-` runs the Android APK workflow and publishes a GitHub prerelease with
 `NetStarLauncher.apk` attached. The download page at
 <https://theskysanctum.com/netstar-launcher/download/> links to that APK directly.
