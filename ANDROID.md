@@ -182,8 +182,8 @@ permission.
 
 ## Releases
 
-The current release candidate is `android-1.0.0-rc18` (version name `1.0.0-rc18`; NetStar Games is
-at version name `1.0.3-rc1`). Pushing a tag that starts with `android-` runs the Android APK workflow
+The current release candidate is `android-1.0.0-rc19` (version name `1.0.0-rc19`; NetStar Games is
+at version name `1.0.4-rc1`). Pushing a tag that starts with `android-` runs the Android APK workflow
 and publishes a GitHub prerelease with both `NetStarLauncher.apk` and `NetStarGames.apk` attached.
 The download page at <https://theskysanctum.com/netstar-launcher/download/> links to the launcher APK
 directly. NetStar Launcher and NetStar Games keep separate manifest versions.
@@ -203,11 +203,12 @@ The script uses `aapt2`, `javac`, `d8`, `zipalign` and `apksigner`, and writes b
 `android/NetStarLauncher.apk` and `android/NetStarGames.apk` into separate build folders.
 `aapt2 link -A` packs each app's WebView assets into its APK. The shared sources in
 `android/shared` (extension contract, updater, APK provider) are compiled into both apps.
-`android/debug.keystore` is committed on purpose: local builds and CI builds use this one throwaway
-debug key (store and key pass `android`), so a new APK installs over the previous one, keeps the
-saved home apps, and lets NetStar Games use the launcher's signature-level extension permission. The
-key is not a secret and not a publisher identity. If the file is missing, the script creates a new
-throwaway key.
+NetStar Launcher and NetStar Games are signed with release keys kept outside the repository. Local
+builds read `NETSTAR_LAUNCHER_KEYSTORE`, `NETSTAR_LAUNCHER_KEYSTORE_PASSWORD`,
+`NETSTAR_LAUNCHER_KEY_ALIAS`, `NETSTAR_LAUNCHER_KEY_PASSWORD` and the matching `NETSTAR_GAMES_*`
+values. CI reads the same values from GitHub Secrets. A build stops when a signing value is missing;
+it never falls back to a debug key. Uninstall an older test-signed app once before installing the
+first release-signed build.
 
 The GitHub Actions workflow (`.github/workflows/android-apk.yml`) runs the same build on every push
 and pull request and uploads the APKs as the `netstar-launcher` and `netstar-games` artifacts.
