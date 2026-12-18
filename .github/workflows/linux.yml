@@ -99,21 +99,27 @@ jobs:
           rpm="$(ls bin/netstar-launcher-*amd64.rpm)"
           echo "== $deb"
           dpkg-deb -I "$deb"
-          dpkg-deb -c "$deb"
-          dpkg-deb -f "$deb" Depends | grep -q 'libgtk-4-1'
-          dpkg-deb -f "$deb" Depends | grep -q 'libwebkitgtk-6.0-4'
+          deb_files="$(dpkg-deb -c "$deb")"
+          printf '%s\n' "$deb_files"
+          deb_depends="$(dpkg-deb -f "$deb" Depends)"
+          # Both packages must depend on GTK4 and WebKitGTK 6.0 and carry the
+          # launcher, desktop entry and icon. Keep the listings in variables:
+          # grep -q closes the pipe early and pipefail would fail on SIGPIPE.
+          grep -q 'libgtk-4-1' <<<"$deb_depends"
+          grep -q 'libwebkitgtk-6.0-4' <<<"$deb_depends"
+          grep -q 'usr/local/bin/netstar-launcher$' <<<"$deb_files"
+          grep -q 'usr/share/applications/netstar-launcher.desktop$' <<<"$deb_files"
+          grep -q 'usr/share/icons/hicolor/128x128/apps/netstar-launcher.png$' <<<"$deb_files"
           echo "== $rpm"
           rpm -qip "$rpm"
-          rpm -qlp "$rpm"
-          rpm -qpR "$rpm" | grep -qx 'gtk4'
-          rpm -qpR "$rpm" | grep -qx 'webkitgtk6.0'
-          # Both packages must carry the launcher, desktop entry and icon.
-          dpkg-deb -c "$deb" | grep -q 'usr/local/bin/netstar-launcher$'
-          dpkg-deb -c "$deb" | grep -q 'usr/share/applications/netstar-launcher.desktop$'
-          dpkg-deb -c "$deb" | grep -q 'usr/share/icons/hicolor/128x128/apps/netstar-launcher.png$'
-          rpm -qlp "$rpm" | grep -qx '/usr/local/bin/netstar-launcher'
-          rpm -qlp "$rpm" | grep -qx '/usr/share/applications/netstar-launcher.desktop'
-          rpm -qlp "$rpm" | grep -qx '/usr/share/icons/hicolor/128x128/apps/netstar-launcher.png'
+          rpm_files="$(rpm -qlp "$rpm")"
+          printf '%s\n' "$rpm_files"
+          rpm_requires="$(rpm -qpR "$rpm")"
+          grep -qx 'gtk4' <<<"$rpm_requires"
+          grep -qx 'webkitgtk6.0' <<<"$rpm_requires"
+          grep -qx '/usr/local/bin/netstar-launcher' <<<"$rpm_files"
+          grep -qx '/usr/share/applications/netstar-launcher.desktop' <<<"$rpm_files"
+          grep -qx '/usr/share/icons/hicolor/128x128/apps/netstar-launcher.png' <<<"$rpm_files"
 
       - name: Install the Debian package
         run: |
@@ -195,17 +201,23 @@ jobs:
           rpm="$(ls bin/netstar-launcher-*amd64.rpm)"
           echo "== $deb"
           dpkg-deb -I "$deb"
-          dpkg-deb -c "$deb"
-          dpkg-deb -f "$deb" Depends | grep -q 'libgtk-4-1'
-          dpkg-deb -f "$deb" Depends | grep -q 'libwebkitgtk-6.0-4'
+          deb_files="$(dpkg-deb -c "$deb")"
+          deb_depends="$(dpkg-deb -f "$deb" Depends)"
+          grep -q 'libgtk-4-1' <<<"$deb_depends"
+          grep -q 'libwebkitgtk-6.0-4' <<<"$deb_depends"
+          grep -q 'usr/local/bin/netstar-launcher$' <<<"$deb_files"
+          grep -q 'usr/share/applications/netstar-launcher.desktop$' <<<"$deb_files"
+          grep -q 'usr/share/icons/hicolor/128x128/apps/netstar-launcher.png$' <<<"$deb_files"
           echo "== $rpm"
           rpm -qip "$rpm"
-          rpm -qlp "$rpm"
-          rpm -qpR "$rpm" | grep -qx 'gtk4'
-          rpm -qpR "$rpm" | grep -qx 'webkitgtk6.0'
-          rpm -qlp "$rpm" | grep -qx '/usr/local/bin/netstar-launcher'
-          rpm -qlp "$rpm" | grep -qx '/usr/share/applications/netstar-launcher.desktop'
-          rpm -qlp "$rpm" | grep -qx '/usr/share/icons/hicolor/128x128/apps/netstar-launcher.png'
+          rpm_files="$(rpm -qlp "$rpm")"
+          printf '%s\n' "$rpm_files"
+          rpm_requires="$(rpm -qpR "$rpm")"
+          grep -qx 'gtk4' <<<"$rpm_requires"
+          grep -qx 'webkitgtk6.0' <<<"$rpm_requires"
+          grep -qx '/usr/local/bin/netstar-launcher' <<<"$rpm_files"
+          grep -qx '/usr/share/applications/netstar-launcher.desktop' <<<"$rpm_files"
+          grep -qx '/usr/share/icons/hicolor/128x128/apps/netstar-launcher.png' <<<"$rpm_files"
 
       - name: Install the RPM package
         run: |

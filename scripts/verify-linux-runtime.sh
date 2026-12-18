@@ -20,7 +20,7 @@ mkdir -p "$out"
 # global shortcut a bus to use. Re-exec inside one when the caller has none.
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v dbus-run-session >/dev/null 2>&1; then
   export NETSTAR_TEST_OUT="${out#"$PWD/"}"
-  exec dbus-run-session -- "$0" "$@"
+  exec dbus-run-session -- bash "$0" "$@"
 fi
 
 if [ ! -x "$binary" ]; then
