@@ -1,16 +1,17 @@
-// Package settings keeps the launcher's JSON stores.
-//
-// One writer owns each file. Writes land whole or not at all, the previous
-// good copy stays beside the file as <name>.bak, and a read falls back to it
-// when the main file is missing or broken.
+// Package settings keeps the launcher's own settings (settings.json) with the
+// same defaults and cleaning rules as the Electron app, so both builds read
+// and write one file.
 package settings
 
 import (
-	"encoding/json"
-	"errors"
+	"math"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"sync"
+
+	"github.com/theskysanctum/netstar-launcher/internal/core/storefile"
 )
 
 // ProfileFolder is the profile folder used before the NetStar rename. It is
@@ -29,7 +30,134 @@ func DefaultDir() (string, error) {
 	return filepath.Join(base, ProfileFolder), nil
 }
 
-// Store is one JSON object store. All access goes through its mutex.
+var (
+	hexColour    = regexp.MustCompile(`^#[0-9a-f]{6}$`)
+	dataImage    = regexp.MustCompile(`(?i)^data:image/(?:png|jpeg|webp|gif);base64,`)
+	uiFonts      = map[string]bool{"gaming": true, "roboto": true, "rajdhani": true, "orbitron": true}
+	menuStyles   = map[string]bool{"menu": true, "consoleui": true}
+	viewStyles   = map[string]bool{"auto": true, "menu": true, "consoleui": true}
+	startIcons   = map[string]bool{"apps": true, "grid_view": true, "dashboard": true}
+	pointerSizes = map[float64]bool{32: true, 48: true, 64: true}
+	pointerMoves = map[string]bool{"spin": true, "slow": true, "still": true}
+	pointerShape = map[string]bool{"all": true, "arrow": true}
+)
+
+const (
+	maxIconChars     = 400000
+	maxBackdropChars = 1500000
+)
+
+// Defaults returns a copy of the default settings.
+func Defaults() map[string]any {
+	return map[string]any{
+		"uiFont":             "gaming",
+		"menuStyle":          "menu",
+		"viewStyle":          "auto",
+		"kiosk":              false,
+		"sounds":             true,
+		"palette":            "",
+		"accent":             "#38bdf8",
+		"secondary":          "",
+		"dim":                0.9,
+		"backdropImage":      "",
+		"backdropImageName":  "",
+		"backdropBlur":       0,
+		"displayId":          "",
+		"pointerSize":        32,
+		"pointerMotion":      "spin",
+		"pointerShapes":      "all",
+		"startIcon":          "grid_view",
+		"startIconImage":     "",
+		"startIconImageName": "",
+	}
+}
+
+// Clean applies the Electron settings rules to any saved or patched values.
+func Clean(input map[string]any) map[string]any {
+	out := Defaults()
+	if input == nil {
+		return out
+	}
+
+	kiosk, _ := input["kiosk"].(bool)
+	out["kiosk"] = kiosk
+	if sounds, ok := input["sounds"].(bool); ok {
+		out["sounds"] = sounds
+	}
+
+	viewStyle := strings.ToLower(asString(input["viewStyle"]))
+	if viewStyles[viewStyle] {
+		out["viewStyle"] = viewStyle
+	} else if gameView, ok := input["gameView"].(bool); ok && !gameView {
+		out["viewStyle"] = "menu"
+	}
+
+	if font := asString(input["uiFont"]); uiFonts[font] {
+		out["uiFont"] = font
+	}
+	if menuStyle := asString(input["menuStyle"]); menuStyles[menuStyle] {
+		out["menuStyle"] = menuStyle
+	}
+
+	palette := strings.ToLower(asString(input["palette"]))
+	if hexColour.MatchString(palette) {
+		out["palette"] = palette
+	}
+	accent := strings.ToLower(asString(input["accent"]))
+	if hexColour.MatchString(accent) {
+		out["accent"] = accent
+	}
+	secondary := strings.ToLower(asString(input["secondary"]))
+	if hexColour.MatchString(secondary) {
+		out["secondary"] = secondary
+	}
+
+	if dim, ok := asFloat(input["dim"]); ok {
+		out["dim"] = math.Round(clampFloat(dim, 0, 1)*100) / 100
+	}
+
+	backdrop := asString(input["backdropImage"])
+	if len(backdrop) <= maxBackdropChars && dataImage.MatchString(backdrop) {
+		out["backdropImage"] = backdrop
+		out["backdropImageName"] = truncate(asString(input["backdropImageName"]), 120)
+	} else {
+		out["backdropImage"] = ""
+		out["backdropImageName"] = ""
+	}
+
+	if blur, ok := asFloat(input["backdropBlur"]); ok {
+		out["backdropBlur"] = int(math.Round(clampFloat(blur, 0, 40)))
+	}
+
+	out["displayId"] = truncate(asString(input["displayId"]), 80)
+
+	if size, ok := asFloat(input["pointerSize"]); ok && pointerSizes[size] {
+		out["pointerSize"] = int(size)
+	}
+	if motion := asString(input["pointerMotion"]); pointerMoves[motion] {
+		out["pointerMotion"] = motion
+	}
+	if shapes := asString(input["pointerShapes"]); pointerShape[shapes] {
+		out["pointerShapes"] = shapes
+	}
+
+	if icon := asString(input["startIcon"]); startIcons[icon] {
+		out["startIcon"] = icon
+	}
+
+	iconImage := asString(input["startIconImage"])
+	if len(iconImage) <= maxIconChars && dataImage.MatchString(iconImage) {
+		out["startIconImage"] = iconImage
+		out["startIconImageName"] = truncate(asString(input["startIconImageName"]), 120)
+	} else {
+		out["startIconImage"] = ""
+		out["startIconImageName"] = ""
+	}
+
+	return out
+}
+
+// Store is the settings file. All access goes through its mutex.
 type Store struct {
 	mu     sync.Mutex
 	dir    string
@@ -37,97 +165,88 @@ type Store struct {
 	loaded bool
 }
 
-// New returns a store in dir. The folder is created on the first write.
+// New returns a settings store in the given profile folder.
 func New(dir string) *Store {
 	return &Store{dir: dir}
 }
 
-// Dir returns the folder that holds the store's files.
+// Dir returns the profile folder.
 func (s *Store) Dir() string { return s.dir }
 
-// File returns the path of the main JSON file.
+// File returns the path of settings.json.
 func (s *Store) File() string { return filepath.Join(s.dir, SettingsFile) }
 
-// Load returns a copy of the saved settings. A missing or unreadable file
-// gives an empty map, never an error that stops the page from loading.
-func (s *Store) Load() (map[string]any, error) {
+// Load returns the cleaned settings. A missing or broken file gives defaults.
+func (s *Store) Load() map[string]any {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.loadLocked(); err != nil {
-		return map[string]any{}, err
-	}
-	return clone(s.cache), nil
+	s.loadLocked()
+	return clone(s.cache)
 }
 
-// Set merges patch into the saved settings, writes the result, and returns a
-// copy of the merged values. The in-memory copy changes even when the write
-// fails, so the choice still applies for this session.
+// Set merges patch into the saved settings, cleans the result and writes it.
+// The in-memory copy changes even when the write fails, so the choice applies
+// for this session.
 func (s *Store) Set(patch map[string]any) (map[string]any, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.cache == nil {
-		s.cache = map[string]any{}
-	}
-	for key, value := range patch {
-		s.cache[key] = value
-	}
-	s.loaded = true
+	s.loadLocked()
 	merged := clone(s.cache)
-	if err := s.writeLocked(merged); err != nil {
-		return merged, err
+	for key, value := range patch {
+		merged[key] = value
 	}
-	return merged, nil
+	s.cache = Clean(merged)
+	result := clone(s.cache)
+	err := storefile.WriteJSON(s.File(), result, true)
+	return result, err
 }
 
-func (s *Store) loadLocked() error {
+func (s *Store) loadLocked() {
 	if s.loaded {
-		return nil
+		return
 	}
 	s.loaded = true
-	s.cache = map[string]any{}
-	file := s.File()
-	for _, candidate := range []string{file, file + ".bak"} {
-		data, err := os.ReadFile(candidate)
-		if err != nil {
-			continue
-		}
-		var value map[string]any
-		if json.Unmarshal(data, &value) == nil && value != nil {
-			s.cache = value
-			return nil
-		}
-	}
-	return nil
+	saved, _ := storefile.ReadJSON(s.File(), nil).(map[string]any)
+	s.cache = Clean(saved)
 }
 
-func (s *Store) writeLocked(value map[string]any) error {
-	if err := os.MkdirAll(s.dir, 0o755); err != nil {
-		return err
-	}
-	data, err := json.MarshalIndent(value, "", "  ")
-	if err != nil {
-		return err
-	}
-	data = append(data, '\n')
-	file := s.File()
-	temp := filepath.Join(s.dir, "."+SettingsFile+"."+itoa(os.Getpid())+".tmp")
-	if err := os.WriteFile(temp, data, 0o644); err != nil {
-		return err
-	}
-	defer os.Remove(temp)
-	if err := copyFile(file, file+".bak"); err != nil && !errors.Is(err, os.ErrNotExist) {
-		// No previous good copy yet, or it cannot be kept; the new file still lands whole.
-		_ = err
-	}
-	return os.Rename(temp, file)
+func asString(value any) string {
+	text, _ := value.(string)
+	return text
 }
 
-func copyFile(from, to string) error {
-	data, err := os.ReadFile(from)
-	if err != nil {
-		return err
+func asFloat(value any) (float64, bool) {
+	switch number := value.(type) {
+	case float64:
+		if math.IsNaN(number) || math.IsInf(number, 0) {
+			return 0, false
+		}
+		return number, true
+	case float32:
+		return float64(number), true
+	case int:
+		return float64(number), true
+	case int64:
+		return float64(number), true
 	}
-	return os.WriteFile(to, data, 0o644)
+	return 0, false
+}
+
+func clampFloat(value, low, high float64) float64 {
+	if value < low {
+		return low
+	}
+	if value > high {
+		return high
+	}
+	return value
+}
+
+func truncate(text string, limit int) string {
+	if len(text) <= limit {
+		return text
+	}
+	return text[:limit]
 }
 
 func clone(source map[string]any) map[string]any {
@@ -136,16 +255,4 @@ func clone(source map[string]any) map[string]any {
 		out[key] = value
 	}
 	return out
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	var digits []byte
-	for n > 0 {
-		digits = append([]byte{byte('0' + n%10)}, digits...)
-		n /= 10
-	}
-	return string(digits)
 }

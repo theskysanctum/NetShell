@@ -8,17 +8,23 @@ import (
 	"log"
 	"sync"
 
+	"github.com/theskysanctum/netstar-launcher/internal/core/apikeys"
+	"github.com/theskysanctum/netstar-launcher/internal/core/launcherplace"
+	"github.com/theskysanctum/netstar-launcher/internal/core/recents"
 	"github.com/theskysanctum/netstar-launcher/internal/core/settings"
 	"github.com/theskysanctum/netstar-launcher/internal/platform"
 )
 
 // Shell is the bound service behind the launcher page.
 type Shell struct {
-	store    *settings.Store
 	version  string
 	windowed bool
 	caps     platform.Report
-	profile  string
+
+	settings *settings.Store
+	keys     *apikeys.Store
+	place    *launcherplace.Store
+	recents  *recents.Store
 
 	// HideWindow puts the launcher away without quitting.
 	HideWindow func()
@@ -30,18 +36,16 @@ type Shell struct {
 	mu sync.Mutex
 }
 
-// New returns the shell service. store may be nil, which keeps settings in memory only.
-func New(store *settings.Store, version string, windowed bool) *Shell {
-	profile := ""
-	if store != nil {
-		profile = store.File()
-	}
+// New returns the shell service for the given profile folder.
+func New(profileDir string, version string, windowed bool) *Shell {
 	return &Shell{
-		store:    store,
 		version:  version,
 		windowed: windowed,
 		caps:     platform.Current(),
-		profile:  profile,
+		settings: settings.New(profileDir),
+		keys:     apikeys.New(profileDir),
+		place:    launcherplace.New(profileDir),
+		recents:  recents.New(profileDir),
 	}
 }
 
@@ -69,7 +73,7 @@ func (s *Shell) Info() Info {
 		Electron:  "",
 		Windowed:  s.windowed,
 		BarHeight: 0,
-		Profile:   s.profile,
+		Profile:   s.settings.File(),
 	}
 }
 
@@ -78,31 +82,53 @@ func (s *Shell) Capabilities() platform.Report {
 	return s.caps
 }
 
-// Prefs returns the saved settings. The page merges them over its defaults.
+// Prefs returns the cleaned settings. The page merges them over its defaults.
 func (s *Shell) Prefs() map[string]any {
-	if s.store == nil {
-		return map[string]any{}
-	}
-	saved, _ := s.store.Load()
-	if saved == nil {
-		return map[string]any{}
-	}
-	return saved
+	return s.settings.Load()
 }
 
-// SetPrefs merges patch into the saved settings and returns the merged values.
+// SetPrefs merges patch into the saved settings and returns the cleaned values.
 func (s *Shell) SetPrefs(patch map[string]any) (map[string]any, error) {
-	if patch == nil {
-		patch = map[string]any{}
-	}
-	if s.store == nil {
-		return patch, nil
-	}
-	merged, err := s.store.Set(patch)
+	merged, err := s.settings.Set(patch)
 	if s.PrefsChanged != nil {
 		s.PrefsChanged(merged)
 	}
 	return merged, err
+}
+
+// ApiKeys returns the family's shared API keys from api.json.
+func (s *Shell) ApiKeys() map[string]any {
+	return s.keys.Get()
+}
+
+// SetApiKeys writes the whole shared key store and returns {ok, keys} or {ok, error}.
+func (s *Shell) SetApiKeys(input map[string]any) map[string]any {
+	return s.keys.Set(input)
+}
+
+// LauncherPlace returns the remembered tab and filters.
+func (s *Shell) LauncherPlace() map[string]any {
+	return s.place.Get()
+}
+
+// SetLauncherPlace saves the tab and filters the page just opened.
+func (s *Shell) SetLauncherPlace(input map[string]any) map[string]any {
+	return s.place.Set(input)
+}
+
+// Recents returns the recently opened entries, newest first.
+func (s *Shell) Recents() []map[string]any {
+	return s.recents.List()
+}
+
+// AddRecent puts one opened entry first in the recent list.
+func (s *Shell) AddRecent(entry map[string]any) []map[string]any {
+	return s.recents.Add(entry)
+}
+
+// ClearRecents empties the recent list.
+func (s *Shell) ClearRecents() []map[string]any {
+	return s.recents.Clear()
 }
 
 // Hide puts the launcher away; the tray icon and hotkey bring it back.

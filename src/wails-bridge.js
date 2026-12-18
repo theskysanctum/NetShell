@@ -27,6 +27,9 @@
       if (!warned) {
         warned = true
         console.warn('NetStar Wails bridge: a backend call failed.', method, error)
+        if (method !== 'Log') {
+          call('Log', `bridge call failed: ${method}: ${(error && error.message) || error}`).catch(() => {})
+        }
       }
       throw error
     }
@@ -76,6 +79,13 @@
     // Shell calls implemented by internal/core/shell.
     prefs: () => call('Prefs').then((saved) => saved || {}),
     setPrefs: (input) => call('SetPrefs', input || {}),
+    apiKeys: () => call('ApiKeys').then((keys) => keys || {}),
+    setApiKeys: (input) => call('SetApiKeys', input || {}),
+    launcherPlace: () => call('LauncherPlace'),
+    setLauncherPlace: (input) => call('SetLauncherPlace', input || {}),
+    recents: () => call('Recents').then((items) => items || []),
+    addRecent: (entry) => call('AddRecent', entry || {}).then((items) => items || []),
+    clearRecents: () => call('ClearRecents').then((items) => items || []),
     info: () => call('Info'),
     capabilities: () => call('Capabilities'),
     hide: () => call('Hide'),
@@ -106,15 +116,12 @@
     gaming: () => Promise.resolve({ games: [], webGames: [] }),
     myGames: () => Promise.resolve([]),
     gamePlatforms: () => Promise.resolve([]),
-    apiKeys: () => Promise.resolve({}),
     parental: () => Promise.resolve({ pinSet: false, hidden: false, unlocked: false }),
-    launcherPlace: () => Promise.resolve(null),
     leds: () => Promise.resolve(null),
     triggers: () => Promise.resolve(null),
     pointer: () => Promise.resolve(null),
     controller: () => Promise.resolve({ controller: null }),
     displays: () => Promise.resolve([]),
-    recents: () => Promise.resolve([]),
     launchProgram: () =>
       Promise.resolve({ ok: false, error: 'Starting programs is not available in the Wails shell yet.' }),
     launchGame: () =>
