@@ -97,26 +97,28 @@ export GOFLAGS=-mod=mod
 WAILS_EXP_USE_WAKE=1 wails3 build --targets darwin/universal --formats dmg
 ```
 
-This writes `bin/netstar-launcher.app` and `bin/netstar-launcher.dmg`. Open the DMG and drag
-NetStar Launcher to Applications, or unzip the `netstar-launcher.app.zip` archive from CI. The app
-keeps its profile in `~/Library/Application Support/netstar-shell`. Programs, stores and emulators
-are found in `/Applications`, `~/Applications` and Homebrew's bin folders; `.app` bundles can be
-picked in the programs and games dialogs and start through `open -na`.
+This writes `bin/netstar-launcher.dmg`, which holds the universal `netstar-launcher.app` bundle. Open
+the DMG and drag NetStar Launcher to Applications, or unzip the `netstar-launcher.app.zip` archive
+from CI. Wails also leaves the assembled bundle at
+`.wails/build/default/darwin-universal/artifacts/netstar-launcher.app`. The app keeps its profile in
+`~/Library/Application Support/netstar-shell`. Programs, stores and emulators are found in
+`/Applications`, `~/Applications` and Homebrew's bin folders; `.app` bundles can be picked in the
+programs and games dialogs and start through `open -na`.
 
 The app is not signed or notarized yet; that comes in a later step. On another Mac, Gatekeeper blocks
 the first launch of an unsigned app until you allow it in System Settings, Privacy & Security, Open
 Anyway. A normal desktop install keeps macOS's protections on.
 
 `.github/workflows/macos.yml` runs on pushes and pull requests. On `macos-15` (Apple Silicon) it runs
-`gofmt`, `go vet ./...`, all Go tests, builds the universal `.app` and `.dmg`, checks the Info.plist
-(identifier `com.netstar.launcher`, executable `netstar-launcher`, minimum macOS 12.0), checks both
-architectures with `lipo`, verifies and mounts the DMG, and runs `scripts/verify-macos-runtime.sh`.
-That script starts the app bundle's executable with `--windowed`, waits for the page log
+`gofmt`, `go vet ./...`, all Go tests, builds the universal DMG, mounts it and copies out the `.app`,
+checks the Info.plist (identifier `com.netstar.launcher`, executable `netstar-launcher`, minimum
+macOS 12.0), checks both architectures with `lipo`, and runs `scripts/verify-macos-runtime.sh`. That
+script starts the app bundle's executable with `--windowed`, waits for the page log
 (`netstar page: page shown`), checks for no bridge or page errors, tries a screenshot and checks
-that `--quit` stops the launcher. The Intel job on `macos-15-intel` downloads the artifact, mounts
-the DMG, copies the app out, checks both architectures again and runs the same launch check on
-x86_64. The DMG, app zip, logs and any screenshot are uploaded as workflow artifacts. This is
-verified on GitHub-hosted macOS runners only, not on a real Mac yet.
+that `--quit` stops the launcher. The Intel job on `macos-15-intel` downloads the artifact, checks
+the zip and mounts the DMG, copies the app out, checks both architectures again and runs the same
+launch check on x86_64. The DMG, app zip, logs and any screenshot are uploaded as workflow
+artifacts. This is verified on GitHub-hosted macOS runners only, not on a real Mac yet.
 
 The Go core (`internal/core`) now owns the shared settings, API keys, launcher place, recents, parental
 PIN, gaming folders, sites and web apps, programs, extensions, games and web games, emulation library,

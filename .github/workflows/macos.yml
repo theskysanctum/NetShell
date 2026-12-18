@@ -80,18 +80,36 @@ jobs:
         run: |
           WAILS_EXP_USE_WAKE=1 wails3 build --targets darwin/universal --formats dmg
           ls -l bin
-          file bin/netstar-launcher.app/Contents/MacOS/netstar-launcher
-          lipo -archs bin/netstar-launcher.app/Contents/MacOS/netstar-launcher
+          test -f bin/netstar-launcher.dmg
+          file bin/netstar-launcher.dmg
 
       - name: Check the app bundle and DMG
         run: |
           set -euo pipefail
-          app="bin/netstar-launcher.app"
           dmg="bin/netstar-launcher.dmg"
           out="ci-output/macos-universal"
           mkdir -p "$out"
-          test -d "$app"
           test -f "$dmg"
+
+          # Wails publishes the DMG to bin/. Mount it, copy the app bundle out
+          # as an install does, and verify that real bundle.
+          hdiutil verify "$dmg"
+          mountdir="$(mktemp -d)"
+          cleanup_mount() {
+            hdiutil detach "$mountdir" >/dev/null 2>&1 || true
+            rmdir "$mountdir" >/dev/null 2>&1 || true
+          }
+          trap cleanup_mount EXIT
+          hdiutil attach -nobrowse -readonly -mountpoint "$mountdir" "$dmg"
+          test -d "$mountdir/netstar-launcher.app"
+          test -f "$mountdir/netstar-launcher.app/Contents/Info.plist"
+          app="$out/netstar-launcher.app"
+          rm -rf "$app"
+          ditto "$mountdir/netstar-launcher.app" "$app"
+          hdiutil detach "$mountdir"
+          rmdir "$mountdir"
+          trap - EXIT
+
           plist="$app/Contents/Info.plist"
           test -f "$plist"
           plutil -lint "$plist"
@@ -106,33 +124,22 @@ jobs:
             *) echo "FAIL: LSMinimumSystemVersion is $minver, want 12.0"; exit 1 ;;
           esac
           test -x "$app/Contents/MacOS/$exe"
+          file "$app/Contents/MacOS/$exe"
           archs="$(lipo -archs "$app/Contents/MacOS/$exe")"
           echo "architectures: $archs"
           grep -qw arm64 <<<"$archs"
           grep -qw x86_64 <<<"$archs"
           test -s "$app/Contents/Resources/icons.icns"
           find "$app/Contents" -maxdepth 3 -type f -print | sort
-          hdiutil verify "$dmg"
-          mountdir="$(mktemp -d)"
-          cleanup_mount() {
-            hdiutil detach "$mountdir" >/dev/null 2>&1 || true
-            rmdir "$mountdir" >/dev/null 2>&1 || true
-          }
-          trap cleanup_mount EXIT
-          hdiutil attach -nobrowse -readonly -mountpoint "$mountdir" "$dmg"
-          test -d "$mountdir/netstar-launcher.app"
-          test -f "$mountdir/netstar-launcher.app/Contents/Info.plist"
-          hdiutil detach "$mountdir"
-          rmdir "$mountdir"
-          trap - EXIT
-          # A zip keeps the bundle's permissions and symlinks intact when the
-          # artifact is moved to the Intel runner.
+
+          # A zip keeps the bundle's permissions intact when the artifact is
+          # downloaded on the Intel runner.
           ditto -c -k --keepParent "$app" "$out/netstar-launcher.app.zip"
           ls -l "$out"
 
       - name: Run the arm64 app from the bundle
         run: |
-          bash scripts/verify-macos-runtime.sh arm64 bin/netstar-launcher.app
+          bash scripts/verify-macos-runtime.sh arm64 ci-output/macos-universal/netstar-launcher.app
 
       - name: Save the universal app, DMG and arm64 logs
         if: always()
