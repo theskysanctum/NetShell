@@ -37,8 +37,52 @@ go build -tags production -o bin/netstar-launcher.exe ./cmd/netstar-launcher
 ```
 
 `GOFLAGS=-mod=mod` is needed because the repository's `vendor/` folder holds the Electron app's DLLs
-and web files, not Go modules. On Linux and macOS, add the `purego` build tag
-(`go build -tags "production purego"`).
+and web files, not Go modules. The macOS build is a later step.
+
+### Linux build and packages
+
+The Linux build uses GTK4 and WebKitGTK 6.0. It is made for Ubuntu 24.04 or newer, Debian 13 or newer,
+and Fedora 40 or newer. Install the build tools and the Wails v3 CLI:
+
+```bash
+# Ubuntu 24.04
+sudo apt-get install -y build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
+# Fedora
+sudo dnf install -y gcc pkgconf-pkg-config gtk4-devel webkitgtk6.0-devel
+
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+export PATH="$(go env GOPATH)/bin:$PATH"
+export GOFLAGS=-mod=mod
+WAILS_EXP_USE_WAKE=1 wails3 build --targets linux/amd64 --formats deb,rpm
+```
+
+This writes `bin/netstar-launcher_0.1.0_amd64.deb` and `bin/netstar-launcher-0.1.0.amd64.rpm`.
+Install one with:
+
+```bash
+sudo apt-get install -y ./bin/netstar-launcher_0.1.0_amd64.deb
+# or
+sudo dnf install -y ./bin/netstar-launcher-0.1.0.amd64.rpm
+```
+
+Both packages install `/usr/local/bin/netstar-launcher`, the desktop entry
+`/usr/share/applications/netstar-launcher.desktop` and the 128 px icon. The `.deb` package depends on
+`libgtk-4-1` and `libwebkitgtk-6.0-4`; the `.rpm` package depends on `gtk4` and `webkitgtk6.0`.
+
+`.github/workflows/linux.yml` runs on pushes and pull requests. On Ubuntu 24.04 and Fedora 45 it runs
+`gofmt`, `go vet ./...`, all Go tests, builds both packages, checks their files and dependencies,
+installs the package, and starts the installed launcher under Xvfb. `scripts/verify-linux-runtime.sh`
+checks that the page loads (`netstar page: page shown`), that no page bridge call fails and that no page
+error is logged, saves a screenshot, and checks that `--quit` stops the launcher. The packages, logs
+and screenshot are uploaded as workflow artifacts. There is no GitHub release yet; release packaging
+comes in a later step.
+
+In the headless CI test only, `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1` turns off WebKit's sandbox
+because the runner and container cannot start it. A normal desktop install keeps the sandbox on.
+
+A legacy GTK3 build for older systems (Ubuntu 22.04, Debian 12, RHEL 9) is not built. That stays an
+open decision. The Linux workflow builds `linux/amd64` only; the `linux/arm64` target in `wails.yaml`
+is not built or tested yet.
 
 The Go core (`internal/core`) now owns the shared settings, API keys, launcher place, recents, parental
 PIN, gaming folders, sites and web apps, programs, extensions, games and web games, emulation library,
@@ -72,8 +116,9 @@ nowhere else, and it does not run on Windows 10. The parts that are Windows are 
 the screens: the bar in place of the taskbar, the tray icon, the power controls and the pad bridge.
 The screens themselves are Electron and plain web files.
 
-A **Linux version** is planned. It does not exist yet, so there is nothing to install for it and no
-date to promise. Until then, this README and the site describe the Windows build only.
+A **Linux version** is being written on the Wails shell. Linux `.deb` and `.rpm` packages build in CI
+for Ubuntu 24.04+ and Fedora (GTK4 + WebKitGTK 6.0), but there is no release download yet. The site
+and the installer still describe the Windows build only.
 
 ## The launcher
 
