@@ -246,7 +246,6 @@
     NS.els.backdrop = NS.$('backdrop');
     NS.els.clock = NS.$('clock');
     NS.els.date = NS.$('date');
-    NS.els.themeButton = NS.$('themeButton');
     NS.els.settingsButton = NS.$('settingsButton');
     NS.els.netstarButton = NS.$('netstarButton');
     NS.els.addAppsButton = NS.$('addAppsButton');

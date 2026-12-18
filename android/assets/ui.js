@@ -341,39 +341,6 @@
     return { overlay: overlay, card: card, body: body };
   }
 
-  function openThemeModal() {
-    var state = NS.state;
-    state.modal = 'theme';
-    var parts = buildModal('Theme colour', {
-      footer: [{ label: 'OK', onClick: closeModal }]
-    });
-    var grid = document.createElement('div');
-    grid.className = 'swatch-grid';
-
-    NS.PALETTES.forEach(function (hex) {
-      var swatch = document.createElement('button');
-      swatch.type = 'button';
-      swatch.className = 'swatch' + (hex === state.palette ? ' selected' : '');
-      swatch.setAttribute('aria-label', 'Theme colour ' + hex);
-      swatch.style.background = 'linear-gradient(135deg, ' +
-        NS.shiftLightness(hex, 0.17) + ' 0%, ' + hex + ' 52%, ' +
-        NS.shiftLightness(hex, -0.16) + ' 100%)';
-      swatch.addEventListener('click', function () {
-        var api = NS.bridge();
-        if (api) {
-          api.setPalette(hex);
-        }
-        state.palette = hex;
-        NS.applyTheme(hex, els().backdrop);
-        closeModal();
-      });
-      grid.appendChild(swatch);
-    });
-
-    parts.body.appendChild(grid);
-    showModal(parts);
-  }
-
   function openAddAppsModal() {
     var state = NS.state;
     var api = NS.bridge();
@@ -744,6 +711,44 @@
     load(false);
   }
 
+  function addSettingsTheme(parts) {
+    var state = NS.state;
+    var section = document.createElement('div');
+    section.className = 'settings-section';
+    section.textContent = 'THEME COLOUR';
+    parts.body.appendChild(section);
+
+    var grid = document.createElement('div');
+    grid.id = 'settingsThemeGrid';
+    grid.className = 'swatch-grid';
+
+    NS.PALETTES.forEach(function (hex) {
+      var swatch = document.createElement('button');
+      swatch.type = 'button';
+      swatch.className = 'swatch' + (hex === state.palette ? ' selected' : '');
+      swatch.setAttribute('aria-label', 'Theme colour ' + hex);
+      swatch.style.background = 'linear-gradient(135deg, ' +
+        NS.shiftLightness(hex, 0.17) + ' 0%, ' + hex + ' 52%, ' +
+        NS.shiftLightness(hex, -0.16) + ' 100%)';
+      swatch.addEventListener('click', function () {
+        var api = NS.bridge();
+        if (api) {
+          api.setPalette(hex);
+        }
+        state.palette = hex;
+        NS.applyTheme(hex, els().backdrop);
+        var selected = grid.querySelector('.swatch.selected');
+        if (selected) {
+          selected.classList.remove('selected');
+        }
+        swatch.classList.add('selected');
+      });
+      grid.appendChild(swatch);
+    });
+
+    parts.body.appendChild(grid);
+  }
+
   function openSettingsModal() {
     var state = NS.state;
     var api = NS.bridge();
@@ -759,6 +764,7 @@
     state.modal = 'settings';
     var parts = buildFullScreen('Settings');
     addSettingsUpdates(parts, api);
+    addSettingsTheme(parts);
 
     var section = document.createElement('div');
     section.className = 'settings-section';
@@ -1056,7 +1062,6 @@
 
   function bindStatic() {
     els().netstarButton.addEventListener('click', openNetStarMenu);
-    els().themeButton.addEventListener('click', openThemeModal);
     els().settingsButton.addEventListener('click', openSettingsModal);
     els().addAppsButton.addEventListener('click', openAddAppsModal);
     els().emptyHome.addEventListener('click', openAddAppsModal);

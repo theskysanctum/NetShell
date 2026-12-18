@@ -103,13 +103,6 @@ button {
   text-overflow: ellipsis;
 }
 
-.header-actions {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .round-button {
   flex: 0 0 auto;
   width: 46px;
@@ -135,26 +128,6 @@ button {
   width: 22px;
   height: 22px;
   display: block;
-}
-
-.mark {
-  width: 22px;
-  height: 22px;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  grid-template-rows: repeat(2, 1fr);
-  gap: 3px;
-}
-
-.mark i {
-  display: block;
-  border-radius: 3px;
-  background: var(--ink);
-}
-
-.mark i:nth-child(2),
-.mark i:nth-child(3) {
-  background: var(--accent);
 }
 
 /* NetStar banner --------------------------------------------------------------------------- */
@@ -484,7 +457,7 @@ button {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
   gap: 3px;
-  padding: 4px 16px 8px;
+  padding: 4px 20px 12px;
 }
 
 .swatch {

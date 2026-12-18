@@ -80,10 +80,10 @@ Games) stay out of the home list and the Add apps picker.
     **Uninstall** (user-installed apps only; Android asks you to confirm the uninstall).
   - Pinned apps are saved on the phone. If an app is removed from the phone, its row disappears
     from the home screen on the next refresh.
-- **Theme colour.** Tap the round mark in the header to pick one of NetStar's 128 theme colours
-  (16 colour families, each in 8 tones). One colour sets the accent and a deeper secondary; the
-  shades, glows and gradients come from that colour, and the backdrop stays black. The choice is
-  saved on the phone.
+- **Theme colour.** Open Settings and pick one of NetStar's 128 theme colours (16 colour families,
+  each in 8 tones) in the **Theme colour** section. One colour sets the accent and a deeper
+  secondary; the shades, glows and gradients come from that colour, and the backdrop stays black.
+  The choice is saved on the phone.
 - **Settings (full screen).** Tap the gear in the top right to open Settings as a full-screen window
   with its own top bar (Back on the left, "Settings" beside it). Back closes Settings first. Turn on
   **Allow notifications** to let NetStar show notifications pushed to it, and tap **Send test
