@@ -20,6 +20,26 @@ npm start
 `npm run dev` opens the launcher in a small normal window, which is easier while working on it. It
 starts hidden: the tray icon, the Windows key or `Ctrl` + `Alt` + `Space` brings it up.
 
+## Wails shell (in progress)
+
+The cross-platform rewrite starts in `cmd/netstar-launcher`. It shows the same launcher page in one
+Wails v3 window, with a tray icon, the `Ctrl` + `Alt` + `Space` hotkey, single-instance handling,
+and a close button that hides the window. `--windowed` opens a normal window instead of fullscreen;
+`--quit` asks a running launcher to stop. The Electron app stays in place until the rewrite reaches
+parity.
+
+Go 1.26 or newer is needed. Build and run it with:
+
+```bash
+export GOFLAGS=-mod=mod
+go build -tags production -o bin/netstar-launcher.exe ./cmd/netstar-launcher
+./bin/netstar-launcher.exe --windowed
+```
+
+`GOFLAGS=-mod=mod` is needed because the repository's `vendor/` folder holds the Electron app's DLLs
+and web files, not Go modules. On Linux and macOS, add the `purego` build tag
+(`go build -tags "production purego"`).
+
 **Brave Browser is required.** Every web app and every web site opens in a Brave app window, and
 NetStar Launcher has no other browser to fall back on. Without Brave those tiles do not open, and a press
 says Brave is missing. The Ninite bundle the installer runs is part of the install rather than an
