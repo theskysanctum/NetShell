@@ -1,0 +1,55 @@
+//go:build darwin
+
+package platform
+
+import (
+	"errors"
+	"os"
+	"os/exec"
+	"strings"
+)
+
+func startDetached(name string, args ...string) error {
+	cmd := exec.Command(name, args...)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go func() { _ = cmd.Wait() }()
+	return nil
+}
+
+// BravePath returns the installed Brave Browser app or executable, or "".
+func BravePath() string {
+	candidates := []string{
+		"/Applications/Brave Browser.app",
+		os.Getenv("HOME") + "/Applications/Brave Browser.app",
+	}
+	for _, candidate := range candidates {
+		if _, err := os.Stat(candidate); err == nil {
+			return candidate
+		}
+	}
+	return ""
+}
+
+// LaunchFile starts a program with its arguments.
+func LaunchFile(path string, args []string) error {
+	if strings.TrimSpace(path) == "" {
+		return errors.New("could not start: empty path")
+	}
+	return startDetached(path, args...)
+}
+
+// LaunchURL opens a web address in a Brave app window.
+func LaunchURL(raw string) error {
+	brave := BravePath()
+	if brave == "" {
+		return errors.New("Brave Browser is required for web apps.")
+	}
+	return startDetached("open", "-na", brave, "--args", "--app="+raw)
+}
+
+// OpenFolder opens a folder in Finder.
+func OpenFolder(path string) error {
+	return startDetached("open", path)
+}

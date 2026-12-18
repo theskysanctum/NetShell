@@ -118,28 +118,69 @@
     onParental: (callback) => on('shell:parental', () => callback()),
     onOpenSettings: (callback) => on('shell:open-settings', (section) => callback(section)),
 
-    // Stores that the portable services do not serve yet.
-    sites: () => Promise.resolve({ sites: [], defaults: [], added: [], webApps: [], sorts: {} }),
-    programs: () => Promise.resolve({ programs: [] }),
-    extensions: () => Promise.resolve([]),
-    gaming: () => Promise.resolve({ games: [], webGames: [] }),
-    myGames: () => Promise.resolve([]),
-    gamePlatforms: () => Promise.resolve([]),
+    // Sites, programs, games, extensions and the phone server, served by the Go core.
+    sites: () => call('Sites'),
+    addSite: (input) => call('AddSite', input || {}),
+    editSite: (id, input) => call('EditSite', String(id || ''), input || {}),
+    removeSite: (id) => call('RemoveSite', String(id || '')),
+    pickIcon: () => call('PickIcon'),
+    launch: (id) => call('LaunchSite', String(id || '')),
+    onSites: (callback) => on('sites:changed', (payload) => callback(payload)),
+    onSitesReload: (callback) => on('sites:reloaded', (payload) => callback(payload)),
+    onGameIcons: (callback) => on('gaming:icons', (payload) => callback(payload)),
+
+    programs: () => call('Programs'),
+    extensions: () => call('Extensions').then((rows) => rows || []),
+    addProgram: (name, category) => call('AddProgram', String(name || ''), String(category || '')),
+    editProgram: (id, input) => call('EditProgram', String(id || ''), input || {}),
+    pickProgramTarget: () => call('PickProgramTarget'),
+    removeProgram: (id) => call('RemoveProgram', String(id || '')),
+    launchProgram: (id) => call('LaunchProgram', String(id || '')),
+
+    gaming: () => call('Gaming'),
+    launchGame: (id) => call('LaunchGame', String(id || '')),
+    setGamingPath: (kind, folder) => call('SetGamingPath', String(kind || ''), String(folder || '')),
+    myGames: () => call('MyGames'),
+    gamePlatforms: () => call('GamePlatforms').then((rows) => rows || []),
+    addPcGame: (name, options) =>
+      call('AddPcGame', String(name || ''), options || {}).then((result) =>
+        result === undefined ? null : result,
+      ),
+    addWebGame: (input) => call('AddWebGame', input || {}),
+    editGame: (id, input) => call('EditGame', String(id || ''), input || {}),
+    removeGame: (id) => call('RemoveGame', String(id || '')),
+    launchMyGame: (id) => call('LaunchMyGame', String(id || '')),
+    refreshGameArt: (id) => call('RefreshGameArt', String(id || '')),
+    refreshMissingGameArt: () => call('RefreshMissingGameArt'),
+    scrapeGame: (id, query) => call('ScrapeGame', String(id || ''), String(query || '')),
+    applyGameArt: (id, candidate) => call('ApplyGameArt', String(id || ''), candidate || {}),
+    onGames: (callback) => on('games:changed', (payload) => callback(payload)),
+
+    emulation: () => call('Emulation'),
+    emulationDetails: (filePath) => call('EmulationDetails', String(filePath || '')),
+    emulationManage: () => call('EmulationManage'),
+    wireEmulation: (slug, id) => call('WireEmulation', String(slug || ''), String(id || '')),
+    chooseEmulationBios: () => call('ChooseEmulationBios'),
+    launchEmulation: (slug, romPath) => call('LaunchEmulation', String(slug || ''), String(romPath || '')),
+
+    linkState: () => call('LinkState'),
+    linkDevices: () => call('LinkDevices').then((rows) => rows || []),
+    linkNewCode: () => call('LinkNewCode'),
+    linkCheckApp: () => call('LinkCheckApp'),
+    linkRemove: (id) => call('LinkRemove', String(id || '')),
+    linkRemoveAll: () => call('LinkRemoveAll'),
+    linkRename: (id, name) => call('LinkRename', String(id || ''), String(name || '')),
+    linkClipboard: (text) => call('LinkClipboard', String(text || '')),
+    linkPing: () => call('LinkPing'),
+    onLinkDevices: (callback) => on('shell:link-devices', (devices) => callback(devices)),
+    onLinkClipboard: (callback) => on('shell:link-clipboard', (clip) => callback(clip)),
+
+    // System features not ported to the Go shell yet.
     leds: () => Promise.resolve(null),
     triggers: () => Promise.resolve(null),
     pointer: () => Promise.resolve(null),
     controller: () => Promise.resolve({ controller: null }),
     displays: () => Promise.resolve([]),
-    launchProgram: () =>
-      Promise.resolve({ ok: false, error: 'Starting programs is not available in the Wails shell yet.' }),
-    launchGame: () =>
-      Promise.resolve({ ok: false, error: 'Starting games is not available in the Wails shell yet.' }),
-    launchEmulation: () =>
-      Promise.resolve({ ok: false, error: 'Starting games is not available in the Wails shell yet.' }),
-    launchMyGame: () =>
-      Promise.resolve({ ok: false, error: 'Starting games is not available in the Wails shell yet.' }),
-    launch: () =>
-      Promise.resolve({ ok: false, error: 'Starting programs is not available in the Wails shell yet.' }),
   }
 
   // Any call the Wails shell does not implement yet resolves to undefined.

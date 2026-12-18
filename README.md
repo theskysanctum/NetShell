@@ -40,6 +40,23 @@ go build -tags production -o bin/netstar-launcher.exe ./cmd/netstar-launcher
 and web files, not Go modules. On Linux and macOS, add the `purego` build tag
 (`go build -tags "production purego"`).
 
+The Go core (`internal/core`) now owns the shared settings, API keys, launcher place, recents, parental
+PIN, gaming folders, sites and web apps, programs, extensions, games and web games, emulation library,
+and the NetStar Remote phone server. The page calls these through `src/wails-bridge.js`. Stores keep the
+Electron file names and locations in `%APPDATA%\netstar-shell` and the shared `NetStar Shell` folders.
+
+Not ported yet: cover lookup for hand-added games, the FMHY live refresh (the checked-in catalog is
+used), Windows icon extraction for added programs, the Media Center library, and phone input gestures.
+NetStar Remote listens on port 8787; if another launcher already holds that port, the shell logs it and
+the Devices pane shows the error. The catalog JSON under `internal/core/*/data` is generated from the
+Electron catalogs and vendor tables; regenerate it with:
+
+```bash
+node scripts/export-sites-catalogs.js
+node scripts/export-games-catalogs.js
+node scripts/export-emulation-data.js
+```
+
 **Brave Browser is required.** Every web app and every web site opens in a Brave app window, and
 NetStar Launcher has no other browser to fall back on. Without Brave those tiles do not open, and a press
 says Brave is missing. The Ninite bundle the installer runs is part of the install rather than an
