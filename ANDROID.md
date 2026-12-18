@@ -127,6 +127,16 @@ NetStar banner menu, the same way Mihon keeps its extensions out of the app draw
   screen Back stays put; when the launcher was opened as a normal app, Back returns to the screen
   before it.
 
+## Limits and workarounds
+
+- **Android 8 or newer.** The APKs refuse older phones.
+- **Install outside Google Play.** Allow Install unknown apps for the browser or file manager, then open the APK. If an older test build with a different signing key is installed, uninstall it once. Newer NetStar builds install over older ones and keep saved home apps.
+- **Default home app.** Pick NetStar Launcher as the default home app in Android settings. If the phone maker has autostart or background activity controls, allow them for NetStar Launcher.
+- **Hidden NetStar apps.** Games, Escapes, Remote and Adapt have no icon in the stock Android app drawer. Open them from the NetStar banner menu. NetStar Games is a separate APK on the same GitHub release. Other apps appear on Home only after you add them with Add apps.
+- **Notifications and the PC link.** Allow notification access in NetStar Launcher Settings, and allow notification permission on Android 13 or newer. Phone and computer must be on the same Wi-Fi. If the search finds no computer, type its address. If the network blocks device-to-device links, use a phone hotspot. Allow background activity so the live link stays connected.
+- **Theme colour and wallpaper.** The transparent home screen needs the NetStar Escapes live wallpaper. The launcher has 128 preset theme colours and does not read colours from the phone wallpaper. Games, Escapes, Remote and Adapt follow the selected colour when they start or resume.
+- **Games and ROM folders.** NetStar Games needs All files access to read ROM folders and an installed emulator for each system. Pick an emulator for a platform in Games Settings. IGDB box art needs a Twitch Client ID and Client Secret; without keys, Games shows letter tiles and app icons.
+
 ## Install
 
 Build the APK and install it on an Android 8 (API 26) or newer phone:
