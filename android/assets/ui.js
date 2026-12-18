@@ -12,10 +12,10 @@
   }
 
   var FALLBACK_ITEMS = [
-    { id: 'adapter', title: 'Adapter', iconKey: 'netstar-adapt', tile: 'netstar-adapt' },
-    { id: 'escapes', title: 'Escapes', iconKey: 'escapes', tile: 'escapes' },
-    { id: 'games', title: 'Games', iconKey: 'games', tile: '' },
-    { id: 'remote', title: 'Remote', iconKey: 'netstar-remote', tile: 'netstar-remote' }
+    { id: 'adapter', title: 'Adapter', package: 'com.netstar.adapt', iconKey: 'netstar-adapt', tile: 'netstar-adapt' },
+    { id: 'escapes', title: 'Escapes', package: 'com.netstar.escapes', iconKey: 'escapes', tile: 'escapes' },
+    { id: 'games', title: 'Games', package: 'com.netstar.games', iconKey: 'games', tile: '' },
+    { id: 'remote', title: 'Remote', package: 'com.netstar.remote', iconKey: 'netstar-remote', tile: 'netstar-remote' }
   ];
 
   var EXTENSION_ICONS = {
@@ -61,7 +61,7 @@
         title: item.title,
         package: item.package || '',
         installed: !!item.installed,
-        icon: item.iconKey === 'netstar-remote' || item.id === 'remote' ? '' : (item.icon || ''),
+        icon: item.icon || '',
         iconKey: item.iconKey || '',
         releaseUrl: item.releaseUrl || ''
       };
@@ -73,7 +73,8 @@
     var api = NS.bridge();
     state.modal = 'netstar';
     var parts = buildModal('NetStar', {
-      footer: [{ label: 'Done', onClick: closeModal }]
+      noClose: true,
+      footer: [{ label: 'Close', onClick: closeModal }]
     });
     var list = document.createElement('div');
     list.className = 'app-list netstar-menu';
@@ -91,19 +92,19 @@
       row.appendChild(label);
 
       var iconSpec = EXTENSION_ICONS[item.iconKey || item.id] || EXTENSION_ICONS[item.id];
-      if (item.icon) {
+      if (iconSpec) {
+        var icon = document.createElement('span');
+        icon.className = 'app-row-icon netstar-app-icon ' + iconSpec.className;
+        icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = iconSpec.svg;
+        row.appendChild(icon);
+      } else if (item.icon) {
         var img = document.createElement('img');
         img.className = 'app-row-icon';
         img.alt = '';
         img.draggable = false;
         img.src = item.icon;
         row.appendChild(img);
-      } else if (iconSpec) {
-        var icon = document.createElement('span');
-        icon.className = 'app-row-icon netstar-app-icon ' + iconSpec.className;
-        icon.setAttribute('aria-hidden', 'true');
-        icon.innerHTML = iconSpec.svg;
-        row.appendChild(icon);
       } else {
         var tile = document.createElement('span');
         tile.className = 'app-row-icon netstar-letter-icon';
@@ -113,10 +114,41 @@
       }
 
       row.addEventListener('click', function () {
-        closeModal();
         if (!api) {
+          closeModal();
           return;
         }
+        if (!item.installed && item.package && typeof api.installUpdate === 'function') {
+          if (row.disabled) {
+            return;
+          }
+          row.disabled = true;
+          row.classList.add('is-busy');
+          label.textContent = 'Downloading ' + item.title + '…';
+          setTimeout(function () {
+            var result = null;
+            try {
+              result = parseBridgeJson(api.installUpdate(item.package), null);
+            } catch (error) {
+              result = null;
+            }
+            if (result && result.ok) {
+              closeModal();
+              if (api.toast) {
+                api.toast(result.message || 'Android will ask you to confirm the install.');
+              }
+              return;
+            }
+            row.disabled = false;
+            row.classList.remove('is-busy');
+            label.textContent = item.title;
+            if (api.toast) {
+              api.toast((result && result.message) || 'Could not download ' + item.title + '.');
+            }
+          }, 40);
+          return;
+        }
+        closeModal();
         if (typeof api.openExtension === 'function') {
           api.openExtension(item.id);
         } else if (item.tile && typeof api.openTile === 'function') {
@@ -266,7 +298,9 @@
     closeButton.addEventListener('click', closeModal);
 
     head.appendChild(title);
-    head.appendChild(closeButton);
+    if (!options || !options.noClose) {
+      head.appendChild(closeButton);
+    }
 
     var body = document.createElement('div');
     body.className = 'modal-body' + (options && options.flush ? ' flush' : '');

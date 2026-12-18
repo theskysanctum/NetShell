@@ -259,6 +259,10 @@ button {
   background: rgba(255, 255, 255, 0.08);
 }
 
+.app-row:disabled {
+  opacity: 0.65;
+}
+
 .app-row-label {
   flex: 1;
   min-width: 0;

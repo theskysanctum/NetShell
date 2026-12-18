@@ -200,7 +200,7 @@ public final class Updater {
     }
 
     private static JSONObject checkOne(Context context, JSONObject target, boolean force,
-                                       JSONObject cache) {
+                                       JSONObject cache, boolean allowMissing) {
         String packageName = target.optString("package", "");
         String title = target.optString("title", packageName);
         String repo = target.optString("repo", "");
@@ -219,24 +219,27 @@ public final class Updater {
         }
 
         PackageManager packageManager = context.getPackageManager();
-        PackageInfo installed;
+        PackageInfo installed = null;
         try {
             installed = packageManager.getPackageInfo(packageName, 0);
         } catch (Exception error) {
-            try {
-                result.put("status", "missing");
-                result.put("installed", false);
-                result.put("message", "Not installed");
-            } catch (Exception ignored) {
-                // Not reachable.
+            if (!allowMissing) {
+                try {
+                    result.put("status", "missing");
+                    result.put("installed", false);
+                    result.put("message", "Not installed");
+                } catch (Exception ignored) {
+                    // Not reachable.
+                }
+                return result;
             }
-            return result;
         }
 
-        long installedCode = versionCode(installed);
-        String installedName = installed.versionName == null ? "" : installed.versionName;
+        boolean present = installed != null;
+        long installedCode = present ? versionCode(installed) : -1;
+        String installedName = present && installed.versionName != null ? installed.versionName : "";
         try {
-            result.put("installed", true);
+            result.put("installed", present);
             result.put("installedVersion", installedName);
             result.put("installedCode", installedCode);
         } catch (Exception ignored) {
@@ -319,7 +322,7 @@ public final class Updater {
                 result.put("status", "current");
                 result.put("available", false);
                 result.put("availableVersion", "");
-                result.put("message", "No update found");
+                result.put("message", present ? "No update found" : "No release found");
                 cache.put(packageName, new JSONObject()
                         .put("time", System.currentTimeMillis())
                         .put("result", result));
@@ -368,7 +371,7 @@ public final class Updater {
             if (latestCode > installedCode) {
                 result.put("status", "available");
                 result.put("available", true);
-                result.put("message", "Update available");
+                result.put("message", present ? "Update available" : "Ready to install");
             } else {
                 result.put("status", "current");
                 result.put("available", false);
@@ -406,7 +409,7 @@ public final class Updater {
                 if (target == null) {
                     continue;
                 }
-                JSONObject result = checkOne(context, target, force, cache);
+                JSONObject result = checkOne(context, target, force, cache, false);
                 if ("missing".equals(result.optString("status"))) {
                     continue;
                 }
@@ -475,10 +478,8 @@ public final class Updater {
                 response.put("message", "This app has no update source.");
                 return response;
             }
-            JSONObject check = checkAll(context, new JSONArray().put(target), false);
-            JSONObject update = check.optJSONArray("updates") == null
-                    || check.optJSONArray("updates").length() == 0
-                    ? null : check.optJSONArray("updates").optJSONObject(0);
+            JSONObject cache = readCache(context);
+            JSONObject update = checkOne(context, target, false, cache, true);
             if (update == null || !update.optBoolean("available", false)) {
                 response.put("ok", false);
                 response.put("message", update != null
@@ -505,15 +506,14 @@ public final class Updater {
                 response.put("message", "The update file is for a different app package. Check again.");
                 return response;
             }
-            PackageInfo installed;
+            PackageInfo installed = null;
             try {
                 installed = packageManager.getPackageInfo(packageName, 0);
-            } catch (Exception error) {
-                response.put("ok", false);
-                response.put("message", "This app is not installed.");
-                return response;
+            } catch (Exception ignored) {
+                // A missing app installs fresh; an installed app must be older than the release.
             }
-            if (versionCode(archive) <= versionCode(installed)) {
+            boolean freshInstall = installed == null;
+            if (!freshInstall && versionCode(archive) <= versionCode(installed)) {
                 response.put("ok", false);
                 response.put("message", "This app is already up to date.");
                 return response;
@@ -544,7 +544,7 @@ public final class Updater {
                 response.put("needPermission", true);
                 response.put("message", "Allow installs for "
                         + context.getString(context.getApplicationInfo().labelRes)
-                        + " in Android settings, then tap Update again.");
+                        + " in Android settings, then try again.");
                 return response;
             }
 
@@ -571,7 +571,9 @@ public final class Updater {
             }
             response.put("ok", true);
             response.put("started", true);
-            response.put("message", "Android will ask you to confirm the update.");
+            response.put("message", freshInstall
+                    ? "Android will ask you to confirm the install."
+                    : "Android will ask you to confirm the update.");
             return response;
         } catch (Exception error) {
             try {

@@ -25,8 +25,11 @@ NetStar banner menu, the same way Mihon keeps its extensions out of the app draw
   order: Adapter, Escapes, Games, Remote, plus any installed app that declares the extension API
   (`com.netstar.action.EXTENSION`). Adapter opens NetStar Adapt, Escapes opens the NetStar Escapes
   Android app (`com.netstar.escapes`), Games opens NetStar Games (`com.netstar.games`), and Remote
-  opens NetStar Remote. If a known app is not installed, its menu item opens that app's release page.
-  Installed entries show the app's real icon. The launcher does not copy their screens, status
+  opens NetStar Remote. If a known app is not installed, tapping it downloads the latest release
+  APK and opens Android's install prompt (the first time, allow installs for NetStar Launcher).
+  Known NetStar entries always show the launcher's glyph tiles (plug, photo, gamepad and bolt),
+  and their colour follows the theme colour; other extensions show their real icon. The modal has
+  no X button, and its **Close** button closes it. The launcher does not copy their screens, status
   checks or pairing logic; each app stays separate and handles its own work.
   - NetStar Adapt: <https://github.com/theskysanctum/netstar-adapt>
   - NetStar Remote (repository `netstar-connect`): <https://github.com/theskysanctum/netstar-remote>
@@ -156,8 +159,9 @@ adb install -r android/NetStarGames.apk
 ```
 
 NetStar Remote, NetStar Adapt and NetStar Escapes are optional installs. Each known NetStar menu
-item opens the app when it is installed, or the release page when it is not. NetStar Games is the
-reference extension app and implements the full extension contract below.
+item opens the app when it is installed, or downloads its latest release and opens the Android
+install prompt when it is not. NetStar Games is the reference extension app and implements the
+full extension contract below.
 
 ## Run on Windows (one step)
 
@@ -178,7 +182,7 @@ permission.
 
 ## Releases
 
-The current release candidate is `android-1.0.0-rc12` (version name `1.0.0-rc12`; NetStar Games is
+The current release candidate is `android-1.0.0-rc14` (version name `1.0.0-rc14`; NetStar Games is
 at version name `1.0.2`). Pushing a tag that starts with `android-` runs the Android APK workflow
 and publishes a GitHub prerelease with both `NetStarLauncher.apk` and `NetStarGames.apk` attached.
 The download page at <https://theskysanctum.com/netstar-launcher/download/> links to the launcher APK
@@ -301,7 +305,8 @@ and pull request and uploads the APKs as the `netstar-launcher` and `netstar-gam
   The launcher calls `ContentResolver.call("content://<authority>", "list_hidden_apps", null, null)`
   and reads the string list under the bundle key `keys`. Returned items are launchable component keys
   (`package/activity`). NetStar Games returns its `game_apps` preference this way.
-- **Updates.** Each app's target is `{id,title,package,repo,asset}`. `Updater.checkAll` reads
+- **Updates and installs.** Each app's target is `{id,title,package,repo,asset}` (known apps
+  include targets even when missing). `Updater.checkAll` reads
   `https://api.github.com/repos/<repo>/releases?per_page=10` (newest non-draft release with the
   matching `.apk` asset, or the first `.apk`), downloads it to `cacheDir/updates`, reads package name
   and version code with `PackageManager.getPackageArchiveInfo`, and reports an update only when the
@@ -310,8 +315,10 @@ and pull request and uploads the APKs as the `netstar-launcher` and `netstar-gam
   manual-uninstall message, and the UI does not count it as a failed check. Installing uses
   `ApkProvider` (`<package>.apk`) and
   Android's install prompt; `REQUEST_INSTALL_PACKAGES` and the per-app "Install unknown apps"
-  setting are required. Results are cached in `updates_cache.json` for ten minutes. `Updater` also
-  reads an optional `updater_api_base` preference for local release-stub tests.
+  setting are required. When the target package is not installed, `Updater.install` downloads the
+  latest release and opens the installer instead of requiring an older installed version; the menu
+  uses this when a missing extension is tapped. Results are cached in `updates_cache.json` for ten
+  minutes. `Updater` also reads an optional `updater_api_base` preference for local release-stub tests.
 - **Games data.** ROM files in internal storage are read directly with All files access
   (`MANAGE_EXTERNAL_STORAGE` on Android 11+, `READ_EXTERNAL_STORAGE` up to Android 10); extra folders
   use persisted document-tree permissions. Internal ROM links go through `RomFileProvider`
