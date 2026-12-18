@@ -9,6 +9,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -172,10 +173,18 @@ func main() {
 
 	r := &runner{windowed: windowed}
 
+	// Production builds drop the Wails system log. Set NETSTAR_WAILS_DEBUG=1
+	// to see asset requests and webview events when the page does not load.
+	var wailsLogger *slog.Logger
+	if os.Getenv("NETSTAR_WAILS_DEBUG") != "" {
+		wailsLogger = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	}
 	app := application.New(application.Options{
 		Name:        appName,
 		Description: appDescription,
 		Icon:        netstar.TrayIcon(),
+		Logger:      wailsLogger,
+		LogLevel:    slog.LevelDebug,
 		Services: []application.Service{
 			application.NewService(service),
 		},
