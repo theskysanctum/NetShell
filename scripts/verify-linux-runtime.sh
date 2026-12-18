@@ -73,6 +73,9 @@ shot() {
   if command -v import >/dev/null 2>&1; then
     import -display :99 -window root "$out/$name.png" && return 0
   fi
+  if command -v magick >/dev/null 2>&1; then
+    magick import -display :99 -window root "$out/$name.png" && return 0
+  fi
   if command -v xwd >/dev/null 2>&1; then
     xwd -display :99 -root -silent -out "$out/$name.xwd" || return 1
     if command -v convert >/dev/null 2>&1; then
