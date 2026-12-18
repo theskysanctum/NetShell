@@ -600,6 +600,9 @@
         return;
       }
       if (button) {
+        if (!button.dataset.label) {
+          button.dataset.label = button.textContent;
+        }
         button.disabled = true;
         button.textContent = 'Downloading…';
       }
@@ -623,7 +626,7 @@
         note.textContent = (result && result.message) || 'Could not install the update.';
         if (button) {
           button.disabled = false;
-          button.textContent = 'Update';
+          button.textContent = button.dataset.label || 'Update';
         }
       }, 40);
     }
@@ -660,7 +663,12 @@
         var installed = update.installedVersion ? 'Installed ' + update.installedVersion : '';
         if (update.available) {
           available++;
-          hint.textContent = installed + '\u2003→\u2003' + (update.availableVersion || 'new version');
+          if (!update.installed) {
+            hint.textContent = 'Not installed'
+              + (update.availableVersion ? ' · ' + update.availableVersion : '');
+          } else {
+            hint.textContent = installed + '\u2003→\u2003' + (update.availableVersion || 'new version');
+          }
         } else if (update.status === 'replace') {
           replace++;
           hint.textContent = (installed ? installed + ' · ' : '')
@@ -671,7 +679,9 @@
           }
           hint.textContent = (installed ? installed + ' · ' : '') + (update.message || 'No update source');
         } else {
-          hint.textContent = (installed ? installed + ' · ' : '') + 'Up to date';
+          hint.textContent = update.installed
+            ? (installed ? installed + ' · ' : '') + 'Up to date'
+            : 'Not installed';
         }
         text.appendChild(title);
         text.appendChild(hint);
@@ -681,8 +691,8 @@
           var button = document.createElement('button');
           button.type = 'button';
           button.className = 'update-button';
-          button.textContent = 'Update';
-          button.setAttribute('aria-label', 'Update ' + update.title);
+          button.textContent = update.installed ? 'Update' : 'Install';
+          button.setAttribute('aria-label', (update.installed ? 'Update ' : 'Install ') + update.title);
           button.addEventListener('click', function () {
             runUpdate(update.package, button, false);
           });
@@ -700,7 +710,7 @@
           remove.textContent = 'Uninstall old';
           remove.setAttribute('aria-label', 'Uninstall old ' + update.title);
           remove.addEventListener('click', function () {
-            note.textContent = 'Uninstall the old app in Android, then install the new release from the NetStar menu.';
+            note.textContent = 'Uninstall the old app in Android, then tap Install here.';
             api.uninstall(update.package, update.title);
           });
           row.appendChild(remove);
@@ -712,7 +722,7 @@
         if (failed > 0) {
           note.textContent = 'Could not check some apps. Check your connection and try again.';
         } else if (replace > 0) {
-          note.textContent = 'An old app needs a new package. Uninstall it, then install the new release from the NetStar menu.';
+          note.textContent = 'An old app needs a fresh install. Uninstall it, then tap Install here.';
         } else {
           note.textContent = 'All NetStar apps are up to date.';
         }
@@ -721,7 +731,7 @@
           ? '1 update is ready. Android asks you to confirm each install.'
           : available + ' updates are ready. Android asks you to confirm each install.';
         if (replace > 0) {
-          note.textContent += ' An old app also needs a manual reinstall.';
+          note.textContent += ' An old app also needs a fresh install.';
         }
       }
     }

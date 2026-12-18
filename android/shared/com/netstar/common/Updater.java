@@ -5,6 +5,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.content.pm.SigningInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -126,6 +128,49 @@ public final class Updater {
         return code;
     }
 
+    private static int signingFlags() {
+        return Build.VERSION.SDK_INT >= 28
+                ? PackageManager.GET_SIGNING_CERTIFICATES
+                : PackageManager.GET_SIGNATURES;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static Signature[] signers(PackageInfo info) {
+        if (info == null) {
+            return null;
+        }
+        if (Build.VERSION.SDK_INT >= 28) {
+            SigningInfo signing = info.signingInfo;
+            return signing == null ? null : signing.getApkContentsSigners();
+        }
+        return info.signatures;
+    }
+
+    private static boolean sameSigner(PackageInfo installed, PackageInfo archive) {
+        Signature[] oldSigners = signers(installed);
+        Signature[] newSigners = signers(archive);
+        if (oldSigners == null || newSigners == null
+                || oldSigners.length == 0 || newSigners.length == 0) {
+            return true;
+        }
+        if (oldSigners.length != newSigners.length) {
+            return false;
+        }
+        for (Signature oldSigner : oldSigners) {
+            boolean found = false;
+            for (Signature newSigner : newSigners) {
+                if (oldSigner.equals(newSigner)) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static String readText(InputStream input) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] buffer = new byte[8192];
@@ -221,7 +266,7 @@ public final class Updater {
         PackageManager packageManager = context.getPackageManager();
         PackageInfo installed = null;
         try {
-            installed = packageManager.getPackageInfo(packageName, 0);
+            installed = packageManager.getPackageInfo(packageName, signingFlags());
         } catch (Exception error) {
             if (!allowMissing) {
                 try {
@@ -338,7 +383,8 @@ public final class Updater {
             File apk = new File(dir, packageName + ".apk");
             downloadFile(downloadUrl, apk);
 
-            PackageInfo archive = packageManager.getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+            PackageInfo archive = packageManager.getPackageArchiveInfo(
+                    apk.getAbsolutePath(), signingFlags());
             if (archive == null) {
                 throw new Exception("Downloaded file is not a valid APK.");
             }
@@ -368,6 +414,17 @@ public final class Updater {
             result.put("availableCode", latestCode);
             result.put("availableVersion", latestName);
             result.put("assetUrl", downloadUrl);
+            if (present && !sameSigner(installed, archive)) {
+                result.put("status", "replace");
+                result.put("available", false);
+                result.put("message", "The old app has a different signing key. "
+                        + "Uninstall it, then tap Install here.");
+                cache.put(packageName, new JSONObject()
+                        .put("time", System.currentTimeMillis())
+                        .put("result", result));
+                writeCache(context, cache);
+                return result;
+            }
             if (latestCode > installedCode) {
                 result.put("status", "available");
                 result.put("available", true);
@@ -409,10 +466,7 @@ public final class Updater {
                 if (target == null) {
                     continue;
                 }
-                JSONObject result = checkOne(context, target, force, cache, false);
-                if ("missing".equals(result.optString("status"))) {
-                    continue;
-                }
+                JSONObject result = checkOne(context, target, force, cache, true);
                 updates.put(result);
             }
             response.put("ok", true);
@@ -479,7 +533,7 @@ public final class Updater {
                 return response;
             }
             JSONObject cache = readCache(context);
-            JSONObject update = checkOne(context, target, false, cache, true);
+            JSONObject update = checkOne(context, target, true, cache, true);
             if (update == null || !update.optBoolean("available", false)) {
                 response.put("ok", false);
                 response.put("message", update != null
@@ -500,7 +554,8 @@ public final class Updater {
                 downloadFile(url, apk);
             }
             PackageManager packageManager = context.getPackageManager();
-            PackageInfo archive = packageManager.getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+            PackageInfo archive = packageManager.getPackageArchiveInfo(
+                    apk.getAbsolutePath(), signingFlags());
             if (archive == null || !packageName.equals(archive.packageName)) {
                 response.put("ok", false);
                 response.put("message", "The update file is for a different app package. Check again.");
@@ -508,7 +563,7 @@ public final class Updater {
             }
             PackageInfo installed = null;
             try {
-                installed = packageManager.getPackageInfo(packageName, 0);
+                installed = packageManager.getPackageInfo(packageName, signingFlags());
             } catch (Exception ignored) {
                 // A missing app installs fresh; an installed app must be older than the release.
             }
