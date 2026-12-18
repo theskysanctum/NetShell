@@ -57,9 +57,9 @@ public class MainActivity extends Activity {
     private static final String ESCAPES_RELEASES =
             "https://github.com/theskysanctum/netstar-escapes-android/releases/latest";
 
-    private static final String PREFS = "home";
+    static final String PREFS = "home";
     private static final String KEY_PINNED = "pinned_components";
-    private static final String KEY_PALETTE = "palette";
+    static final String KEY_PALETTE = "palette";
     private static final String HOME_URL = "file:///android_asset/index.html";
     private static final int REQUEST_NOTIFICATIONS = 501;
     private static final int TEST_NOTIFICATION_ID = 2001;
@@ -409,7 +409,12 @@ public class MainActivity extends Activity {
         if (packageName == null) {
             return false;
         }
-        return getPackageManager().getLaunchIntentForPackage(packageName) != null;
+        try {
+            getPackageManager().getApplicationInfo(packageName, 0);
+            return true;
+        } catch (Exception error) {
+            return false;
+        }
     }
 
     boolean isEscapesWallpaperActive() {

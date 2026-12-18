@@ -13,7 +13,9 @@ the top; tap it to open a short menu with Adapter (NetStar Adapt), Escapes, Game
 Remote (NetStar Remote), plus any future extension app that declares the NetStar extension API.
 Below the banner are only the apps you add yourself. There is no app drawer, and NetStar extension
 packages (and apps that an extension reports as hidden, such as Android games added in NetStar
-Games) stay out of the home list and the Add apps picker.
+Games) stay out of the home list and the Add apps picker. Extension apps do not declare a normal
+launcher entry, so the stock Android app drawer does not show them either; they open from the
+NetStar banner menu, the same way Mihon keeps its extensions out of the app drawer.
 
 ## What it does
 
@@ -33,17 +35,21 @@ Games) stay out of the home list and the Add apps picker.
     `NetStarGames.apk`
 - **Extension API and hidden apps.** An extension app declares one entry activity with action
   `com.netstar.action.EXTENSION`, category `DEFAULT`, and metadata for id, title, optional hidden
-  apps authority and optional update repository/asset. The launcher finds extensions with a package
-  query, shows them in the menu, and hides all extension packages from Home and Add apps. An
+  apps authority and optional update repository/asset. It does not declare
+  `ACTION_MAIN`/`CATEGORY_LAUNCHER`, so it stays out of the stock app drawer. The launcher finds
+  extensions with a package query, shows them in the menu, and hides all extension packages from
+  Home and Add apps. An
   extension can also expose a ContentProvider (protected by the signature permission
   `com.netstar.launcher.permission.READ_EXTENSION_DATA`) that returns launchable component keys to
   hide. The launcher reads it on start, resume and package changes. NetStar Games uses this to
   report Android games added to its list, so adding one removes it from Home automatically; removing
   it from Games makes it available in Add apps again (it does not pin itself back to Home).
-  Adapter, Escapes and Remote stay in the menu through built-in entries until their own apps add
-  the extension declaration; then the launcher picks them up with no change.
-- **NetStar Games.** A separate app (`com.netstar.games`, `NetStarGames.apk`) with its own launcher
-  entry, icon, Settings and WebView page. The first screen lists platforms: Android first, then ROM
+  NetStar Adapt, NetStar Escapes and NetStar Remote also declare the extension action and no
+  launcher entry, so they stay out of the stock app drawer and open from the NetStar menu. The
+  built-in entries remain for older installed versions that do not declare the extension action.
+- **NetStar Games.** A separate extension app (`com.netstar.games`, `NetStarGames.apk`) with its
+  own icon, Settings and WebView page. It has no launcher entry in the stock app drawer; open it
+  from the NetStar banner menu. Its colours follow the theme colour chosen in NetStar Launcher. The first screen lists platforms: Android first, then ROM
   platforms found, each with a game count. Tap a platform to see its games as a list with the title
   on the left and box art on the right, like the home app rows. Back returns to the platform list,
   then leaves Games. No details panel, achievements or search in this version.
@@ -83,7 +89,8 @@ Games) stay out of the home list and the Add apps picker.
 - **Theme colour.** Open Settings and pick one of NetStar's 128 theme colours (16 colour families,
   each in 8 tones) in the **Theme colour** section. One colour sets the accent and a deeper
   secondary; the shades, glows and gradients come from that colour, and the backdrop stays black.
-  The choice is saved on the phone.
+  The choice is saved on the phone and is also read by NetStar extension apps (NetStar Games,
+  Escapes, Remote and Adapt apply it on start and resume) through the launcher's settings provider.
 - **Settings (full screen).** Tap the gear in the top right to open Settings as a full-screen window
   with its own top bar (Back on the left, "Settings" beside it). Back closes Settings first. Turn on
   **Allow notifications** to let NetStar show notifications pushed to it, and tap **Send test
@@ -158,8 +165,8 @@ permission.
 
 ## Releases
 
-The current release candidate is `android-1.0.0-rc11` (version name `1.0.0-rc11`; NetStar Games is
-at version name `1.0.1`). Pushing a tag that starts with `android-` runs the Android APK workflow
+The current release candidate is `android-1.0.0-rc12` (version name `1.0.0-rc12`; NetStar Games is
+at version name `1.0.2`). Pushing a tag that starts with `android-` runs the Android APK workflow
 and publishes a GitHub prerelease with both `NetStarLauncher.apk` and `NetStarGames.apk` attached.
 The download page at <https://theskysanctum.com/netstar-launcher/download/> links to the launcher APK
 directly. NetStar Launcher and NetStar Games keep separate manifest versions.
@@ -199,6 +206,8 @@ and pull request and uploads the APKs as the `netstar-launcher` and `netstar-gam
 - `android/src/com/netstar/launcher/MainActivity.java` — WebView host and JavaScript bridge:
   cached app list with icons, pinned list storage, palette storage, tile launches, app info,
   uninstall, notification permission and test notification.
+- `android/src/com/netstar/launcher/HomeSettingsProvider.java` — read-only settings provider that
+  shares the selected theme colour with NetStar extension apps.
 - `android/src/com/netstar/launcher/Notifications.java` — notification channel and posting.
 - `android/src/com/netstar/launcher/NotificationReceiver.java` — accepts pushed notifications.
 - `android/src/com/netstar/launcher/Discovery.java` — the UDP probe on port 8786 that finds NetStar
@@ -218,8 +227,9 @@ and pull request and uploads the APKs as the `netstar-launcher` and `netstar-gam
   that forwards each phone notification to the paired computer in the background.
 - `android/AndroidManifest.xml` — `HOME` role, launcher entry, package visibility for the
   NetStar apps, local notification permission, internet permission for the local link to Windows,
-  the notification listener service, the foreground link service (`connectedDevice`) and the
-  permission that opens the system uninstall screen.
+  the notification listener service, the foreground link service (`connectedDevice`), the
+  settings provider for extension theme colour, and the permission that opens the system uninstall
+  screen.
 - `android/res/xml/network_security_config.xml` — allows plain HTTP to the paired LAN computer.
 - `android/src/com/netstar/launcher/ExtensionCatalog.java` — extension discovery, built-in NetStar
   menu entries, hidden-apps provider reads, update targets and extension icons.
@@ -242,9 +252,10 @@ and pull request and uploads the APKs as the `netstar-launcher` and `netstar-gam
 ## Integration notes
 
 - The launcher uses package `com.netstar.launcher`; NetStar Games uses `com.netstar.games`.
-- **Extension contract.** An extension app declares one exported activity with `ACTION_MAIN` /
-  `CATEGORY_LAUNCHER` (optional normal app entry), and an intent filter for
-  `com.netstar.action.EXTENSION` / `CATEGORY_DEFAULT` with this metadata on the activity:
+  - **Extension contract.** An extension app declares one exported activity with an intent filter
+  for `com.netstar.action.EXTENSION` / `CATEGORY_DEFAULT` and this metadata on the activity. It
+  does not declare `ACTION_MAIN` / `CATEGORY_LAUNCHER`, so the stock Android app drawer does not
+  show it (the same approach Mihon uses for its extensions):
 
   ```xml
   <meta-data android:name="com.netstar.extension.ID" android:value="games" />
@@ -260,6 +271,17 @@ and pull request and uploads the APKs as the `netstar-launcher` and `netstar-gam
   `TITLE` falls back to the app label. `HIDDEN_APPS_AUTHORITY`, `UPDATE_REPO` and `UPDATE_ASSET`
   are optional. The launcher queries the action, merges with its built-in entries for Adapter,
   Escapes, Games and Remote, sorts by title, and shows the app's real icon when installed.
+  NetStar Adapt, NetStar Escapes and NetStar Remote use the same extension entry with no launcher
+  entry. Older installed versions that still declare a launcher entry are still found by the
+  built-in fallback.
+- **Shared theme colour.** The launcher exposes its selected colour through
+  `ContentResolver.call("content://com.netstar.launcher.settings", "get_palette", null, null)`,
+  protected by the normal permission `com.netstar.launcher.permission.READ_PALETTE` (declare
+  `<uses-permission android:name="com.netstar.launcher.permission.READ_PALETTE" />`). The result
+  bundle holds the lower-case hex string under `palette` (`""` when unset). NetStar Games,
+  Escapes, Remote and Adapt read it on start and resume and apply it to their pages; extensions
+  can read the same provider using the constants in `ExtensionContract`. The launcher writes its
+  `palette` preference in `home` when a swatch is tapped in Settings.
 - **Hidden apps provider.** An extension that wants to hide launchable apps exposes a provider
   with `android:readPermission="com.netstar.launcher.permission.READ_EXTENSION_DATA"` (signature
   permission declared by the launcher; all NetStar APKs are signed with the committed debug key).
@@ -287,13 +309,15 @@ and pull request and uploads the APKs as the `netstar-launcher` and `netstar-gam
 - When the current live wallpaper belongs to `com.netstar.escapes`, the launcher makes its
   window transparent so the wallpaper shows behind the glass panels (`show-wallpaper` class on
   the page). It checks again every time Home is shown.
-- The launcher opens each app through its normal launcher intent. It does not read another app's
+- The launcher opens each extension app through its `com.netstar.action.EXTENSION` activity (or
+  the built-in activity for older installed versions). It does not read another app's
   storage. The WebView loads only files from the APK's assets; web links open in the phone's
   browser. The internet permission is used only on the local Wi-Fi, to search for NetStar Launcher
   on Windows (UDP 8786), pair with it (WebSocket `/ws`) and post notifications (`/notify`). Plain
   HTTP is allowed only for that local link, through `network_security_config.xml`. The pairing
   token stays in the app's `relay` preferences and is sent only to that computer.
-- Pinned home apps and the theme colour are stored in the launcher's own preferences (`home`).
+- Pinned home apps and the theme colour are stored in the launcher's own preferences (`home`),
+  with the colour also readable by NetStar extensions through `HomeSettingsProvider`.
 - Phone notification forwarding is off until the user allows notification access and pairs with a
   computer in Settings. `NotificationRelay` then posts each notification to the computer's
   `http://<computer>:8787/notify` with the token. The computer's phone server is the same one NetStar
@@ -308,7 +332,7 @@ and pull request and uploads the APKs as the `netstar-launcher` and `netstar-gam
   `relayStatus`, `findComputers`, `connectComputer`, `forgetComputer`,
   `relayNotificationsEnabled`, `openRelayNotificationSettings`, `sendTestRelay`, `getAppIcon`,
   `getExtensions`, `openExtension`, `checkUpdates`, `installUpdate`.
-- The NetStar Games WebView bridge (`window.NetStar`) methods: `getPlatforms`, `getGames`,
+- The NetStar Games WebView bridge (`window.NetStar`) methods:   `getPalette`, `getPlatforms`, `getGames`,
   `getGamesVersion`, `getGameArt`, `getGameIcon`, `getAndroidGameChoices`, `getGameApps`,
   `setGameApps`, `launchGame`, `appInfo`, `uninstall`, `toast`, `hasStorageAccess`,
   `requestStorageAccess`, `getRomFolders`, `addRomFolder`, `removeRomFolder`, `refreshGames`,

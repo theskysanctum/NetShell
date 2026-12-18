@@ -26,6 +26,7 @@ import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
 import com.netstar.common.Updater;
+import com.netstar.extension.ExtensionContract;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -216,6 +217,24 @@ public class MainActivity extends Activity {
 
     GameCatalog catalog() {
         return catalog;
+    }
+
+    /** Reads the theme colour chosen in NetStar Launcher, or an empty string if unavailable. */
+    String getPalette() {
+        try {
+            Bundle result = getContentResolver().call(
+                    Uri.parse("content://" + ExtensionContract.AUTHORITY_LAUNCHER_SETTINGS),
+                    ExtensionContract.METHOD_GET_PALETTE, null, null);
+            if (result != null) {
+                String hex = result.getString(ExtensionContract.RESULT_PALETTE, "");
+                if (hex != null && hex.matches("^#[0-9a-fA-F]{6}$")) {
+                    return hex.toLowerCase();
+                }
+            }
+        } catch (Exception ignored) {
+            // The launcher or its provider is not available.
+        }
+        return "";
     }
 
     String launchGameJson(String id, boolean openWith) {

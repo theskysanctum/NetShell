@@ -2,6 +2,7 @@
   'use strict';
 
   NS.state = {
+    palette: '',
     view: 'platforms',
     platformId: null,
     platformName: '',
@@ -102,6 +103,27 @@
     return status;
   };
 
+  NS.refreshTheme = function () {
+    var api = NS.bridge();
+    var raw = '';
+    if (api && typeof api.getPalette === 'function') {
+      try {
+        raw = api.getPalette() || '';
+      } catch (error) {
+        raw = '';
+      }
+    }
+    var next = /^#[0-9a-fA-F]{6}$/.test(raw) ? raw.toLowerCase() : NS.DEFAULT_PALETTE;
+    if (next === NS.state.palette) {
+      return false;
+    }
+    NS.state.palette = next;
+    if (NS.applyTheme) {
+      NS.applyTheme(next, NS.els.backdrop);
+    }
+    return true;
+  };
+
   function saveSettingsFields() {
     var values = {};
     var idInput = document.getElementById('igdbClientId');
@@ -131,6 +153,7 @@
 
   function refreshAndRender() {
     var api = NS.bridge();
+    NS.refreshTheme();
     NS.refreshPlatforms();
     if (NS.state.view === 'games') {
       NS.refreshGames();
@@ -224,9 +247,7 @@
     NS.els.emptyPlatformActions = NS.$('emptyPlatformActions');
     NS.els.modalRoot = NS.$('modalRoot');
 
-    if (NS.applyTheme) {
-      NS.applyTheme(NS.DEFAULT_PALETTE, NS.els.backdrop);
-    }
+    NS.refreshTheme();
     NS.bindStatic();
     NS.refreshPlatforms();
     NS.refreshArtStatus();

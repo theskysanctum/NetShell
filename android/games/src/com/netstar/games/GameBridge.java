@@ -12,6 +12,11 @@ final class GameBridge {
     }
 
     @JavascriptInterface
+    public String getPalette() {
+        return host.getPalette();
+    }
+
+    @JavascriptInterface
     public String getPlatforms() {
         return host.catalog().getPlatformsJson();
     }
