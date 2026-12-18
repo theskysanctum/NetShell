@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/theskysanctum/netstar-launcher/internal/core/apikeys"
+	"github.com/theskysanctum/netstar-launcher/internal/core/gamingpaths"
 	"github.com/theskysanctum/netstar-launcher/internal/core/launcherplace"
 	"github.com/theskysanctum/netstar-launcher/internal/core/parental"
 	"github.com/theskysanctum/netstar-launcher/internal/core/recents"
@@ -27,6 +28,7 @@ type Shell struct {
 	place    *launcherplace.Store
 	recents  *recents.Store
 	parental *parental.Store
+	paths    *gamingpaths.Store
 
 	// HideWindow puts the launcher away without quitting.
 	HideWindow func()
@@ -36,6 +38,9 @@ type Shell struct {
 	PrefsChanged func(map[string]any)
 	// ParentalChanged is called when the Adult section locks or opens.
 	ParentalChanged func(unlocked bool)
+	// ChooseFolder shows the platform folder picker and returns the chosen folder.
+	// cancelled is true when the user closed the picker without choosing.
+	ChooseFolder func(title, button, start string) (folder string, cancelled bool)
 
 	mu sync.Mutex
 }
@@ -50,6 +55,7 @@ func New(profileDir string, version string, windowed bool) *Shell {
 		keys:     apikeys.New(profileDir),
 		place:    launcherplace.New(profileDir),
 		recents:  recents.New(profileDir),
+		paths:    gamingpaths.New(profileDir),
 	}
 	s.parental = parental.New(profileDir)
 	s.parental.OnChange = func(unlocked bool) {
@@ -140,6 +146,33 @@ func (s *Shell) AddRecent(entry map[string]any) []map[string]any {
 // ClearRecents empties the recent list.
 func (s *Shell) ClearRecents() []map[string]any {
 	return s.recents.Clear()
+}
+
+// GamingPaths returns the shared games and emulators folders.
+func (s *Shell) GamingPaths() map[string]any {
+	return s.paths.Describe()
+}
+
+// ChooseGamingPath shows the folder picker for a kind (roms, emulators or pool)
+// and applies the choice.
+func (s *Shell) ChooseGamingPath(kind string) map[string]any {
+	title, button, start, ok := s.paths.Choose(kind)
+	if !ok {
+		return map[string]any{"ok": false, "error": "That is not a folder NetStar Launcher knows."}
+	}
+	if s.ChooseFolder == nil {
+		return map[string]any{"ok": false, "error": "The folder picker is not available."}
+	}
+	folder, cancelled := s.ChooseFolder(title, button, start)
+	if cancelled || folder == "" {
+		return map[string]any{"ok": false, "cancelled": true}
+	}
+	return s.paths.Apply(kind, folder)
+}
+
+// RemoveGamingPool drops one pool folder from the shared paths.
+func (s *Shell) RemoveGamingPool(folder string) map[string]any {
+	return s.paths.RemovePool(folder)
 }
 
 // Parental returns the PIN state and whether the Adult section is open.
