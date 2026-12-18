@@ -8,22 +8,68 @@ A simple Android home screen for the NetStar family. The whole screen is one loc
 bridge to Android. Layout, colours and dialogs live in `android/assets`, so changes to the look
 need no native Android XML.
 
-It keeps NetStar Adapt and NetStar Remote as separate apps. A NetStar banner sits at the top; tap it to
-open a short menu with Adapter (NetStar Adapt), Escapes and Remote (NetStar Remote). Below the banner are
-only the apps you add yourself. There is no app drawer.
+It keeps NetStar Adapt, NetStar Remote, Escapes and Games as separate apps. A NetStar banner sits at
+the top; tap it to open a short menu with Adapter (NetStar Adapt), Escapes, Games (NetStar Games) and
+Remote (NetStar Remote), plus any future extension app that declares the NetStar extension API.
+Below the banner are only the apps you add yourself. There is no app drawer, and NetStar extension
+packages (and apps that an extension reports as hidden, such as Android games added in NetStar
+Games) stay out of the home list and the Add apps picker.
 
 ## What it does
 
 - **Works as the home screen.** It declares the `HOME` role, so Android can use it in place of the
   stock launcher.
-- **NetStar menu.** Tap the NetStar banner at the top to open a menu in alphabetical order:
-  Adapter, Escapes, Remote. Adapter opens NetStar Adapt, Escapes opens the NetStar Escapes Android
-  app (`com.netstar.escapes`), and Remote opens NetStar Remote. If an app is not installed, its menu
-  item opens that app's release page. The launcher does not copy their screens, status checks or
-  pairing logic; each app stays separate and handles its own work.
+- **NetStar menu and extensions.** Tap the NetStar banner at the top to open a menu in alphabetical
+  order: Adapter, Escapes, Games, Remote, plus any installed app that declares the extension API
+  (`com.netstar.action.EXTENSION`). Adapter opens NetStar Adapt, Escapes opens the NetStar Escapes
+  Android app (`com.netstar.escapes`), Games opens NetStar Games (`com.netstar.games`), and Remote
+  opens NetStar Remote. If a known app is not installed, its menu item opens that app's release page.
+  Installed entries show the app's real icon. The launcher does not copy their screens, status
+  checks or pairing logic; each app stays separate and handles its own work.
   - NetStar Adapt: <https://github.com/theskysanctum/netstar-adapt>
   - NetStar Remote (repository `netstar-connect`): <https://github.com/theskysanctum/netstar-remote>
   - Escapes (Android app `netstar-escapes-android`): <https://github.com/theskysanctum/netstar-escapes-android/releases/latest>
+  - NetStar Games: built in this repository (`android/games`), attached to the same releases as
+    `NetStarGames.apk`
+- **Extension API and hidden apps.** An extension app declares one entry activity with action
+  `com.netstar.action.EXTENSION`, category `DEFAULT`, and metadata for id, title, optional hidden
+  apps authority and optional update repository/asset. The launcher finds extensions with a package
+  query, shows them in the menu, and hides all extension packages from Home and Add apps. An
+  extension can also expose a ContentProvider (protected by the signature permission
+  `com.netstar.launcher.permission.READ_EXTENSION_DATA`) that returns launchable component keys to
+  hide. The launcher reads it on start, resume and package changes. NetStar Games uses this to
+  report Android games added to its list, so adding one removes it from Home automatically; removing
+  it from Games makes it available in Add apps again (it does not pin itself back to Home).
+  Adapter, Escapes and Remote stay in the menu through built-in entries until their own apps add
+  the extension declaration; then the launcher picks them up with no change.
+- **NetStar Games.** A separate app (`com.netstar.games`, `NetStarGames.apk`) with its own launcher
+  entry, icon, Settings and WebView page. The first screen lists platforms: Android first, then ROM
+  platforms found, each with a game count. Tap a platform to see its games as a list with the title
+  on the left and box art on the right, like the home app rows. Back returns to the platform list,
+  then leaves Games. No details panel, achievements or search in this version.
+  - **Android games.** Tap **Add Android games** to tick installed game apps (GAME category or the
+    system game flag). Tap a row to open it; long-press for Remove from games, App info and
+    Uninstall (user apps only). Ticked apps live in Games' own `game_apps` preference.
+  - **ROM folders.** Default sources are internal storage `/storage/emulated/0/roms/<slug>/` and
+    `/storage/emulated/0/<slug>/`, where `<slug>` is a RetroArch/Batocera platform slug from
+    `vendor/netstar-core/data/platforms.json` (copied to Games assets), for example `nes`, `snes`,
+    `gb`, `gba`, `megadrive`, `n64`, `nds`, `psx`, `psp`, `gamecube`, `wii`, `mame`. The platform
+    table supplies the display name and the allowed file extensions. Games asks for Android's
+    All files access permission to read those folders; without it Android games still work. Extra
+    folders can be added with the system folder picker; inside them, slug-named folders use the
+    slug and other folders guess the platform from the extension table. The game list is cached
+    separately from apps.json and rescanned when folders change or when Refresh now is tapped.
+  - **Emulators.** Games Settings has a drop-down per ROM platform: Ask Android (Open with), or an
+    installed emulator from RetroArch, PPSSPP, Dolphin or DuckStation. A chosen emulator gets an
+    ACTION_VIEW intent with the ROM and a temporary read grant; if none is chosen or it is missing,
+    Android's Open with chooser opens. RetroArch gets its content activity: a real path for internal
+    storage or a document link for extra/SD folders, with no core name (it uses its installed
+    cores). No core checks or downloads and no bios setup.
+  - **Box art (IGDB, optional).** With no keys, everything works with letter tiles or app icons
+    and a small "Add IGDB keys for box art" hint. Games Settings stores the Twitch Client ID and
+    Client Secret as plain text; with keys, one background worker looks up titles by platform,
+    downloads covers once and caches them in the app's files. Bad keys show a message and stop the
+    worker; **Look up box art** retries.
 - **Escapes wallpaper behind home.** While the NetStar Escapes live wallpaper is set as the phone
   wallpaper, the home window turns transparent and the banner, app rows and dialogs sit on it as
   dark glass panels. With any other wallpaper the launcher stays dark and opaque.
@@ -38,9 +84,19 @@ only the apps you add yourself. There is no app drawer.
   (16 colour families, each in 8 tones). One colour sets the accent and a deeper secondary; the
   shades, glows and gradients come from that colour, and the backdrop stays black. The choice is
   saved on the phone.
-- **Settings.** Tap the gear in the top right to open Settings. Turn on **Allow notifications** to let
-  NetStar show notifications pushed to it, and tap **Send test notification** to check. Android 13
-  and newer asks for notification permission the first time.
+- **Settings (full screen).** Tap the gear in the top right to open Settings as a full-screen window
+  with its own top bar (Back on the left, "Settings" beside it). Back closes Settings first. Turn on
+  **Allow notifications** to let NetStar show notifications pushed to it, and tap **Send test
+  notification** to check. Android 13 and newer asks for notification permission the first time.
+- **Updates.** Settings starts with an **Updates** section listing NetStar Launcher, NetStar Games
+  and every installed extension or known NetStar app, with installed and available versions.
+  **Check for updates** asks GitHub Releases for each app's repository (results are cached for ten
+  minutes). **Update** downloads the APK, checks the package name and version code, and opens
+  Android's own install prompt; the first time, Android asks you to allow installs for NetStar
+  Launcher. **Update all** starts the updates one at a time because Android asks you to confirm each
+  install. Each app also has its own updater: NetStar Games Settings has **App update** for Games
+  itself, and extensions can declare their own repository/asset metadata. Adapter, Escapes and
+  Remote use their existing GitHub repositories.
 - **Send phone notifications to Windows.** Settings has a **Send to Windows** section. Turn on
   **Allow notification access** so Android lets NetStar read this phone's notifications. Then tap
   **Search for computers**, choose the NetStar Launcher computer on the same Wi-Fi, and the phone
@@ -73,8 +129,15 @@ adb install -r android/NetStarLauncher.apk
 ```
 
 Then press Home and choose **NetStar Launcher** as the default home app (Settings → Apps → Default
-apps → Home app on most phones). NetStar Remote, NetStar Adapt and NetStar Escapes are optional installs.
-Each NetStar menu item opens the app when it is installed, or the release page when it is not.
+apps → Home app on most phones). Install NetStar Games too:
+
+```sh
+adb install -r android/NetStarGames.apk
+```
+
+NetStar Remote, NetStar Adapt and NetStar Escapes are optional installs. Each known NetStar menu
+item opens the app when it is installed, or the release page when it is not. NetStar Games is the
+reference extension app and implements the full extension contract below.
 
 ## Run on Windows (one step)
 
@@ -95,10 +158,11 @@ permission.
 
 ## Releases
 
-The current release candidate is `android-1.0.0-rc9` (version name `1.0.0-rc9`). Pushing a tag that
-starts with `android-` runs the Android APK workflow and publishes a GitHub prerelease with
-`NetStarLauncher.apk` attached. The download page at
-<https://theskysanctum.com/netstar-launcher/download/> links to that APK directly.
+The current release candidate is `android-1.0.0-rc10` (version name `1.0.0-rc10`; NetStar Games is
+at version name `1.0.1`). Pushing a tag that starts with `android-` runs the Android APK workflow
+and publishes a GitHub prerelease with both `NetStarLauncher.apk` and `NetStarGames.apk` attached.
+The download page at <https://theskysanctum.com/netstar-launcher/download/> links to the launcher APK
+directly. NetStar Launcher and NetStar Games keep separate manifest versions.
 
 ## Build
 
@@ -111,15 +175,18 @@ export ANDROID_HOME=/path/to/android-sdk
 bash scripts/build-android.sh
 ```
 
-The script uses `aapt2`, `javac`, `d8`, `zipalign` and `apksigner`, and writes
-`android/NetStarLauncher.apk`. `aapt2 link -A android/assets` packs the WebView page into the
-APK. `android/debug.keystore` is committed on purpose: local builds and CI builds use this one
-throwaway debug key (store and key pass `android`), so a new APK installs over the previous one and
-keeps the saved home apps. The key is not a secret and not a publisher identity. If the file is
-missing, the script creates a new throwaway key.
+The script uses `aapt2`, `javac`, `d8`, `zipalign` and `apksigner`, and writes both
+`android/NetStarLauncher.apk` and `android/NetStarGames.apk` into separate build folders.
+`aapt2 link -A` packs each app's WebView assets into its APK. The shared sources in
+`android/shared` (extension contract, updater, APK provider) are compiled into both apps.
+`android/debug.keystore` is committed on purpose: local builds and CI builds use this one throwaway
+debug key (store and key pass `android`), so a new APK installs over the previous one, keeps the
+saved home apps, and lets NetStar Games use the launcher's signature-level extension permission. The
+key is not a secret and not a publisher identity. If the file is missing, the script creates a new
+throwaway key.
 
-The GitHub Actions workflow (`.github/workflows/android-apk.yml`) runs the same build on every push and pull
-request and uploads the APK as the `netstar-launcher` artifact.
+The GitHub Actions workflow (`.github/workflows/android-apk.yml`) runs the same build on every push
+and pull request and uploads the APKs as the `netstar-launcher` and `netstar-games` artifacts.
 
 ## Project layout
 
@@ -154,8 +221,19 @@ request and uploads the APK as the `netstar-launcher` artifact.
   the notification listener service, the foreground link service (`connectedDevice`) and the
   permission that opens the system uninstall screen.
 - `android/res/xml/network_security_config.xml` — allows plain HTTP to the paired LAN computer.
+- `android/src/com/netstar/launcher/ExtensionCatalog.java` — extension discovery, built-in NetStar
+  menu entries, hidden-apps provider reads, update targets and extension icons.
+- `android/shared/com/netstar/extension/ExtensionContract.java` — shared extension/update metadata
+  constants and provider method names.
+- `android/shared/com/netstar/common/Updater.java` — shared GitHub Releases checker, APK download,
+  package/version verification and install prompt; caches results for ten minutes.
+- `android/shared/com/netstar/common/ApkProvider.java` — internal provider that hands downloaded
+  update APKs to Android's installer.
+- `android/games/` — NetStar Games app: manifest and icon resources, `src/com/netstar/games`
+  (`MainActivity`, `GameBridge`, `GameCatalog`, `GameLauncher`, `GameMetadata`, `HiddenAppsProvider`,
+  `RomFileProvider`), and WebView assets (UI, copied platform table, styles/theme).
 - `android/res/` — app icon, dark window style and colours. No native screen layouts.
-- `scripts/build-android.sh` — SDK-only build script.
+- `scripts/build-android.sh` — SDK-only build script for both APKs.
 - `scripts/shots-android.js` — renders `android/assets/index.html` in Electron with sample apps and
   saves the download page snapshots in `docs/img`.
 - `scripts/setup-windows.ps1` — one-step Windows setup: installs JDK, Android SDK and emulator,
@@ -163,7 +241,46 @@ request and uploads the APK as the `netstar-launcher` artifact.
 
 ## Integration notes
 
-- The launcher uses package `com.netstar.launcher`.
+- The launcher uses package `com.netstar.launcher`; NetStar Games uses `com.netstar.games`.
+- **Extension contract.** An extension app declares one exported activity with `ACTION_MAIN` /
+  `CATEGORY_LAUNCHER` (optional normal app entry), and an intent filter for
+  `com.netstar.action.EXTENSION` / `CATEGORY_DEFAULT` with this metadata on the activity:
+
+  ```xml
+  <meta-data android:name="com.netstar.extension.ID" android:value="games" />
+  <meta-data android:name="com.netstar.extension.TITLE" android:value="Games" />
+  <meta-data android:name="com.netstar.extension.HIDDEN_APPS_AUTHORITY"
+      android:value="com.netstar.games.hidden" />
+  <meta-data android:name="com.netstar.extension.UPDATE_REPO"
+      android:value="theskysanctum/netstar-launcher" />
+  <meta-data android:name="com.netstar.extension.UPDATE_ASSET"
+      android:value="NetStarGames.apk" />
+  ```
+
+  `TITLE` falls back to the app label. `HIDDEN_APPS_AUTHORITY`, `UPDATE_REPO` and `UPDATE_ASSET`
+  are optional. The launcher queries the action, merges with its built-in entries for Adapter,
+  Escapes, Games and Remote, sorts by title, and shows the app's real icon when installed.
+- **Hidden apps provider.** An extension that wants to hide launchable apps exposes a provider
+  with `android:readPermission="com.netstar.launcher.permission.READ_EXTENSION_DATA"` (signature
+  permission declared by the launcher; all NetStar APKs are signed with the committed debug key).
+  The launcher calls `ContentResolver.call("content://<authority>", "list_hidden_apps", null, null)`
+  and reads the string list under the bundle key `keys`. Returned items are launchable component keys
+  (`package/activity`). NetStar Games returns its `game_apps` preference this way.
+- **Updates.** Each app's target is `{id,title,package,repo,asset}`. `Updater.checkAll` reads
+  `https://api.github.com/repos/<repo>/releases?per_page=10` (newest non-draft release with the
+  matching `.apk` asset, or the first `.apk`), downloads it to `cacheDir/updates`, reads package name
+  and version code with `PackageManager.getPackageArchiveInfo`, and reports an update only when the
+  package matches and the version code is newer. Installing uses `ApkProvider` (`<package>.apk`) and
+  Android's install prompt; `REQUEST_INSTALL_PACKAGES` and the per-app "Install unknown apps"
+  setting are required. Results are cached in `updates_cache.json` for ten minutes. `Updater` also
+  reads an optional `updater_api_base` preference for local release-stub tests.
+- **Games data.** ROM files in internal storage are read directly with All files access
+  (`MANAGE_EXTERNAL_STORAGE` on Android 11+, `READ_EXTERNAL_STORAGE` up to Android 10); extra folders
+  use persisted document-tree permissions. Internal ROM links go through `RomFileProvider`
+  (`com.netstar.games.roms`) so emulators get a content URI with a read grant. IGDB lookups use
+  `https://id.twitch.tv/oauth2/token`, `https://api.igdb.com/v4/{platforms,games}` and
+  `https://images.igdb.com/igdb/image/upload/t_cover_big/<image_id>.jpg`; optional
+  `igdb_base_url`, `igdb_token_url` and `igdb_image_base` preferences exist for local stub tests.
 - NetStar Remote is queried as `com.netstar.remote`; NetStar Adapt is queried as
   `com.netstar.adapt` and also `com.example.usbnetworkadapter`, the package name its published
   Phone2Net APK still uses; NetStar Escapes is queried as `com.netstar.escapes`.
@@ -189,7 +306,14 @@ request and uploads the APK as the `netstar-launcher` artifact.
   `is24Hour`, `openTile`, `launchApp`, `appInfo`, `uninstall`, `toast`, `notificationsEnabled`,
   `requestNotificationPermission`, `openNotificationSettings`, `sendTestNotification`,
   `relayStatus`, `findComputers`, `connectComputer`, `forgetComputer`,
-  `relayNotificationsEnabled`, `openRelayNotificationSettings`, `sendTestRelay`, `getAppIcon`.
+  `relayNotificationsEnabled`, `openRelayNotificationSettings`, `sendTestRelay`, `getAppIcon`,
+  `getExtensions`, `openExtension`, `checkUpdates`, `installUpdate`.
+- The NetStar Games WebView bridge (`window.NetStar`) methods: `getPlatforms`, `getGames`,
+  `getGamesVersion`, `getGameArt`, `getGameIcon`, `getAndroidGameChoices`, `getGameApps`,
+  `setGameApps`, `launchGame`, `appInfo`, `uninstall`, `toast`, `hasStorageAccess`,
+  `requestStorageAccess`, `getRomFolders`, `addRomFolder`, `removeRomFolder`, `refreshGames`,
+  `getEmulatorSettings`, `setPlatformEmulator`, `getIgdbSettings`, `saveIgdbSettings`,
+  `getArtStatus`, `startArtLookup`, `openUrl`, `checkSelfUpdate`, `installSelfUpdate`.
 - Push a notification from adb or another NetStar app (the notification appears only after the
   user allows notifications in Settings):
 

@@ -15,6 +15,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html,
 body {
   margin: 0;
@@ -204,6 +208,20 @@ button {
   border: 1px solid rgba(var(--accent-rgb), 0.55);
   padding: 9px;
   color: var(--accent);
+}
+
+.games-icon {
+  background: linear-gradient(315deg, var(--accent-fill), var(--accent));
+}
+
+.netstar-letter-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(315deg, var(--accent-fill), var(--accent));
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 700;
 }
 
 .netstar-app-icon svg {
@@ -708,6 +726,154 @@ button {
 
 .settings-row:disabled {
   opacity: 0.6;
+}
+
+/* Full-screen Settings --------------------------------------------------------------------- */
+
+.fullscreen-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--bg);
+  animation: overlay-in 0.14s ease;
+}
+
+.fullscreen-card {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 86% 3%, rgba(var(--accent-rgb), 0.16) 0, transparent 360px),
+    var(--bg);
+}
+
+.fullscreen-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 16px 12px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.fullscreen-back {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fullscreen-back:active {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.fullscreen-back svg {
+  width: 26px;
+  height: 26px;
+  display: block;
+}
+
+.fullscreen-title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.fullscreen-card .modal-body {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 8px 0 28px;
+}
+
+.update-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.update-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.update-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.update-title {
+  display: block;
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.update-hint {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.update-button {
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(var(--accent-rgb), 0.4);
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.update-button:active {
+  background: rgba(var(--accent-rgb), 0.26);
+}
+
+.update-button:disabled {
+  opacity: 0.6;
+}
+
+.update-actions {
+  display: flex;
+  gap: 0;
+  padding: 0 20px 4px;
+  flex-wrap: wrap;
+}
+
+.update-action {
+  width: auto;
+  flex: 1 1 160px;
+  margin: 4px 0 8px;
+}
+
+.update-action + .update-action {
+  margin-left: 8px;
+}
+
+html.show-wallpaper .fullscreen-overlay {
+  background: var(--bg);
+}
+
+html.show-wallpaper .fullscreen-card {
+  background:
+    radial-gradient(circle at 86% 3%, rgba(var(--accent-rgb), 0.16) 0, transparent 360px),
+    var(--bg);
 }
 
 /* Escapes live wallpaper ------------------------------------------------------------------- */

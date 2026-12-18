@@ -11,29 +11,66 @@
     return NS.els;
   }
 
-  var NETSTAR_ITEMS = [
-    {
-      label: 'Adapter',
-      tile: 'netstar-adapt',
-      icon: 'netstar-adapt-icon',
+  var FALLBACK_ITEMS = [
+    { id: 'adapter', title: 'Adapter', iconKey: 'netstar-adapt', tile: 'netstar-adapt' },
+    { id: 'escapes', title: 'Escapes', iconKey: 'escapes', tile: 'escapes' },
+    { id: 'games', title: 'Games', iconKey: 'games', tile: '' },
+    { id: 'remote', title: 'Remote', iconKey: 'netstar-remote', tile: 'netstar-remote' }
+  ];
+
+  var EXTENSION_ICONS = {
+    'netstar-adapt': {
+      className: 'netstar-adapt-icon',
       svg: '<svg viewBox="0 0 24 24"><rect x="8.8" y="8.2" width="6.4" height="5.3" rx="0.8" fill="#ffffff"></rect><path d="M10.4 8.2V6.4M13.6 8.2V6.4M12 13.5V16.8" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" fill="none"></path></svg>'
     },
-    {
-      label: 'Escapes',
-      tile: 'escapes',
-      icon: 'escapes-icon',
+    'escapes': {
+      className: 'escapes-icon',
       svg: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5" fill="none" stroke="#ffffff" stroke-width="1.8"></rect><circle cx="8.5" cy="10" r="1.5" fill="#ffffff"></circle><path d="M4.5 16.5l4.5-3.8 3.2 2.8 2.6-2 4.7 3" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>'
     },
-    {
-      label: 'Remote',
-      tile: 'netstar-remote',
-      icon: 'netstar-remote-icon',
+    'games': {
+      className: 'games-icon',
+      svg: '<svg viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="10.5" rx="2.4" fill="none" stroke="#ffffff" stroke-width="1.8"></rect><path d="M8.2 10.2v4.1M6.15 12.25h4.1" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round"></path><circle cx="15.4" cy="11.1" r="1" fill="#ffffff"></circle><circle cx="17.7" cy="13.3" r="1" fill="#ffffff"></circle></svg>'
+    },
+    'netstar-remote': {
+      className: 'netstar-remote-icon',
       svg: '<svg viewBox="0 0 24 24"><path d="M13.68 3.36L6.72 13.44H11.04L9.6 20.88L17.28 10.08H12.48Z" fill="currentColor"></path></svg>'
     }
-  ];
+  };
+
+  function netstarItems(api) {
+    var loaded = null;
+    if (api && typeof api.getExtensions === 'function') {
+      try {
+        var raw = api.getExtensions();
+        var parsed = JSON.parse(raw || '[]');
+        if (Array.isArray(parsed)) {
+          loaded = parsed;
+        }
+      } catch (error) {
+        loaded = null;
+      }
+    }
+    if (!loaded || !loaded.length) {
+      return FALLBACK_ITEMS.slice();
+    }
+    return loaded.filter(function (item) {
+      return item && typeof item.id === 'string' && typeof item.title === 'string';
+    }).map(function (item) {
+      return {
+        id: item.id,
+        title: item.title,
+        package: item.package || '',
+        installed: !!item.installed,
+        icon: item.icon || '',
+        iconKey: item.iconKey || '',
+        releaseUrl: item.releaseUrl || ''
+      };
+    });
+  }
 
   function openNetStarMenu() {
     var state = NS.state;
+    var api = NS.bridge();
     state.modal = 'netstar';
     var parts = buildModal('NetStar', {
       footer: [{ label: 'Done', onClick: closeModal }]
@@ -41,27 +78,48 @@
     var list = document.createElement('div');
     list.className = 'app-list netstar-menu';
 
-    NETSTAR_ITEMS.forEach(function (item) {
+    netstarItems(api).forEach(function (item) {
       var row = document.createElement('button');
       row.type = 'button';
       row.className = 'app-row';
-      row.setAttribute('aria-label', item.label);
+      row.setAttribute('aria-label', item.title);
 
       var label = document.createElement('span');
       label.className = 'app-row-label';
-      label.textContent = item.label;
-
-      var icon = document.createElement('span');
-      icon.className = 'app-row-icon netstar-app-icon ' + item.icon;
-      icon.setAttribute('aria-hidden', 'true');
-      icon.innerHTML = item.svg;
+      label.textContent = item.title;
 
       row.appendChild(label);
-      row.appendChild(icon);
+
+      var iconSpec = EXTENSION_ICONS[item.iconKey || item.id] || EXTENSION_ICONS[item.id];
+      if (item.icon) {
+        var img = document.createElement('img');
+        img.className = 'app-row-icon';
+        img.alt = '';
+        img.draggable = false;
+        img.src = item.icon;
+        row.appendChild(img);
+      } else if (iconSpec) {
+        var icon = document.createElement('span');
+        icon.className = 'app-row-icon netstar-app-icon ' + iconSpec.className;
+        icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = iconSpec.svg;
+        row.appendChild(icon);
+      } else {
+        var tile = document.createElement('span');
+        tile.className = 'app-row-icon netstar-letter-icon';
+        tile.setAttribute('aria-hidden', 'true');
+        tile.textContent = String(item.title || '?').slice(0, 1).toUpperCase();
+        row.appendChild(tile);
+      }
+
       row.addEventListener('click', function () {
-        var api = NS.bridge();
         closeModal();
-        if (api) {
+        if (!api) {
+          return;
+        }
+        if (typeof api.openExtension === 'function') {
+          api.openExtension(item.id);
+        } else if (item.tile && typeof api.openTile === 'function') {
           api.openTile(item.tile);
         }
       });
@@ -243,6 +301,44 @@
   function showModal(parts) {
     els().modalRoot.textContent = '';
     els().modalRoot.appendChild(parts.overlay);
+  }
+
+  /** A full-screen window with its own top bar: Back button on the left and the title beside it. */
+  function buildFullScreen(titleText) {
+    var overlay = document.createElement('div');
+    overlay.className = 'fullscreen-overlay';
+
+    var card = document.createElement('div');
+    card.className = 'fullscreen-card';
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    card.setAttribute('aria-label', titleText);
+
+    var head = document.createElement('div');
+    head.className = 'fullscreen-head';
+
+    var backButton = document.createElement('button');
+    backButton.type = 'button';
+    backButton.className = 'fullscreen-back';
+    backButton.setAttribute('aria-label', 'Back');
+    backButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
+    backButton.addEventListener('click', closeModal);
+
+    var title = document.createElement('h2');
+    title.className = 'fullscreen-title';
+    title.textContent = titleText;
+
+    head.appendChild(backButton);
+    head.appendChild(title);
+
+    var body = document.createElement('div');
+    body.className = 'modal-body';
+
+    card.appendChild(head);
+    card.appendChild(body);
+    overlay.appendChild(card);
+
+    return { overlay: overlay, card: card, body: body };
   }
 
   function openThemeModal() {
@@ -456,6 +552,198 @@
     return row;
   }
 
+  function addSettingsUpdates(parts, api) {
+    var section = document.createElement('div');
+    section.className = 'settings-section';
+    section.textContent = 'UPDATES';
+    parts.body.appendChild(section);
+
+    if (!api || typeof api.checkUpdates !== 'function' || typeof api.installUpdate !== 'function') {
+      var unavailable = document.createElement('div');
+      unavailable.className = 'settings-note';
+      unavailable.textContent = 'Updates are available in the NetStar Launcher Android app.';
+      parts.body.appendChild(unavailable);
+      return;
+    }
+
+    var list = document.createElement('div');
+    list.className = 'update-list';
+    parts.body.appendChild(list);
+
+    var note = document.createElement('div');
+    note.className = 'settings-note';
+    note.textContent = 'Checking for updates…';
+    parts.body.appendChild(note);
+
+    var actions = document.createElement('div');
+    actions.className = 'update-actions';
+    parts.body.appendChild(actions);
+
+    var checkButton = document.createElement('button');
+    checkButton.type = 'button';
+    checkButton.className = 'settings-action update-action';
+    checkButton.textContent = 'Check for updates';
+    actions.appendChild(checkButton);
+
+    var allButton = document.createElement('button');
+    allButton.type = 'button';
+    allButton.className = 'settings-action update-action';
+    allButton.textContent = 'Update all';
+    allButton.disabled = true;
+    actions.appendChild(allButton);
+
+    var loading = false;
+
+    function runUpdate(packageName, button, fromAll) {
+      if (!packageName) {
+        return;
+      }
+      if (button) {
+        button.disabled = true;
+        button.textContent = 'Downloading…';
+      }
+      note.textContent = 'Downloading update…';
+      setTimeout(function () {
+        var result = null;
+        try {
+          result = parseBridgeJson(api.installUpdate(packageName), null);
+        } catch (error) {
+          result = null;
+        }
+        if (result && result.ok) {
+          note.textContent = fromAll
+            ? 'Finish installing the update in Android, then tap Update all for the next one.'
+            : (result.message || 'Android will ask you to confirm the update.');
+          if (api.toast) {
+            api.toast(result.message || 'Android installer opened.');
+          }
+          return;
+        }
+        note.textContent = (result && result.message) || 'Could not install the update.';
+        if (button) {
+          button.disabled = false;
+          button.textContent = 'Update';
+        }
+      }, 40);
+    }
+
+    function render(response) {
+      list.textContent = '';
+      allButton.disabled = true;
+      if (!response || !response.ok) {
+        note.textContent = (response && response.message) || 'Could not check for updates.';
+        return;
+      }
+      var updates = Array.isArray(response.updates) ? response.updates : [];
+      if (!updates.length) {
+        note.textContent = 'No NetStar apps found to update.';
+        return;
+      }
+      var available = 0;
+      var failed = 0;
+      updates.forEach(function (update) {
+        if (!update || !update.title) {
+          return;
+        }
+        var row = document.createElement('div');
+        row.className = 'update-row';
+
+        var text = document.createElement('div');
+        text.className = 'update-text';
+        var title = document.createElement('span');
+        title.className = 'update-title';
+        title.textContent = update.title;
+        var hint = document.createElement('span');
+        hint.className = 'update-hint';
+        var installed = update.installedVersion ? 'Installed ' + update.installedVersion : '';
+        if (update.available) {
+          available++;
+          hint.textContent = installed + '\u2003→\u2003' + (update.availableVersion || 'new version');
+        } else if (update.status === 'error' || update.status === 'no-source') {
+          if (update.status === 'error') {
+            failed++;
+          }
+          hint.textContent = (installed ? installed + ' · ' : '') + (update.message || 'No update source');
+        } else {
+          hint.textContent = (installed ? installed + ' · ' : '') + 'Up to date';
+        }
+        text.appendChild(title);
+        text.appendChild(hint);
+        row.appendChild(text);
+
+        if (update.available && update.package) {
+          var button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'update-button';
+          button.textContent = 'Update';
+          button.setAttribute('aria-label', 'Update ' + update.title);
+          button.addEventListener('click', function () {
+            runUpdate(update.package, button, false);
+          });
+          button.clickAll = function () {
+            if (!button.disabled) {
+              runUpdate(update.package, button, true);
+            }
+          };
+          row.appendChild(button);
+        }
+        list.appendChild(row);
+      });
+      allButton.disabled = available === 0;
+      if (available === 0) {
+        note.textContent = failed > 0
+          ? 'Could not check some apps. Check your connection and try again.'
+          : 'All NetStar apps are up to date.';
+      } else {
+        note.textContent = available === 1
+          ? '1 update is ready. Android asks you to confirm each install.'
+          : available + ' updates are ready. Android asks you to confirm each install.';
+      }
+    }
+
+    function load(force) {
+      if (loading) {
+        return;
+      }
+      loading = true;
+      checkButton.disabled = true;
+      allButton.disabled = true;
+      note.textContent = 'Checking for updates…';
+      setTimeout(function () {
+        var response = null;
+        try {
+          response = parseBridgeJson(api.checkUpdates(!!force), null);
+        } catch (error) {
+          response = null;
+        }
+        loading = false;
+        checkButton.disabled = false;
+        if (!response) {
+          note.textContent = 'Could not check for updates. Check your connection and try again.';
+          return;
+        }
+        render(response);
+      }, 40);
+    }
+
+    checkButton.addEventListener('click', function () {
+      load(true);
+    });
+    allButton.addEventListener('click', function () {
+      var first = list.querySelector('.update-button');
+      if (!first) {
+        allButton.disabled = true;
+        return;
+      }
+      if (typeof first.clickAll === 'function') {
+        first.clickAll();
+      } else {
+        first.click();
+      }
+    });
+    load(false);
+  }
+
   function openSettingsModal() {
     var state = NS.state;
     var api = NS.bridge();
@@ -469,9 +757,8 @@
     }
 
     state.modal = 'settings';
-    var parts = buildModal('Settings', {
-      footer: [{ label: 'Done', onClick: closeModal }]
-    });
+    var parts = buildFullScreen('Settings');
+    addSettingsUpdates(parts, api);
 
     var section = document.createElement('div');
     section.className = 'settings-section';

@@ -60,6 +60,8 @@ final class AppCatalog {
     private final Object lock = new Object();
     private String cachedJson;
     private int version;
+    private Set<String> hiddenPackages = Collections.emptySet();
+    private Set<String> hiddenKeys = Collections.emptySet();
 
     AppCatalog(Context context) {
         this.context = context.getApplicationContext();
@@ -99,6 +101,28 @@ final class AppCatalog {
         synchronized (lock) {
             return version;
         }
+    }
+
+    /**
+     * Sets the extension packages and hidden component keys removed from Home and Add apps.
+     * Returns true when the sets changed (and the saved list was dropped).
+     */
+    boolean setHiddenApps(Set<String> packages, Set<String> keys) {
+        Set<String> nextPackages = packages == null
+                ? Collections.<String>emptySet() : new HashSet<>(packages);
+        Set<String> nextKeys = keys == null
+                ? Collections.<String>emptySet() : new HashSet<>(keys);
+        boolean changed;
+        synchronized (lock) {
+            changed = !hiddenPackages.equals(nextPackages) || !hiddenKeys.equals(nextKeys);
+            if (!changed) {
+                return false;
+            }
+            hiddenPackages = nextPackages;
+            hiddenKeys = nextKeys;
+        }
+        invalidate();
+        return true;
     }
 
     /** Drops the cached list so the next read finds newly installed, removed or updated apps. */
@@ -169,6 +193,11 @@ final class AppCatalog {
             String key = activity.packageName + "/" + activity.name;
             if (!seen.add(key)) {
                 continue;
+            }
+            synchronized (lock) {
+                if (hiddenPackages.contains(activity.packageName) || hiddenKeys.contains(key)) {
+                    continue;
+                }
             }
             String label = "";
             try {
@@ -319,6 +348,11 @@ final class AppCatalog {
             String key = activity.packageName + "/" + activity.name;
             if (!seen.add(key)) {
                 continue;
+            }
+            synchronized (lock) {
+                if (hiddenPackages.contains(activity.packageName) || hiddenKeys.contains(key)) {
+                    continue;
+                }
             }
 
             String label = "";

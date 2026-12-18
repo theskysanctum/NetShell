@@ -1,8 +1,8 @@
 name: Android APK
 
-# Every push and pull request proves the launcher builds; a manual run also uploads the APK as a
-# workflow artifact. A tag that starts with android- (for example android-1.0.0-rc9) publishes the
-# APK as a GitHub prerelease with android/NetStarLauncher.apk attached.
+# Every push and pull request proves both Android apps build; a manual run also uploads the APKs as
+# workflow artifacts. A tag that starts with android- (for example android-1.0.0-rc10) publishes a
+# GitHub prerelease with NetStarLauncher.apk and NetStarGames.apk attached.
 on:
   push:
   pull_request:
@@ -50,31 +50,38 @@ jobs:
           fi
           echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
 
-      - name: Build the app
+      - name: Build both Android apps
         shell: bash
         run: bash scripts/build-android.sh
 
-      - name: Check the APK
+      - name: Check the APKs
         shell: bash
         run: |
           set -euo pipefail
-          apk='android/NetStarLauncher.apk'
-          if [ ! -f "$apk" ]; then
-            echo 'The build produced no APK.' >&2
-            exit 1
-          fi
-          bytes=$(stat -c %s "$apk")
-          echo "NetStarLauncher.apk: $((bytes / 1024)) KB"
-          if [ "$bytes" -lt 30000 ]; then
-            echo "The APK is only $bytes bytes, far under what a real build weighs. Refusing to continue." >&2
-            exit 1
-          fi
+          for apk in android/NetStarLauncher.apk android/NetStarGames.apk; do
+            if [ ! -f "$apk" ]; then
+              echo "The build produced no $apk." >&2
+              exit 1
+            fi
+            bytes=$(stat -c %s "$apk")
+            echo "$apk: $((bytes / 1024)) KB"
+            if [ "$bytes" -lt 30000 ]; then
+              echo "$apk is only $bytes bytes, far under what a real build weighs. Refusing to continue." >&2
+              exit 1
+            fi
+          done
 
-      - name: Keep the APK
+      - name: Keep the Launcher APK
         uses: actions/upload-artifact@v4
         with:
           name: netstar-launcher
           path: android/NetStarLauncher.apk
+
+      - name: Keep the Games APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: netstar-games
+          path: android/NetStarGames.apk
 
       - name: Publish the Android release candidate
         if: startsWith(github.ref, 'refs/tags/android-')
@@ -87,6 +94,10 @@ jobs:
             The NetStar Launcher Android release candidate, built from ${{ github.sha }}.
 
             Download `NetStarLauncher.apk` and install it on an Android 8 (API 26) or newer phone.
-            Allow your browser or file manager to install unknown apps first.
-          files: android/NetStarLauncher.apk
+            Download `NetStarGames.apk` too for the optional NetStar Games extension (or use
+            Settings → Updates in the launcher). Allow installs from your browser or file manager
+            the first time.
+          files: |
+            android/NetStarLauncher.apk
+            android/NetStarGames.apk
           fail_on_unmatched_files: true
