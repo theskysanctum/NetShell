@@ -159,9 +159,44 @@ public class MainActivity extends Activity {
     }
 
     private void handleBack() {
-        if (webView != null) {
-            webView.evaluateJavascript(
-                    "window.netstarHandleBack && window.netstarHandleBack()", null);
+        if (webView == null) {
+            return;
+        }
+        // The page closes the keyboard or a dialog first. If it has nothing to close, Back leaves
+        // the launcher when it was opened as a normal app; as the home screen it stays put.
+        webView.evaluateJavascript(
+                "window.netstarHandleBack && window.netstarHandleBack()",
+                new android.webkit.ValueCallback<String>() {
+                    @Override
+                    public void onReceiveValue(String handled) {
+                        if (!"true".equals(handled) && !isHomeScreen()) {
+                            finish();
+                        }
+                    }
+                });
+    }
+
+    /** True when this activity is the phone's home screen, either by role or by launch intent. */
+    private boolean isHomeScreen() {
+        Intent launch = getIntent();
+        if (launch != null && launch.hasCategory(Intent.CATEGORY_HOME)) {
+            return true;
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.app.role.RoleManager roles = getSystemService(android.app.role.RoleManager.class);
+                if (roles != null && roles.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME)) {
+                    return roles.isRoleHeld(android.app.role.RoleManager.ROLE_HOME);
+                }
+            }
+            Intent home = new Intent(Intent.ACTION_MAIN);
+            home.addCategory(Intent.CATEGORY_HOME);
+            android.content.pm.ResolveInfo info = getPackageManager()
+                    .resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+            return info != null && info.activityInfo != null
+                    && getPackageName().equals(info.activityInfo.packageName);
+        } catch (Exception error) {
+            return false;
         }
     }
 
@@ -183,6 +218,13 @@ public class MainActivity extends Activity {
                 }
             });
         }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        refreshPage();
     }
 
     @Override

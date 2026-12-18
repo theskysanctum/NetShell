@@ -1,5 +1,6 @@
 package com.netstar.launcher;
 
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
@@ -15,6 +16,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -26,12 +31,14 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Keeps the phone's launchable apps and their icons in memory. The JSON is built once and reused
- * on every Home return; it is rebuilt only when the launcher reports a package change.
+ * Keeps the phone's launchable apps in memory and on disk. The list is built once and reused on
+ * every Home return; it is rebuilt only when the launcher reports a package change. App icons are
+ * made only for the home apps that need them, so a cold start does not wait for every app icon.
  */
 final class AppCatalog {
 
     private static final int ICON_PX = 72;
+    private static final String CACHE_FILE = "apps.json";
 
     private final Context context;
     private final Map<String, String> iconCache = new HashMap<>();
@@ -49,7 +56,15 @@ final class AppCatalog {
                 return cachedJson;
             }
         }
+        String saved = readCache();
+        if (saved != null) {
+            synchronized (lock) {
+                cachedJson = saved;
+                return cachedJson;
+            }
+        }
         String json = loadAppsJson();
+        writeCache(json);
         synchronized (lock) {
             cachedJson = json;
             version++;
@@ -67,7 +82,98 @@ final class AppCatalog {
     void invalidate() {
         synchronized (lock) {
             cachedJson = null;
+            iconCache.clear();
             version++;
+        }
+        deleteCache();
+    }
+
+    /** One app icon as a data URL, made on demand and kept for this process. Blocking. */
+    String getIcon(String key) {
+        if (key == null || key.isEmpty()) {
+            return "";
+        }
+        synchronized (lock) {
+            String saved = iconCache.get(key);
+            if (saved != null) {
+                return saved;
+            }
+        }
+        String icon = "";
+        try {
+            ComponentName component = ComponentName.unflattenFromString(key);
+            if (component != null) {
+                Drawable drawable = context.getPackageManager().getActivityIcon(component);
+                icon = drawableToDataUrl(drawable);
+            }
+        } catch (Exception error) {
+            icon = "";
+        }
+        synchronized (lock) {
+            iconCache.put(key, icon);
+        }
+        return icon;
+    }
+
+    private File cacheFile() {
+        return new File(context.getFilesDir(), CACHE_FILE);
+    }
+
+    private String readCache() {
+        File file = cacheFile();
+        if (!file.isFile()) {
+            return null;
+        }
+        FileInputStream in = null;
+        try {
+            in = new FileInputStream(file);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = in.read(buffer)) != -1) {
+                out.write(buffer, 0, count);
+            }
+            String text = new String(out.toByteArray(), StandardCharsets.UTF_8);
+            return text.startsWith("[") ? text : null;
+        } catch (Exception error) {
+            return null;
+        } finally {
+            if (in != null) {
+                try {
+                    in.close();
+                } catch (Exception ignored) {
+                    // Already closed.
+                }
+            }
+        }
+    }
+
+    private void writeCache(String json) {
+        FileOutputStream out = null;
+        try {
+            out = new FileOutputStream(cacheFile());
+            out.write(json.getBytes(StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+            // A failed cache write only means the next cold start builds the list again.
+        } finally {
+            if (out != null) {
+                try {
+                    out.close();
+                } catch (Exception ignored) {
+                    // Already closed.
+                }
+            }
+        }
+    }
+
+    private void deleteCache() {
+        try {
+            File file = cacheFile();
+            if (file.exists()) {
+                file.delete();
+            }
+        } catch (Exception ignored) {
+            // A leftover cache file is overwritten the next time the list is built.
         }
     }
 
@@ -88,16 +194,13 @@ final class AppCatalog {
             final String packageName;
             final String activityName;
             final String label;
-            final String icon;
             final boolean system;
 
-            Row(String key, String packageName, String activityName, String label,
-                String icon, boolean system) {
+            Row(String key, String packageName, String activityName, String label, boolean system) {
                 this.key = key;
                 this.packageName = packageName;
                 this.activityName = activityName;
                 this.label = label;
-                this.icon = icon;
                 this.system = system;
             }
         }
@@ -132,20 +235,10 @@ final class AppCatalog {
                 label = activity.packageName;
             }
 
-            String icon = iconCache.get(key);
-            if (icon == null) {
-                try {
-                    icon = drawableToDataUrl(info.loadIcon(packageManager));
-                } catch (Exception error) {
-                    icon = "";
-                }
-                iconCache.put(key, icon);
-            }
-
             boolean system = activity.applicationInfo != null
                     && (activity.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
 
-            rows.add(new Row(key, activity.packageName, activity.name, label, icon, system));
+            rows.add(new Row(key, activity.packageName, activity.name, label, system));
         }
 
         final Collator collator = Collator.getInstance();
@@ -169,7 +262,6 @@ final class AppCatalog {
                 object.put("package", row.packageName);
                 object.put("activity", row.activityName);
                 object.put("label", row.label);
-                object.put("icon", row.icon);
                 object.put("system", row.system);
                 array.put(object);
             }
