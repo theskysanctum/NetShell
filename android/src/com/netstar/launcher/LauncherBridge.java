@@ -25,6 +25,11 @@ final class LauncherBridge {
     }
 
     @JavascriptInterface
+    public String getAppIcon(String key) {
+        return host.catalog().getIcon(key);
+    }
+
+    @JavascriptInterface
     public String getPinned() {
         return new JSONArray(host.readPinned()).toString();
     }

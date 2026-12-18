@@ -104,8 +104,19 @@
       icon.className = 'app-row-icon';
       icon.alt = '';
       icon.draggable = false;
-      if (app.icon) {
-        icon.src = app.icon;
+      var iconSrc = app.icon;
+      if (!iconSrc) {
+        var bridge = NS.bridge();
+        if (bridge && typeof bridge.getAppIcon === 'function') {
+          try {
+            iconSrc = bridge.getAppIcon(app.key);
+          } catch (error) {
+            iconSrc = '';
+          }
+        }
+      }
+      if (iconSrc) {
+        icon.src = iconSrc;
       }
 
       row.appendChild(label);

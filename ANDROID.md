@@ -54,10 +54,12 @@ only the apps you add yourself. There is no app drawer.
   keeps a live link open to the paired computer in a quiet foreground service, so Settings →
   Devices on Windows shows the phone as **Connected**. A reply typed to a phone notification on
   Windows then arrives on the phone as a notification.
-- **Cached app list.** The app list and icons are built once and kept in memory. Returning Home
-  reuses them without rebuilding rows; the list refreshes only after an app is installed, removed
-  or replaced.
-- **Clock and date** at the top. Back closes an open dialog, then stays on the home screen.
+- **Cached app list.** The app list is built once, saved on the phone and kept in memory. Returning
+  Home reuses it without rebuilding rows; the list refreshes only after an app is installed, removed
+  or replaced. Icons are made only for the apps on the home screen, so the home apps appear quickly.
+- **Clock and date** at the top. Back closes the keyboard first, then an open dialog. On the home
+  screen Back stays put; when the launcher was opened as a normal app, Back returns to the screen
+  before it.
 
 ## Install
 
@@ -90,7 +92,7 @@ permission.
 
 ## Releases
 
-The current release candidate is `android-1.0.0-rc7` (version name `1.0.0-rc7`). Pushing a tag that
+The current release candidate is `android-1.0.0-rc8` (version name `1.0.0-rc8`). Pushing a tag that
 starts with `android-` runs the Android APK workflow and publishes a GitHub prerelease with
 `NetStarLauncher.apk` attached. The download page at
 <https://theskysanctum.com/netstar-launcher/download/> links to that APK directly.
@@ -184,7 +186,7 @@ request and uploads the APK as the `netstar-launcher` artifact.
   `is24Hour`, `openTile`, `launchApp`, `appInfo`, `uninstall`, `toast`, `notificationsEnabled`,
   `requestNotificationPermission`, `openNotificationSettings`, `sendTestNotification`,
   `relayStatus`, `findComputers`, `connectComputer`, `forgetComputer`,
-  `relayNotificationsEnabled`, `openRelayNotificationSettings`, `sendTestRelay`.
+  `relayNotificationsEnabled`, `openRelayNotificationSettings`, `sendTestRelay`, `getAppIcon`.
 - Push a notification from adb or another NetStar app (the notification appears only after the
   user allows notifications in Settings):
 

@@ -95,7 +95,12 @@
         var result = NS.compareLabels(left.label, right.label);
         return result !== 0 ? result : NS.compareLabels(left.key, right.key);
       });
-      state.appsVersion = version;
+      // The catalog bumps its version when it builds a new list, so read it again after getApps.
+      try {
+        state.appsVersion = api.getAppsVersion ? api.getAppsVersion() : version;
+      } catch (error) {
+        state.appsVersion = version;
+      }
       result.appsChanged = true;
     }
 
@@ -207,7 +212,20 @@
     }
     NS.updateClock();
     if (NS.state.modal === 'settings' && NS.openSettingsModal) {
+      // Keep the place and any typed address when Settings redraws after a return from Android.
+      var oldBody = document.querySelector('#modalRoot .modal-body');
+      var oldScroll = oldBody ? oldBody.scrollTop : 0;
+      var oldInput = document.querySelector('#modalRoot .settings-input');
+      var typed = oldInput ? oldInput.value : '';
       NS.openSettingsModal();
+      var newBody = document.querySelector('#modalRoot .modal-body');
+      if (newBody) {
+        newBody.scrollTop = oldScroll;
+      }
+      var newInput = document.querySelector('#modalRoot .settings-input');
+      if (newInput && typed) {
+        newInput.value = typed;
+      }
     }
   }
 
@@ -216,6 +234,7 @@
   };
 
   window.netstarHandleBack = function () {
+    // Android hides an open keyboard before this runs; here Back closes an open dialog.
     if (NS.state.modal) {
       NS.closeModal();
       return true;
