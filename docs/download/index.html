@@ -103,6 +103,15 @@ h2{margin:0;color:var(--ink);font:800 clamp(1.7rem,3.4vw,2.5rem)/1.04 var(--disp
 .note{margin:1.1rem 0 0;padding:.9rem 1rem;border:1px solid var(--line);border-radius:.85rem;background:rgba(255,255,255,.025);color:var(--muted);font-size:.88rem;line-height:1.55}
 .note b{color:var(--soft)}
 
+/* Android limits */
+.limits{padding:2.2rem 0 .6rem}
+.limits h2{margin-bottom:.55rem}
+.limits-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-top:1.2rem}
+.limit{padding:1.1rem 1.2rem;border:1px solid var(--line);border-radius:.95rem;background:rgba(255,255,255,.025)}
+.limit h3{margin:0 0 .45rem;color:var(--ink);font:700 1.05rem/1.25 var(--display);letter-spacing:.01em}
+.limit p{margin:.35rem 0 0;color:var(--soft);font-size:.94rem;line-height:1.55}
+.limit b{color:var(--ice);font-weight:600}
+
 /* Snapshots */
 section.shots{padding:2.2rem 0 .6rem}
 .eyebrow{display:inline-flex;align-items:center;gap:.55rem;color:var(--cyan);font:700 .74rem/1 var(--display);letter-spacing:.17em;text-transform:uppercase;margin-bottom:.65rem}
@@ -139,6 +148,7 @@ footer{margin-top:3rem;border-top:1px solid var(--line);background:rgba(9,11,18,
   body{font-size:1rem;overflow-x:hidden}
   .hero{padding:2.7rem 0 1rem}
   .dl-grid{grid-template-columns:1fr}
+  .limits-grid{grid-template-columns:1fr}
   .gallery.console{grid-template-columns:1fr}
   .gallery.phones{grid-template-columns:repeat(2,minmax(0,1fr))}
   .footer-inner nav{margin-left:0}
@@ -195,20 +205,52 @@ footer{margin-top:3rem;border-top:1px solid var(--line);background:rgba(9,11,18,
       <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7.1 9.4a4.9 4.9 0 0 1 9.8 0zM8.6 7.8 6.9 6l.8-.8 1.8 2zM15.4 7.8l1.7-1.8-.8-.8-1.8 2z" fill="#120A04"/><rect x="7.1" y="10.2" width="9.8" height="7.6" rx="1.7" fill="#120A04"/><rect x="4.5" y="10.6" width="2" height="6" rx="1" fill="#120A04"/><rect x="17.5" y="10.6" width="2" height="6" rx="1" fill="#120A04"/><rect x="9" y="17.2" width="2.2" height="4.2" rx="1.1" fill="#120A04"/><rect x="12.8" y="17.2" width="2.2" height="4.2" rx="1.1" fill="#120A04"/><circle cx="9.7" cy="8.3" r=".7" fill="#9BE0F7"/><circle cx="14.3" cy="8.3" r=".7" fill="#9BE0F7"/></svg></span>
       <div>
         <h2>Android</h2>
-        <p class="meta">NetStar Launcher 1.0.0 RC 9 · APK</p>
+        <p class="meta">NetStar Launcher 1.0.0 RC 12 · APK</p>
       </div>
     </div>
     <p>A simple home screen for your phone. It opens the NetStar menu, keeps the apps you add on the home screen, sends your phone notifications to NetStar Launcher on Windows and keeps a live link to the paired computer so replies typed on Windows arrive on the phone. You can also type the computer's address if the Wi-Fi search finds nothing. It has the same 128 theme colours as the family.</p>
     <ul class="facts">
       <li>Android 8 (API 26) or newer</li>
-      <li>About 350 KB APK</li>
+      <li>About 380 KB APK</li>
       <li>Release candidate: test build before the final 1.0.0 release</li>
     </ul>
-    <a class="btn cyan big" href="https://github.com/theskysanctum/netstar-launcher/releases/download/android-1.0.0-rc9/NetStarLauncher.apk">Download for Android</a>
-    <a class="alt" href="https://github.com/theskysanctum/netstar-launcher/releases/tag/android-1.0.0-rc9">Read the release notes on GitHub</a>
+    <a class="btn cyan big" href="https://github.com/theskysanctum/netstar-launcher/releases/download/android-1.0.0-rc12/NetStarLauncher.apk">Download for Android</a>
+    <a class="alt" href="https://github.com/theskysanctum/netstar-launcher/releases/tag/android-1.0.0-rc12">Read the release notes on GitHub</a>
   </article>
 </div>
 <p class="note"><b>Before you install:</b> Windows may show a SmartScreen warning because the setup is not signed. On Android, allow your browser or file manager to install unknown apps, then open the APK to install it. The Android app uses one test key kept in the repository, so newer builds install over older ones and keep your home apps. If an older test build is already installed, uninstall it once before installing this build.</p>
+</div></section>
+
+<section class="limits" id="android-limits"><div class="wrap">
+  <div class="eyebrow">Android notes</div>
+  <h2>Limits and workarounds.</h2>
+  <p class="lede">Android can block installs, hide extension apps and stop background links. These are the limits you may meet and how to work around them.</p>
+  <div class="limits-grid">
+    <article class="limit">
+      <h3>Install outside Google Play</h3>
+      <p><b>Limit:</b> Android can block APKs that do not come from Google Play. <b>Workaround:</b> allow Install unknown apps for your browser or file manager, then open the APK. If an older test build with a different signing key is installed, uninstall it once. Newer NetStar builds install over older ones and keep your home apps.</p>
+    </article>
+    <article class="limit">
+      <h3>Default home app</h3>
+      <p><b>Limit:</b> Android may ask again which app is your home screen, or the phone maker's battery saver may stop the launcher. <b>Workaround:</b> pick NetStar Launcher as the default home app in Android settings. If your phone has autostart or background activity controls, allow them for NetStar Launcher.</p>
+    </article>
+    <article class="limit">
+      <h3>Hidden NetStar apps</h3>
+      <p><b>Limit:</b> Games, Escapes, Remote and Adapt have no icon in the stock Android app drawer. <b>Workaround:</b> open them from the NetStar banner menu. NetStar Games is a separate APK on the same GitHub release; install it, then open it from the menu. Other apps appear on the home screen only after you add them with Add apps.</p>
+    </article>
+    <article class="limit">
+      <h3>Notifications and the PC link</h3>
+      <p><b>Limit:</b> Phone notifications and the live link to Windows need notification access and a local Wi-Fi connection. Android 13 and newer also asks for notification permission. <b>Workaround:</b> allow both in NetStar Launcher Settings, connect the phone and computer to the same Wi-Fi, and type the computer's address if the search finds nothing. If the network blocks device-to-device links, use a phone hotspot. Allow background activity so the link stays connected.</p>
+    </article>
+    <article class="limit">
+      <h3>Theme colour and wallpaper</h3>
+      <p><b>Limit:</b> The transparent home screen sits on the NetStar Escapes live wallpaper only, and the launcher uses 128 preset colours instead of colours from the phone wallpaper. <b>Workaround:</b> install Escapes and set its live wallpaper. Pick a theme colour in NetStar Launcher Settings; Games, Escapes, Remote and Adapt follow that colour when they start or resume.</p>
+    </article>
+    <article class="limit">
+      <h3>Games and ROM folders</h3>
+      <p><b>Limit:</b> NetStar Games needs All files access to read ROM folders, and an installed emulator for each system you want to open. IGDB box art needs a Twitch Client ID and Client Secret. <b>Workaround:</b> grant file access, choose an emulator for a platform in Games Settings, and add the IGDB keys for box art. Without keys, Games shows letter tiles and app icons.</p>
+    </article>
+  </div>
 </div></section>
 
 <section class="shots" id="windows-snapshots"><div class="wrap">

@@ -277,8 +277,8 @@ function handle(message) {
       settlePending(message)
       break
     case 'theme':
-      // The computer can repaint itself while the phone is open; when it says so, the phone follows.
-      applyTheme(message.theme || message)
+      // The phone app's launcher colour wins when it has one; otherwise use the computer's colour.
+      if (!applyPhoneTheme()) applyTheme(message.theme || message)
       break
     case 'state':
       // The computer can change its view while the phone is open, and the view decides which shelves
@@ -1148,7 +1148,32 @@ function applyTheme(theme) {
   if (font) root.setProperty('--font-stack', font)
 }
 
+function phonePalette() {
+  const bridge = window.NetStarRemote
+  if (!bridge || typeof bridge.getPalette !== 'function') return ''
+  try {
+    const value = String(bridge.getPalette() || '')
+    return HEX.test(value) ? value.toLowerCase() : ''
+  } catch {
+    return ''
+  }
+}
+
+function applyPhoneTheme() {
+  const palette = phonePalette()
+  if (!palette) return false
+  applyTheme({ palette })
+  return true
+}
+
+function applyCurrentTheme() {
+  if (!applyPhoneTheme()) loadTheme()
+}
+
+window.netstarRemoteApplyTheme = applyCurrentTheme
+
 async function loadTheme() {
+  if (applyPhoneTheme()) return
   try {
     const answer = await fetch('theme.json', { cache: 'no-store' })
     if (answer.ok) applyTheme(await answer.json())

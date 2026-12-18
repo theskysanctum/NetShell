@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.netstar.games"
+    android:versionCode="3"
+    android:versionName="1.0.2">
+
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
+
+    <!-- Reads the default ROM slug folders in internal storage without a folder picker each time. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+
+    <!-- Lets the in-app updater open Android's install prompt for a newer NetStar Games APK. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- IGDB box art lookup (optional) and the in-app updater. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Lets this app's hidden-apps provider use the launcher's signature permission. -->
+    <uses-permission android:name="com.netstar.launcher.permission.READ_EXTENSION_DATA" />
+
+    <!-- Reads the theme colour selected in NetStar Launcher. -->
+    <uses-permission android:name="com.netstar.launcher.permission.READ_PALETTE" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.GAME" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+        </intent>
+        <package android:name="com.retroarch" />
+        <package android:name="com.retroarch.aarch64" />
+        <package android:name="com.retroarch.ra32" />
+        <package android:name="org.ppsspp.ppsspp" />
+        <package android:name="org.ppsspp.ppssppgold" />
+        <package android:name="org.ppsspp.ppsspplegacy" />
+        <package android:name="org.dolphinemu.dolphinemu" />
+        <package android:name="com.github.stenzek.duckstation" />
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:theme="@style/Theme.NetStarGames">
+
+        <!-- Extension entry only: no MAIN/LAUNCHER filter, so the default Android app drawer
+             does not show Games. NetStar Launcher opens it from the NetStar banner menu. -->
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="com.netstar.action.EXTENSION" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
+            <meta-data
+                android:name="com.netstar.extension.ID"
+                android:value="games" />
+            <meta-data
+                android:name="com.netstar.extension.TITLE"
+                android:value="Games" />
+            <meta-data
+                android:name="com.netstar.extension.HIDDEN_APPS_AUTHORITY"
+                android:value="com.netstar.games.hidden" />
+            <meta-data
+                android:name="com.netstar.extension.UPDATE_REPO"
+                android:value="theskysanctum/netstar-launcher" />
+            <meta-data
+                android:name="com.netstar.extension.UPDATE_ASSET"
+                android:value="NetStarGames.apk" />
+        </activity>
+
+        <!-- Reports Android games added in NetStar Games so the launcher hides them from Home. -->
+        <provider
+            android:name=".HiddenAppsProvider"
+            android:authorities="com.netstar.games.hidden"
+            android:exported="true"
+            android:readPermission="com.netstar.launcher.permission.READ_EXTENSION_DATA" />
+
+        <!-- Serves internal-storage ROM files to emulators with a temporary read grant. -->
+        <provider
+            android:name=".RomFileProvider"
+            android:authorities="com.netstar.games.roms"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <!-- Serves downloaded update APKs to Android's installer. -->
+        <provider
+            android:name="com.netstar.common.ApkProvider"
+            android:authorities="com.netstar.games.apk"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

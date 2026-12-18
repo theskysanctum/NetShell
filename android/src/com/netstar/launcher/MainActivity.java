@@ -27,6 +27,11 @@ import android.widget.Toast;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
+import com.netstar.common.Updater;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -52,9 +57,9 @@ public class MainActivity extends Activity {
     private static final String ESCAPES_RELEASES =
             "https://github.com/theskysanctum/netstar-escapes-android/releases/latest";
 
-    private static final String PREFS = "home";
+    static final String PREFS = "home";
     private static final String KEY_PINNED = "pinned_components";
-    private static final String KEY_PALETTE = "palette";
+    static final String KEY_PALETTE = "palette";
     private static final String HOME_URL = "file:///android_asset/index.html";
     private static final int REQUEST_NOTIFICATIONS = 501;
     private static final int TEST_NOTIFICATION_ID = 2001;
@@ -62,6 +67,8 @@ public class MainActivity extends Activity {
     private WebView webView;
     private SharedPreferences prefs;
     private AppCatalog catalog;
+    private ExtensionCatalog extensions;
+    private ExtensionCatalog.HiddenState hiddenState;
     private BroadcastReceiver packageReceiver;
     private boolean wallpaperModeKnown = false;
     private boolean escapesWallpaperActive = false;
@@ -73,13 +80,18 @@ public class MainActivity extends Activity {
         getWindow().setFormat(PixelFormat.OPAQUE);
         prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         catalog = new AppCatalog(this);
+        extensions = new ExtensionCatalog(this);
+        refreshExtensionState();
         Notifications.ensureChannel(this);
 
         // Installing, removing or updating any app drops the cached app list and icons.
         packageReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
+                Updater.clearCache(MainActivity.this);
                 catalog.invalidate();
+                refreshExtensionState();
+                refreshPage();
             }
         };
         IntentFilter packageFilter = new IntentFilter();
@@ -230,6 +242,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        refreshExtensionState();
         applyWallpaperMode();
         refreshPage();
         // A paired computer gets a live link again after a reboot or if Android stopped the service.
@@ -266,6 +279,81 @@ public class MainActivity extends Activity {
 
     AppCatalog catalog() {
         return catalog;
+    }
+
+    /**
+     * Reads extension packages and hidden-app keys from installed providers, drops hidden apps
+     * from the catalog, and removes hidden keys from the pinned Home list.
+     */
+    synchronized void refreshExtensionState() {
+        if (extensions == null || catalog == null) {
+            return;
+        }
+        ExtensionCatalog.HiddenState next = extensions.readHiddenState();
+        boolean changed = hiddenState == null || !hiddenState.equals(next);
+        hiddenState = next;
+        if (changed) {
+            catalog.setHiddenApps(next.packages, next.keys);
+        }
+        removeHiddenFromPinned(next);
+    }
+
+    private void removeHiddenFromPinned(ExtensionCatalog.HiddenState state) {
+        List<String> pinned = readPinned();
+        List<String> kept = new ArrayList<>();
+        for (String key : pinned) {
+            ComponentName component = ComponentName.unflattenFromString(key);
+            if (component == null) {
+                continue;
+            }
+            if (state.packages.contains(component.getPackageName())
+                    || state.keys.contains(key)) {
+                continue;
+            }
+            kept.add(key);
+        }
+        if (kept.size() != pinned.size()) {
+            StringBuilder raw = new StringBuilder();
+            for (String key : kept) {
+                if (raw.length() > 0) {
+                    raw.append('\n');
+                }
+                raw.append(key);
+            }
+            prefs.edit().putString(KEY_PINNED, raw.toString()).apply();
+        }
+    }
+
+    /** Update targets: this launcher plus every installed extension or known NetStar app. */
+    private JSONArray updateTargets() {
+        JSONArray targets = new JSONArray();
+        try {
+            targets.put(new JSONObject()
+                    .put("id", "launcher")
+                    .put("title", "NetStar Launcher")
+                    .put("package", getPackageName())
+                    .put("repo", "theskysanctum/netstar-launcher")
+                    .put("asset", "NetStarLauncher.apk"));
+        } catch (Exception ignored) {
+            // Not reachable.
+        }
+        JSONArray extensionTargets = extensions.updateTargets();
+        for (int i = 0; i < extensionTargets.length(); i++) {
+            JSONObject target = extensionTargets.optJSONObject(i);
+            if (target == null || getPackageName().equals(target.optString("package", ""))) {
+                continue;
+            }
+            targets.put(target);
+        }
+        return targets;
+    }
+
+    String checkUpdates(boolean force) {
+        return Updater.checkAll(this, updateTargets(), force).toString();
+    }
+
+    String installUpdate(String packageName) {
+        return Updater.install(this, updateTargets(), packageName).toString();
     }
 
     List<String> readPinned() {
@@ -321,7 +409,12 @@ public class MainActivity extends Activity {
         if (packageName == null) {
             return false;
         }
-        return getPackageManager().getLaunchIntentForPackage(packageName) != null;
+        try {
+            getPackageManager().getApplicationInfo(packageName, 0);
+            return true;
+        } catch (Exception error) {
+            return false;
+        }
     }
 
     boolean isEscapesWallpaperActive() {
@@ -368,6 +461,23 @@ public class MainActivity extends Activity {
         } else if ("escapes".equals(which)) {
             openAppOrRelease(new String[]{ESCAPES_PACKAGE}, ESCAPES_RELEASES);
         }
+    }
+
+    /** Opens an extension entry from the NetStar menu, or its release page when missing. */
+    void openExtension(final String id) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                String release = extensions.launchUrlOrNull(id);
+                if (release != null && !release.isEmpty()) {
+                    openUrlExternallyNow(release);
+                }
+            }
+        });
+    }
+
+    String getExtensionsJson() {
+        return extensions.toJson();
     }
 
     void launchApp(String key, final String label) {

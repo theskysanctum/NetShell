@@ -16,11 +16,13 @@ final class LauncherBridge {
 
     @JavascriptInterface
     public String getApps() {
+        host.refreshExtensionState();
         return host.catalog().getAppsJson();
     }
 
     @JavascriptInterface
     public int getAppsVersion() {
+        host.refreshExtensionState();
         return host.catalog().getVersion();
     }
 
@@ -67,6 +69,26 @@ final class LauncherBridge {
     @JavascriptInterface
     public void openTile(String which) {
         host.openTile(which);
+    }
+
+    @JavascriptInterface
+    public String getExtensions() {
+        return host.getExtensionsJson();
+    }
+
+    @JavascriptInterface
+    public void openExtension(String id) {
+        host.openExtension(id);
+    }
+
+    @JavascriptInterface
+    public String checkUpdates(boolean force) {
+        return host.checkUpdates(force);
+    }
+
+    @JavascriptInterface
+    public String installUpdate(String packageName) {
+        return host.installUpdate(packageName);
     }
 
     @JavascriptInterface

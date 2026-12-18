@@ -105,7 +105,7 @@ const shots = [
   { file: 'android-home.png', setup: '' },
   { file: 'android-netstar-menu.png', setup: "document.getElementById('netstarButton').click()" },
   { file: 'android-add-apps.png', setup: "NS.closeModal(); document.getElementById('addAppsButton').click()" },
-  { file: 'android-theme.png', setup: "NS.closeModal(); document.getElementById('themeButton').click()" },
+  { file: 'android-theme.png', setup: "NS.closeModal(); document.getElementById('settingsButton').click(); document.getElementById('settingsThemeGrid').scrollIntoView({ block: 'center' })" },
   { file: 'android-settings.png', setup: "NS.closeModal(); document.getElementById('settingsButton').click()" }
 ]
 
