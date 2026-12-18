@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -595,7 +594,7 @@ func TestDetectEmulatorsSteamRoots(t *testing.T) {
 		}
 		return ""
 	}
-	found := detectEmulators(nil, nil, env)
+	found := detectEmulatorsFor("windows", nil, nil, env)
 	ids := map[string]string{}
 	for _, emulator := range found {
 		ids[emulator.ID] = emulator.ExePath
@@ -614,38 +613,36 @@ func TestLinuxEmulatorNamesAndSteamRoots(t *testing.T) {
 			t.Fatalf("linuxExeNames[%q] is empty", id)
 		}
 	}
-	names := executableNames(emulatorDef{ID: "retroarch", ExeNames: []string{"retroarch.exe"}})
+	names := executableNamesFor("linux", emulatorDef{ID: "retroarch", ExeNames: []string{"retroarch.exe"}})
 	if len(names) == 0 || names[0] != "retroarch.exe" {
 		t.Fatalf("executableNames = %#v", names)
 	}
-	if runtime.GOOS != "windows" {
-		found := false
-		for _, name := range names {
-			if name == "retroarch" {
-				found = true
-			}
+	found := false
+	for _, name := range names {
+		if name == "retroarch" {
+			found = true
 		}
-		if !found {
-			t.Fatalf("executableNames = %#v, want the Linux retroarch name", names)
+	}
+	if !found {
+		t.Fatalf("executableNames = %#v, want the Linux retroarch name", names)
+	}
+	home := filepath.Join(t.TempDir(), "home")
+	first := filepath.Join(home, ".steam", "steam", "steamapps", "common")
+	second := filepath.Join(home, ".local", "share", "Steam", "steamapps", "common")
+	for _, dir := range []string{first, second} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
 		}
-		home := filepath.Join(t.TempDir(), "home")
-		first := filepath.Join(home, ".steam", "steam", "steamapps", "common")
-		second := filepath.Join(home, ".local", "share", "Steam", "steamapps", "common")
-		for _, dir := range []string{first, second} {
-			if err := os.MkdirAll(dir, 0o755); err != nil {
-				t.Fatal(err)
-			}
+	}
+	roots := steamRootsFor("linux", func(key string) string {
+		if key == "HOME" {
+			return home
 		}
-		roots := steamRoots(func(key string) string {
-			if key == "HOME" {
-				return home
-			}
-			return ""
-		})
-		joined := strings.Join(roots, "|")
-		if !strings.Contains(joined, first) || !strings.Contains(joined, second) {
-			t.Fatalf("steamRoots = %#v, want %s and %s", roots, first, second)
-		}
+		return ""
+	})
+	joined := strings.Join(roots, "|")
+	if !strings.Contains(joined, first) || !strings.Contains(joined, second) {
+		t.Fatalf("steamRoots = %#v, want %s and %s", roots, first, second)
 	}
 }
 

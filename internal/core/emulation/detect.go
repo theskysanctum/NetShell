@@ -187,6 +187,17 @@ func pathExists(path string) bool {
 	return err == nil
 }
 
+// isFile reports whether path is an existing file, not a folder. It keeps a
+// case-insensitive macOS app folder such as RetroArch from matching the
+// executable name retroarch.
+func isFile(path string) bool {
+	if path == "" {
+		return false
+	}
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
+}
+
 func isDir(path string) bool {
 	if path == "" {
 		return false
@@ -484,7 +495,7 @@ func detectEmulatorsFor(goos string, overrides map[string]string, extraRoots []s
 			for _, place := range executablePlaces(root, def) {
 				for _, exeName := range executableNamesFor(goos, def) {
 					candidate := filepath.Join(place, exeName)
-					if pathExists(candidate) {
+					if isFile(candidate) {
 						matched = candidate
 						break
 					}

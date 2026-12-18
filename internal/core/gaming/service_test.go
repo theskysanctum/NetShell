@@ -206,6 +206,12 @@ func TestProgramsAndStartMenuTargets(t *testing.T) {
 			t.Fatalf("write shortcut: %v", err)
 		}
 		shortcutTarget = shortcut
+	} else if runtime.GOOS == "darwin" {
+		app := filepath.Join(env.dirs["HOME"], "Applications", "Epic Games Launcher.app")
+		if err := os.MkdirAll(app, 0o755); err != nil {
+			t.Fatalf("mkdir mac app: %v", err)
+		}
+		shortcutTarget = app
 	} else {
 		desktop := filepath.Join(env.dirs["XDG_DATA_HOME"], "applications", "Sub", "epic-games.desktop")
 		if err := os.MkdirAll(filepath.Dir(desktop), 0o755); err != nil {
@@ -388,7 +394,7 @@ func TestNativeStoreCandidates(t *testing.T) {
 		"itch":   "io.itch.itch",
 	}
 	for id, flatpak := range cases {
-		names, paths := nativeStoreCandidates(id)
+		names, paths := nativeStoreCandidatesFor("linux", id, "/home/example")
 		if len(names) == 0 {
 			t.Fatalf("%s has no command names", id)
 		}
@@ -405,7 +411,7 @@ func TestNativeStoreCandidates(t *testing.T) {
 			t.Fatalf("%s paths %#v do not include the Flatpak export %s", id, paths, flatpak)
 		}
 	}
-	if names, paths := nativeStoreCandidates("unknown"); len(names) != 0 || len(paths) != 0 {
+	if names, paths := nativeStoreCandidatesFor("linux", "unknown", "/home/example"); len(names) != 0 || len(paths) != 0 {
 		t.Fatalf("unknown store candidates = %#v, %#v", names, paths)
 	}
 }
