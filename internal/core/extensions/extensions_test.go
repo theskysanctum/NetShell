@@ -216,6 +216,30 @@ func TestDetectPythonReturnsCandidateOrNil(t *testing.T) {
 	}
 }
 
+func TestProgramBasesForMacBundle(t *testing.T) {
+	repo := filepath.Join(t.TempDir(), "repo")
+	exe := filepath.Join(repo, "bin", "NetStar Launcher.app", "Contents", "MacOS", "netstar-launcher")
+	bases := programBasesFor(exe)
+	joined := strings.Join(bases, "|")
+	for _, want := range []string{
+		filepath.Dir(exe),
+		filepath.Join(repo, "bin", "NetStar Launcher.app", "Contents"),
+		filepath.Join(repo, "bin"),
+		repo,
+	} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("programBasesFor = %#v, missing %s", bases, want)
+		}
+	}
+	if len(programBasesFor("")) != 0 {
+		t.Fatalf("empty executable should have no program folders")
+	}
+	plain := programBasesFor(filepath.Join(repo, "bin", "netstar-launcher.exe"))
+	if strings.Join(plain, "|") != strings.Join([]string{filepath.Join(repo, "bin"), repo}, "|") {
+		t.Fatalf("plain programBasesFor = %#v", plain)
+	}
+}
+
 func TestNilDeps(t *testing.T) {
 	s := New(nil)
 	// With no folders the directories map is still empty and safe.

@@ -240,11 +240,40 @@ func firstExisting(patterns []string) string {
 	return ""
 }
 
+// darwinApplicationRoots lists the standard macOS application folders.
+func darwinApplicationRoots(home string) []string {
+	roots := []string{"/Applications"}
+	if home = strings.TrimSpace(home); home != "" {
+		roots = append(roots, filepath.Join(home, "Applications"))
+	}
+	return roots
+}
+
+// firstAppInRoots returns the first app bundle found under roots, or "".
+func firstAppInRoots(appNames, roots []string) string {
+	for _, root := range roots {
+		if root == "" {
+			continue
+		}
+		for _, name := range appNames {
+			candidate := filepath.Join(root, name)
+			if info, err := os.Stat(candidate); err == nil && info.IsDir() {
+				return candidate
+			}
+		}
+	}
+	return ""
+}
+
 func bravePath() string {
+	if runtime.GOOS == "darwin" {
+		home, _ := os.UserHomeDir()
+		return firstAppInRoots([]string{"Brave Browser.app"}, darwinApplicationRoots(home))
+	}
 	if runtime.GOOS != "windows" {
-		// Linux and macOS install Brave through a package manager, Snap or
-		// Flatpak, so look on PATH and in those locations instead of only the
-		// Windows program folders.
+		// Linux installs Brave through a package manager, Snap or Flatpak, so
+		// look on PATH and in those locations instead of only the Windows
+		// program folders.
 		for _, name := range []string{"brave-browser", "brave-browser-stable", "brave"} {
 			if found, err := exec.LookPath(name); err == nil && found != "" {
 				return found
@@ -286,21 +315,72 @@ func linuxCommandPath(commands []string) string {
 	return ""
 }
 
+// macInstalledApp lists a permanent tile found on macOS, by app bundle name
+// and then by command-line program on PATH.
+var macInstalledApps = []struct {
+	ID       string
+	Name     string
+	Apps     []string
+	Commands []string
+}{
+	{ID: "audacity", Name: "Audacity", Apps: []string{"Audacity.app"}},
+	{ID: "bitwarden", Name: "Bitwarden", Apps: []string{"Bitwarden.app"}},
+	{ID: "discord", Name: "Discord", Apps: []string{"Discord.app"}},
+	{ID: "dockerdesktop", Name: "Docker Desktop", Apps: []string{"Docker.app"}},
+	{ID: "gimp", Name: "GIMP", Apps: []string{"GIMP.app"}, Commands: []string{"gimp"}},
+	{ID: "git", Name: "Git", Commands: []string{"git"}},
+	{ID: "githubdesktop", Name: "GitHub Desktop", Apps: []string{"GitHub Desktop.app"}},
+	{ID: "handbrake", Name: "HandBrake", Apps: []string{"HandBrake.app"}, Commands: []string{"ghb"}},
+	{ID: "libreoffice", Name: "LibreOffice", Apps: []string{"LibreOffice.app"}, Commands: []string{"libreoffice"}},
+	{ID: "obsstudio", Name: "OBS Studio", Apps: []string{"OBS.app"}, Commands: []string{"obs"}},
+	{ID: "telegram", Name: "Telegram", Apps: []string{"Telegram.app"}},
+	{ID: "thunderbird", Name: "Thunderbird", Apps: []string{"Thunderbird.app"}},
+	{ID: "vlc", Name: "VLC", Apps: []string{"VLC.app"}, Commands: []string{"vlc"}},
+	{ID: "vscode", Name: "Visual Studio Code", Apps: []string{"Visual Studio Code.app"}, Commands: []string{"code"}},
+	{ID: "whatsapp", Name: "WhatsApp", Apps: []string{"WhatsApp.app"}},
+}
+
+// macInstalledAppEntries returns the permanent tiles found in the given app
+// folders or on PATH. roots and lookPath are parameters so tests can run on
+// any operating system.
+func macInstalledAppEntries(roots []string, lookPath func(string) (string, error)) []permanentEntry {
+	out := []permanentEntry{}
+	for _, app := range macInstalledApps {
+		target := firstAppInRoots(app.Apps, roots)
+		if target == "" && lookPath != nil {
+			for _, command := range app.Commands {
+				if found, err := lookPath(command); err == nil && found != "" {
+					target = found
+					break
+				}
+			}
+		}
+		if target != "" {
+			out = append(out, permanentEntry{ID: app.ID, Name: app.Name, Target: target})
+		}
+	}
+	return out
+}
+
 // permanentApps returns the installer's permanent tiles alphabetically: Brave
 // always, then whichever installed programs are on this PC.
 func permanentApps() []permanentEntry {
 	apps := []permanentEntry{{ID: "brave", Name: "Brave", Target: bravePath()}}
-	if runtime.GOOS != "windows" {
-		for _, app := range linuxInstalledApps {
-			target := linuxCommandPath(app.Commands)
+	switch runtime.GOOS {
+	case "windows":
+		for _, app := range installedApps {
+			target := firstExisting(app.Paths)
 			if target == "" {
 				continue
 			}
 			apps = append(apps, permanentEntry{ID: app.ID, Name: app.Name, Target: target})
 		}
-	} else {
-		for _, app := range installedApps {
-			target := firstExisting(app.Paths)
+	case "darwin":
+		home, _ := os.UserHomeDir()
+		apps = append(apps, macInstalledAppEntries(darwinApplicationRoots(home), exec.LookPath)...)
+	default:
+		for _, app := range linuxInstalledApps {
+			target := linuxCommandPath(app.Commands)
 			if target == "" {
 				continue
 			}

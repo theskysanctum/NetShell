@@ -357,23 +357,38 @@ func (s *Service) listLocked(check bool) map[string]any {
 	return map[string]any{"programs": programs}
 }
 
-// startFolder is where the picker opens: the Start Menu's Programs folder on
-// Windows, and the home folder elsewhere.
-func startFolder() string {
-	if runtime.GOOS != "windows" {
-		if home, err := os.UserHomeDir(); err == nil {
-			return home
+// startFolderFor is where the picker opens: /Applications on macOS, the
+// Start Menu's Programs folder on Windows, and the home folder elsewhere.
+func startFolderFor(goos string, home func() (string, error), getenv func(string) string) string {
+	switch goos {
+	case "darwin":
+		return "/Applications"
+	case "windows":
+		if getenv != nil {
+			if appData := strings.TrimSpace(getenv("APPDATA")); appData != "" {
+				return filepath.Join(appData, "Microsoft", "Windows", "Start Menu", "Programs")
+			}
+		}
+		programData := ""
+		if getenv != nil {
+			programData = strings.TrimSpace(getenv("ProgramData"))
+		}
+		if programData == "" {
+			programData = `C:\ProgramData`
+		}
+		return filepath.Join(programData, "Microsoft", "Windows", "Start Menu", "Programs")
+	default:
+		if home != nil {
+			if dir, err := home(); err == nil {
+				return dir
+			}
 		}
 		return ""
 	}
-	if appData := strings.TrimSpace(os.Getenv("APPDATA")); appData != "" {
-		return filepath.Join(appData, "Microsoft", "Windows", "Start Menu", "Programs")
-	}
-	programData := strings.TrimSpace(os.Getenv("ProgramData"))
-	if programData == "" {
-		programData = `C:\ProgramData`
-	}
-	return filepath.Join(programData, "Microsoft", "Windows", "Start Menu", "Programs")
+}
+
+func startFolder() string {
+	return startFolderFor(runtime.GOOS, os.UserHomeDir, os.Getenv)
 }
 
 func newID() string {
@@ -389,6 +404,15 @@ func baseWithoutExt(target string) string {
 	base := filepath.Base(target)
 	ext := filepath.Ext(base)
 	return strings.TrimSuffix(base, ext)
+}
+
+// isAppBundlePath reports whether target names a macOS .app bundle folder.
+func isAppBundlePath(target string) bool {
+	clean := strings.TrimRight(strings.TrimSpace(target), `/\`)
+	if clean == "" {
+		return false
+	}
+	return strings.EqualFold(filepath.Ext(clean), ".app")
 }
 
 // Add picks a program file and saves it to programs.json.
@@ -487,7 +511,7 @@ func (s *Service) Update(id string, input map[string]any) map[string]any {
 		if err != nil {
 			return map[string]any{"ok": false, "error": "That program could not be found."}
 		}
-		if info.IsDir() {
+		if info.IsDir() && !isAppBundlePath(rawTarget) {
 			return map[string]any{"ok": false, "error": "Choose a program file, not a folder."}
 		}
 		if abs, err := filepath.Abs(rawTarget); err == nil {

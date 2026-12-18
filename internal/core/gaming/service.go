@@ -273,6 +273,14 @@ func (s *Service) walkShortcuts(dir string, depth int) {
 	for _, item := range items {
 		full := filepath.Join(dir, item.Name())
 		if item.IsDir() {
+			// macOS app bundles are folders, but they are launchers themselves.
+			if strings.EqualFold(filepath.Ext(item.Name()), ".app") {
+				name := strings.TrimSpace(strings.TrimSuffix(item.Name(), filepath.Ext(item.Name())))
+				if name != "" {
+					s.shortcuts = append(s.shortcuts, shortcut{Name: strings.ToLower(name), Target: full})
+				}
+				continue
+			}
 			s.walkShortcuts(full, depth+1)
 			continue
 		}
@@ -377,21 +385,37 @@ func splitDesktopExec(value string) []string {
 }
 
 // startMenuDirs returns the folders that hold launcher shortcuts: the Windows
-// Start Menu folders on Windows, and the XDG application folders elsewhere.
+// Start Menu folders on Windows, the application folders on macOS, and the
+// XDG application folders elsewhere.
 func startMenuDirs() []string {
-	if runtime.GOOS != "windows" {
-		return xdgApplicationDirs(os.Getenv)
+	return startMenuDirsFor(runtime.GOOS, os.Getenv)
+}
+
+func startMenuDirsFor(goos string, getenv func(string) string) []string {
+	if getenv == nil {
+		getenv = func(string) string { return "" }
 	}
-	dirs := []string{}
-	if appData := os.Getenv("APPDATA"); appData != "" {
-		dirs = append(dirs, filepath.Join(appData, "Microsoft", "Windows", "Start Menu", "Programs"))
+	switch goos {
+	case "darwin":
+		dirs := []string{"/Applications"}
+		if home := strings.TrimSpace(getenv("HOME")); home != "" {
+			dirs = append(dirs, filepath.Join(home, "Applications"))
+		}
+		return dirs
+	case "windows":
+		dirs := []string{}
+		if appData := getenv("APPDATA"); appData != "" {
+			dirs = append(dirs, filepath.Join(appData, "Microsoft", "Windows", "Start Menu", "Programs"))
+		}
+		programData := getenv("ProgramData")
+		if programData == "" {
+			programData = `C:\ProgramData`
+		}
+		dirs = append(dirs, filepath.Join(programData, "Microsoft", "Windows", "Start Menu", "Programs"))
+		return dirs
+	default:
+		return xdgApplicationDirs(getenv)
 	}
-	programData := os.Getenv("ProgramData")
-	if programData == "" {
-		programData = `C:\ProgramData`
-	}
-	dirs = append(dirs, filepath.Join(programData, "Microsoft", "Windows", "Start Menu", "Programs"))
-	return dirs
 }
 
 // xdgApplicationDirs lists the XDG application folders, newest user entries
@@ -433,6 +457,32 @@ func nativeStorePath(id string) string {
 // native client uses outside Windows.
 func nativeStoreCandidates(id string) (names, paths []string) {
 	home, _ := os.UserHomeDir()
+	return nativeStoreCandidatesFor(runtime.GOOS, id, home)
+}
+
+func macApplicationPaths(home string, apps ...string) []string {
+	paths := []string{}
+	for _, app := range apps {
+		paths = append(paths, filepath.Join("/Applications", app))
+		if home != "" {
+			paths = append(paths, filepath.Join(home, "Applications", app))
+		}
+	}
+	return paths
+}
+
+func nativeStoreCandidatesFor(goos, id, home string) (names, paths []string) {
+	if goos == "darwin" {
+		switch id {
+		case "steam":
+			paths = macApplicationPaths(home, "Steam.app")
+		case "heroic":
+			paths = macApplicationPaths(home, "Heroic.app")
+		case "itch":
+			paths = macApplicationPaths(home, "itch.app")
+		}
+		return names, paths
+	}
 	withHome := func(parts ...string) string {
 		if home == "" {
 			return ""

@@ -20,24 +20,23 @@ func startDetached(name string, args ...string) error {
 
 // BravePath returns the installed Brave Browser app or executable, or "".
 func BravePath() string {
-	candidates := []string{
-		"/Applications/Brave Browser.app",
-		os.Getenv("HOME") + "/Applications/Brave Browser.app",
-	}
-	for _, candidate := range candidates {
-		if _, err := os.Stat(candidate); err == nil {
+	for _, candidate := range darwinAppCandidates("Brave Browser.app", os.Getenv("HOME")) {
+		if info, err := os.Stat(candidate); err == nil && info.IsDir() {
 			return candidate
 		}
 	}
 	return ""
 }
 
-// LaunchFile starts a program with its arguments.
+// LaunchFile starts a program with its arguments. A .app bundle is a folder,
+// so it starts through LaunchServices with `open -na`.
 func LaunchFile(path string, args []string) error {
-	if strings.TrimSpace(path) == "" {
+	path = strings.TrimRight(strings.TrimSpace(path), `/\`)
+	if path == "" {
 		return errors.New("could not start: empty path")
 	}
-	return startDetached(path, args...)
+	name, launchArgs := darwinLaunchInvocation(path, args)
+	return startDetached(name, launchArgs...)
 }
 
 // LaunchURL opens a web address in a Brave app window.

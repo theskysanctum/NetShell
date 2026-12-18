@@ -252,9 +252,12 @@ func main() {
 	r.setWindow(window)
 
 	service.ChooseFolder = func(title, button, start string) (string, bool) {
+		folder, ok := chooseFolder(app, title, button, start)
+		return folder, !ok
+	}
+	d.PickFolder = func(title, button, start string) (string, bool) {
 		return chooseFolder(app, title, button, start)
 	}
-	d.PickFolder = service.ChooseFolder
 	d.PickFile = func(title, button, start string) (string, bool) {
 		return chooseFile(app, title, button, start)
 	}
@@ -310,6 +313,15 @@ func main() {
 	}
 }
 
+// selectionResult turns a dialog answer into the picker contract: ok is true
+// only when the user chose a path and the dialog did not fail.
+func selectionResult(path string, err error) (string, bool) {
+	if err != nil || path == "" {
+		return "", false
+	}
+	return path, true
+}
+
 func chooseFolder(app *application.App, title, button, start string) (string, bool) {
 	dialog := app.Dialog.OpenFile().
 		SetTitle(title).
@@ -321,10 +333,7 @@ func chooseFolder(app *application.App, title, button, start string) (string, bo
 		dialog = dialog.SetDirectory(start)
 	}
 	folder, err := dialog.PromptForSingleSelection()
-	if err != nil || folder == "" {
-		return "", true
-	}
-	return folder, false
+	return selectionResult(folder, err)
 }
 
 func chooseFile(app *application.App, title, button, start string) (string, bool) {
@@ -332,13 +341,13 @@ func chooseFile(app *application.App, title, button, start string) (string, bool
 		SetTitle(title).
 		SetButtonText(button).
 		CanChooseDirectories(false).
-		CanChooseFiles(true)
+		CanChooseFiles(true).
+		// On macOS a .app bundle is a folder. Selecting it as a file lets the
+		// programs and games pickers return the bundle path itself.
+		TreatsFilePackagesAsDirectories(false)
 	if start != "" {
 		dialog = dialog.SetDirectory(start)
 	}
 	file, err := dialog.PromptForSingleSelection()
-	if err != nil || file == "" {
-		return "", true
-	}
-	return file, false
+	return selectionResult(file, err)
 }

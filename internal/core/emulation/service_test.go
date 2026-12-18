@@ -649,6 +649,55 @@ func TestLinuxEmulatorNamesAndSteamRoots(t *testing.T) {
 	}
 }
 
+func TestMacEmulatorDetectionAndRoots(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "home")
+	env := func(key string) string {
+		if key == "HOME" {
+			return home
+		}
+		return ""
+	}
+	steamCommon := filepath.Join(home, "Library", "Application Support", "Steam", "steamapps", "common")
+	if err := os.MkdirAll(steamCommon, 0o755); err != nil {
+		t.Fatalf("mkdir steam common: %v", err)
+	}
+	steamRoots := steamRootsFor("darwin", env)
+	if !strings.Contains(strings.Join(steamRoots, "|"), steamCommon) {
+		t.Fatalf("macOS steam roots = %#v, want %s", steamRoots, steamCommon)
+	}
+	roots := searchRootsFor("darwin", env, nil)
+	joined := strings.Join(roots, "|")
+	for _, want := range []string{
+		filepath.Join(home, "Applications"),
+		"/Applications",
+		"/opt/homebrew/bin",
+		"/usr/local/bin",
+		steamCommon,
+	} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("macOS search roots = %#v, missing %s", roots, want)
+		}
+	}
+
+	apps := filepath.Join(home, "Applications")
+	retro := filepath.Join(apps, "RetroArch.app")
+	if err := os.MkdirAll(retro, 0o755); err != nil {
+		t.Fatalf("mkdir RetroArch.app: %v", err)
+	}
+	found := detectEmulatorsFor("darwin", nil, nil, env)
+	retroArch := findDetected(found, "retroarch")
+	if retroArch == nil || retroArch.ExePath != retro {
+		t.Fatalf("macOS RetroArch detection = %#v, want %s", retroArch, retro)
+	}
+	if !isRetroArch(retro) {
+		t.Fatalf("isRetroArch(%q) = false", retro)
+	}
+	names := executableNamesFor("darwin", emulatorDef{ID: "retroarch", ExeNames: []string{"retroarch.exe"}})
+	if !strings.Contains(strings.Join(names, "|"), "retroarch") {
+		t.Fatalf("macOS executable names = %#v", names)
+	}
+}
+
 func TestSplitArgumentsAndCoreNames(t *testing.T) {
 	tokens := splitArguments(`-f -L "C:\Roms\Some Dir\core.dll" "C:\Roms\My Game.sfc"`)
 	want := []string{"-f", "-L", `C:\Roms\Some Dir\core.dll`, `C:\Roms\My Game.sfc`}

@@ -410,6 +410,55 @@ func TestNativeStoreCandidates(t *testing.T) {
 	}
 }
 
+func TestMacShortcutsAndNativeStoreCandidates(t *testing.T) {
+	dirs := startMenuDirsFor("darwin", func(key string) string {
+		if key == "HOME" {
+			return "/Users/example"
+		}
+		return ""
+	})
+	wantDirs := []string{"/Applications", filepath.Join("/Users/example", "Applications")}
+	if strings.Join(dirs, "|") != strings.Join(wantDirs, "|") {
+		t.Fatalf("macOS startMenuDirs = %#v, want %#v", dirs, wantDirs)
+	}
+
+	root := t.TempDir()
+	steamApp := filepath.Join(root, "Steam.app")
+	epicApp := filepath.Join(root, "Epic Games Launcher.app")
+	for _, dir := range []string{filepath.Join(steamApp, "Contents", "MacOS"), filepath.Join(epicApp, "Contents", "MacOS")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatalf("mkdir %s: %v", dir, err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(steamApp, "Contents", "MacOS", "steam"), []byte("x"), 0o755); err != nil {
+		t.Fatalf("write bundle exe: %v", err)
+	}
+	service := &Service{}
+	service.walkShortcuts(root, 0)
+	targets := map[string]string{}
+	for _, item := range service.shortcuts {
+		targets[item.Name] = item.Target
+	}
+	if targets["steam"] != steamApp || targets["epic games launcher"] != epicApp {
+		t.Fatalf("macOS app shortcuts = %#v", service.shortcuts)
+	}
+	if len(service.shortcuts) != 2 {
+		t.Fatalf("app bundle contents were walked as shortcuts: %#v", service.shortcuts)
+	}
+
+	names, paths := nativeStoreCandidatesFor("darwin", "steam", "/Users/example")
+	if len(names) != 0 {
+		t.Fatalf("macOS steam command names = %#v", names)
+	}
+	wantPaths := macApplicationPaths("/Users/example", "Steam.app")
+	if strings.Join(paths, "|") != strings.Join(wantPaths, "|") {
+		t.Fatalf("macOS steam candidates = %#v, want %#v", paths, wantPaths)
+	}
+	if _, paths := nativeStoreCandidatesFor("darwin", "unknown", "/Users/example"); len(paths) != 0 {
+		t.Fatalf("unknown macOS store candidates = %#v", paths)
+	}
+}
+
 func TestExpandEnv(t *testing.T) {
 	t.Setenv("ProgramFiles", filepath.Join(t.TempDir(), "PF"))
 	want := filepath.Join(os.Getenv("ProgramFiles"), "Steam", "steam.exe")

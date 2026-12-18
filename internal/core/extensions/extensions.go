@@ -96,14 +96,44 @@ func readDirectory(target string) []os.DirEntry {
 }
 
 // programBases lists the folders where the family's own programs may live:
-// the executable's folder, then the folder beside it.
+// the executable's folder, then the folder beside it. Inside a macOS .app
+// bundle the executable lives in Contents/MacOS, so the folder holding the
+// bundle and its parent are included too.
 func programBases() []string {
 	exe, err := os.Executable()
 	if err != nil || exe == "" {
 		return nil
 	}
+	return programBasesFor(exe)
+}
+
+func programBasesFor(exe string) []string {
+	if strings.TrimSpace(exe) == "" {
+		return nil
+	}
 	base := filepath.Dir(exe)
-	return []string{base, filepath.Dir(base)}
+	bases := []string{base, filepath.Dir(base)}
+	for _, dir := range []string{base, filepath.Dir(base), filepath.Dir(filepath.Dir(base))} {
+		if !strings.EqualFold(filepath.Ext(dir), ".app") {
+			continue
+		}
+		bundleParent := filepath.Dir(dir)
+		bases = append(bases, bundleParent)
+		if grand := filepath.Dir(bundleParent); grand != bundleParent {
+			bases = append(bases, grand)
+		}
+		break
+	}
+	seen := map[string]bool{}
+	out := []string{}
+	for _, dir := range bases {
+		if dir == "" || seen[dir] {
+			continue
+		}
+		seen[dir] = true
+		out = append(out, dir)
+	}
+	return out
 }
 
 // directories returns every extension folder by id. The user's own folder

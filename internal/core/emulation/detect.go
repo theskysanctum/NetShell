@@ -208,6 +208,10 @@ func absoluteLower(path string) string {
 var steamPathPattern = regexp.MustCompile(`"path"\s+"([^"]+)"`)
 
 func steamRoots(env func(string) string) []string {
+	return steamRootsFor(runtime.GOOS, env)
+}
+
+func steamRootsFor(goos string, env func(string) string) []string {
 	candidates := []string{}
 	if value := env("ProgramFiles(x86)"); value != "" {
 		candidates = append(candidates, filepath.Join(value, "Steam"))
@@ -218,7 +222,13 @@ func steamRoots(env func(string) string) []string {
 	if value := env("LOCALAPPDATA"); value != "" {
 		candidates = append(candidates, filepath.Join(value, "Steam"))
 	}
-	if runtime.GOOS != "windows" {
+	switch goos {
+	case "darwin":
+		if home := env("HOME"); home != "" {
+			candidates = append(candidates, filepath.Join(home, "Library", "Application Support", "Steam"))
+		}
+	case "windows":
+	default:
 		if home := env("HOME"); home != "" {
 			candidates = append(candidates,
 				filepath.Join(home, ".steam", "steam"),
@@ -258,6 +268,10 @@ func steamRoots(env func(string) string) []string {
 // searchRoots returns the folders searched for emulators, in the same order as
 // emulator-wiring.js searchRoots().
 func searchRoots(env func(string) string, extraRoots []string) []string {
+	return searchRootsFor(runtime.GOOS, env, extraRoots)
+}
+
+func searchRootsFor(goos string, env func(string) string, extraRoots []string) []string {
 	roots := []string{}
 	add := func(value string) {
 		if value != "" {
@@ -271,7 +285,17 @@ func searchRoots(env func(string) string, extraRoots []string) []string {
 	}
 	add(env("LOCALAPPDATA"))
 	add(env("USERPROFILE"))
-	if runtime.GOOS != "windows" {
+	switch goos {
+	case "darwin":
+		// macOS emulators live in the application folders or Homebrew's bin.
+		if home := env("HOME"); home != "" {
+			add(filepath.Join(home, "Applications"))
+		}
+		add("/Applications")
+		add("/opt/homebrew/bin")
+		add("/usr/local/bin")
+	case "windows":
+	default:
 		// Linux emulators are usually on PATH or in /opt; the emulators folder
 		// chosen in gaming.json arrives through extraRoots.
 		if home := env("HOME"); home != "" {
@@ -285,7 +309,7 @@ func searchRoots(env func(string) string, extraRoots []string) []string {
 	for _, root := range extraRoots {
 		add(root)
 	}
-	for _, root := range steamRoots(env) {
+	for _, root := range steamRootsFor(goos, env) {
 		add(root)
 	}
 
@@ -376,18 +400,77 @@ var linuxExeNames = map[string][]string{
 
 // executableNames returns the file names tried for an emulator on this OS.
 func executableNames(def emulatorDef) []string {
+	return executableNamesFor(runtime.GOOS, def)
+}
+
+func executableNamesFor(goos string, def emulatorDef) []string {
 	names := append([]string(nil), def.ExeNames...)
-	if runtime.GOOS != "windows" {
+	if goos != "windows" {
 		names = append(names, linuxExeNames[def.ID]...)
 	}
 	return names
+}
+
+// darwinEmulatorApps lists the usual macOS app-bundle names by emulator id.
+var darwinEmulatorApps = map[string][]string{
+	"retroarch":   {"RetroArch.app"},
+	"pcsx2":       {"PCSX2.app", "PCSX2-Qt.app"},
+	"duckstation": {"DuckStation.app"},
+	"melonds":     {"melonDS.app"},
+	"mame":        {"MAME.app"},
+	"dolphin":     {"Dolphin.app"},
+	"rpcs3":       {"RPCS3.app"},
+	"shadps4":     {"shadPS4.app"},
+	"cemu":        {"Cemu.app"},
+	"vita3k":      {"Vita3K.app"},
+	"xemu":        {"xemu.app"},
+	"xenia":       {"Xenia.app", "Xenia Canary.app"},
+	"ruffle":      {"Ruffle.app"},
+	"azahar":      {"Azahar.app"},
+	"ppsspp":      {"PPSSPP.app"},
+	"supermodel":  {"Supermodel.app"},
+	"vpinballx":   {"Visual Pinball.app", "VPinballX.app"},
+}
+
+// darwinApplicationDirs lists the folders that hold macOS app bundles.
+func darwinApplicationDirs(env func(string) string) []string {
+	dirs := []string{}
+	if home := strings.TrimSpace(env("HOME")); home != "" {
+		dirs = append(dirs, filepath.Join(home, "Applications"))
+	}
+	dirs = append(dirs, "/Applications")
+	return dirs
+}
+
+// darwinEmulatorAppPath returns the first installed emulator app bundle, or "".
+func darwinEmulatorAppPath(def emulatorDef, appDirs []string) string {
+	for _, appDir := range appDirs {
+		if appDir == "" {
+			continue
+		}
+		for _, appName := range darwinEmulatorApps[def.ID] {
+			candidate := filepath.Join(appDir, appName)
+			if isDir(candidate) {
+				return candidate
+			}
+		}
+	}
+	return ""
 }
 
 // detectEmulators finds the emulators installed on this PC, matching
 // emulator-wiring.js detectEmulators(). overrides ({id: exePath}) wins, then
 // the usual install roots and Steam libraries are searched.
 func detectEmulators(overrides map[string]string, extraRoots []string, env func(string) string) []detectedEmulator {
-	roots := searchRoots(env, extraRoots)
+	return detectEmulatorsFor(runtime.GOOS, overrides, extraRoots, env)
+}
+
+func detectEmulatorsFor(goos string, overrides map[string]string, extraRoots []string, env func(string) string) []detectedEmulator {
+	roots := searchRootsFor(goos, env, extraRoots)
+	appDirs := []string{}
+	if goos == "darwin" {
+		appDirs = darwinApplicationDirs(env)
+	}
 	found := make([]detectedEmulator, 0, len(emulatorDefs))
 
 	for _, def := range emulatorDefs {
@@ -399,7 +482,7 @@ func detectEmulators(overrides map[string]string, extraRoots []string, env func(
 		matched := ""
 		for _, root := range roots {
 			for _, place := range executablePlaces(root, def) {
-				for _, exeName := range executableNames(def) {
+				for _, exeName := range executableNamesFor(goos, def) {
 					candidate := filepath.Join(place, exeName)
 					if pathExists(candidate) {
 						matched = candidate
@@ -413,6 +496,9 @@ func detectEmulators(overrides map[string]string, extraRoots []string, env func(
 			if matched != "" {
 				break
 			}
+		}
+		if matched == "" && goos == "darwin" {
+			matched = darwinEmulatorAppPath(def, appDirs)
 		}
 		if matched != "" {
 			found = append(found, describeEmulator(def, matched))

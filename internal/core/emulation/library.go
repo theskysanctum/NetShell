@@ -293,7 +293,8 @@ func splitArguments(template string) []string {
 }
 
 func isRetroArch(emulatorPath string) bool {
-	return strings.EqualFold(filepath.Base(emulatorPath), "retroarch.exe")
+	base := strings.ToLower(filepath.Base(strings.TrimRight(emulatorPath, `/\`)))
+	return base == "retroarch.exe" || base == "retroarch" || base == "retroarch.app"
 }
 
 // buildCommand returns the executable and argv that start one ROM, without

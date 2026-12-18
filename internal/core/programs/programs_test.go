@@ -470,3 +470,99 @@ func TestNilDepsDoesNotPanic(t *testing.T) {
 		t.Fatalf("add without deps: %v", got)
 	}
 }
+
+func TestUpdateAcceptsAppBundle(t *testing.T) {
+	profile := t.TempDir()
+	exe := filepath.Join(t.TempDir(), "Tool.exe")
+	writeFile(t, exe, "x")
+	appBundle := filepath.Join(t.TempDir(), "Tool.app")
+	if err := os.MkdirAll(filepath.Join(appBundle, "Contents", "MacOS"), 0o755); err != nil {
+		t.Fatalf("mkdir app bundle: %v", err)
+	}
+	d := &deps.Deps{
+		ProfileDir: profile,
+		AppDataDir: t.TempDir(),
+		PickFile:   func(string, string, string) (string, bool) { return exe, true },
+	}
+	s := New(d)
+	s.baseDir = t.TempDir()
+	if got := s.Add("Tool", "utilities"); got["ok"] != true {
+		t.Fatalf("add: %v", got)
+	}
+	rows := s.List(false)["programs"].([]map[string]any)
+	id := ""
+	for _, row := range rows {
+		if row["name"] == "Tool" {
+			id, _ = row["id"].(string)
+		}
+	}
+	if id == "" {
+		t.Fatalf("added program not found: %v", rows)
+	}
+	if got := s.Update(id, map[string]any{"target": appBundle}); got["ok"] != true {
+		t.Fatalf("update to .app bundle: %v", got)
+	}
+	rows = s.List(false)["programs"].([]map[string]any)
+	found := false
+	for _, row := range rows {
+		if row["id"] == id {
+			found = row["target"] == appBundle
+		}
+	}
+	if !found {
+		t.Fatalf("updated target not the app bundle: %v", rows)
+	}
+	folder := filepath.Join(t.TempDir(), "Folder")
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatalf("mkdir folder: %v", err)
+	}
+	if got := s.Update(id, map[string]any{"target": folder}); got["error"] != "Choose a program file, not a folder." {
+		t.Fatalf("plain folder target: %v", got)
+	}
+}
+
+func TestDarwinAppDetectionAndStartFolder(t *testing.T) {
+	root := t.TempDir()
+	apps := filepath.Join(root, "Applications")
+	for _, app := range []string{"Brave Browser.app", "Visual Studio Code.app", "GIMP.app"} {
+		if err := os.MkdirAll(filepath.Join(apps, app), 0o755); err != nil {
+			t.Fatalf("mkdir %s: %v", app, err)
+		}
+	}
+	brave := filepath.Join(apps, "Brave Browser.app")
+	if got := firstAppInRoots([]string{"Brave Browser.app"}, []string{apps}); got != brave {
+		t.Fatalf("firstAppInRoots = %q, want %q", got, brave)
+	}
+	entries := macInstalledAppEntries([]string{apps}, func(name string) (string, error) {
+		if name == "git" {
+			return "/usr/bin/git", nil
+		}
+		return "", errors.New("not found")
+	})
+	byID := map[string]string{}
+	for _, entry := range entries {
+		byID[entry.ID] = entry.Target
+	}
+	if byID["vscode"] != filepath.Join(apps, "Visual Studio Code.app") {
+		t.Fatalf("vscode target = %q", byID["vscode"])
+	}
+	if byID["gimp"] != filepath.Join(apps, "GIMP.app") {
+		t.Fatalf("gimp target = %q", byID["gimp"])
+	}
+	if byID["git"] != "/usr/bin/git" {
+		t.Fatalf("git target = %q", byID["git"])
+	}
+	if _, ok := byID["7zip"]; ok {
+		t.Fatalf("windows-only 7zip appeared on macOS: %v", entries)
+	}
+	roots := darwinApplicationRoots("/Users/example")
+	if len(roots) != 2 || roots[0] != "/Applications" || roots[1] != filepath.Join("/Users/example", "Applications") {
+		t.Fatalf("darwinApplicationRoots = %#v", roots)
+	}
+	if got := startFolderFor("darwin", func() (string, error) { return "/Users/example", nil }, nil); got != "/Applications" {
+		t.Fatalf("macOS start folder = %q", got)
+	}
+	if got := startFolderFor("linux", func() (string, error) { return "/home/example", nil }, nil); got != "/home/example" {
+		t.Fatalf("Linux start folder = %q", got)
+	}
+}

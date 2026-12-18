@@ -37,7 +37,7 @@ go build -tags production -o bin/netstar-launcher.exe ./cmd/netstar-launcher
 ```
 
 `GOFLAGS=-mod=mod` is needed because the repository's `vendor/` folder holds the Electron app's DLLs
-and web files, not Go modules. The macOS build is a later step.
+and web files, not Go modules. See the Linux and macOS sections below for packaged builds.
 
 ### Linux build and packages
 
@@ -84,6 +84,40 @@ A legacy GTK3 build for older systems (Ubuntu 22.04, Debian 12, RHEL 9) is not b
 open decision. The Linux workflow builds `linux/amd64` only; the `linux/arm64` target in `wails.yaml`
 is not built or tested yet.
 
+### macOS build and app bundle
+
+The macOS build targets macOS 12 or newer and makes one universal app for Apple Silicon and Intel.
+WebKit comes with macOS, so the only build needs are Go 1.26 or newer, the Xcode Command Line Tools
+and the Wails v3 CLI. Build and package it with:
+
+```bash
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+export PATH="$(go env GOPATH)/bin:$PATH"
+export GOFLAGS=-mod=mod
+WAILS_EXP_USE_WAKE=1 wails3 build --targets darwin/universal --formats dmg
+```
+
+This writes `bin/netstar-launcher.app` and `bin/netstar-launcher.dmg`. Open the DMG and drag
+NetStar Launcher to Applications, or unzip the `netstar-launcher.app.zip` archive from CI. The app
+keeps its profile in `~/Library/Application Support/netstar-shell`. Programs, stores and emulators
+are found in `/Applications`, `~/Applications` and Homebrew's bin folders; `.app` bundles can be
+picked in the programs and games dialogs and start through `open -na`.
+
+The app is not signed or notarized yet; that comes in a later step. On another Mac, Gatekeeper blocks
+the first launch of an unsigned app until you allow it in System Settings, Privacy & Security, Open
+Anyway. A normal desktop install keeps macOS's protections on.
+
+`.github/workflows/macos.yml` runs on pushes and pull requests. On `macos-15` (Apple Silicon) it runs
+`gofmt`, `go vet ./...`, all Go tests, builds the universal `.app` and `.dmg`, checks the Info.plist
+(identifier `com.netstar.launcher`, executable `netstar-launcher`, minimum macOS 12.0), checks both
+architectures with `lipo`, verifies and mounts the DMG, and runs `scripts/verify-macos-runtime.sh`.
+That script starts the app bundle's executable with `--windowed`, waits for the page log
+(`netstar page: page shown`), checks for no bridge or page errors, tries a screenshot and checks
+that `--quit` stops the launcher. The Intel job on `macos-15-intel` downloads the artifact, mounts
+the DMG, copies the app out, checks both architectures again and runs the same launch check on
+x86_64. The DMG, app zip, logs and any screenshot are uploaded as workflow artifacts. This is
+verified on GitHub-hosted macOS runners only, not on a real Mac yet.
+
 The Go core (`internal/core`) now owns the shared settings, API keys, launcher place, recents, parental
 PIN, gaming folders, sites and web apps, programs, extensions, games and web games, emulation library,
 and the NetStar Remote phone server. The page calls these through `src/wails-bridge.js`. Stores keep the
@@ -117,7 +151,9 @@ the screens: the bar in place of the taskbar, the tray icon, the power controls 
 The screens themselves are Electron and plain web files.
 
 A **Linux version** is being written on the Wails shell. Linux `.deb` and `.rpm` packages build in CI
-for Ubuntu 24.04+ and Fedora (GTK4 + WebKitGTK 6.0), but there is no release download yet. The site
+for Ubuntu 24.04+ and Fedora (GTK4 + WebKitGTK 6.0), but there is no release download yet. A
+**macOS version** is being written on the Wails shell too: macOS 12+ universal `.app` and `.dmg`
+builds are checked on GitHub's arm64 and Intel runners, without signing or notarization. The site
 and the installer still describe the Windows build only.
 
 ## The launcher
