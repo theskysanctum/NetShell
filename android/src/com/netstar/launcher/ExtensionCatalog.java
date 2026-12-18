@@ -73,6 +73,7 @@ final class ExtensionCatalog {
         String updateRepo;
         String updateAsset;
         String hiddenAuthority;
+        String replacementPackage;
     }
 
     static final class HiddenState {
@@ -222,6 +223,9 @@ final class ExtensionCatalog {
                 entry.id = known.id;
                 entry.title = match.title.isEmpty() ? known.title : match.title;
                 entry.packageName = match.packageName;
+                if (known.packages.length > 1 && !known.packages[0].equals(entry.packageName)) {
+                    entry.replacementPackage = known.packages[0];
+                }
                 entry.component = match.component;
                 entry.installed = true;
                 entry.releaseUrl = known.releaseUrl;
@@ -255,6 +259,9 @@ final class ExtensionCatalog {
                         continue;
                     }
                     entry.packageName = pkg;
+                    if (known.packages.length > 1 && !known.packages[0].equals(pkg)) {
+                        entry.replacementPackage = known.packages[0];
+                    }
                     entry.component = launch.getComponent();
                     entry.installed = true;
                     entry.iconData = iconFor(entry.component, pkg);
@@ -394,6 +401,8 @@ final class ExtensionCatalog {
                 target.put("package", entry.packageName);
                 target.put("repo", entry.updateRepo == null ? "" : entry.updateRepo);
                 target.put("asset", entry.updateAsset == null ? "" : entry.updateAsset);
+                target.put("replacement", entry.replacementPackage == null
+                        ? "" : entry.replacementPackage);
                 array.put(target);
             } catch (Exception ignored) {
                 // Skip malformed target.

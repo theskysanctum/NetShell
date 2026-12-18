@@ -205,6 +205,7 @@ public final class Updater {
         String title = target.optString("title", packageName);
         String repo = target.optString("repo", "");
         String assetName = target.optString("asset", "");
+        String replacementPackage = target.optString("replacement", "");
 
         JSONObject result = new JSONObject();
         try {
@@ -339,7 +340,25 @@ public final class Updater {
                 throw new Exception("Downloaded file is not a valid APK.");
             }
             if (!packageName.equals(archive.packageName)) {
-                throw new Exception("The update package does not match this app.");
+                String latestName = archive.versionName == null ? "" : archive.versionName;
+                boolean replaced = !replacementPackage.isEmpty()
+                        && replacementPackage.equals(archive.packageName);
+                result.put("status", replaced ? "replace" : "error");
+                result.put("available", false);
+                result.put("availableVersion", latestName);
+                if (replaced) {
+                    result.put("availablePackage", archive.packageName);
+                    result.put("message", "The new release uses a new app package. "
+                            + "Uninstall the old app, then install the new release from the NetStar menu.");
+                } else {
+                    result.put("message", "The release APK is for a different app package ("
+                            + archive.packageName + ") and cannot update this app.");
+                }
+                cache.put(packageName, new JSONObject()
+                        .put("time", System.currentTimeMillis())
+                        .put("result", result));
+                writeCache(context, cache);
+                return result;
             }
             long latestCode = versionCode(archive);
             String latestName = archive.versionName == null ? "" : archive.versionName;
@@ -483,7 +502,7 @@ public final class Updater {
             PackageInfo archive = packageManager.getPackageArchiveInfo(apk.getAbsolutePath(), 0);
             if (archive == null || !packageName.equals(archive.packageName)) {
                 response.put("ok", false);
-                response.put("message", "The update file is invalid. Check again.");
+                response.put("message", "The update file is for a different app package. Check again.");
                 return response;
             }
             PackageInfo installed;

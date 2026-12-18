@@ -103,7 +103,10 @@ NetStar banner menu, the same way Mihon keeps its extensions out of the app draw
   Launcher. **Update all** starts the updates one at a time because Android asks you to confirm each
   install. Each app also has its own updater: NetStar Games Settings has **App update** for Games
   itself, and extensions can declare their own repository/asset metadata. Adapter, Escapes and
-  Remote use their existing GitHub repositories.
+  Remote use their existing GitHub repositories. An old Adapter install with the legacy
+  `com.example.usbnetworkadapter` package is shown as a package change instead of a check
+  failure, with an **Uninstall old** action; install the new Adapter release from the NetStar menu
+  after uninstalling it.
 - **Send phone notifications to Windows.** Settings has a **Send to Windows** section. Turn on
   **Allow notification access** so Android lets NetStar read this phone's notifications. Then tap
   **Search for computers**, choose the NetStar Launcher computer on the same Wi-Fi, and the phone
@@ -302,7 +305,10 @@ and pull request and uploads the APKs as the `netstar-launcher` and `netstar-gam
   `https://api.github.com/repos/<repo>/releases?per_page=10` (newest non-draft release with the
   matching `.apk` asset, or the first `.apk`), downloads it to `cacheDir/updates`, reads package name
   and version code with `PackageManager.getPackageArchiveInfo`, and reports an update only when the
-  package matches and the version code is newer. Installing uses `ApkProvider` (`<package>.apk`) and
+  package matches and the version code is newer. A target can include `replacement` (the new
+  package name); when the release APK uses that package, the result status is `replace` with a
+  manual-uninstall message, and the UI does not count it as a failed check. Installing uses
+  `ApkProvider` (`<package>.apk`) and
   Android's install prompt; `REQUEST_INSTALL_PACKAGES` and the per-app "Install unknown apps"
   setting are required. Results are cached in `updates_cache.json` for ten minutes. `Updater` also
   reads an optional `updater_api_base` preference for local release-stub tests.

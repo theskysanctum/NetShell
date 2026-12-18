@@ -33,7 +33,7 @@
     },
     'netstar-remote': {
       className: 'netstar-remote-icon',
-      svg: '<svg viewBox="0 0 24 24"><path d="M13.68 3.36L6.72 13.44H11.04L9.6 20.88L17.28 10.08H12.48Z" fill="currentColor"></path></svg>'
+      svg: '<svg viewBox="0 0 24 24"><path d="M13.68 3.36L6.72 13.44H11.04L9.6 20.88L17.28 10.08H12.48Z" fill="#ffffff"></path></svg>'
     }
   };
 
@@ -61,7 +61,7 @@
         title: item.title,
         package: item.package || '',
         installed: !!item.installed,
-        icon: item.icon || '',
+        icon: item.iconKey === 'netstar-remote' || item.id === 'remote' ? '' : (item.icon || ''),
         iconKey: item.iconKey || '',
         releaseUrl: item.releaseUrl || ''
       };
@@ -608,6 +608,7 @@
       }
       var available = 0;
       var failed = 0;
+      var replace = 0;
       updates.forEach(function (update) {
         if (!update || !update.title) {
           return;
@@ -626,6 +627,10 @@
         if (update.available) {
           available++;
           hint.textContent = installed + '\u2003→\u2003' + (update.availableVersion || 'new version');
+        } else if (update.status === 'replace') {
+          replace++;
+          hint.textContent = (installed ? installed + ' · ' : '')
+            + (update.message || 'The new release uses a new app package.');
         } else if (update.status === 'error' || update.status === 'no-source') {
           if (update.status === 'error') {
             failed++;
@@ -653,18 +658,37 @@
             }
           };
           row.appendChild(button);
+        } else if (update.status === 'replace' && update.package
+            && typeof api.uninstall === 'function') {
+          var remove = document.createElement('button');
+          remove.type = 'button';
+          remove.className = 'update-button update-remove';
+          remove.textContent = 'Uninstall old';
+          remove.setAttribute('aria-label', 'Uninstall old ' + update.title);
+          remove.addEventListener('click', function () {
+            note.textContent = 'Uninstall the old app in Android, then install the new release from the NetStar menu.';
+            api.uninstall(update.package, update.title);
+          });
+          row.appendChild(remove);
         }
         list.appendChild(row);
       });
       allButton.disabled = available === 0;
       if (available === 0) {
-        note.textContent = failed > 0
-          ? 'Could not check some apps. Check your connection and try again.'
-          : 'All NetStar apps are up to date.';
+        if (failed > 0) {
+          note.textContent = 'Could not check some apps. Check your connection and try again.';
+        } else if (replace > 0) {
+          note.textContent = 'An old app needs a new package. Uninstall it, then install the new release from the NetStar menu.';
+        } else {
+          note.textContent = 'All NetStar apps are up to date.';
+        }
       } else {
         note.textContent = available === 1
           ? '1 update is ready. Android asks you to confirm each install.'
           : available + ' updates are ready. Android asks you to confirm each install.';
+        if (replace > 0) {
+          note.textContent += ' An old app also needs a manual reinstall.';
+        }
       }
     }
 
@@ -697,7 +721,7 @@
       load(true);
     });
     allButton.addEventListener('click', function () {
-      var first = list.querySelector('.update-button');
+      var first = list.querySelector('.update-button:not(.update-remove)');
       if (!first) {
         allButton.disabled = true;
         return;
