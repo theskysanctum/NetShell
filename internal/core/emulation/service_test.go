@@ -629,6 +629,13 @@ func TestLinuxEmulatorNamesAndSteamRoots(t *testing.T) {
 			t.Fatalf("executableNames = %#v, want the Linux retroarch name", names)
 		}
 		home := filepath.Join(t.TempDir(), "home")
+		first := filepath.Join(home, ".steam", "steam", "steamapps", "common")
+		second := filepath.Join(home, ".local", "share", "Steam", "steamapps", "common")
+		for _, dir := range []string{first, second} {
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
 		roots := steamRoots(func(key string) string {
 			if key == "HOME" {
 				return home
@@ -636,8 +643,8 @@ func TestLinuxEmulatorNamesAndSteamRoots(t *testing.T) {
 			return ""
 		})
 		joined := strings.Join(roots, "|")
-		if !strings.Contains(joined, filepath.Join(home, ".steam", "steam")) || !strings.Contains(joined, filepath.Join(home, ".local", "share", "Steam")) {
-			t.Fatalf("steamRoots = %#v, want the Linux Steam folders", roots)
+		if !strings.Contains(joined, first) || !strings.Contains(joined, second) {
+			t.Fatalf("steamRoots = %#v, want %s and %s", roots, first, second)
 		}
 	}
 }

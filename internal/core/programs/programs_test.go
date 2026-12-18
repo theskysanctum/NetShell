@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -414,11 +415,18 @@ func TestAddQuotesAndCleanup(t *testing.T) {
 	if id == "" {
 		t.Fatalf("program not found")
 	}
-	// Quoted target with same value (case changed) is not treated as a move.
-	upper := strings.ToUpper(exe)
-	got := s.Update(id, map[string]any{"target": `"` + upper + `"`, "name": "Quoted"})
+	// A quoted target with the same value is not treated as a move. Windows
+	// paths ignore case; on case-sensitive systems a case change is a new path.
+	got := s.Update(id, map[string]any{"target": `"` + exe + `"`, "name": "Quoted"})
 	if got["ok"] != true {
 		t.Fatalf("quoted update: %v", got)
+	}
+	if runtime.GOOS == "windows" {
+		upper := strings.ToUpper(exe)
+		got = s.Update(id, map[string]any{"target": `"` + upper + `"`, "name": "Quoted"})
+		if got["ok"] != true {
+			t.Fatalf("case-changed quoted update: %v", got)
+		}
 	}
 }
 
