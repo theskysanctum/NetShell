@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -27,6 +28,14 @@ func newEnv(t *testing.T) *isolatedEnv {
 		dirs[name] = dir
 		t.Setenv(name, dir)
 	}
+	// Keep the XDG launcher folders inside the test folder so .desktop entries
+	// on this PC are never read.
+	home := filepath.Join(root, "home")
+	xdgData := filepath.Join(root, "xdg-data")
+	dirs["HOME"] = home
+	dirs["XDG_DATA_HOME"] = xdgData
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_DATA_HOME", xdgData)
 	profile := filepath.Join(root, "profile")
 	if err := os.MkdirAll(profile, 0o755); err != nil {
 		t.Fatalf("mkdir profile: %v", err)
@@ -185,13 +194,28 @@ func TestProgramsAndStartMenuTargets(t *testing.T) {
 	if err != nil {
 		t.Fatalf("write programs.json: %v", err)
 	}
-	// A Start Menu shortcut is the fallback for a launcher with no known folder.
-	if err := os.MkdirAll(filepath.Join(env.dirs["APPDATA"], "Microsoft", "Windows", "Start Menu", "Programs", "Sub"), 0o755); err != nil {
-		t.Fatalf("mkdir start menu: %v", err)
-	}
-	shortcut := filepath.Join(env.dirs["APPDATA"], "Microsoft", "Windows", "Start Menu", "Programs", "Sub", "Epic Games Launcher.lnk")
-	if err := os.WriteFile(shortcut, []byte("lnk"), 0o644); err != nil {
-		t.Fatalf("write shortcut: %v", err)
+	// A Start Menu shortcut on Windows, or an XDG .desktop entry elsewhere, is
+	// the fallback for a launcher with no known folder.
+	shortcutTarget := ""
+	if runtime.GOOS == "windows" {
+		if err := os.MkdirAll(filepath.Join(env.dirs["APPDATA"], "Microsoft", "Windows", "Start Menu", "Programs", "Sub"), 0o755); err != nil {
+			t.Fatalf("mkdir start menu: %v", err)
+		}
+		shortcut := filepath.Join(env.dirs["APPDATA"], "Microsoft", "Windows", "Start Menu", "Programs", "Sub", "Epic Games Launcher.lnk")
+		if err := os.WriteFile(shortcut, []byte("lnk"), 0o644); err != nil {
+			t.Fatalf("write shortcut: %v", err)
+		}
+		shortcutTarget = shortcut
+	} else {
+		desktop := filepath.Join(env.dirs["XDG_DATA_HOME"], "applications", "Sub", "epic-games.desktop")
+		if err := os.MkdirAll(filepath.Dir(desktop), 0o755); err != nil {
+			t.Fatalf("mkdir applications: %v", err)
+		}
+		content := "[Desktop Entry]\nType=Application\nName=Epic Games Launcher\nExec=env XDG_SESSION_TYPE=x11 \"/opt/Epic Games/EpicGamesLauncher\" %U\n"
+		if err := os.WriteFile(desktop, []byte(content), 0o644); err != nil {
+			t.Fatalf("write desktop entry: %v", err)
+		}
+		shortcutTarget = "/opt/Epic Games/EpicGamesLauncher"
 	}
 
 	games := asList(t, service.List(false), "games")
@@ -207,8 +231,8 @@ func TestProgramsAndStartMenuTargets(t *testing.T) {
 		t.Fatalf("flashpoint tile = %#v, want added program target and icon", flashpoint)
 	}
 	epic := findMap(t, games, "epic")
-	if epic["target"] != shortcut {
-		t.Fatalf("epic target = %v, want shortcut %s", epic["target"], shortcut)
+	if epic["target"] != shortcutTarget {
+		t.Fatalf("epic target = %v, want %s", epic["target"], shortcutTarget)
 	}
 }
 
@@ -310,6 +334,79 @@ func TestLetterIconMatchesElectron(t *testing.T) {
 	adult := letterIcon("Best Porn Games", "https://bestporngames.com/")
 	if !strings.Contains(adult, "rgb(27%2C29%2C32)") || !strings.HasSuffix(adult, "%3EB%3C%2Ftext%3E%3C%2Fsvg%3E") {
 		t.Fatalf("adult icon does not match Electron: %s", adult)
+	}
+}
+
+func TestDesktopShortcutParsing(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "game.desktop")
+	content := "[Desktop Entry]\n# comment\nType=Application\nName=My Launcher\nExec=env FOO=bar \"/opt/My Games/launcher\" --flag %U\n\n[Desktop Action other]\nExec=/should/not/win\n"
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatalf("write desktop entry: %v", err)
+	}
+	name, target := readDesktopShortcut(path)
+	if name != "My Launcher" || target != "/opt/My Games/launcher" {
+		t.Fatalf("readDesktopShortcut = %q, %q", name, target)
+	}
+	if missingName, missingTarget := readDesktopShortcut(filepath.Join(t.TempDir(), "missing.desktop")); missingName != "" || missingTarget != "" {
+		t.Fatalf("missing desktop entry = %q, %q", missingName, missingTarget)
+	}
+	if got := desktopExecTarget(`sh -c "echo hi"`); got != "sh" {
+		t.Fatalf("desktopExecTarget = %q, want sh", got)
+	}
+	if got := desktopExecTarget(`/usr/bin/launcher %F`); got != "/usr/bin/launcher" {
+		t.Fatalf("desktopExecTarget program = %q", got)
+	}
+	if got := desktopExecTarget(`%U`); got != "" {
+		t.Fatalf("desktopExecTarget field only = %q", got)
+	}
+	if tokens := splitDesktopExec(`a "b c" d`); len(tokens) != 3 || tokens[1] != "b c" {
+		t.Fatalf("splitDesktopExec = %#v", tokens)
+	}
+}
+
+func TestXdgApplicationDirs(t *testing.T) {
+	env := func(values map[string]string) func(string) string {
+		return func(key string) string { return values[key] }
+	}
+	dirs := xdgApplicationDirs(env(map[string]string{"XDG_DATA_HOME": "/tmp/xdg", "HOME": "/home/user"}))
+	if len(dirs) < 1 || dirs[0] != filepath.Join("/tmp/xdg", "applications") {
+		t.Fatalf("XDG_DATA_HOME dirs = %#v", dirs)
+	}
+	dirs = xdgApplicationDirs(env(map[string]string{"HOME": "/home/user"}))
+	if len(dirs) < 1 || dirs[0] != filepath.Join("/home/user", ".local", "share", "applications") {
+		t.Fatalf("HOME dirs = %#v", dirs)
+	}
+	if dirs = xdgApplicationDirs(env(map[string]string{})); len(dirs) != 2 {
+		t.Fatalf("system-only dirs = %#v", dirs)
+	}
+}
+
+func TestNativeStoreCandidates(t *testing.T) {
+	cases := map[string]string{
+		"steam":  "com.valvesoftware.Steam",
+		"heroic": "com.heroicgameslauncher.hgl",
+		"itch":   "io.itch.itch",
+	}
+	for id, flatpak := range cases {
+		names, paths := nativeStoreCandidates(id)
+		if len(names) == 0 {
+			t.Fatalf("%s has no command names", id)
+		}
+		foundFlatpak := false
+		for _, path := range paths {
+			if path == "" {
+				t.Fatalf("%s has an empty path", id)
+			}
+			if strings.Contains(path, flatpak) {
+				foundFlatpak = true
+			}
+		}
+		if !foundFlatpak {
+			t.Fatalf("%s paths %#v do not include the Flatpak export %s", id, paths, flatpak)
+		}
+	}
+	if names, paths := nativeStoreCandidates("unknown"); len(names) != 0 || len(paths) != 0 {
+		t.Fatalf("unknown store candidates = %#v, %#v", names, paths)
 	}
 }
 

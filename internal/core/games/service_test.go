@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -160,8 +161,15 @@ func TestAddPcAddsPersistsAndChecksDuplicates(t *testing.T) {
 	if result == nil || result["ok"] != true {
 		t.Fatalf("add pc = %#v", result)
 	}
-	if gotTitle != "Add a PC game" || !strings.HasSuffix(gotStart, filepath.Join("Microsoft", "Windows", "Start Menu", "Programs")) {
-		t.Fatalf("picker title=%q start=%q", gotTitle, gotStart)
+	if gotTitle != "Add a PC game" {
+		t.Fatalf("picker title=%q", gotTitle)
+	}
+	if runtime.GOOS == "windows" {
+		if !strings.HasSuffix(gotStart, filepath.Join("Microsoft", "Windows", "Start Menu", "Programs")) {
+			t.Fatalf("picker start=%q, want the Start Menu Programs folder", gotStart)
+		}
+	} else if home, err := os.UserHomeDir(); err != nil || gotStart != home {
+		t.Fatalf("picker start=%q, want home %q (err=%v)", gotStart, home, err)
 	}
 	list := entriesOf(t, result)
 	if len(list) != 1 {

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -524,6 +525,13 @@ func samePath(a, b string) bool {
 }
 
 func pickerStartFolder() string {
+	// Outside Windows there is no Start Menu: the file picker opens at home.
+	if runtime.GOOS != "windows" {
+		if home, err := os.UserHomeDir(); err == nil {
+			return home
+		}
+		return ""
+	}
 	if appData := os.Getenv("APPDATA"); appData != "" {
 		return filepath.Join(appData, "Microsoft", "Windows", "Start Menu", "Programs")
 	}

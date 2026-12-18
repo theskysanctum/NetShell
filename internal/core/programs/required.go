@@ -2,8 +2,10 @@ package programs
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 )
@@ -34,6 +36,9 @@ func joinParts(base string, parts ...string) string {
 }
 
 func programFilesBases() []string {
+	if runtime.GOOS != "windows" {
+		return nil
+	}
 	pf := strings.TrimSpace(os.Getenv("ProgramFiles"))
 	if pf == "" {
 		pf = `C:\Program Files`
@@ -236,19 +241,71 @@ func firstExisting(patterns []string) string {
 }
 
 func bravePath() string {
+	if runtime.GOOS != "windows" {
+		// Linux and macOS install Brave through a package manager, Snap or
+		// Flatpak, so look on PATH and in those locations instead of only the
+		// Windows program folders.
+		for _, name := range []string{"brave-browser", "brave-browser-stable", "brave"} {
+			if found, err := exec.LookPath(name); err == nil && found != "" {
+				return found
+			}
+		}
+		candidates := []string{
+			"/usr/bin/brave-browser", "/usr/bin/brave-browser-stable", "/snap/bin/brave",
+			"/var/lib/flatpak/exports/bin/com.brave.Browser",
+		}
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			candidates = append(candidates, filepath.Join(home, ".local", "share", "flatpak", "exports", "bin", "com.brave.Browser"))
+		}
+		return firstExisting(candidates)
+	}
 	return firstExisting(bravePaths())
+}
+
+// linuxInstalledApps lists the permanent tiles found on PATH outside Windows.
+var linuxInstalledApps = []struct {
+	ID       string
+	Name     string
+	Commands []string
+}{
+	{ID: "gimp", Name: "GIMP", Commands: []string{"gimp"}},
+	{ID: "git", Name: "Git", Commands: []string{"git"}},
+	{ID: "handbrake", Name: "HandBrake", Commands: []string{"ghb"}},
+	{ID: "libreoffice", Name: "LibreOffice", Commands: []string{"libreoffice"}},
+	{ID: "obsstudio", Name: "OBS Studio", Commands: []string{"obs"}},
+	{ID: "vlc", Name: "VLC", Commands: []string{"vlc"}},
+	{ID: "vscode", Name: "Visual Studio Code", Commands: []string{"code"}},
+}
+
+func linuxCommandPath(commands []string) string {
+	for _, name := range commands {
+		if found, err := exec.LookPath(name); err == nil && found != "" {
+			return found
+		}
+	}
+	return ""
 }
 
 // permanentApps returns the installer's permanent tiles alphabetically: Brave
 // always, then whichever installed programs are on this PC.
 func permanentApps() []permanentEntry {
 	apps := []permanentEntry{{ID: "brave", Name: "Brave", Target: bravePath()}}
-	for _, app := range installedApps {
-		target := firstExisting(app.Paths)
-		if target == "" {
-			continue
+	if runtime.GOOS != "windows" {
+		for _, app := range linuxInstalledApps {
+			target := linuxCommandPath(app.Commands)
+			if target == "" {
+				continue
+			}
+			apps = append(apps, permanentEntry{ID: app.ID, Name: app.Name, Target: target})
 		}
-		apps = append(apps, permanentEntry{ID: app.ID, Name: app.Name, Target: target})
+	} else {
+		for _, app := range installedApps {
+			target := firstExisting(app.Paths)
+			if target == "" {
+				continue
+			}
+			apps = append(apps, permanentEntry{ID: app.ID, Name: app.Name, Target: target})
+		}
 	}
 	sort.SliceStable(apps, func(i, j int) bool {
 		return compareNames(apps[i].Name, apps[j].Name) < 0

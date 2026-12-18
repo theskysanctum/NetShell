@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -604,6 +605,40 @@ func TestDetectEmulatorsSteamRoots(t *testing.T) {
 	}
 	if ids["dolphin"] != filepath.Join(otherLib, "steamapps", "common", "Dolphin", "Dolphin.exe") {
 		t.Fatalf("dolphin not found under libraryfolders.vdf: %#v", found)
+	}
+}
+
+func TestLinuxEmulatorNamesAndSteamRoots(t *testing.T) {
+	for _, id := range []string{"retroarch", "pcsx2", "dolphin", "ppsspp", "rpcs3"} {
+		if len(linuxExeNames[id]) == 0 {
+			t.Fatalf("linuxExeNames[%q] is empty", id)
+		}
+	}
+	names := executableNames(emulatorDef{ID: "retroarch", ExeNames: []string{"retroarch.exe"}})
+	if len(names) == 0 || names[0] != "retroarch.exe" {
+		t.Fatalf("executableNames = %#v", names)
+	}
+	if runtime.GOOS != "windows" {
+		found := false
+		for _, name := range names {
+			if name == "retroarch" {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("executableNames = %#v, want the Linux retroarch name", names)
+		}
+		home := filepath.Join(t.TempDir(), "home")
+		roots := steamRoots(func(key string) string {
+			if key == "HOME" {
+				return home
+			}
+			return ""
+		})
+		joined := strings.Join(roots, "|")
+		if !strings.Contains(joined, filepath.Join(home, ".steam", "steam")) || !strings.Contains(joined, filepath.Join(home, ".local", "share", "Steam")) {
+			t.Fatalf("steamRoots = %#v, want the Linux Steam folders", roots)
+		}
 	}
 }
 

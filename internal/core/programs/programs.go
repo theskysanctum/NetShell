@@ -357,8 +357,15 @@ func (s *Service) listLocked(check bool) map[string]any {
 	return map[string]any{"programs": programs}
 }
 
-// startFolder is where the picker opens: the Start Menu's Programs folder.
+// startFolder is where the picker opens: the Start Menu's Programs folder on
+// Windows, and the home folder elsewhere.
 func startFolder() string {
+	if runtime.GOOS != "windows" {
+		if home, err := os.UserHomeDir(); err == nil {
+			return home
+		}
+		return ""
+	}
 	if appData := strings.TrimSpace(os.Getenv("APPDATA")); appData != "" {
 		return filepath.Join(appData, "Microsoft", "Windows", "Start Menu", "Programs")
 	}

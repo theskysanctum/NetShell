@@ -2,8 +2,10 @@ package gaming
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 
@@ -73,6 +75,9 @@ func (s *Service) List(parentalOpen bool) map[string]any {
 					target = candidate
 					break
 				}
+			}
+			if target == "" && runtime.GOOS != "windows" {
+				target = nativeStorePath(entry.ID)
 			}
 			if target == "" {
 				target = shortcutFor(entry, shortcuts)
@@ -254,9 +259,9 @@ func (s *Service) startMenuShortcuts() []shortcut {
 }
 
 // walkShortcuts walks a Start Menu Programs folder the way electron/gaming.js
-// does: four folder levels deep, one entry per .lnk. The Wails shell cannot
-// read a shortcut's target without a platform call, so the shortcut itself is
-// the target the platform launcher opens.
+// does: four folder levels deep, one entry per .lnk. On Linux and macOS the
+// launchers are XDG .desktop entries, so those folders are walked for .desktop
+// files and the Exec line is the target to start.
 func (s *Service) walkShortcuts(dir string, depth int) {
 	if depth > 4 {
 		return
@@ -272,15 +277,111 @@ func (s *Service) walkShortcuts(dir string, depth int) {
 			continue
 		}
 		ext := filepath.Ext(item.Name())
-		if !strings.EqualFold(ext, ".lnk") {
-			continue
+		base := strings.TrimSuffix(item.Name(), ext)
+		switch {
+		case strings.EqualFold(ext, ".lnk"):
+			s.shortcuts = append(s.shortcuts, shortcut{Name: strings.ToLower(strings.TrimSpace(base)), Target: full})
+		case runtime.GOOS != "windows" && strings.EqualFold(ext, ".desktop"):
+			name, target := readDesktopShortcut(full)
+			if target == "" {
+				continue
+			}
+			for _, label := range []string{name, base} {
+				label = strings.ToLower(strings.TrimSpace(label))
+				if label != "" {
+					s.shortcuts = append(s.shortcuts, shortcut{Name: label, Target: target})
+				}
+			}
 		}
-		name := strings.ToLower(strings.TrimSpace(strings.TrimSuffix(item.Name(), ext)))
-		s.shortcuts = append(s.shortcuts, shortcut{Name: name, Target: full})
 	}
 }
 
+// readDesktopShortcut returns the Name and the program to start from a
+// .desktop entry's [Desktop Entry] group. Field codes (%U, %F and so on) are
+// dropped and a leading env assignment is skipped.
+func readDesktopShortcut(path string) (name, target string) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", ""
+	}
+	inEntry := false
+	for _, raw := range strings.Split(string(data), "\n") {
+		line := strings.TrimSpace(raw)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if strings.HasPrefix(line, "[") {
+			inEntry = line == "[Desktop Entry]"
+			continue
+		}
+		if !inEntry {
+			continue
+		}
+		key, value, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		switch strings.TrimSpace(key) {
+		case "Name":
+			if name == "" {
+				name = strings.TrimSpace(value)
+			}
+		case "Exec":
+			if target == "" {
+				target = desktopExecTarget(value)
+			}
+		}
+	}
+	return name, target
+}
+
+// desktopExecTarget takes the program from a desktop entry Exec value.
+func desktopExecTarget(exec string) string {
+	for _, token := range splitDesktopExec(exec) {
+		token = strings.TrimSpace(token)
+		if token == "" || strings.HasPrefix(token, "%") || token == "env" {
+			continue
+		}
+		// Skip VAR=value prefixes that env(1) accepts before the program.
+		if strings.Contains(token, "=") && !strings.ContainsAny(token, `/\`) {
+			continue
+		}
+		return token
+	}
+	return ""
+}
+
+// splitDesktopExec splits an Exec value into words, keeping double-quoted
+// sections together and dropping the quotes.
+func splitDesktopExec(value string) []string {
+	tokens := []string{}
+	var current strings.Builder
+	quoted := false
+	for _, r := range value {
+		switch {
+		case r == '"':
+			quoted = !quoted
+		case (r == ' ' || r == '\t') && !quoted:
+			if current.Len() > 0 {
+				tokens = append(tokens, current.String())
+				current.Reset()
+			}
+		default:
+			current.WriteRune(r)
+		}
+	}
+	if current.Len() > 0 {
+		tokens = append(tokens, current.String())
+	}
+	return tokens
+}
+
+// startMenuDirs returns the folders that hold launcher shortcuts: the Windows
+// Start Menu folders on Windows, and the XDG application folders elsewhere.
 func startMenuDirs() []string {
+	if runtime.GOOS != "windows" {
+		return xdgApplicationDirs(os.Getenv)
+	}
 	dirs := []string{}
 	if appData := os.Getenv("APPDATA"); appData != "" {
 		dirs = append(dirs, filepath.Join(appData, "Microsoft", "Windows", "Start Menu", "Programs"))
@@ -291,6 +392,88 @@ func startMenuDirs() []string {
 	}
 	dirs = append(dirs, filepath.Join(programData, "Microsoft", "Windows", "Start Menu", "Programs"))
 	return dirs
+}
+
+// xdgApplicationDirs lists the XDG application folders, newest user entries
+// first, then the system ones.
+func xdgApplicationDirs(getenv func(string) string) []string {
+	dirs := []string{}
+	dataHome := strings.TrimSpace(getenv("XDG_DATA_HOME"))
+	if dataHome == "" {
+		if home := strings.TrimSpace(getenv("HOME")); home != "" {
+			dataHome = filepath.Join(home, ".local", "share")
+		}
+	}
+	if dataHome != "" {
+		dirs = append(dirs, filepath.Join(dataHome, "applications"))
+	}
+	dirs = append(dirs, "/usr/local/share/applications", "/usr/share/applications")
+	return dirs
+}
+
+// nativeStorePath finds a launcher installed for Linux or macOS when the
+// catalog's Windows paths do not apply. It looks for the program on PATH and
+// then in the usual per-user and Flatpak locations.
+func nativeStorePath(id string) string {
+	names, paths := nativeStoreCandidates(id)
+	for _, name := range names {
+		if found, err := exec.LookPath(name); err == nil && found != "" {
+			return found
+		}
+	}
+	for _, candidate := range paths {
+		if exists(candidate) {
+			return candidate
+		}
+	}
+	return ""
+}
+
+// nativeStoreCandidates lists the command names and install paths a store's
+// native client uses outside Windows.
+func nativeStoreCandidates(id string) (names, paths []string) {
+	home, _ := os.UserHomeDir()
+	withHome := func(parts ...string) string {
+		if home == "" {
+			return ""
+		}
+		return filepath.Join(append([]string{home}, parts...)...)
+	}
+	switch id {
+	case "steam":
+		names = []string{"steam", "steam-native"}
+		paths = []string{
+			"/usr/bin/steam", "/usr/games/steam",
+			withHome(".steam", "steam", "steam.sh"),
+			withHome(".local", "share", "Steam", "steam.sh"),
+			"/var/lib/flatpak/exports/bin/com.valvesoftware.Steam",
+			withHome(".local", "share", "flatpak", "exports", "bin", "com.valvesoftware.Steam"),
+		}
+	case "heroic":
+		names = []string{"heroic", "heroic-games-launcher"}
+		paths = []string{
+			"/usr/bin/heroic", "/opt/Heroic/Heroic",
+			withHome(".local", "share", "Heroic", "Heroic"),
+			withHome(".local", "bin", "Heroic"),
+			"/var/lib/flatpak/exports/bin/com.heroicgameslauncher.hgl",
+			withHome(".local", "share", "flatpak", "exports", "bin", "com.heroicgameslauncher.hgl"),
+		}
+	case "itch":
+		names = []string{"itch", "itch-desktop"}
+		paths = []string{
+			"/usr/bin/itch",
+			withHome(".local", "bin", "itch"),
+			"/var/lib/flatpak/exports/bin/io.itch.itch",
+			withHome(".local", "share", "flatpak", "exports", "bin", "io.itch.itch"),
+		}
+	}
+	kept := []string{}
+	for _, candidate := range paths {
+		if candidate != "" {
+			kept = append(kept, candidate)
+		}
+	}
+	return names, kept
 }
 
 func shortcutFor(entry storeEntry, shortcuts []shortcut) string {

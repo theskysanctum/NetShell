@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 )
@@ -217,6 +218,14 @@ func steamRoots(env func(string) string) []string {
 	if value := env("LOCALAPPDATA"); value != "" {
 		candidates = append(candidates, filepath.Join(value, "Steam"))
 	}
+	if runtime.GOOS != "windows" {
+		if home := env("HOME"); home != "" {
+			candidates = append(candidates,
+				filepath.Join(home, ".steam", "steam"),
+				filepath.Join(home, ".local", "share", "Steam"),
+			)
+		}
+	}
 
 	roots := []string{}
 	seen := map[string]bool{}
@@ -262,6 +271,17 @@ func searchRoots(env func(string) string, extraRoots []string) []string {
 	}
 	add(env("LOCALAPPDATA"))
 	add(env("USERPROFILE"))
+	if runtime.GOOS != "windows" {
+		// Linux emulators are usually on PATH or in /opt; the emulators folder
+		// chosen in gaming.json arrives through extraRoots.
+		if home := env("HOME"); home != "" {
+			add(filepath.Join(home, ".local", "bin"))
+		}
+		add("/usr/local/bin")
+		add("/usr/bin")
+		add("/usr/games")
+		add("/opt")
+	}
 	for _, root := range extraRoots {
 		add(root)
 	}
@@ -334,6 +354,35 @@ func describeEmulator(def emulatorDef, exePath string) detectedEmulator {
 	}
 }
 
+// linuxExeNames lists the usual Linux executable names for emulators whose
+// Windows names end in .exe. Matching is by emulator id.
+var linuxExeNames = map[string][]string{
+	"retroarch":   {"retroarch"},
+	"pcsx2":       {"pcsx2-qt", "pcsx2"},
+	"duckstation": {"duckstation-qt", "duckstation"},
+	"melonds":     {"melonDS", "melonds"},
+	"mame":        {"mame", "sdlmame"},
+	"dolphin":     {"dolphin-emu"},
+	"rpcs3":       {"rpcs3"},
+	"shadps4":     {"shadps4", "shadPS4"},
+	"cemu":        {"Cemu", "cemu"},
+	"vita3k":      {"Vita3K", "vita3k"},
+	"xemu":        {"xemu"},
+	"ruffle":      {"ruffle"},
+	"azahar":      {"azahar"},
+	"ppsspp":      {"PPSSPPQt", "ppsspp", "PPSSPPSDL"},
+	"supermodel":  {"supermodel"},
+}
+
+// executableNames returns the file names tried for an emulator on this OS.
+func executableNames(def emulatorDef) []string {
+	names := append([]string(nil), def.ExeNames...)
+	if runtime.GOOS != "windows" {
+		names = append(names, linuxExeNames[def.ID]...)
+	}
+	return names
+}
+
 // detectEmulators finds the emulators installed on this PC, matching
 // emulator-wiring.js detectEmulators(). overrides ({id: exePath}) wins, then
 // the usual install roots and Steam libraries are searched.
@@ -350,7 +399,7 @@ func detectEmulators(overrides map[string]string, extraRoots []string, env func(
 		matched := ""
 		for _, root := range roots {
 			for _, place := range executablePlaces(root, def) {
-				for _, exeName := range def.ExeNames {
+				for _, exeName := range executableNames(def) {
 					candidate := filepath.Join(place, exeName)
 					if pathExists(candidate) {
 						matched = candidate

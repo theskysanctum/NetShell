@@ -1262,6 +1262,7 @@ body.settings-open .programs {
   background:
     radial-gradient(760px 420px at 100% -10%, var(--accent-soft), transparent 68%),
     rgba(0, 0, 0, 0.97);
+  -webkit-backdrop-filter: blur(18px);
   backdrop-filter: blur(18px);
 }
 
@@ -2100,6 +2101,7 @@ body.searching .home {
   place-items: center;
   padding: 24px;
   background: rgba(0, 0, 0, 0.62);
+  -webkit-backdrop-filter: blur(7px);
   backdrop-filter: blur(7px);
 }
 
