@@ -17,3 +17,8 @@ func Capabilities() map[string]bool {
 		"system-controls":   true,
 	}
 }
+
+// Reasons explains the capabilities that need extra runtime pieces.
+func Reasons() map[string]string {
+	return map[string]string{}
+}

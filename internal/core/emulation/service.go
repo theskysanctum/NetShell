@@ -23,6 +23,10 @@ type Service struct {
 	paths      *gamingpaths.Store
 	env        func(string) string
 	home       func() (string, error)
+
+	// PadIndex reports the pad bridge's place in RetroArch's controller
+	// list. Nil keeps the one-controller default (index 1).
+	PadIndex func() int
 }
 
 // New returns the emulation service. The profile folder is Electron's
@@ -479,10 +483,11 @@ func (s *Service) Launch(slug, romPath string) map[string]any {
 	}
 
 	if retroArch := findDetected(found, "retroarch"); retroArch != nil {
-		// The game pad service is not ported yet, so the bridge pad's place
-		// defaults to the one-controller case (index 1), the same default as
-		// retroArchKiosk().
-		writeRetroArchKiosk(retroArch, 1)
+		padIndex := 1
+		if s.PadIndex != nil {
+			padIndex = s.PadIndex()
+		}
+		writeRetroArchKiosk(retroArch, padIndex)
 	}
 
 	root := s.rootFor(romPath)

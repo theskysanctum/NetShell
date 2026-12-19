@@ -42,6 +42,9 @@ const (
 type runner struct {
 	windowed bool
 	quitting atomic.Bool
+	// visible mirrors the window's shown state so background workers and the
+	// pad layer can read it without a main-thread round trip through Wails.
+	visible atomic.Bool
 
 	// onHide runs before the window is put away (for example, to lock the Adult shelf).
 	onHide func()
@@ -71,12 +74,16 @@ func (r *runner) get() (*application.App, *application.WebviewWindow) {
 
 // show brings the launcher to the front in fullscreen, unless --windowed is set.
 func (r *runner) show() {
+	if r.quitting.Load() {
+		return
+	}
 	_, window := r.get()
 	if window == nil {
 		return
 	}
-	if !window.IsVisible() {
+	if !r.visible.Load() {
 		window.Show()
+		r.visible.Store(true)
 	}
 	if !r.windowed && !window.IsFullscreen() {
 		window.Fullscreen()
@@ -89,6 +96,7 @@ func (r *runner) hide() {
 	if r.onHide != nil {
 		r.onHide()
 	}
+	r.visible.Store(false)
 	_, window := r.get()
 	if window != nil {
 		window.Hide()
@@ -97,11 +105,14 @@ func (r *runner) hide() {
 
 // toggle shows a hidden launcher and hides a visible one.
 func (r *runner) toggle() {
+	if r.quitting.Load() {
+		return
+	}
 	_, window := r.get()
 	if window == nil {
 		return
 	}
-	if window.IsVisible() {
+	if r.visible.Load() {
 		r.hide()
 		return
 	}
@@ -222,6 +233,10 @@ func main() {
 
 	service.HideWindow = r.hide
 	service.QuitApp = r.quit
+	service.ToggleWindow = r.toggle
+	service.LauncherOpen = func() bool {
+		return r.visible.Load()
+	}
 	service.PrefsChanged = func(saved map[string]any) {
 		app.Event.Emit("shell:prefs-changed", saved)
 	}
@@ -250,6 +265,7 @@ func main() {
 		URL:              "/src/desktop/",
 	})
 	r.setWindow(window)
+	r.visible.Store(true)
 
 	service.ChooseFolder = func(title, button, start string) (string, bool) {
 		folder, ok := chooseFolder(app, title, button, start)
@@ -261,6 +277,10 @@ func main() {
 	d.PickFile = func(title, button, start string) (string, bool) {
 		return chooseFile(app, title, button, start)
 	}
+
+	// The pad layer runs beside the page: controller bridge, loopback feed,
+	// owner watch, pointer mapping and Start-button toggle.
+	service.StartPad()
 
 	// The phone server runs beside the page. A port that is already taken is
 	// logged once and stays visible in LinkState; the launcher keeps working.
@@ -279,7 +299,11 @@ func main() {
 
 	// The page re-reads its lists each time it comes back into view.
 	window.RegisterHook(events.Common.WindowShow, func(*application.WindowEvent) {
+		r.visible.Store(true)
 		app.Event.Emit("shell:shown")
+	})
+	window.RegisterHook(events.Common.WindowHide, func(*application.WindowEvent) {
+		r.visible.Store(false)
 	})
 
 	// Tray icon: click toggles the launcher, menu shows it or quits.
@@ -307,6 +331,7 @@ func main() {
 	}
 
 	runErr := app.Run()
+	service.StopPad()
 	service.StopPhone()
 	if runErr != nil {
 		log.Fatalf("netstar: %v", runErr)

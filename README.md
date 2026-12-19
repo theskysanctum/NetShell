@@ -122,11 +122,15 @@ artifacts. This is verified on GitHub-hosted macOS runners only, not on a real M
 
 The Go core (`internal/core`) now owns the shared settings, API keys, launcher place, recents, parental
 PIN, gaming folders, sites and web apps, programs, extensions, games and web games, emulation library,
-and the NetStar Remote phone server. The page calls these through `src/wails-bridge.js`. Stores keep the
-Electron file names and locations in `%APPDATA%\netstar-shell` and the shared `NetStar Shell` folders.
+and the NetStar Remote phone server. The pad layer lives in `internal/pad` (bridge, lights, triggers,
+pointer mapping, pad guard, ownership state machine and loopback feed); OS window probes and input
+injectors live in `internal/platform`. The page calls these through `src/wails-bridge.js`. Stores keep
+the Electron file names and locations in `%APPDATA%\netstar-shell` and the shared `NetStar Shell` folders.
 
 Not ported yet: cover lookup for hand-added games, the FMHY live refresh (the checked-in catalog is
-used), Windows icon extraction for added programs, the Media Center library, and phone input gestures.
+used), Windows icon extraction for added programs, the Media Center library, the on-screen keyboard
+overlay, the guide-button pause card and low-battery toasts. Later steps cover system controls such
+as audio, Wi-Fi, Bluetooth, display, power and now-playing features per OS.
 NetStar Remote listens on port 8787; if another launcher already holds that port, the shell logs it and
 the Devices pane shows the error. The catalog JSON under `internal/core/*/data` is generated from the
 Electron catalogs and vendor tables; regenerate it with:
@@ -144,6 +148,48 @@ extra, because it carries Brave, and `requires.txt` marks Brave as the one requi
 
 The controller bridge needs the ViGEmBus 1.22.0 driver. It is a kernel driver, so NetStar Launcher does not
 ship or install it. Without it the launcher still runs, and it logs that the bridge is off.
+
+### Controllers, pointer and input
+
+The Wails shell carries the same pad layer as Electron, split between `internal/pad` and
+`internal/platform`:
+
+- **Windows:** SDL3, hidapi and ViGEmClient load from `vendor/` (the repository, beside the binary, or
+  `NETSTAR_VENDOR`). The SDL3 to ViGEm virtual Xbox 360 pad bridge, per-controller lights and trigger
+  presets, pointer mapping, game guard and loopback feed work as they do in Electron. ViGEmBus is
+  still needed for the virtual pad; without it the shell logs that the bridge is off and the rest
+  keeps working.
+- **Linux (X11):** the pointer mapping, phone mouse/keyboard gestures and typing use XTest from
+  `libX11.so.6` and `libXtst.so.6`. Typing sends ASCII keys and reports an error for other characters.
+  Foreground and fullscreen checks read `_NET_ACTIVE_WINDOW`, `_NET_WM_PID` and
+  `_NET_WM_STATE_FULLSCREEN` through Xlib. SDL3 is only used when the system has `libSDL3.so.0`;
+  there is no Linux virtual pad yet, so games read the real controller directly and RetroArch is
+  pointed at the real controller's own index.
+- **Linux (Wayland):** this is the limited session. Pointer injection, phone input gestures and the
+  foreground window watch are off, and `Capabilities` reports the reason; the session type is read
+  from `XDG_SESSION_TYPE` and `WAYLAND_DISPLAY`. The owner watch still reads `/proc`, so open emulators
+  and guarded games still keep the pad and pointer out of the way by process name. Wayland has no
+  virtual pad either.
+- **macOS:** mouse, scrolling, keys and Unicode typing go through CoreGraphics event taps
+  (`CGEventPost`). The Accessibility permission is requested on the first injected input, never at
+  start-up, and a refusal is reported as a warning. Foreground, fullscreen and owner checks use
+  `CGWindowListCopyWindowInfo` and `ps`. SDL3 is used from Homebrew when installed; macOS has no
+  virtual pad, because that would need a DriverKit extension and entitlement, so `virtual-pad` is
+  false with a reason and games use the real controller directly.
+
+On every OS the owner state machine runs at 700 ms: emulators and guarded PC games keep the pointer
+mapping quiet, a game that reads the controller itself also unplugs the virtual pad, RetroArch keeps
+it, and a failed window probe holds the previous answer instead of flickering the pad back. The game
+guard is stored in `pad-guard.json`; shortcut resolution for `.lnk` targets is Windows-only. The loopback
+feed publishes the same sample on ports 45123-45130 and writes `pad-feed.json` in the profile folder.
+Phone `pad.set` feeds the Windows virtual pad and returns a clear error elsewhere; `launcher.toggle`
+works everywhere.
+
+The on-screen keyboard overlay is not ported to the Wails shell yet: clicking a PIN field calls
+`showKeyboard`, which returns a plain "not available in this build" result, and hardware keyboards and
+phone typing still work. The Guide button is never sent to the virtual pad and emits `shell:guide`, but
+no pause card is wired to it yet. Low-battery toasts are not ported; the controller header reads charge
+through `ControllerBattery`.
 
 ## Where it runs
 

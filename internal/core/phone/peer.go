@@ -618,7 +618,7 @@ func (s *Service) inject(kind string, data map[string]any) {
 		s.inputFailed = true
 		s.mu.Unlock()
 		if first {
-			s.emitWarn("could not send input to Windows: " + err.Error())
+			s.emitWarn("could not send input: " + err.Error())
 		}
 	}
 }

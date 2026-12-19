@@ -27,6 +27,7 @@ import (
 	"github.com/theskysanctum/netstar-launcher/internal/core/recents"
 	"github.com/theskysanctum/netstar-launcher/internal/core/settings"
 	"github.com/theskysanctum/netstar-launcher/internal/core/sites"
+	"github.com/theskysanctum/netstar-launcher/internal/pad"
 	"github.com/theskysanctum/netstar-launcher/internal/platform"
 )
 
@@ -50,9 +51,18 @@ type Shell struct {
 	games      *games.Service
 	emulation  *emulation.Service
 	phone      *phone.Service
+	pad        *pad.Service
 
 	// HideWindow puts the launcher away without quitting.
 	HideWindow func()
+	// ToggleWindow shows a hidden launcher and hides a visible one.
+	ToggleWindow func()
+	// LauncherOpen reports whether the launcher window is visible.
+	LauncherOpen func() bool
+	// IsFullscreen reports whether a fullscreen app is in front.
+	IsFullscreen func() bool
+	// IsBraveForeground reports whether Brave has the foreground window.
+	IsBraveForeground func() bool
 	// QuitApp stops the launcher.
 	QuitApp func()
 	// PrefsChanged is called after settings are saved, so other readers hear it.
@@ -101,6 +111,13 @@ func New(profileDir string, version string, windowed bool, d *deps.Deps) *Shell 
 	s.extensions = extensions.New(d)
 	s.games = games.New(d)
 	s.games.ParentalOpen = s.adultOpen
+	s.pad = pad.NewService(profileDir)
+	s.pad.SetSelfPID(os.Getpid())
+	s.pad.SetEmulatorNames(emulation.ExecutableNames())
+	s.games.OnGuardArm = s.pad.ArmGuard
+	s.games.OnGuardCancel = s.pad.CancelGuard
+	s.games.OnGuardForget = s.pad.ForgetGuard
+	s.emulation.PadIndex = s.pad.OwnPadIndex
 
 	s.parental = parental.New(profileDir)
 	s.parental.OnChange = func(unlocked bool) {
@@ -151,7 +168,25 @@ func New(profileDir string, version string, windowed bool, d *deps.Deps) *Shell 
 	lib.Gaming = s.gaming
 	lib.Games = s.games
 	lib.Emulation = s.emulation
-	s.phone.SetAPI(lib.API())
+	api := lib.API()
+	api["pad.set"] = func(args ...any) any {
+		state := map[string]any{}
+		if len(args) > 0 {
+			if input, ok := args[0].(map[string]any); ok {
+				state = input
+			}
+		}
+		return s.pad.PhonePad(state)
+	}
+	api["launcher.toggle"] = func(args ...any) any {
+		wasOpen := s.LauncherOpen != nil && s.LauncherOpen()
+		if s.ToggleWindow != nil {
+			s.ToggleWindow()
+		}
+		return map[string]any{"open": !wasOpen}
+	}
+	s.phone.SetAPI(api)
+	s.phone.Inject = s.pad.InjectPhone
 	return s
 }
 
@@ -518,6 +553,100 @@ func (s *Shell) ChooseEmulationBios() map[string]any {
 func (s *Shell) LaunchEmulation(slug, romPath string) map[string]any {
 	return s.emulation.Launch(slug, romPath)
 }
+
+// StartPad starts the controller bridge, loopback feed, pointer mapping and
+// pad owner watch. The entry point connects the window callbacks before this
+// call.
+func (s *Shell) StartPad() map[string]any {
+	callbacks := pad.RuntimeCallbacks{
+		Injector:          platform.NewInjector(),
+		Windowed:          s.windowed,
+		EmitEvent:         s.emit,
+		LauncherOpen:      s.LauncherOpen,
+		ToggleWindow:      s.ToggleWindow,
+		Fullscreen:        s.IsFullscreen,
+		IsBraveForeground: s.IsBraveForeground,
+	}
+	if callbacks.LauncherOpen == nil {
+		callbacks.LauncherOpen = func() bool { return false }
+	}
+	if callbacks.ToggleWindow == nil {
+		callbacks.ToggleWindow = func() {}
+	}
+	if callbacks.Fullscreen == nil {
+		callbacks.Fullscreen = platform.FullscreenAppInFront
+	}
+	return s.pad.Start(callbacks)
+}
+
+// StopPad stops the pad layer and removes pad-feed.json.
+func (s *Shell) StopPad() {
+	s.pad.Stop()
+}
+
+// Leds returns the saved lightbar colour and player dots for the connected
+// controller, or the global fallback.
+func (s *Shell) Leds() pad.Leds {
+	return s.pad.CurrentLeds()
+}
+
+// SetLeds saves the lights for the connected controller and applies them.
+func (s *Shell) SetLeds(input map[string]any) pad.Leds {
+	return s.pad.SetLeds(input)
+}
+
+// LedCaps reports what the connected pad's player dots can do.
+func (s *Shell) LedCaps() map[string]any {
+	return s.pad.LedCaps()
+}
+
+// Triggers returns the saved DualSense trigger motor presets.
+func (s *Shell) Triggers() pad.Triggers {
+	return s.pad.CurrentTriggers()
+}
+
+// SetTriggers saves and applies both trigger motor presets.
+func (s *Shell) SetTriggers(input map[string]any) pad.Triggers {
+	return s.pad.SetTriggers(input)
+}
+
+// Pointer returns the cleaned pointer mapping settings.
+func (s *Shell) Pointer() pad.PointerSettings {
+	return s.pad.Pointer()
+}
+
+// SetPointer saves and applies the pointer mapping settings.
+func (s *Shell) SetPointer(input map[string]any) pad.PointerSettings {
+	return s.pad.SetPointer(input)
+}
+
+// Controller returns the controller bridge status.
+func (s *Shell) Controller() pad.ControllerStatus {
+	return s.pad.Controller()
+}
+
+// ControllerBattery returns the charge of up to four controllers.
+func (s *Shell) ControllerBattery() []pad.Battery {
+	return s.pad.Batteries()
+}
+
+// ShowKeyboard reports that the on-screen keyboard overlay is not ported to
+// the Wails shell yet; hardware keyboards and phone typing still work.
+func (s *Shell) ShowKeyboard(mode string) map[string]any {
+	return map[string]any{"ok": false, "error": "The on-screen keyboard is not available in this build."}
+}
+
+// AskKeyboardPad remembers which pad the focused field wants when the
+// on-screen keyboard arrives; the overlay is not ported yet.
+func (s *Shell) AskKeyboardPad(mode string) {}
+
+// SetSettingsVisible is the page's layout signal; the Wails shell size is
+// fixed, so there is nothing to resize.
+func (s *Shell) SetSettingsVisible(visible bool) {}
+
+// SetPinVisible is the page's layout signal; the Wails shell size is fixed,
+// so there is nothing to resize.
+func (s *Shell) SetPinVisible(visible bool) {}
 
 // StartPhone starts the NetStar Remote server. A port already in use is
 // reported by the error and by LinkState; the rest of the shell keeps working.

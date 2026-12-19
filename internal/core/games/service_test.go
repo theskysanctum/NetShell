@@ -463,3 +463,85 @@ func TestWebIconsFromCaches(t *testing.T) {
 		t.Fatalf("letter icon = %q", icon)
 	}
 }
+
+func TestPadGuardCallbacks(t *testing.T) {
+	service, d := newTestService(t)
+	var armed []string
+	cancels := 0
+	var forgotten []string
+	service.OnGuardArm = func(label, target string) {
+		armed = append(armed, label+"|"+target)
+	}
+	service.OnGuardCancel = func() { cancels++ }
+	service.OnGuardForget = func(target string) { forgotten = append(forgotten, target) }
+
+	writeStore(t, d, map[string]any{"entries": []any{
+		map[string]any{"id": "p1", "kind": "pc", "name": "Old PC", "target": "/games/old.exe", "padGuard": true},
+		map[string]any{"id": "p2", "kind": "pc", "name": "Free PC", "target": "/games/free.exe", "padGuard": false},
+	}})
+	d.LaunchFile = func(path string, args []string) error { return nil }
+	if result := service.Launch("p1"); result["ok"] != true {
+		t.Fatalf("guarded launch = %#v", result)
+	}
+	if len(armed) != 1 || armed[0] != "Old PC|/games/old.exe" {
+		t.Fatalf("armed = %#v", armed)
+	}
+	d.LaunchFile = func(path string, args []string) error { return errors.New("launch failed") }
+	if result := service.Launch("p1"); result["ok"] != false {
+		t.Fatalf("failed launch = %#v", result)
+	}
+	if len(armed) != 2 || cancels != 1 {
+		t.Fatalf("failed launch armed=%#v cancels=%d", armed, cancels)
+	}
+	// An unguarded game never arms or cancels the guard.
+	d.LaunchFile = func(path string, args []string) error { return nil }
+	if result := service.Launch("p2"); result["ok"] != true {
+		t.Fatalf("unguarded launch = %#v", result)
+	}
+	if len(armed) != 2 || cancels != 1 {
+		t.Fatalf("unguarded game touched guard: armed=%#v cancels=%d", armed, cancels)
+	}
+
+	// A name-only edit leaves the guard alone.
+	if result := service.Update("p1", map[string]any{"name": "New Name"}); result["ok"] != true {
+		t.Fatalf("rename = %#v", result)
+	}
+	if len(forgotten) != 0 {
+		t.Fatalf("rename forgot guard: %#v", forgotten)
+	}
+	// Switching the guard off forgets the game's executable.
+	if result := service.Update("p1", map[string]any{"padGuard": false}); result["ok"] != true {
+		t.Fatalf("opt out = %#v", result)
+	}
+	if len(forgotten) != 1 || forgotten[0] != "/games/old.exe" {
+		t.Fatalf("opt-out forgotten = %#v", forgotten)
+	}
+
+	// Changing the target while guarded forgets both the new and the old target.
+	writeStore(t, d, map[string]any{"entries": []any{
+		map[string]any{"id": "p1", "kind": "pc", "name": "Old PC", "target": "/games/old.exe", "padGuard": true},
+	}})
+	forgotten = nil
+	if result := service.Update("p1", map[string]any{"target": "/games/new.exe"}); result["ok"] != true {
+		t.Fatalf("retarget = %#v", result)
+	}
+	if len(forgotten) != 2 || forgotten[0] != "/games/new.exe" || forgotten[1] != "/games/old.exe" {
+		t.Fatalf("retarget forgotten = %#v", forgotten)
+	}
+
+	// Removing a guarded game forgets it; removing an unguarded game does not.
+	writeStore(t, d, map[string]any{"entries": []any{
+		map[string]any{"id": "p1", "kind": "pc", "name": "Old PC", "target": "/games/old.exe", "padGuard": true},
+		map[string]any{"id": "p2", "kind": "pc", "name": "Free PC", "target": "/games/free.exe", "padGuard": false},
+	}})
+	forgotten = nil
+	if result := service.Remove("p1"); result["ok"] != true {
+		t.Fatalf("remove guarded = %#v", result)
+	}
+	if result := service.Remove("p2"); result["ok"] != true {
+		t.Fatalf("remove unguarded = %#v", result)
+	}
+	if len(forgotten) != 1 || forgotten[0] != "/games/old.exe" {
+		t.Fatalf("remove forgotten = %#v", forgotten)
+	}
+}

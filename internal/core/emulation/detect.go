@@ -409,6 +409,36 @@ var linuxExeNames = map[string][]string{
 	"supermodel":  {"supermodel"},
 }
 
+// ExecutableNames returns every executable name NetStar Launcher recognizes
+// as an emulator, including the Linux and macOS app names. The pad owner
+// state machine watches these names so an emulator's windows keep the pad
+// away from the bridge's virtual pad.
+func ExecutableNames() []string {
+	seen := map[string]bool{}
+	out := make([]string, 0, 64)
+	add := func(name string) {
+		name = strings.TrimSpace(name)
+		if name == "" || seen[strings.ToLower(name)] {
+			return
+		}
+		seen[strings.ToLower(name)] = true
+		out = append(out, name)
+	}
+	for _, def := range emulatorDefs {
+		for _, name := range def.ExeNames {
+			add(name)
+		}
+		for _, name := range linuxExeNames[def.ID] {
+			add(name)
+		}
+		for _, name := range darwinEmulatorApps[def.ID] {
+			add(name)
+			add(strings.TrimSuffix(name, ".app"))
+		}
+	}
+	return out
+}
+
 // executableNames returns the file names tried for an emulator on this OS.
 func executableNames(def emulatorDef) []string {
 	return executableNamesFor(runtime.GOOS, def)

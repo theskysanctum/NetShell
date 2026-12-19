@@ -713,3 +713,39 @@ func TestSplitArgumentsAndCoreNames(t *testing.T) {
 		t.Fatalf("coreNames = %#v", found)
 	}
 }
+
+func TestExecutableNamesAndPadIndex(t *testing.T) {
+	names := ExecutableNames()
+	seen := map[string]bool{}
+	for _, name := range names {
+		if name == "" {
+			t.Fatal("ExecutableNames returned an empty name")
+		}
+		seen[strings.ToLower(name)] = true
+	}
+	for _, want := range []string{"retroarch.exe", "retroarch", "retroarch.app", "dolphin.exe", "dolphin"} {
+		if !seen[want] {
+			t.Fatalf("ExecutableNames missing %q (have %d names)", want, len(names))
+		}
+	}
+
+	f := newFixture(t)
+	romPath := filepath.Join(f.romsRoot, "snes", "Game.sfc")
+	writeTestFile(t, romPath, "rom")
+	retroArch := f.addEmulator("RetroArch-Win64", "retroarch.exe")
+	if result := f.svc.Wire("snes", "retroarch"); result["ok"] != true {
+		t.Fatalf("Wire retroarch = %#v", result)
+	}
+	f.svc.PadIndex = func() int { return 3 }
+	if result := f.svc.Launch("snes", romPath); result["ok"] != true {
+		t.Fatalf("Launch = %#v", result)
+	}
+	kiosk := filepath.Join(filepath.Dir(retroArch), retrArchKioskFile)
+	text, err := os.ReadFile(kiosk)
+	if err != nil {
+		t.Fatalf("kiosk file: %v", err)
+	}
+	if !strings.Contains(string(text), `input_player1_joypad_index = "3"`) {
+		t.Fatalf("kiosk did not use PadIndex 3:\n%s", text)
+	}
+}

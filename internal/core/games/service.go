@@ -58,6 +58,11 @@ type Service struct {
 	// ParentalOpen reports whether the Adult section is unlocked for this
 	// session. The entry point connects it to the parental store.
 	ParentalOpen func() bool
+	// OnGuardArm, OnGuardCancel and OnGuardForget connect a guarded PC
+	// game's launch and edits to the pad guard.
+	OnGuardArm    func(label, target string)
+	OnGuardCancel func()
+	OnGuardForget func(target string)
 
 	mu sync.Mutex
 }
@@ -223,6 +228,8 @@ func (s *Service) Update(id string, input map[string]any) map[string]any {
 		s.mu.Unlock()
 		return map[string]any{"ok": false, "error": msgNotHere}
 	}
+	oldTarget := asString(entry["target"])
+	wasGuarded := entry["padGuard"] != false
 	if name := strings.TrimSpace(asString(input["name"])); name != "" {
 		entry["name"] = name
 	}
@@ -261,7 +268,15 @@ func (s *Service) Update(id string, input map[string]any) map[string]any {
 	}
 	sortEntries(entries)
 	s.saveLocked(entries)
+	newTarget := asString(entry["target"])
+	nowGuarded := entry["padGuard"] != false
 	s.mu.Unlock()
+	if kind == "pc" && wasGuarded && (!nowGuarded || oldTarget != newTarget) && s.OnGuardForget != nil {
+		s.OnGuardForget(newTarget)
+		if oldTarget != newTarget {
+			s.OnGuardForget(oldTarget)
+		}
+	}
 	return s.okList()
 }
 
@@ -280,11 +295,15 @@ func (s *Service) Remove(id string) map[string]any {
 		s.mu.Unlock()
 		return map[string]any{"ok": false, "error": msgNotHere}
 	}
+	removed := entries[index]
 	remaining := make([]map[string]any, 0, len(entries)-1)
 	remaining = append(remaining, entries[:index]...)
 	remaining = append(remaining, entries[index+1:]...)
 	s.saveLocked(remaining)
 	s.mu.Unlock()
+	if kind, _ := removed["kind"].(string); kind == "pc" && removed["padGuard"] != false && s.OnGuardForget != nil {
+		s.OnGuardForget(asString(removed["target"]))
+	}
 	return s.okList()
 }
 
@@ -316,7 +335,13 @@ func (s *Service) Launch(id string) map[string]any {
 		if s.d.LaunchFile == nil {
 			return map[string]any{"ok": false, "error": msgNoLauncher}
 		}
+		if padGuard && s.OnGuardArm != nil {
+			s.OnGuardArm(name, target)
+		}
 		if err := s.d.LaunchFile(target, nil); err != nil {
+			if padGuard && s.OnGuardCancel != nil {
+				s.OnGuardCancel()
+			}
 			return map[string]any{"ok": false, "error": err.Error()}
 		}
 		return map[string]any{"ok": true, "name": name, "padGuard": padGuard}

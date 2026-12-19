@@ -122,6 +122,9 @@
     onPrefs: (callback) => on('shell:prefs-changed', (saved) => callback(saved)),
     onParental: (callback) => on('shell:parental', () => callback()),
     onOpenSettings: (callback) => on('shell:open-settings', (section) => callback(section)),
+    onKeyboard: (callback) => on('shell:keyboard', (open) => callback(Boolean(open))),
+    onTabStep: (callback) => on('shell:tab-step', (direction) => callback(direction)),
+    onKindStep: (callback) => on('shell:kind-step', (direction) => callback(direction)),
 
     // Sites, programs, games, extensions and the phone server, served by the Go core.
     sites: () => call('Sites'),
@@ -180,11 +183,27 @@
     onLinkDevices: (callback) => on('shell:link-devices', (devices) => callback(devices)),
     onLinkClipboard: (callback) => on('shell:link-clipboard', (clip) => callback(clip)),
 
+    // Pad layer: lights, pointer, trigger effects and controller status,
+    // served by internal/pad through the Go Shell service.
+    leds: () => call('Leds').then((value) => value || null),
+    setLeds: (input) => call('SetLeds', input || {}),
+    ledCaps: () => call('LedCaps').then((value) => value || { mirrored: false }),
+    triggers: () => call('Triggers').then((value) => value || null),
+    setTriggers: (input) => call('SetTriggers', input || {}),
+    pointer: () => call('Pointer').then((value) => value || null),
+    setPointer: (input) => call('SetPointer', input || {}),
+    controller: () => call('Controller').then((value) => value || { controller: null }),
+    controllerBattery: () => call('ControllerBattery').then((rows) => rows || []),
+    showKeyboard: (mode) =>
+      call('ShowKeyboard', String(mode || '')).then((result) => {
+        if (result && result.ok === false && result.error) console.warn(result.error)
+        return result
+      }),
+    askKeyboardPad: (mode) => call('AskKeyboardPad', String(mode || '')),
+    setSettingsVisible: (visible) => call('SetSettingsVisible', Boolean(visible)),
+    setPinVisible: (visible) => call('SetPinVisible', Boolean(visible)),
+
     // System features not ported to the Go shell yet.
-    leds: () => Promise.resolve(null),
-    triggers: () => Promise.resolve(null),
-    pointer: () => Promise.resolve(null),
-    controller: () => Promise.resolve({ controller: null }),
     displays: () => Promise.resolve([]),
   }
 

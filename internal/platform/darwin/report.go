@@ -3,7 +3,8 @@
 package darwin
 
 // Capabilities reports the macOS feature set. A virtual pad needs a
-// DriverKit extension and stays false until one ships.
+// DriverKit extension and stays false until one ships. Input injection uses
+// CoreGraphics events and needs the user's Accessibility permission.
 func Capabilities() map[string]bool {
 	return map[string]bool{
 		"tray":              true,
@@ -16,5 +17,12 @@ func Capabilities() map[string]bool {
 		"input-injection":   true,
 		"virtual-pad":       false,
 		"system-controls":   true,
+	}
+}
+
+// Reasons explains each unavailable macOS feature in plain words.
+func Reasons() map[string]string {
+	return map[string]string{
+		"virtual-pad": "macOS has no virtual pad: a DriverKit extension would be needed, so it is not shipped.",
 	}
 }
