@@ -179,9 +179,6 @@ jobs:
           go-version-file: go.mod
           cache: false
 
-      - name: Stamp the build number
-        run: node scripts/build-info.js
-
       - name: Install the Linux build and test tools
         run: |
           dnf install -y --setopt=install_weak_deps=False \
@@ -189,6 +186,9 @@ jobs:
             gtk4 webkitgtk6.0 xorg-x11-server-Xvfb \
             ImageMagick xdotool dbus-daemon dbus-tools dbus-x11 \
             desktop-file-utils dpkg nodejs gnupg2
+
+      - name: Stamp the build number
+        run: node scripts/build-info.js
 
       - name: Install the Wails v3 CLI
         run: |
