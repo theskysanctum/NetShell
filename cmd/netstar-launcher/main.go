@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -186,6 +187,7 @@ func main() {
 	service := shell.New(profileDir, version, windowed, d)
 
 	r := &runner{windowed: windowed}
+	var displayOnce sync.Once
 
 	// Production builds drop the Wails system log. Set NETSTAR_WAILS_DEBUG=1
 	// to see asset requests and webview events when the page does not load.
@@ -253,6 +255,73 @@ func main() {
 	service.WriteClipboard = func(text string) {
 		app.Clipboard.SetText(text)
 	}
+	// The screen the launcher lives on is the saved displayId, with the primary display as the default.
+	// Moving is done through the Wails screen list, so it works on every platform Wails can draw on.
+	service.ListDisplays = func() []map[string]any {
+		screens := app.Screen.GetAll()
+		if len(screens) == 0 {
+			return []map[string]any{}
+		}
+		selected := ""
+		if saved := service.Prefs(); saved != nil {
+			selected, _ = saved["displayId"].(string)
+		}
+		hasSelected := false
+		for _, screen := range screens {
+			if screen.ID == selected {
+				hasSelected = true
+				break
+			}
+		}
+		if !hasSelected {
+			selected = ""
+			for _, screen := range screens {
+				if screen.IsPrimary {
+					selected = screen.ID
+					break
+				}
+			}
+		}
+		choices := make([]map[string]any, 0, len(screens))
+		for index, screen := range screens {
+			label := screen.Name
+			if label == "" {
+				label = fmt.Sprintf("Display %d", index+1)
+			}
+			choices = append(choices, map[string]any{
+				"id": screen.ID, "label": label,
+				"primary": screen.IsPrimary, "current": screen.ID == selected,
+				"width": screen.Bounds.Width, "height": screen.Bounds.Height,
+				"scale": float64(screen.ScaleFactor),
+			})
+		}
+		return choices
+	}
+	service.ApplyDisplay = func(id string) {
+		if r.quitting.Load() {
+			return
+		}
+		_, window := r.get()
+		if window == nil {
+			return
+		}
+		screen := app.Screen.GetByID(id)
+		if screen == nil {
+			return
+		}
+		if current, err := window.GetScreen(); err == nil && current != nil && current.ID == id {
+			return
+		}
+		// Changing screens while fullscreen needs the window to leave fullscreen first, then fill
+		// the chosen screen again; in windowed mode SetScreen centers it on the new work area.
+		if window.IsFullscreen() {
+			window.UnFullscreen()
+		}
+		window.SetScreen(screen)
+		if !r.windowed && !window.IsFullscreen() {
+			window.Fullscreen()
+		}
+	}
 	r.onHide = func() { service.LockParental() }
 
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
@@ -301,6 +370,18 @@ func main() {
 	window.RegisterHook(events.Common.WindowShow, func(*application.WindowEvent) {
 		r.visible.Store(true)
 		app.Event.Emit("shell:shown")
+		// Put the launcher on its saved display once the window and screen list exist.
+		displayOnce.Do(func() {
+			saved := service.Prefs()
+			id, _ := saved["displayId"].(string)
+			if id == "" {
+				return
+			}
+			go func() {
+				time.Sleep(300 * time.Millisecond)
+				service.ApplyDisplay(id)
+			}()
+		})
 	})
 	window.RegisterHook(events.Common.WindowHide, func(*application.WindowEvent) {
 		r.visible.Store(false)

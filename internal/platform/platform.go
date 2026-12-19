@@ -11,6 +11,7 @@ import (
 	"github.com/theskysanctum/netstar-launcher/internal/platform/darwin"
 	"github.com/theskysanctum/netstar-launcher/internal/platform/linux"
 	"github.com/theskysanctum/netstar-launcher/internal/platform/windows"
+	"github.com/theskysanctum/netstar-launcher/internal/system"
 )
 
 // Capability names one platform feature the shell can use.
@@ -68,6 +69,27 @@ func Current() Report {
 		for name, reason := range darwin.Reasons() {
 			report.Reasons[name] = reason
 		}
+	}
+	// System controls add one capability per feature. A feature that needs a
+	// tool or device that is missing is false with a plain reason, so the page
+	// hides it instead of showing a dead control.
+	systemCaps, systemReasons := system.Capabilities()
+	anySystem := false
+	for _, name := range system.CapabilityList {
+		supported := systemCaps[name]
+		report.Capabilities[name] = supported
+		if supported {
+			anySystem = true
+			delete(report.Reasons, name)
+		} else if reason := systemReasons[name]; reason != "" {
+			report.Reasons[name] = reason
+		}
+	}
+	report.Capabilities[string(SystemControls)] = anySystem
+	if anySystem {
+		delete(report.Reasons, string(SystemControls))
+	} else if report.Reasons[string(SystemControls)] == "" {
+		report.Reasons[string(SystemControls)] = "No system controls are available on this PC."
 	}
 	if len(report.Reasons) == 0 {
 		report.Reasons = nil

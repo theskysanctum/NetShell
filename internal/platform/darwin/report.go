@@ -16,7 +16,6 @@ func Capabilities() map[string]bool {
 		"foreground-window": true,
 		"input-injection":   true,
 		"virtual-pad":       false,
-		"system-controls":   true,
 	}
 }
 

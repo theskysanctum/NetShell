@@ -33,15 +33,13 @@ func Capabilities() map[string]bool {
 		"foreground-window": x11,
 		"input-injection":   x11,
 		"virtual-pad":       false,
-		"system-controls":   false,
 	}
 }
 
 // Reasons explains each unavailable Linux feature in plain words.
 func Reasons() map[string]string {
 	reasons := map[string]string{
-		"virtual-pad":     "Linux has no virtual pad adapter yet; games use the real controller directly.",
-		"system-controls": "System controls are not ported to Linux yet.",
+		"virtual-pad": "Linux has no virtual pad adapter yet; games use the real controller directly.",
 	}
 	if !x11Session() {
 		message := "Input injection and the foreground window watch need an X11 session; this is a Wayland session."

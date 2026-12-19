@@ -65,6 +65,10 @@ type Shell struct {
 	IsBraveForeground func() bool
 	// QuitApp stops the launcher.
 	QuitApp func()
+	// ListDisplays returns the screens for the launcher display selector.
+	ListDisplays func() []map[string]any
+	// ApplyDisplay moves the launcher window to a screen id.
+	ApplyDisplay func(id string)
 	// PrefsChanged is called after settings are saved, so other readers hear it.
 	PrefsChanged func(map[string]any)
 	// ParentalChanged is called when the Adult section locks or opens.
@@ -253,7 +257,18 @@ func (s *Shell) Prefs() map[string]any {
 
 // SetPrefs merges patch into the saved settings and returns the cleaned values.
 func (s *Shell) SetPrefs(patch map[string]any) (map[string]any, error) {
+	before := s.settings.Load()
 	merged, err := s.settings.Set(patch)
+	if err == nil {
+		if _, changesDisplay := patch["displayId"]; changesDisplay {
+			oldID, _ := before["displayId"].(string)
+			newID, _ := merged["displayId"].(string)
+			if oldID != newID && s.ApplyDisplay != nil {
+				s.ApplyDisplay(newID)
+			}
+			s.emit("shell:display-changed", nil)
+		}
+	}
 	if s.PrefsChanged != nil {
 		s.PrefsChanged(merged)
 	}

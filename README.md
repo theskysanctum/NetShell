@@ -129,8 +129,48 @@ the Electron file names and locations in `%APPDATA%\netstar-shell` and the share
 
 Not ported yet: cover lookup for hand-added games, the FMHY live refresh (the checked-in catalog is
 used), Windows icon extraction for added programs, the Media Center library, the on-screen keyboard
-overlay, the guide-button pause card and low-battery toasts. Later steps cover system controls such
-as audio, Wi-Fi, Bluetooth, display, power and now-playing features per OS.
+overlay, the guide-button pause card, low-battery toasts, now-playing media keys and system
+notifications. The bar and its status panels are not ported either.
+
+### System controls
+
+Settings system controls are ported in `internal/system` and wired through the Go Shell service and
+`src/wails-bridge.js`: autostart, Wi-Fi, Bluetooth, audio, displays, brightness, power plans,
+battery, power actions and the About statistics. `platform.Capabilities` adds one flag per feature
+plus a plain reason for each false flag. The page reads the report at start-up and hides the tab,
+pane or field that needs a missing feature; under Electron the report is absent and every control
+keeps its old behavior.
+
+- **Windows:** all features are enabled and use the OS directly. Autostart writes the per-user
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` entry. Audio uses Core Audio COM
+  (`IMMDeviceEnumerator`, `IAudioEndpointVolume`, `IPolicyConfig`). Wi-Fi uses the WLAN API for the
+  radio state and scan trigger, with netsh for profiles, network lists and connect/forget. Bluetooth
+  uses the classic `bthprops.cpl` device API and the Media Radio Manager COM object. Displays use
+  `EnumDisplayDevicesW`, `EnumDisplaySettingsW` and `ChangeDisplaySettingsExW`. Brightness uses the
+  WMI `WmiMonitorBrightness` classes (the pane says when the panel exposes no control). Battery and
+  power plans use `GetSystemPowerStatus` and `powercfg`; power actions use Windows' own commands.
+  The About pane reads system memory with `GlobalMemoryStatusEx` and the graphics card with one
+  cached PowerShell query.
+- **Linux:** each feature needs the desktop tool that provides it. Autostart writes an XDG desktop
+  entry in `~/.config/autostart`. Audio needs `pactl` (PipeWire-Pulse or PulseAudio), Wi-Fi needs a
+  running NetworkManager (`nmcli`), Bluetooth needs BlueZ (`bluetoothctl`) with a controller, power
+  plans need `powerprofilesctl`, display modes and the primary display need an X11 session with
+  `xrandr`, brightness needs `brightnessctl` or a readable `/sys/class/backlight` device, and power
+  actions need systemd (`systemctl`, `loginctl`). Battery comes from `/sys/class/power_supply` and
+  About statistics from `/proc` and `/sys/class/drm`. Missing tools or hardware hide the matching
+  tab or field with a reason. The launcher display selector uses the Wails screen list, so it also
+  works on Wayland; monitor mode changes are hidden there.
+- **macOS:** autostart writes a LaunchAgent in `~/Library/LaunchAgents`. Audio uses osascript volume
+  settings with one system output and one system input (individual device switching is not
+  available). Wi-Fi uses `networksetup` and hides the scan list and Disconnect, which macOS does not
+  provide to apps. Display modes use CoreGraphics `CGDisplayCopyAllDisplayModes` and
+  `CGDisplaySetDisplayMode`; changing the primary display and brightness are hidden because macOS
+  does not provide them without extra tools. Battery comes from `pmset`, power actions use System
+  Events, and About statistics use `sysctl` and `vm_stat`. Bluetooth and power plans are hidden with
+  reasons in this build.
+
+The launcher display selector now works in the Wails shell: the saved `displayId` moves the window
+to that screen and emits `shell:display-changed`.
 NetStar Remote listens on port 8787; if another launcher already holds that port, the shell logs it and
 the Devices pane shows the error. The catalog JSON under `internal/core/*/data` is generated from the
 Electron catalogs and vendor tables; regenerate it with:

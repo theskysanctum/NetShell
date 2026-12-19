@@ -101,7 +101,7 @@
     action: (id) => {
       if (id === 'quit') return call('Quit')
       if (id === 'hide') return call('Hide')
-      return Promise.resolve(undefined)
+      return call('Action', String(id || ''))
     },
 
     // Events the Go shell emits. The window is already visible when the page
@@ -203,8 +203,39 @@
     setSettingsVisible: (visible) => call('SetSettingsVisible', Boolean(visible)),
     setPinVisible: (visible) => call('SetPinVisible', Boolean(visible)),
 
-    // System features not ported to the Go shell yet.
-    displays: () => Promise.resolve([]),
+    // System controls, served by internal/system through the Go Shell service.
+    // Each feature is hidden by the page when its capability is false.
+    autostart: () => call('Autostart'),
+    setAutostart: (enabled) => call('SetAutostart', Boolean(enabled)),
+    displays: () => call('Displays').then((value) => value || []),
+    onDisplayChanged: (callback) => on('shell:display-changed', () => callback()),
+    systemStatus: () => call('SystemStatus'),
+    wifiStatus: () => call('WifiStatus'),
+    scanWifi: () => call('ScanWifi'),
+    connectWifi: (input) => call('ConnectWifi', input || {}),
+    disconnectWifi: () => call('DisconnectWifi'),
+    forgetWifi: (profile) => call('ForgetWifi', String(profile || '')),
+    setWifiRadio: (on) => call('SetWifiRadio', Boolean(on)),
+    bluetoothStatus: () => call('BluetoothStatus'),
+    discoverBluetooth: () => call('DiscoverBluetooth'),
+    pairBluetooth: (id) => call('PairBluetooth', String(id || '')),
+    unpairBluetooth: (id) => call('UnpairBluetooth', String(id || '')),
+    setBluetoothRadio: (on) => call('SetBluetoothRadio', Boolean(on)),
+    audioStatus: () => call('AudioStatus'),
+    audioLevel: (flow) => call('AudioLevel', Number(flow) || 0),
+    setAudioDefault: (flow, id) => call('SetAudioDefault', Number(flow) || 0, String(id || '')),
+    setAudioVolume: (flow, value) => call('SetAudioVolume', Number(flow) || 0, Number(value) || 0),
+    setAudioMute: (flow, mute) => call('SetAudioMute', Number(flow) || 0, Boolean(mute)),
+    displayStatus: () => call('DisplayStatus'),
+    displayModes: (device) => call('DisplayModes', String(device || '')),
+    setDisplayMode: (input) => call('SetDisplayMode', input || {}),
+    setPrimaryDisplay: (device) => call('SetPrimaryDisplay', String(device || '')),
+    displayBrightness: () => call('DisplayBrightness'),
+    setDisplayBrightness: (value) => call('SetDisplayBrightness', Number(value) || 0),
+    powerStatus: () => call('PowerStatus'),
+    setPowerPlan: (id) => call('SetPowerPlan', String(id || '')),
+    battery: () => call('Battery'),
+    aboutStats: () => call('AboutStats'),
   }
 
   // Any call the Wails shell does not implement yet resolves to undefined.

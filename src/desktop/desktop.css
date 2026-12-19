@@ -2653,3 +2653,8 @@ body.has-emulation-platforms {
   background: #ffffff;
   border-radius: 8px;
 }
+
+/* System controls hidden by capability checks (for example no Wi-Fi tool on Linux). */
+.cap-off {
+  display: none !important;
+}
