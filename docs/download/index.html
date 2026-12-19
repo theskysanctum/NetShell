@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Download NetStar Launcher</title>
-<meta name="description" content="Download NetStar Launcher for Windows 11 or Android. The buttons download the setup file or the APK directly from GitHub.">
+<meta name="description" content="Download NetStar Launcher for Windows 11 or Android, and find the Wails builds for Linux and macOS on GitHub.">
 <link rel="canonical" href="https://theskysanctum.com/netstar-launcher/download/">
 <meta name="theme-color" content="#090B12">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -86,6 +86,8 @@ h2{margin:0;color:var(--ink);font:800 clamp(1.7rem,3.4vw,2.5rem)/1.04 var(--disp
 .dl-card::before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,var(--a),var(--b));opacity:.75}
 .dl-card.win{--a:var(--gold);--b:var(--orange)}
 .dl-card.android{--a:var(--ice);--b:var(--cyan-deep)}
+.dl-card.linux{--a:#9BE0F7;--b:#4A9FD8}
+.dl-card.macos{--a:#E8E8E8;--b:#A0A6B8}
 .dl-head{display:flex;align-items:center;gap:.95rem}
 .mark{display:inline-flex;align-items:center;justify-content:center;width:3.4rem;height:3.4rem;flex:0 0 auto;border-radius:.85rem;background:linear-gradient(135deg,var(--a),var(--b));color:#120A04;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 8px 18px rgba(0,0,0,.22)}
 .mark svg{width:1.8rem;height:1.8rem;display:block}
@@ -175,7 +177,7 @@ footer{margin-top:3rem;border-top:1px solid var(--line);background:rgba(9,11,18,
 <header class="hero"><div class="wrap">
 <span class="kicker"><i>★</i> NetStar Launcher downloads</span>
 <h1>Download <span class="grad">NetStar Launcher</span>.</h1>
-<p>Pick Windows or Android. Each button downloads the file directly from the GitHub release, with no extra page in between.</p>
+<p>Pick Windows or Android. Each button downloads the file directly from the GitHub release, with no extra page in between. The Wails builds for Linux and macOS live on the GitHub releases page while they are preview artifacts.</p>
 </div></header>
 
 <main>
@@ -217,8 +219,44 @@ footer{margin-top:3rem;border-top:1px solid var(--line);background:rgba(9,11,18,
     <a class="btn cyan big" href="https://github.com/theskysanctum/netstar-launcher/releases/download/android-1.0.0-rc19/NetStarLauncher.apk">Download for Android</a>
     <a class="alt" href="https://github.com/theskysanctum/netstar-launcher/releases/tag/android-1.0.0-rc19">Read the release notes on GitHub</a>
   </article>
+
+  <article class="dl-card linux">
+    <div class="dl-head">
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3c-2.2 0-3.5 1.8-3.5 4.1 0 1.5.3 2.4-.6 4.2C6.6 13.8 5 16.3 5 18.6 5 20.5 6.7 21 8.2 21c1 0 1.7-.4 2.4-.4s1.4.4 2.4.4c1.5 0 3.2-.5 3.2-2.4 0-2.3-1.6-4.8-2.9-7.3-.9-1.8-.6-2.7-.6-4.2C15.5 4.8 14.2 3 12 3zm-1.5 4.2c.4 0 .7.4.7.9s-.3.9-.7.9-.7-.4-.7-.9.3-.9.7-.9zm3 0c.4 0 .7.4.7.9s-.3.9-.7.9-.7-.4-.7-.9.3-.9.7-.9zM10.4 19c-1 .2-1.7.1-2.2-.1.4-.3 1-.5 1.7-.5.3 0 .5.1.5.6zm3.2 0c0-.5.2-.6.5-.6.7 0 1.3.2 1.7.5-.5.2-1.2.3-2.2.1z" fill="#0C1A22"/></svg></span>
+      <div>
+        <h2>Linux</h2>
+        <p class="meta">Wails v3 build · .deb / .rpm</p>
+      </div>
+    </div>
+    <p>The Wails shell runs the same launcher page with GTK4 and WebKitGTK 6.0. CI builds and installs both packages on Ubuntu 24.04 and Fedora 45, then checks that the page loads and quits cleanly under Xvfb.</p>
+    <ul class="facts">
+      <li>Ubuntu 24.04+ or Fedora 40+</li>
+      <li>GTK4 and WebKitGTK 6.0</li>
+      <li>Preview: CI artifacts, not yet a Wails release download</li>
+    </ul>
+    <a class="btn cyan big" href="https://github.com/theskysanctum/netstar-launcher/releases">Find Linux packages on GitHub</a>
+    <a class="alt" href="https://github.com/theskysanctum/netstar-launcher#linux-build-and-packages">How Linux builds are made</a>
+  </article>
+
+  <article class="dl-card macos">
+    <div class="dl-head">
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16.4 12.8c0-2 1.6-3 1.7-3.1-.9-1.4-2.4-1.6-2.9-1.6-1.2-.1-2.4.7-3 .7-.6 0-1.6-.7-2.6-.7-1.3 0-2.6.8-3.3 2-1.4 2.4-.4 6 1 8 .7 1 1.5 2 2.6 2 1 0 1.4-.6 2.6-.6 1.2 0 1.5.6 2.6.6s1.8-1 2.4-2c.8-1.1 1.1-2.2 1.1-2.3-.1 0-2.2-.9-2.2-3zM14.3 5.6c.6-.7 1-1.7.9-2.6-.9 0-2 .6-2.6 1.3-.6.6-1 1.6-.9 2.5 1 .1 2-.5 2.6-1.2z" fill="#16181F"/></svg></span>
+      <div>
+        <h2>macOS</h2>
+        <p class="meta">Wails v3 build · universal app + DMG</p>
+      </div>
+    </div>
+    <p>The Wails shell makes one universal app for Apple Silicon and Intel. CI checks the bundle, builds the DMG and runs the app on both macOS runners; the workflow signs and notarizes it when the signing secrets are set.</p>
+    <ul class="facts">
+      <li>macOS 12 or newer</li>
+      <li>Apple Silicon and Intel in one app</li>
+      <li>Preview: CI artifacts, not yet a Wails release download</li>
+    </ul>
+    <a class="btn warm big" href="https://github.com/theskysanctum/netstar-launcher/releases">Find the macOS app on GitHub</a>
+    <a class="alt" href="https://github.com/theskysanctum/netstar-launcher#macos-build-and-app-bundle">How the macOS build is made</a>
+  </article>
 </div>
-<p class="note"><b>Before you install:</b> Windows may show a SmartScreen warning because the setup is not signed. On Android, allow your browser or file manager to install unknown apps, then open the APK to install it. The Android app is signed with a release key kept outside the repository, so newer builds install over older ones and keep your home apps. If an older test build is already installed, uninstall it once before installing this build.</p>
+<p class="note"><b>Before you install:</b> Windows may show a SmartScreen warning because older setups are not signed; newer Wails setups are signed when the signing secrets are set. On Android, allow your browser or file manager to install unknown apps, then open the APK to install it. The Android app is signed with a release key kept outside the repository, so newer builds install over older ones and keep your home apps. If an older test build is already installed, uninstall it once before installing this build.</p>
 </div></section>
 
 <section class="limits" id="android-limits"><div class="wrap">

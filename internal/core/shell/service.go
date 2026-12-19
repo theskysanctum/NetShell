@@ -12,7 +12,9 @@ import (
 	"strings"
 	"sync"
 
+	netstar "github.com/theskysanctum/netstar-launcher"
 	"github.com/theskysanctum/netstar-launcher/internal/core/apikeys"
+	"github.com/theskysanctum/netstar-launcher/internal/core/buildinfo"
 	"github.com/theskysanctum/netstar-launcher/internal/core/deps"
 	"github.com/theskysanctum/netstar-launcher/internal/core/emulation"
 	"github.com/theskysanctum/netstar-launcher/internal/core/extensions"
@@ -27,6 +29,7 @@ import (
 	"github.com/theskysanctum/netstar-launcher/internal/core/recents"
 	"github.com/theskysanctum/netstar-launcher/internal/core/settings"
 	"github.com/theskysanctum/netstar-launcher/internal/core/sites"
+	"github.com/theskysanctum/netstar-launcher/internal/core/update"
 	"github.com/theskysanctum/netstar-launcher/internal/pad"
 	"github.com/theskysanctum/netstar-launcher/internal/platform"
 )
@@ -38,6 +41,8 @@ type Shell struct {
 	caps     platform.Report
 	d        *deps.Deps
 
+	build      buildinfo.Info
+	update     *update.Service
 	settings   *settings.Store
 	keys       *apikeys.Store
 	place      *launcherplace.Store
@@ -112,6 +117,8 @@ func New(profileDir string, version string, windowed bool, d *deps.Deps) *Shell 
 		gaming:    gaming.New(d),
 		emulation: emulation.New(d),
 	}
+	s.build = buildinfo.Parse(netstar.BuildInfoJSON())
+	s.update = update.New(s.build)
 	s.extensions = extensions.New(d)
 	s.games = games.New(d)
 	s.games.ParentalOpen = s.adultOpen
@@ -219,15 +226,17 @@ func (s *Shell) adultOpen() bool {
 
 // Info describes this build for the About pane.
 type Info struct {
-	Name      string `json:"name"`
-	Version   string `json:"version"`
-	Platform  string `json:"platform"`
-	Arch      string `json:"arch"`
-	Engine    string `json:"engine"`
-	Electron  string `json:"electron"`
-	Windowed  bool   `json:"windowed"`
-	BarHeight int    `json:"barHeight"`
-	Profile   string `json:"profile"`
+	Name      string         `json:"name"`
+	Version   string         `json:"version"`
+	Platform  string         `json:"platform"`
+	Arch      string         `json:"arch"`
+	Engine    string         `json:"engine"`
+	Electron  string         `json:"electron"`
+	Windowed  bool           `json:"windowed"`
+	BarHeight int            `json:"barHeight"`
+	Profile   string         `json:"profile"`
+	Build     buildinfo.Info `json:"build"`
+	Website   string         `json:"website"`
 }
 
 // Info returns the build and platform details shown in About.
@@ -242,6 +251,8 @@ func (s *Shell) Info() Info {
 		Windowed:  s.windowed,
 		BarHeight: 0,
 		Profile:   s.settings.File(),
+		Build:     s.build,
+		Website:   buildinfo.WebsiteURL,
 	}
 }
 

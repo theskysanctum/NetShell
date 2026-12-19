@@ -182,6 +182,7 @@ func main() {
 		Assets:     netstar.WebFiles(),
 		LaunchFile: platform.LaunchFile,
 		LaunchURL:  platform.LaunchURL,
+		OpenURL:    platform.OpenURL,
 		OpenFolder: platform.OpenFolder,
 	}
 	service := shell.New(profileDir, version, windowed, d)

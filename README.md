@@ -39,6 +39,51 @@ go build -tags production -o bin/netstar-launcher.exe ./cmd/netstar-launcher
 `GOFLAGS=-mod=mod` is needed because the repository's `vendor/` folder holds the Electron app's DLLs
 and web files, not Go modules. See the Linux and macOS sections below for packaged builds.
 
+### Windows build, installer and updates
+
+`.github/workflows/windows.yml` runs on `windows-latest` for pushes and pull requests. It stamps the
+build number with `node scripts/build-info.js`, runs `gofmt`, `go vet ./...` and all Go tests, builds
+`bin/netstar-launcher.exe` with `-tags production`, compiles the Inno Setup installer with
+`installer/netstar-launcher-wails.iss` to `dist/NetStar-Launcher-Wails-Setup-0.1.0.exe`, optionally
+signs the launcher and installer, and runs `scripts/verify-windows-runtime.ps1`. The script starts the
+launcher with `--windowed`, waits for `netstar page: page shown`, checks that no bridge call or page
+error was logged, stops it with `--quit` and checks that `pad-feed.json` is gone. The installer,
+launcher and logs are uploaded as workflow artifacts. The installer lays down `netstar-launcher.exe`
+and the `vendor/` controller DLLs and uses the same AppId as the old Electron setup.
+
+`build-info.json` is embedded by `embed.go` and shown in Settings → About with the commit prefix. CI
+stamps `build-<run>`, the commit and the run number before compiling; a local checkout keeps the
+development stamp (`dev`, number 0) and About says "Development checkout". A stamp can be made by
+hand before a local build with `GITHUB_RUN_NUMBER=123 GITHUB_SHA=<sha> node scripts/build-info.js`;
+restore the checked-in development stamp afterwards.
+
+Settings → About → Check for updates reads the newest `build-<n>` release from the GitHub API
+(`internal/core/update`, the Go port of `electron/update.js`). On Windows the check picks only
+`NetStar-Launcher-Wails-Setup-*.exe`, so a release that still carries the old Electron setup offers
+the download page instead of replacing this install with the other package. Install downloads the
+setup into the temp `netstar-update` folder with a 300 MiB limit, checks the byte count, the `MZ`
+header and GitHub's SHA-256 digest when the asset has one, then starts a hidden PowerShell helper
+through `wscript.exe`. The launcher quits only after the helper logs `helper started`. The helper
+waits for the launcher to exit, runs the setup with `/SILENT /SUPPRESSMSGBOXES /CLOSEAPPLICATIONS
+/NORESTART` and elevation, checks that the new `netstar-launcher.exe` stays up, and starts the old
+copy again if the setup fails or was refused. Its log is `%TEMP%\netstar-update\update.log`. Linux
+and macOS do not install updates in place: the check names the newer build and the page offers its
+download page button, which opens the link in the default browser through `OpenExternal` (`http` and
+`https` only).
+
+Signing and notarization are secret-driven and optional; without the secrets the workflows say so
+and upload unsigned artifacts:
+
+| Platform | Workflow secret or variable | Effect |
+| --- | --- | --- |
+| Windows | `WINDOWS_CERTIFICATE_BASE64`, `WINDOWS_CERTIFICATE_PASSWORD`, optional variable `WINDOWS_TIMESTAMP_URL` | `scripts/sign-windows.ps1` signs the launcher and installer with SHA-256 and checks the signature |
+| Linux | `LINUX_GPG_PRIVATE_KEY` | `scripts/sign-linux-packages.sh` always writes `SHA256SUMS`; with the key it adds and verifies `.asc` signatures for both packages and the checksum file |
+| macOS | `MACOS_CERTIFICATE_BASE64`, `MACOS_CERTIFICATE_PASSWORD`, `MACOS_KEYCHAIN_PASSWORD`, `MACOS_APP_SIGN_IDENTITY`, `MACOS_NOTARY_APPLE_ID`, `MACOS_NOTARY_TEAM_ID`, `MACOS_NOTARY_PASSWORD` | `scripts/sign-macos.sh` signs the app with hardened runtime, notarizes the app archive and DMG, staples and validates both, and replaces the artifact zip and DMG |
+
+If `MACOS_CERTIFICATE_BASE64` is set, all the other macOS values are required and the step fails when
+one is missing. Real-hardware checks that hosted runners cannot do are listed in
+[docs/real-device-checks.md](docs/real-device-checks.md).
+
 ### Linux build and packages
 
 The Linux build uses GTK4 and WebKitGTK 6.0. It is made for Ubuntu 24.04 or newer, Debian 13 or newer,
@@ -73,9 +118,10 @@ Both packages install `/usr/local/bin/netstar-launcher`, the desktop entry
 `gofmt`, `go vet ./...`, all Go tests, builds both packages, checks their files and dependencies,
 installs the package, and starts the installed launcher under Xvfb. `scripts/verify-linux-runtime.sh`
 checks that the page loads (`netstar page: page shown`), that no page bridge call fails and that no page
-error is logged, saves a screenshot, and checks that `--quit` stops the launcher. The packages, logs
-and screenshot are uploaded as workflow artifacts. There is no GitHub release yet; release packaging
-comes in a later step.
+error is logged, saves a screenshot, and checks that `--quit` stops the launcher. `scripts/sign-linux-packages.sh`
+writes `SHA256SUMS` and adds GPG signatures when `LINUX_GPG_PRIVATE_KEY` is set. The packages, logs,
+checksums and screenshot are uploaded as workflow artifacts. There is no Wails GitHub release yet;
+the Wails release packaging replaces the Electron installer when the Electron files are removed.
 
 In the headless CI test only, `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1` turns off WebKit's sandbox
 because the runner and container cannot start it. A normal desktop install keeps the sandbox on.
@@ -105,14 +151,16 @@ from CI. Wails also leaves the assembled bundle at
 `/Applications`, `~/Applications` and Homebrew's bin folders; `.app` bundles can be picked in the
 programs and games dialogs and start through `open -na`.
 
-The app is not signed or notarized yet; that comes in a later step. On another Mac, Gatekeeper blocks
-the first launch of an unsigned app until you allow it in System Settings, Privacy & Security, Open
-Anyway. A normal desktop install keeps macOS's protections on.
+The workflow signs and notarizes the app and DMG when the macOS signing secrets are set (see the
+Windows section table); without them the artifacts are unsigned. On an unsigned build, Gatekeeper
+blocks the first launch of the app on another Mac until you allow it in System Settings, Privacy &
+Security, Open Anyway. A normal desktop install keeps macOS's protections on.
 
 `.github/workflows/macos.yml` runs on pushes and pull requests. On `macos-15` (Apple Silicon) it runs
 `gofmt`, `go vet ./...`, all Go tests, builds the universal DMG, mounts it and copies out the `.app`,
 checks the Info.plist (identifier `com.netstar.launcher`, executable `netstar-launcher`, minimum
-macOS 12.0), checks both architectures with `lipo`, and runs `scripts/verify-macos-runtime.sh`. That
+macOS 12.0), checks both architectures with `lipo`, signs and notarizes the app and DMG when the
+secrets are set, and runs `scripts/verify-macos-runtime.sh`. That
 script starts the app bundle's executable with `--windowed`, waits for the page log
 (`netstar page: page shown`), checks for no bridge or page errors, tries a screenshot and checks
 that `--quit` stops the launcher. The Intel job on `macos-15-intel` downloads the artifact, checks
@@ -239,10 +287,11 @@ the screens: the bar in place of the taskbar, the tray icon, the power controls 
 The screens themselves are Electron and plain web files.
 
 A **Linux version** is being written on the Wails shell. Linux `.deb` and `.rpm` packages build in CI
-for Ubuntu 24.04+ and Fedora (GTK4 + WebKitGTK 6.0), but there is no release download yet. A
+for Ubuntu 24.04+ and Fedora (GTK4 + WebKitGTK 6.0), but there is no Wails release download yet. A
 **macOS version** is being written on the Wails shell too: macOS 12+ universal `.app` and `.dmg`
-builds are checked on GitHub's arm64 and Intel runners, without signing or notarization. The site
-and the installer still describe the Windows build only.
+builds are checked on GitHub's arm64 and Intel runners and are signed and notarized when the macOS
+secrets are set. The launcher site's download page lists Windows and Android direct downloads and
+points Linux and macOS to the GitHub releases page while the Wails builds are CI artifacts.
 
 ## The launcher
 
@@ -672,7 +721,7 @@ it offline; an icon older than a week is fetched again in the background.
 - Windows' taskbar is hidden on the primary display only. A second monitor keeps its own.
 - The bar claims no work area: maximised windows run underneath it.
 - The API keys are plain text in `%APPDATA%\netstar-shell\api.json`.
-- Releases are unsigned, so SmartScreen may ask before the installer runs.
+- Hosted builds are unsigned unless the signing secrets are set; without them SmartScreen or Gatekeeper may ask before the installer or app runs.
 - Programs are added through a file picker (`.exe`, `.lnk`, `.bat`, `.cmd`). A Store app has to be
   reached through a shortcut.
 - Only one controller is forwarded at a time, and rumble does not come back.
@@ -695,7 +744,10 @@ it, and a commit there publishes `build-<run>` with `netstar-remote.apk` attache
 The Android launcher builds on every push and pull request. A tag that starts with `android-`
 (for example `android-1.0.0-rc19`) publishes the APK as a GitHub prerelease. The launcher site has a
 download page at <https://theskysanctum.com/netstar-launcher/download/> with direct Windows and
-Android buttons and snapshots from the app's HTML pages. Android builds are signed with release keys
+Android buttons, Linux and macOS cards that point to the GitHub releases page while the Wails builds
+are CI artifacts, and snapshots from the app's HTML pages. The Wails workflows upload Windows,
+Linux and macOS packages as CI artifacts; Settings → About links to the launcher site and opens it
+in the default browser. Android builds are signed with release keys
 kept outside the repository (see [ANDROID.md](ANDROID.md)); uninstall an older test-signed build
 once before installing a release-signed build. The Android app can also send phone notifications to NetStar
 Launcher on Windows; Settings → Send to Windows connects to the computer over the same local

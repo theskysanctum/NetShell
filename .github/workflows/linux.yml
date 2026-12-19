@@ -19,7 +19,10 @@ on:
       - 'go.mod'
       - 'go.sum'
       - 'wails.yaml'
+      - 'build-info.json'
+      - 'scripts/build-info.js'
       - 'scripts/verify-linux-runtime.sh'
+      - 'scripts/sign-linux-packages.sh'
       - '.github/workflows/linux.yml'
   pull_request:
     paths:
@@ -31,7 +34,10 @@ on:
       - 'go.mod'
       - 'go.sum'
       - 'wails.yaml'
+      - 'build-info.json'
+      - 'scripts/build-info.js'
       - 'scripts/verify-linux-runtime.sh'
+      - 'scripts/sign-linux-packages.sh'
       - '.github/workflows/linux.yml'
   workflow_dispatch:
 
@@ -56,13 +62,16 @@ jobs:
           go-version-file: go.mod
           cache: false
 
+      - name: Stamp the build number
+        run: node scripts/build-info.js
+
       - name: Install the Linux build and test tools
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev \
             xvfb x11-apps x11-utils imagemagick xdotool dbus-x11 \
-            desktop-file-utils rpm
+            desktop-file-utils rpm gnupg
 
       - name: Install the Wails v3 CLI
         run: |
@@ -135,6 +144,11 @@ jobs:
         run: |
           bash scripts/verify-linux-runtime.sh ubuntu-24.04 /usr/local/bin/netstar-launcher
 
+      - name: Write checksums and sign the packages when the key is set
+        env:
+          LINUX_GPG_PRIVATE_KEY: ${{ secrets.LINUX_GPG_PRIVATE_KEY }}
+        run: bash scripts/sign-linux-packages.sh bin
+
       - name: Save the packages, logs and screenshot
         if: always()
         uses: actions/upload-artifact@v4
@@ -143,6 +157,8 @@ jobs:
           path: |
             bin/netstar-launcher_*_amd64.deb
             bin/netstar-launcher-*amd64.rpm
+            bin/SHA256SUMS
+            bin/*.asc
             ci-output/linux-ubuntu-24.04/**
           if-no-files-found: warn
 
@@ -163,13 +179,16 @@ jobs:
           go-version-file: go.mod
           cache: false
 
+      - name: Stamp the build number
+        run: node scripts/build-info.js
+
       - name: Install the Linux build and test tools
         run: |
           dnf install -y --setopt=install_weak_deps=False \
             gcc pkgconf-pkg-config gtk4-devel webkitgtk6.0-devel \
             gtk4 webkitgtk6.0 xorg-x11-server-Xvfb \
             ImageMagick xdotool dbus-daemon dbus-tools dbus-x11 \
-            desktop-file-utils dpkg
+            desktop-file-utils dpkg nodejs gnupg2
 
       - name: Install the Wails v3 CLI
         run: |
@@ -238,6 +257,11 @@ jobs:
         run: |
           bash scripts/verify-linux-runtime.sh fedora-45 /usr/local/bin/netstar-launcher
 
+      - name: Write checksums and sign the packages when the key is set
+        env:
+          LINUX_GPG_PRIVATE_KEY: ${{ secrets.LINUX_GPG_PRIVATE_KEY }}
+        run: bash scripts/sign-linux-packages.sh bin
+
       - name: Save the packages, logs and screenshot
         if: always()
         uses: actions/upload-artifact@v4
@@ -246,5 +270,7 @@ jobs:
           path: |
             bin/netstar-launcher_*_amd64.deb
             bin/netstar-launcher-*amd64.rpm
+            bin/SHA256SUMS
+            bin/*.asc
             ci-output/linux-fedora-45/**
           if-no-files-found: warn

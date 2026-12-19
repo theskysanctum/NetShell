@@ -4,8 +4,8 @@ name: macOS
 # and a DMG on an arm64 runner, checks the bundle, architectures and DMG, runs
 # the app on arm64, then downloads the same artifact on an Intel runner, copies
 # the app out of the DMG and runs the launch/render check there too.
-# The app is unsigned and not notarized; signing and notarization come in a
-# later step.
+# The app is signed with a Developer ID and notarized when the signing secrets
+# are set; without them it stays unsigned and the step says so.
 on:
   push:
     paths:
@@ -17,7 +17,10 @@ on:
       - 'go.mod'
       - 'go.sum'
       - 'wails.yaml'
+      - 'build-info.json'
+      - 'scripts/build-info.js'
       - 'scripts/verify-macos-runtime.sh'
+      - 'scripts/sign-macos.sh'
       - '.github/workflows/macos.yml'
   pull_request:
     paths:
@@ -29,7 +32,10 @@ on:
       - 'go.mod'
       - 'go.sum'
       - 'wails.yaml'
+      - 'build-info.json'
+      - 'scripts/build-info.js'
       - 'scripts/verify-macos-runtime.sh'
+      - 'scripts/sign-macos.sh'
       - '.github/workflows/macos.yml'
   workflow_dispatch:
 
@@ -56,6 +62,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+
+      - name: Stamp the build number
+        run: node scripts/build-info.js
 
       - name: Install the Wails v3 CLI
         run: |
@@ -136,6 +145,21 @@ jobs:
           # downloaded on the Intel runner.
           ditto -c -k --keepParent "$app" "$out/netstar-launcher.app.zip"
           ls -l "$out"
+
+      - name: Sign and notarize the app and DMG when secrets are set
+        env:
+          MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_KEYCHAIN_PASSWORD: ${{ secrets.MACOS_KEYCHAIN_PASSWORD }}
+          MACOS_APP_SIGN_IDENTITY: ${{ secrets.MACOS_APP_SIGN_IDENTITY }}
+          MACOS_NOTARY_APPLE_ID: ${{ secrets.MACOS_NOTARY_APPLE_ID }}
+          MACOS_NOTARY_TEAM_ID: ${{ secrets.MACOS_NOTARY_TEAM_ID }}
+          MACOS_NOTARY_PASSWORD: ${{ secrets.MACOS_NOTARY_PASSWORD }}
+        run: |
+          bash scripts/sign-macos.sh \
+            ci-output/macos-universal/netstar-launcher.app \
+            bin/netstar-launcher.dmg \
+            ci-output/macos-universal/netstar-launcher.app.zip
 
       - name: Run the arm64 app from the bundle
         run: |

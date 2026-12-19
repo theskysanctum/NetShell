@@ -257,6 +257,7 @@ const backdropBlurValue = document.getElementById('backdrop-blur-value')
 const controllerStatus = document.getElementById('controller-status')
 const aboutVersion = document.getElementById('about-version')
 const aboutElectron = document.getElementById('about-electron')
+const aboutWebsite = document.getElementById('about-website')
 const gamingRomsRoot = document.getElementById('gaming-roms-root')
 const gamingEmulatorsRoot = document.getElementById('gaming-emulators-root')
 const gamingRomsChange = document.getElementById('gaming-roms-change')
@@ -4354,7 +4355,9 @@ async function loadInfo() {
     const info = await api.info()
     aboutInfo = info || null
     if (info && info.version) aboutVersion.textContent = info.version
-    if (info && info.electron) aboutElectron.textContent = info.electron
+    if (info && info.electron) aboutElectron.textContent = `Electron ${info.electron}`
+    else if (info && info.engine) aboutElectron.textContent = String(info.engine)
+    if (info && info.website && aboutWebsite) aboutWebsite.href = String(info.website)
     renderAbout()
     const nextWindowed = Boolean(info && info.windowed)
     if (nextWindowed !== windowedMode) {
@@ -4526,7 +4529,7 @@ async function checkForUpdates() {
   if (result.newer && result.latest && result.latest.url) {
     updateNote.textContent = result.latest.setup
       ? `${result.latest.name} is newer than this build. Installing it closes NetStar Launcher and starts it again when the setup is done.`
-      : `${result.latest.name} is newer than this build, but that release carries no installer.`
+      : `${result.latest.name} is newer than this build. Open the download page to get the build for this platform.`
     updateOpen.hidden = !result.latest.setup
     updatePage.hidden = false
     updatePage.dataset.url = result.latest.url
@@ -7401,6 +7404,16 @@ profileImport.addEventListener('click', async () => {
 })
 
 updateCheck.addEventListener('click', () => checkForUpdates())
+
+if (aboutWebsite) {
+  aboutWebsite.addEventListener('click', async (event) => {
+    if (!api || typeof api.openExternal !== 'function') return
+    event.preventDefault()
+    aboutWebsite.title = ''
+    const result = await api.openExternal(aboutWebsite.href)
+    if (result && result.ok === false) aboutWebsite.title = result.error || 'The website could not be opened.'
+  })
+}
 // The note follows the download as it runs, so a 130 MB installer does not look like a click that
 // did nothing.
 if (api && typeof api.onUpdateStatus === 'function') {

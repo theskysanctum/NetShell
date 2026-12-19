@@ -2078,6 +2078,16 @@ dl.shortcut-list.about-stats {
   font-style: italic;
 }
 
+.about-stats a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.about-stats a:hover,
+.about-stats a:focus-visible {
+  text-decoration: underline;
+}
+
 /* A search result says where it came from, since one grid now mixes all three tabs. */
 .tile-source {
   position: absolute;

@@ -44,6 +44,14 @@ func LaunchURL(raw string) error {
 	return startDetached(brave, "--app="+raw)
 }
 
+// OpenURL opens a web address in the user's default browser.
+func OpenURL(raw string) error {
+	if strings.TrimSpace(raw) == "" {
+		return errors.New("could not open: empty URL")
+	}
+	return startDetached("xdg-open", raw)
+}
+
 // OpenFolder opens a folder in the desktop file manager.
 func OpenFolder(path string) error {
 	return startDetached("xdg-open", path)

@@ -48,6 +48,14 @@ func LaunchURL(raw string) error {
 	return startDetached("open", "-na", brave, "--args", "--app="+raw)
 }
 
+// OpenURL opens a web address in the user's default browser.
+func OpenURL(raw string) error {
+	if strings.TrimSpace(raw) == "" {
+		return errors.New("could not open: empty URL")
+	}
+	return startDetached("open", raw)
+}
+
 // OpenFolder opens a folder in Finder.
 func OpenFolder(path string) error {
 	return startDetached("open", path)

@@ -24,6 +24,8 @@ type Deps struct {
 	// LaunchURL opens a web address in the Brave app window. A nil callback
 	// makes the action return "not available".
 	LaunchURL func(url string) error
+	// OpenURL opens a web address in the user's default browser.
+	OpenURL func(url string) error
 	// OpenFolder opens a folder in the OS file manager.
 	OpenFolder func(path string) error
 	// PickFile shows the file picker. ok is false when the user cancels.

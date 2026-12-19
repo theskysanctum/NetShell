@@ -1,0 +1,127 @@
+# Real-device checks
+
+GitHub-hosted runners cover the page load, bridge calls, package layout and
+`--quit` handshake for Windows, Linux (Ubuntu 24.04 and Fedora 45 under Xvfb)
+and macOS (universal app on Apple Silicon and Intel). They cannot cover real
+hardware, drivers, a signed installer, Gatekeeper, SmartScreen, a package
+manager install from the release page, or a real controller. Those stay manual
+checks on real machines.
+
+Run the checks below on each OS after a build or release candidate. Settings →
+About should show the build number and the Website link should open the
+launcher site in the default browser. Each system pane follows the capability
+report, so a missing tool or device hides its pane or field with a reason
+instead of failing.
+
+## Windows 11 x64
+
+Use a normal 64-bit Windows 11 PC with at least 8 GB of memory.
+
+- [ ] Install `NetStar-Launcher-Wails-Setup-<version>.exe`. Accept the UAC
+      prompt. Check the Start menu and desktop shortcuts open the Wails launcher
+      (`netstar-launcher.exe`), not the old Electron copy.
+- [ ] Start the launcher, open Settings → About and check the build number and
+      the Website link (default browser opens, not the launcher window).
+- [ ] Check for updates:
+  - With a `build-<n>` release that has a newer
+    `NetStar-Launcher-Wails-Setup-*.exe`, the install button downloads the
+    setup, shows download progress, closes the launcher, shows the UAC prompt,
+    installs silently and starts the new build. Read
+    `%TEMP%\netstar-update\update.log` if it fails.
+  - Answer the UAC prompt with No: the old launcher starts again and stays
+    usable.
+  - With only the old Electron `NetStar-Launcher-Setup-*.exe` asset on the
+    release, the Wails launcher offers the download page and does not try to
+    install the Electron package.
+- [ ] Close button hides to the tray; tray icon and `Ctrl` + `Alt` + `Space`
+      show it again; `--quit` stops it and removes `pad-feed.json` from
+      `%APPDATA%\netstar-shell`.
+- [ ] Wi-Fi: radio status, scan, connect, disconnect and forget on a real
+      adapter.
+- [ ] Bluetooth: radio toggle, pair and unpair with a real device.
+- [ ] Audio: output and input devices, volume, mute and default device.
+- [ ] Displays: list both monitors, move the launcher, change mode and primary
+      display, change brightness on a laptop panel.
+- [ ] Power: plans, battery percentage, Lock, Sleep, Sign out, Restart, Shut down.
+- [ ] About statistics: memory, GPU and uptime update while the pane is open.
+- [ ] Autostart toggle survives a sign-out or restart.
+- [ ] Controller: real USB/Bluetooth pad through SDL3 and ViGEmBus (when
+      installed); pointer, lights and trigger presets; the game guard keeps the
+      pad away from a guarded game.
+- [ ] SmartScreen with the signed installer shows the publisher name; without
+      signing secrets it shows the unsigned warning. Confirm which build you
+      tested.
+
+## Linux (Ubuntu 24.04+ and Fedora 40+)
+
+Use a real desktop session first (X11 or Wayland) and then, if possible, a
+headless X11 session.
+
+- [ ] Install the `.deb` with `sudo apt-get install ./netstar-launcher_*.deb`
+      or the `.rpm` with `sudo dnf install ./netstar-launcher-*.rpm`. Check the
+      launcher starts from the desktop menu and `desktop-file-validate`
+      accepts the entry.
+- [ ] Check for updates in Settings → About. The check names the newer build
+      and offers the download page; opening it starts the default browser.
+      Automatic installation is Windows-only; install the new package with the
+      package manager.
+- [ ] Window/tray/global hotkey behavior under the desktop's tray support.
+- [ ] Autostart entry in `~/.config/autostart` starts the launcher after a
+      sign-out.
+- [ ] Audio with `pactl` (PipeWire-Pulse or PulseAudio): outputs, inputs,
+      volume, mute, default device.
+- [ ] Wi-Fi with NetworkManager (`nmcli`): status, scan, connect, disconnect,
+      forget.
+- [ ] Bluetooth with BlueZ (`bluetoothctl`): status, discovery, pair, unpair,
+      radio toggle.
+- [ ] Display modes and primary display on X11 (`xrandr`); brightness with
+      `brightnessctl` or a readable `/sys/class/backlight` device; power plans
+      with `powerprofilesctl`; battery from `/sys/class/power_supply`; power
+      actions through `systemctl`/`loginctl`.
+- [ ] On Wayland confirm the launcher display selector still lists screens and
+      monitor mode changes are hidden with the reason.
+- [ ] Real controller: SDL3 loads when `libSDL3.so.0` is installed; pointer and
+      keyboard injection need X11 (Wayland and virtual pad are documented
+      limits).
+- [ ] Package signature check when `LINUX_GPG_PRIVATE_KEY` is configured:
+      `sha256sum -c SHA256SUMS` and `gpg --verify <package>.asc <package>`.
+
+## macOS 12+ (Apple Silicon and Intel)
+
+Use a Mac signed in to a normal desktop session.
+
+- [ ] Open the DMG and drag the app to Applications. With signing secrets set,
+      check `codesign --verify --deep --strict` and `spctl --assess` on the
+      installed app and confirm Gatekeeper opens it from Downloads without the
+      "unidentified developer" block. Without secrets, record that the app is
+      unsigned and Gatekeeper requires Open Anyway.
+- [ ] Check for updates in Settings → About. The check names the newer build
+      and offers the download page; opening it starts the default browser.
+      Automatic installation is Windows-only; replace the app from the new DMG.
+- [ ] Window display selector (screens listed, saved display moves the window).
+- [ ] Autostart LaunchAgent in `~/Library/LaunchAgents` starts the launcher
+      after logout/login.
+- [ ] Audio output and input through the system volume settings; confirm the
+      pane notes that per-device switching is not available.
+- [ ] Wi-Fi via `networksetup`: status, join, turn off/on; scan and Disconnect
+      are hidden as unsupported.
+- [ ] Display modes through CoreGraphics; primary display and brightness stay
+      hidden with reasons.
+- [ ] Battery from `pmset` and power actions through System Events (Lock,
+      Sleep, Restart, Shut down); Bluetooth and power plans stay hidden.
+- [ ] Real controller over USB/Bluetooth: SDL3 from Homebrew is found; pointer,
+      clicks and keys need Accessibility permission, asked on first use; the
+      virtual pad stays hidden with the documented reason.
+- [ ] About statistics from `sysctl` and `vm_stat` update while open.
+
+## Release checks for every platform
+
+- [ ] The release page's installer/package mounts or installs without a
+      missing DLL, shared library or app resource.
+- [ ] `--windowed` shows the page and `--quit` stops it; no
+      `netstar page: bridge call failed` or page error appears in the log.
+- [ ] `SHA256SUMS`/digest matches the uploaded asset; signed assets carry a
+      valid signature.
+- [ ] A clean profile folder (`%APPDATA%\netstar-shell`,
+      `~/.config/netstar-shell`, `~/Library/Application Support/netstar-shell`)
+      starts without errors.

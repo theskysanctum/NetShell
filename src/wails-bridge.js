@@ -96,6 +96,10 @@
     removeGamingPool: (folder) => call('RemoveGamingPool', String(folder || '')),
     info: () => call('Info'),
     capabilities: () => call('Capabilities'),
+    checkUpdate: () => call('CheckUpdate'),
+    installUpdate: () => call('InstallUpdate'),
+    onUpdateStatus: (callback) => on('shell:update-status', (message) => callback(message)),
+    openExternal: (url) => call('OpenExternal', String(url || '')),
     hide: () => call('Hide'),
     quit: () => call('Quit'),
     action: (id) => {

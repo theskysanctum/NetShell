@@ -115,6 +115,14 @@ func LaunchURL(raw string) error {
 	return shellOpen(brave, "--app="+raw)
 }
 
+// OpenURL opens a web address in the user's default browser.
+func OpenURL(raw string) error {
+	if strings.TrimSpace(raw) == "" {
+		return errShellLaunch
+	}
+	return shellOpen(raw, "")
+}
+
 // OpenFolder opens a folder in File Explorer.
 func OpenFolder(path string) error {
 	return shellOpen(path, "")
