@@ -166,20 +166,19 @@ Mac yet.
 
 The Go core (`internal/core`) owns the shared settings, API keys, launcher place, recents, parental
 PIN, gaming folders, sites and web apps, programs, extensions, games and web games, emulation library,
-and the NetStar Remote phone server. The pad layer lives in `internal/pad` (bridge, lights, triggers,
+the Media Center library and film player, and the NetStar Remote phone server. The pad layer lives in `internal/pad` (bridge, lights, triggers,
 pointer mapping, pad guard, ownership state machine and loopback feed); OS window probes and input
 injectors live in `internal/platform`. The page calls these through `src/wails-bridge.js`. Stores keep
 their existing file names and locations in `%APPDATA%\netstar-shell`, `~/.config/netstar-shell` and
 `~/Library/Application Support/netstar-shell`.
 
-Not ported yet: the Files button and file manager, the Media tab's library and player, `app`
-extensions and NetStar Launcher's own Store/Downloads/Escapes program tiles (they need the old
-Electron runtime), cover lookup for hand-added games, the FMHY live refresh (the checked-in catalog
-is used), Windows icon extraction for added programs, the on-screen keyboard overlay, the
-guide-button pause card, low-battery toasts, now-playing media keys and system notifications. The bar
-and its status panels are not ported either. The Files button, Media tab, Media menu kind and media
-folder settings are hidden with a reason from the capability report, so no dead controls stay on
-screen.
+Not ported yet: the Files button and file manager, `app` extensions and NetStar Launcher's own
+Store/Downloads/Escapes program tiles (they need the old Electron runtime), cover lookup for
+hand-added games, the FMHY live refresh (the checked-in catalog is used), Windows icon extraction
+for added programs, the on-screen keyboard overlay, the guide-button pause card, low-battery toasts,
+now-playing media keys and system notifications. The bar and its status panels are not ported
+either. The Files button is hidden with a reason from the capability report, so no dead control
+stays on screen.
 
 ### System controls
 
@@ -187,8 +186,9 @@ Settings system controls are ported in `internal/system` and wired through the G
 `src/wails-bridge.js`: autostart, Wi-Fi, Bluetooth, audio, displays, brightness, power plans,
 battery, power actions and the About statistics. `platform.Capabilities` adds one flag per feature
 plus a plain reason for each false flag. The page reads the report at start-up and hides the tab,
-pane or field that needs a missing feature. The same report marks the unported `files` and `media`
-features false on every platform with a reason, so their controls stay hidden until they are ported.
+pane or field that needs a missing feature. The same report marks the unported `files` feature false
+on every platform with a reason, so its button stays hidden until it is ported. The Media Center
+library, player and media folder settings are ported and enabled on every platform.
 
 - **Windows:** all features are enabled and use the OS directly. Autostart writes the per-user
   `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` entry. Audio uses Core Audio COM
@@ -282,9 +282,8 @@ ported yet; the list above names the remaining gaps.
 
 ## The launcher
 
-Tabs sit beside the search box. The Wails build shows five: Applications, Extensions, Games, Hubs
-and Shopping. The Media tab is hidden until the Media Center is ported. Each tab has chips under it,
-and each chip shows one shelf.
+Tabs sit beside the search box. The Wails build shows six: Applications, Extensions, Games, Hubs,
+Media and Shopping. Each tab has chips under it, and each chip shows one shelf.
 
 | Tab | Chips | What the shelf holds |
 | --- | --- | --- |
@@ -292,7 +291,7 @@ and each chip shows one shelf.
 | **Extensions** | none | The programs and tools in your Extensions folder, one tile per folder. |
 | **Games** | Stores, Titles, Adult | **Stores**: the launchers and shops NetStar Launcher knows, plus the browser games. **Titles**: the games on this PC — PC games you add, web games, and the whole emulated library, with the platforms down the left and a details column for the game under the pointer. |
 | **Hubs** | Video, Music, Social, Cloud, Books, Adult | Sites, with a sorts drop-down. A site's cost shows as a badge on its plate: `$` paid, `?` free with a paid tier above it. |
-| **Media** | none | Hidden in the Wails build: the Media Center library and player are not ported yet. |
+| **Media** | none | Films and episodes in the media folders picked in Settings, up to three folders deep and 5 MB or larger. A tile plays the film in NetStar Launcher's own full-screen player. |
 | **Shopping** | one chip per kind of shop | 105 shops in 17 kinds: marketplaces, electronics, computers, fashion, home, beauty, groceries, books, music, outdoors, hobbies, deals, gifts, weird, alternative, spiritual, occult. |
 
 **Search** filters the shelf of the tab you are on. It does not read the other tabs.
@@ -302,7 +301,7 @@ panel with Kind, Category and, where the kind has them, Sort on the left and the
 right. By default the controller chooses: with a pad attached NetStar Launcher draws the console home
 screen instead, shelves of square plates with the section name at the top. The console view leaves
 Applications and Shopping out, since neither is worth reaching from a sofa, and keeps Extensions at
-the end of its row, beside Hubs: Games, Hubs, Extensions (with Media hidden until it is ported).
+the end of its row, beside Hubs: Games, Hubs, Extensions.
 **Force view** in Settings, then Advanced, holds the launcher in Desktop or Console instead, whatever
 is plugged in.
 
@@ -584,10 +583,9 @@ Navigation.
   opens the app.   **Settings**, the gear at the top right corner,
   shows the computer, its address, the phone's name and the state of the link. **Search for
   computers** scans the Wi-Fi again and lists every computer that answers, so a tap picks another.
-  A film started from the phone's Media shelf plays in NetStar Launcher's own player, and Navigation shows its
-  title and a picture of the frame, taken again while the film plays. Windows' media session does not
-  offer a film from that player by itself, so NetStar Launcher reports the film to the phone and draws the
-  picture itself.
+  A film started from the phone's Media shelf plays in NetStar Launcher's own player. The phone's
+  Navigation now-playing film card (its title and a picture of the frame) is not ported to the Wails
+  build yet.
 - **What it launches.** Programs, games, films, emulated titles and sites. It refuses Applications
   and Shopping while the computer is in the console view, and says so.
 - **The theme.** The phone wears the computer's own theme, read from `/theme.json`.
@@ -660,21 +658,21 @@ installer/netstar-launcher-wails.iss  Windows installer
 docs/                   launcher site, download page and manual checklists
 ```
 
-The old Electron-only windows (bar, status controls, film player, file manager, on-screen keyboard
-and notification cards) are still in `src/` as page sources, but the Wails shell has no backend for
+The old Electron-only windows (bar, status controls, file manager, on-screen keyboard and
+notification cards) are still in `src/` as page sources, but the Wails shell has no backend for
 them yet. Text uses **Exo 2** by default, with **Roboto**, **Rajdhani** and **Orbitron** available.
 Every site's icon is fetched once and kept as a data URL in `favicon-cache.json`, so tiles draw it
 offline; an icon older than a week is fetched again in the background.
 
 ## Limits
 
-- The bar, taskbar replacement, quick controls, notification cards, on-screen keyboard overlay,
-  film player and file manager from the Electron build are not ported to the Wails build yet. The
-  Windows taskbar stays visible.
-- The Files button, Media tab, Media menu kind and media folder settings are hidden because their
-  Wails backends are not ported yet; app extensions, NetStar program tiles, cover lookup, FMHY live
-  refresh, Windows program icon extraction, low-battery toasts, the guide pause card, now-playing
-  media keys and system notifications are not ported yet.
+- The bar, taskbar replacement, quick controls, notification cards, on-screen keyboard overlay and
+  file manager from the Electron build are not ported to the Wails build yet. The Windows taskbar
+  stays visible.
+- The Files button is hidden because its Wails backend is not ported yet; app extensions, NetStar
+  program tiles, cover lookup, FMHY live refresh, Windows program icon extraction, low-battery
+  toasts, the guide pause card, now-playing media keys, the phone's now-playing film card and
+  system notifications are not ported yet.
 - The API keys are plain text in `%APPDATA%\netstar-shell\api.json` (or the matching profile
   folder on Linux and macOS).
 - Hosted builds are unsigned unless the signing secrets are set; without them SmartScreen or

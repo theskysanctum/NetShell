@@ -13,7 +13,7 @@ import (
 
 const (
 	ownerWatchMS     = 700
-	controllerPollMS = 50
+	controllerPollMS = 16
 )
 
 // RuntimeCallbacks connects the pad service to the Wails shell and the OS.
@@ -29,6 +29,11 @@ type RuntimeCallbacks struct {
 	Fullscreen        func() bool
 	IsBraveForeground func() bool
 	Windows           func() platform.Snapshot
+	// PlayerOpen reports whether the film player window has the pad; while
+	// it is open the pad drives the film instead of the launcher.
+	PlayerOpen   func() bool
+	PlayerAction func(action string)
+	PlayerClose  func()
 }
 
 // Service owns the runtime pad layer: the settings stores, guard, ownership
@@ -316,6 +321,7 @@ func (s *Service) buttonLoop(stop chan struct{}) {
 	defer ticker.Stop()
 	lastStart := false
 	lastGuide := false
+	var playerPad playerPadState
 	for {
 		select {
 		case <-stop:
@@ -329,6 +335,13 @@ func (s *Service) buttonLoop(stop chan struct{}) {
 				continue
 			}
 			sample := bridge.Read()
+			if callbacks.PlayerOpen != nil && callbacks.PlayerOpen() {
+				playerPad.step(sample, time.Now(), callbacks.PlayerAction, callbacks.PlayerClose)
+				lastStart = false
+				lastGuide = false
+				continue
+			}
+			playerPad = playerPadState{}
 			if sample == nil {
 				lastStart = false
 				lastGuide = false

@@ -32,4 +32,7 @@ type Deps struct {
 	PickFile func(title, button, start string) (path string, ok bool)
 	// PickFolder shows the folder picker. ok is false when the user cancels.
 	PickFolder func(title, button, start string) (path string, ok bool)
+	// PickFolders shows the folder picker with more than one folder allowed.
+	// ok is false when the user cancels or chooses nothing.
+	PickFolders func(title, button, start string) (paths []string, ok bool)
 }

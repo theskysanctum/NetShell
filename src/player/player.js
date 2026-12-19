@@ -56,15 +56,42 @@ function paint() {
   fillEl.style.width = Number.isFinite(length) && length > 0 ? `${Math.min(100, (at / length) * 100)}%` : '0%'
 }
 
-function open(file) {
-  // The library's rule names the film, so the plate and the player say the same words.
-  nameEl.textContent = window.MediaTitle.titleOf(file)
-  film.src = `file:///${file.replace(/\\/g, '/').replace(/^\/+/, '')}`
-  film.volume = 1
-  film.play().catch(() => {
-    // A codec the window cannot play is said plainly rather than left as a black screen.
-    showBand('This file cannot be played here.')
+// Starts the film, saying plainly what happened when the webview refuses: a blocked autoplay is a
+// press of A away, while a codec the window cannot play is named as such.
+function playFilm() {
+  const attempt = film.play()
+  if (!attempt || typeof attempt.catch !== 'function') return
+  attempt.catch((error) => {
+    if (error && error.name === 'NotAllowedError') {
+      showBand('Press A or click the picture to play.')
+      report()
+    } else {
+      showBand('This file cannot be played here.')
+    }
   })
+}
+
+// info comes from the Go player state: the title, the file path and the local stream URL. The
+// stream URL carries a one-use token, so the page never sees the file's folder.
+function open(info) {
+  const data = info && typeof info === 'object' ? info : {}
+  const src = String(data.src || '')
+  if (!src) return
+  const fallbackTitle = data.file && window.MediaTitle ? window.MediaTitle.titleOf(data.file) : ''
+  nameEl.textContent = String(data.title || fallbackTitle || 'Film')
+  film.volume = 1
+  if (film.getAttribute('src') === src) {
+    // The same film was asked for again: start it from the top.
+    film.currentTime = 0
+    playFilm()
+    paint()
+    showBand(HINT)
+    reported = 0
+    report()
+    return
+  }
+  film.src = src
+  playFilm()
   paint()
   showBand(HINT)
   reported = 0
@@ -73,7 +100,7 @@ function open(file) {
 
 function toggle() {
   if (film.paused) {
-    film.play().catch(() => showBand('This file cannot be played here.'))
+    playFilm()
     showBand(HINT)
   } else {
     film.pause()
@@ -94,7 +121,7 @@ function volume(delta) {
 }
 
 if (api) {
-  api.onOpen((file) => open(file))
+  api.onOpen((info) => open(info))
   api.onAction((action) => {
     if (action === 'toggle') toggle()
     else if (action === 'seek-back') seek(-10)
@@ -129,10 +156,20 @@ film.addEventListener('ended', () => {
 // A click on the picture is the same as A, so a mouse can drive it too.
 film.addEventListener('click', toggle)
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') api.close()
-  else if (event.key === ' ') toggle()
-  else if (event.key === 'ArrowLeft') seek(-10)
+  if (event.key === 'Escape') {
+    if (api) api.close()
+  } else if (event.key === ' ') {
+    event.preventDefault()
+    toggle()
+  } else if (event.key === 'ArrowLeft') seek(-10)
   else if (event.key === 'ArrowRight') seek(10)
+  else if (event.key === 'ArrowUp') {
+    event.preventDefault()
+    volume(0.1)
+  } else if (event.key === 'ArrowDown') {
+    event.preventDefault()
+    volume(-0.1)
+  }
 })
 
 if (window.applyNetStarTheme) {

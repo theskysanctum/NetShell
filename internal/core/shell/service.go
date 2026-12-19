@@ -22,6 +22,7 @@ import (
 	"github.com/theskysanctum/netstar-launcher/internal/core/gaming"
 	"github.com/theskysanctum/netstar-launcher/internal/core/gamingpaths"
 	"github.com/theskysanctum/netstar-launcher/internal/core/launcherplace"
+	"github.com/theskysanctum/netstar-launcher/internal/core/media"
 	"github.com/theskysanctum/netstar-launcher/internal/core/parental"
 	"github.com/theskysanctum/netstar-launcher/internal/core/phone"
 	"github.com/theskysanctum/netstar-launcher/internal/core/phonelib"
@@ -55,6 +56,7 @@ type Shell struct {
 	gaming     *gaming.Service
 	games      *games.Service
 	emulation  *emulation.Service
+	media      *media.Service
 	phone      *phone.Service
 	pad        *pad.Service
 
@@ -83,6 +85,19 @@ type Shell struct {
 	ChooseFolder func(title, button, start string) (folder string, cancelled bool)
 	// EmitEvent sends one Wails event to the page (for example shell:link-devices).
 	EmitEvent func(name string, data any)
+	// OpenMediaPlayer opens or focuses the film player window for an item.
+	OpenMediaPlayer func(item media.Item) map[string]any
+	// CloseMediaPlayer closes the film player window and brings the launcher back.
+	CloseMediaPlayer func()
+	// PlayerCurrent returns the film on screen for the player page, as a map
+	// with open, file, title and src, or an empty map when no film is open.
+	PlayerCurrent func() map[string]any
+	// SetPlayerState records whether the player page is playing or ended.
+	SetPlayerState func(playing, ended bool)
+	// MediaPlayerOpen reports whether the film player window is open.
+	MediaPlayerOpen func() bool
+	// MediaPlayerAction sends one pad action to the film player window.
+	MediaPlayerAction func(action string)
 	// ReadClipboard and WriteClipboard connect the phone server to the OS clipboard.
 	ReadClipboard  func() string
 	WriteClipboard func(text string)
@@ -122,6 +137,7 @@ func New(profileDir string, version string, windowed bool, d *deps.Deps) *Shell 
 	s.extensions = extensions.New(d)
 	s.games = games.New(d)
 	s.games.ParentalOpen = s.adultOpen
+	s.media = media.New(d)
 	s.pad = pad.NewService(profileDir)
 	s.pad.SetSelfPID(os.Getpid())
 	s.pad.SetEmulatorNames(emulation.ExecutableNames())
@@ -179,6 +195,8 @@ func New(profileDir string, version string, windowed bool, d *deps.Deps) *Shell 
 	lib.Gaming = s.gaming
 	lib.Games = s.games
 	lib.Emulation = s.emulation
+	lib.Media = s.media
+	lib.PlayMedia = s.MediaPlay
 	api := lib.API()
 	api["pad.set"] = func(args ...any) any {
 		state := map[string]any{}
@@ -351,6 +369,79 @@ func (s *Shell) ChooseGamingPath(kind string) map[string]any {
 // RemoveGamingPool drops one pool folder from the shared paths.
 func (s *Shell) RemoveGamingPool(folder string) map[string]any {
 	return s.paths.RemovePool(folder)
+}
+
+// Media returns the Media Center library: the folders and the films found in
+// them.
+func (s *Shell) Media() media.Library {
+	return s.media.Read()
+}
+
+// MediaRescan reads the media folders again and returns the library.
+func (s *Shell) MediaRescan() media.Library {
+	return s.media.Rescan()
+}
+
+// MediaAdd shows the folder picker and adds the chosen folders to the library.
+func (s *Shell) MediaAdd() media.Library {
+	return s.media.AddPicked()
+}
+
+// MediaRemove drops one folder from the library.
+func (s *Shell) MediaRemove(folder string) media.Library {
+	return s.media.Remove(folder)
+}
+
+// MediaPlay starts a film from the Media Center in NetStar Launcher's own
+// player and puts the launcher away, as Electron did.
+func (s *Shell) MediaPlay(file string) map[string]any {
+	if strings.TrimSpace(file) == "" {
+		return map[string]any{"ok": false, "error": "No film to play."}
+	}
+	item, ok := s.media.Find(file)
+	if !ok {
+		return map[string]any{"ok": false, "error": "That film is not in the media folders."}
+	}
+	if s.OpenMediaPlayer == nil {
+		return map[string]any{"ok": false, "error": "The player is not available."}
+	}
+	result := s.OpenMediaPlayer(item)
+	if result == nil {
+		return map[string]any{"ok": false, "error": "That film cannot be played."}
+	}
+	if played, _ := result["ok"].(bool); played {
+		s.Hide()
+	}
+	return result
+}
+
+// MediaPlayerCurrent returns the film on screen for the player page, or an
+// empty map when none is open.
+func (s *Shell) MediaPlayerCurrent() map[string]any {
+	if s.PlayerCurrent == nil {
+		return map[string]any{}
+	}
+	current := s.PlayerCurrent()
+	if current == nil {
+		return map[string]any{}
+	}
+	return current
+}
+
+// MediaPlayerState takes the playing state the player page reports.
+func (s *Shell) MediaPlayerState(playing, ended bool) {
+	if s.SetPlayerState != nil {
+		s.SetPlayerState(playing, ended)
+	}
+}
+
+// MediaPlayerClose closes the player window when the player page or the pad
+// asks for it.
+func (s *Shell) MediaPlayerClose() map[string]any {
+	if s.CloseMediaPlayer != nil {
+		s.CloseMediaPlayer()
+	}
+	return map[string]any{"ok": true, "open": false}
 }
 
 // Parental returns the PIN state and whether the Adult section is open.
@@ -592,6 +683,19 @@ func (s *Shell) StartPad() map[string]any {
 		ToggleWindow:      s.ToggleWindow,
 		Fullscreen:        s.IsFullscreen,
 		IsBraveForeground: s.IsBraveForeground,
+		PlayerOpen: func() bool {
+			return s.MediaPlayerOpen != nil && s.MediaPlayerOpen()
+		},
+		PlayerAction: func(action string) {
+			if s.MediaPlayerAction != nil {
+				s.MediaPlayerAction(action)
+			}
+		},
+		PlayerClose: func() {
+			if s.CloseMediaPlayer != nil {
+				s.CloseMediaPlayer()
+			}
+		},
 	}
 	if callbacks.LauncherOpen == nil {
 		callbacks.LauncherOpen = func() bool { return false }

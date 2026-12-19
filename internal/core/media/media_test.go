@@ -1,0 +1,235 @@
+package media
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/theskysanctum/netstar-launcher/internal/core/deps"
+)
+
+func writeSparse(t *testing.T, path string, size int64) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatalf("mkdir %s: %v", path, err)
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatalf("create %s: %v", path, err)
+	}
+	if err := f.Truncate(size); err != nil {
+		f.Close()
+		t.Fatalf("truncate %s: %v", path, err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatalf("close %s: %v", path, err)
+	}
+}
+
+func TestTitleOfMatchesSharedRule(t *testing.T) {
+	cases := map[string]string{
+		`C:\Films\Sintel.2010.720p.BluRay.x264.mkv`: "Sintel 2010",
+		`/films/My_Movie.1080p.WEB-DL.mp4`:          "My Movie",
+		`The_Last.Starfighter.2160p.UHD.mkv`:        "The Last Starfighter",
+		`Shows/Show.Name.S01E01.720p.HDTV.mkv`:      "Show Name S01E01",
+		`Dune–Part.Two.2024.1080p.mkv`:              "Dune–Part Two 2024",
+		`Some-Film-1080p.mkv`:                       "Some-Film",
+		`Arrival.mkv`:                               "Arrival",
+		`720p.mkv`:                                  "720p",
+		`Movie.2020.1080p.WEB-DL.DDP5.1.H.264.mkv`:  "Movie 2020",
+		`Film.1080p.mkv`:                            "Film",
+		`Trailing.1080p.mkv`:                        "Trailing",
+		`/`:                                         "Film",
+		``:                                          "Film",
+		`C:\Films\A   B..C.mkv`:                     "A B C",
+		`C:\Films\No.Tags.Here.mov`:                 "No Tags Here",
+		`C:\Films\Title – 1080p.mkv`:                "Title",
+		`C:\Films\Title.1080p.Extended.REPACK.x265-GRP.mkv`: "Title",
+		`C:\Films\Something.BluRay.mkv`:                     "Something",
+		`C:\Films\The_Show_4K_HDR.mkv`:                      "The Show",
+	}
+	for input, want := range cases {
+		if got := TitleOf(input); got != want {
+			t.Errorf("TitleOf(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
+func newTestService(t *testing.T) (*Service, *deps.Deps, string) {
+	t.Helper()
+	profile := filepath.Join(t.TempDir(), "netstar-shell")
+	if err := os.MkdirAll(profile, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	d := &deps.Deps{ProfileDir: profile}
+	return New(d), d, profile
+}
+
+func TestScanFiltersDepthAndOrder(t *testing.T) {
+	s, _, _ := newTestService(t)
+	root := filepath.Join(t.TempDir(), "Films")
+	big := int64(minBytes + 1)
+	writeSparse(t, filepath.Join(root, "Good.2010.720p.mkv"), big)
+	writeSparse(t, filepath.Join(root, "upper.MKV"), big)
+	writeSparse(t, filepath.Join(root, "Season 1", "Ep2.mp4"), big)
+	writeSparse(t, filepath.Join(root, "Season 1", "Ep10.mp4"), big)
+	writeSparse(t, filepath.Join(root, "A", "B", "C", "Deep.mkv"), big)
+	writeSparse(t, filepath.Join(root, "A", "B", "C", "D", "TooDeep.mkv"), big)
+	writeSparse(t, filepath.Join(root, ".hidden", "Secret.mkv"), big)
+	writeSparse(t, filepath.Join(root, "node_modules", "Mod.mp4"), big)
+	writeSparse(t, filepath.Join(root, "Tiny.mp4"), 1024*1024)
+	writeSparse(t, filepath.Join(root, "Notes.txt"), big)
+
+	lib := s.Add([]string{root, root})
+	if len(lib.Folders) != 1 || !samePath(lib.Folders[0], root) {
+		t.Fatalf("folders = %v, want [%s]", lib.Folders, root)
+	}
+	titles := make([]string, 0, len(lib.Items))
+	for _, item := range lib.Items {
+		titles = append(titles, item.Title)
+	}
+	want := []string{"Deep", "Ep2", "Ep10", "Good 2010", "upper"}
+	if strings.Join(titles, "|") != strings.Join(want, "|") {
+		t.Fatalf("titles = %v, want %v", titles, want)
+	}
+	for _, item := range lib.Items {
+		if item.ID != item.Path || item.Title == "" || item.Folder == "" || item.Size < minBytes || item.Mtime <= 0 {
+			t.Fatalf("bad item: %#v", item)
+		}
+		if item.Ext != strings.ToLower(item.Ext) || item.Ext == "" {
+			t.Fatalf("bad ext: %#v", item)
+		}
+	}
+}
+
+func TestStoreAddRemoveRescanAndPicker(t *testing.T) {
+	s, d, profile := newTestService(t)
+	root := filepath.Join(t.TempDir(), "Films")
+	writeSparse(t, filepath.Join(root, "First.mkv"), minBytes)
+	other := filepath.Join(t.TempDir(), "Shows")
+	writeSparse(t, filepath.Join(other, "Second.mp4"), minBytes)
+
+	// An empty profile reads as empty lists, not null.
+	empty := s.Read()
+	if empty.Folders == nil || empty.Items == nil || len(empty.Folders) != 0 || len(empty.Items) != 0 {
+		t.Fatalf("empty library = %#v", empty)
+	}
+
+	lib := s.Add([]string{root, root})
+	if len(lib.Folders) != 1 || len(lib.Items) != 1 || lib.Items[0].Title != "First" {
+		t.Fatalf("after add = %#v", lib)
+	}
+	raw, err := os.ReadFile(filepath.Join(profile, FileName))
+	if err != nil {
+		t.Fatalf("read media.json: %v", err)
+	}
+	var saved struct {
+		Folders []string `json:"folders"`
+	}
+	if err := json.Unmarshal(raw, &saved); err != nil || len(saved.Folders) != 1 || !samePath(saved.Folders[0], root) {
+		t.Fatalf("media.json = %s (%v)", raw, err)
+	}
+
+	// A new file shows on Rescan, not on the cached Read.
+	writeSparse(t, filepath.Join(root, "Later.mkv"), minBytes)
+	if cached := s.Read(); len(cached.Items) != 1 {
+		t.Fatalf("cached read changed without rescan: %#v", cached)
+	}
+	if rescanned := s.Rescan(); len(rescanned.Items) != 2 {
+		t.Fatalf("rescan = %#v", rescanned)
+	}
+
+	// The picker adds the chosen folders; cancelling keeps the library.
+	d.PickFolders = func(title, button, start string) ([]string, bool) {
+		if title != "Media folders" || button != "Add" {
+			t.Fatalf("picker labels = %q / %q", title, button)
+		}
+		return []string{other}, true
+	}
+	added := s.AddPicked()
+	if len(added.Folders) != 2 || len(added.Items) != 3 {
+		t.Fatalf("AddPicked = %#v", added)
+	}
+	d.PickFolders = func(string, string, string) ([]string, bool) { return nil, false }
+	cancelled := s.AddPicked()
+	if len(cancelled.Folders) != 2 || len(cancelled.Items) != 3 {
+		t.Fatalf("cancelled AddPicked = %#v", cancelled)
+	}
+	// The single-folder picker is the fallback when no multi-folder picker is set.
+	d.PickFolders = nil
+	d.PickFolder = func(string, string, string) (string, bool) { return other, true }
+	if single := s.AddPicked(); len(single.Folders) != 2 {
+		t.Fatalf("fallback AddPicked = %#v", single)
+	}
+
+	// Find uses the clean absolute path.
+	if item, ok := s.Find(filepath.Join(root, "First.mkv")); !ok || item.Title != "First" {
+		t.Fatalf("Find = %#v, %v", item, ok)
+	}
+	if _, ok := s.Find(filepath.Join(root, "Missing.mkv")); ok {
+		t.Fatal("Find found a missing file")
+	}
+
+	removed := s.Remove(root)
+	if len(removed.Folders) != 1 || !samePath(removed.Folders[0], other) || len(removed.Items) != 1 || removed.Items[0].Title != "Second" {
+		t.Fatalf("after remove = %#v", removed)
+	}
+
+	// A service made with no picker still returns the library when Add is pressed.
+	noPicker, _, _ := newTestService(t)
+	if got := noPicker.AddPicked(); len(got.Folders) != 0 || got.Folders == nil {
+		t.Fatalf("no-picker AddPicked = %#v", got)
+	}
+}
+
+func TestPlayerStateAndTokens(t *testing.T) {
+	p := NewPlayer()
+	if state := p.State(); state["open"] != false || state["title"] != "" {
+		t.Fatalf("empty state = %#v", state)
+	}
+	if _, ok := p.File(""); ok {
+		t.Fatal("empty token must not resolve")
+	}
+	first := p.Open(`C:\Films\First.mkv`, "First")
+	if !strings.HasPrefix(first.Src, "/media/film/") || first.File == "" || first.Title != "First" {
+		t.Fatalf("first film = %#v", first)
+	}
+	token := strings.TrimPrefix(first.Src, "/media/film/")
+	if got, ok := p.File(token); !ok || got != first.File {
+		t.Fatalf("File(token) = %q, %v", got, ok)
+	}
+	if _, ok := p.File(token + "x"); ok {
+		t.Fatal("wrong token must not resolve")
+	}
+	if current := p.Current(); current != first {
+		t.Fatalf("Current = %#v, want %#v", current, first)
+	}
+
+	p.SetState(true, false)
+	state := p.State()
+	if state["open"] != true || state["playing"] != true || state["ended"] != false || state["title"] != "First" {
+		t.Fatalf("playing state = %#v", state)
+	}
+
+	second := p.Open(`C:\Films\Second.mkv`, "Second")
+	if second.Src == first.Src {
+		t.Fatal("a new film must get a new token")
+	}
+	if _, ok := p.File(token); ok {
+		t.Fatal("old token must stop working after a new open")
+	}
+	if !p.IsOpen() {
+		t.Fatal("player should be open")
+	}
+
+	p.Close()
+	if p.IsOpen() || p.Current() != (Film{}) {
+		t.Fatalf("after close: open=%v current=%#v", p.IsOpen(), p.Current())
+	}
+	if _, ok := p.File(strings.TrimPrefix(second.Src, "/media/film/")); ok {
+		t.Fatal("token must stop working after close")
+	}
+	p.Close()
+}

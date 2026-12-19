@@ -20,6 +20,7 @@ import (
 	"github.com/theskysanctum/netstar-launcher/internal/core/extensions"
 	"github.com/theskysanctum/netstar-launcher/internal/core/games"
 	"github.com/theskysanctum/netstar-launcher/internal/core/gaming"
+	"github.com/theskysanctum/netstar-launcher/internal/core/media"
 	"github.com/theskysanctum/netstar-launcher/internal/core/programs"
 	"github.com/theskysanctum/netstar-launcher/internal/core/settings"
 	"github.com/theskysanctum/netstar-launcher/internal/core/sites"
@@ -43,6 +44,11 @@ type Library struct {
 	Gaming     *gaming.Service
 	Games      *games.Service
 	Emulation  *emulation.Service
+	Media      *media.Service
+
+	// PlayMedia opens a film on the computer's own player. A nil callback makes
+	// a film tile say the player is not available.
+	PlayMedia func(path string) map[string]any
 }
 
 type chipDef struct {
@@ -107,6 +113,7 @@ func New(d *deps.Deps, parentalOpen func() bool) *Library {
 	l.Gaming = gaming.New(d)
 	l.Games = games.New(d)
 	l.Emulation = emulation.New(d)
+	l.Media = media.New(d)
 	l.Games.ParentalOpen = l.open
 	return l
 }
@@ -482,10 +489,27 @@ func (l *Library) shopTiles() []map[string]any {
 	return tiles
 }
 
-// mediaTiles is empty until the Media Center is ported to the Go shell. The
-// shelf itself stays so the phone still lists Media.
+// mediaTiles are the Media Center's films, built from the same media service
+// the launcher's Media tab reads.
 func (l *Library) mediaTiles() []map[string]any {
-	return []map[string]any{}
+	if l.Media == nil {
+		return []map[string]any{}
+	}
+	lib := l.Media.Read()
+	tiles := make([]map[string]any, 0, len(lib.Items))
+	for _, item := range lib.Items {
+		detail := item.Folder
+		if strings.TrimSpace(detail) == "" {
+			detail = "Film"
+		}
+		tiles = append(tiles, map[string]any{
+			"id":     item.Path,
+			"name":   item.Title,
+			"detail": detail,
+			"kind":   "film",
+		})
+	}
+	return tiles
 }
 
 // titleTiles are the Games shelf's Titles chip: the PC games added here, the
@@ -805,7 +829,10 @@ func (l *Library) Launch(shelf, chipOrID string, maybeID ...string) map[string]a
 	case "added-game":
 		return orOK(l.Games.Launch(tileID))
 	case "film":
-		return map[string]any{"ok": false, "error": "Playing films is not available in the Wails shell yet."}
+		if l.PlayMedia == nil {
+			return map[string]any{"ok": false, "error": "The film player is not available."}
+		}
+		return orOK(l.PlayMedia(tileID))
 	case "emulation":
 		slug, romPath := "", ""
 		if split := strings.Index(tileID, ":"); split > 0 {

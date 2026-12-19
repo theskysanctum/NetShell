@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -21,6 +22,7 @@ import (
 
 	netstar "github.com/theskysanctum/netstar-launcher"
 	"github.com/theskysanctum/netstar-launcher/internal/core/deps"
+	"github.com/theskysanctum/netstar-launcher/internal/core/media"
 	"github.com/theskysanctum/netstar-launcher/internal/core/settings"
 	"github.com/theskysanctum/netstar-launcher/internal/core/shell"
 	"github.com/theskysanctum/netstar-launcher/internal/platform"
@@ -52,6 +54,11 @@ type runner struct {
 	mu     sync.Mutex
 	app    *application.App
 	window *application.WebviewWindow
+
+	// The film player window and the film it shows. playerState holds the
+	// film and the stream token the page plays through /media/film/<token>.
+	player    *media.Player
+	playerWin *application.WebviewWindow
 }
 
 func (r *runner) setApp(app *application.App) {
@@ -155,16 +162,247 @@ func hasArg(args []string, want string) bool {
 // under Electron. http.FileServer answers a direct /index.html request with a
 // 301 redirect, and WebKitGTK does not follow redirects on the wails://
 // scheme, so those paths are served as /src/desktop/ instead.
-func launcherAssets() http.Handler {
+func launcherAssets(r *runner) http.Handler {
 	files := http.FileServer(http.FS(netstar.WebFiles()))
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if strings.HasPrefix(req.URL.Path, "/media/film/") {
+			if r == nil {
+				http.NotFound(w, req)
+				return
+			}
+			r.serveFilm(w, req)
+			return
+		}
 		switch req.URL.Path {
 		case "/", "/index.html", "/src/desktop/index.html":
 			req = req.Clone(req.Context())
 			req.URL.Path = "/src/desktop/"
+		case "/src/player/index.html":
+			req = req.Clone(req.Context())
+			req.URL.Path = "/src/player/"
 		}
 		files.ServeHTTP(w, req)
 	})
+}
+
+// filmContentTypes maps the Media Center's video extensions to the type the
+// webview's video element expects.
+var filmContentTypes = map[string]string{
+	".mp4":  "video/mp4",
+	".mkv":  "video/x-matroska",
+	".webm": "video/webm",
+	".mov":  "video/quicktime",
+	".m4v":  "video/mp4",
+	".avi":  "video/x-msvideo",
+	".wmv":  "video/x-ms-wmv",
+	".mpg":  "video/mpeg",
+	".mpeg": "video/mpeg",
+	".ts":   "video/mp2t",
+	".m2ts": "video/mp2t",
+	".flv":  "video/x-flv",
+	".ogv":  "video/ogg",
+}
+
+// serveFilm streams the one film the player has open. The URL carries a random
+// token, so the page never sees a path and an old URL stops working as soon as
+// another film opens or the player closes.
+func (r *runner) serveFilm(w http.ResponseWriter, req *http.Request) {
+	token := strings.TrimPrefix(req.URL.Path, "/media/film/")
+	if token == "" || strings.Contains(token, "/") {
+		http.NotFound(w, req)
+		return
+	}
+	r.mu.Lock()
+	player := r.player
+	r.mu.Unlock()
+	if player == nil {
+		http.NotFound(w, req)
+		return
+	}
+	file, ok := player.File(token)
+	if !ok {
+		http.NotFound(w, req)
+		return
+	}
+	if req.Method != http.MethodGet && req.Method != http.MethodHead {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	handle, err := os.Open(file)
+	if err != nil {
+		http.NotFound(w, req)
+		return
+	}
+	defer handle.Close()
+	info, err := handle.Stat()
+	if err != nil || info.IsDir() {
+		http.NotFound(w, req)
+		return
+	}
+	if contentType := filmContentTypes[strings.ToLower(filepath.Ext(file))]; contentType != "" {
+		w.Header().Set("Content-Type", contentType)
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	http.ServeContent(w, req, filepath.Base(file), info.ModTime(), handle)
+}
+
+func primaryScreen(app *application.App, launcher *application.WebviewWindow) *application.Screen {
+	if launcher != nil {
+		if screen, err := launcher.GetScreen(); err == nil && screen != nil {
+			return screen
+		}
+	}
+	if app == nil {
+		return nil
+	}
+	screens := app.Screen.GetAll()
+	for _, screen := range screens {
+		if screen != nil && screen.IsPrimary {
+			return screen
+		}
+	}
+	if len(screens) > 0 {
+		return screens[0]
+	}
+	return nil
+}
+
+// playerOpen reports whether the film player window is open.
+func (r *runner) playerOpen() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.playerWin != nil
+}
+
+// playerCurrent returns the film on screen for the player page.
+func (r *runner) playerCurrent() map[string]any {
+	r.mu.Lock()
+	player := r.player
+	r.mu.Unlock()
+	if player == nil {
+		return map[string]any{}
+	}
+	film := player.Current()
+	if film.File == "" {
+		return map[string]any{}
+	}
+	return map[string]any{"open": true, "file": film.File, "title": film.Title, "src": film.Src}
+}
+
+func (r *runner) setPlayerState(playing, ended bool) {
+	r.mu.Lock()
+	player := r.player
+	r.mu.Unlock()
+	if player != nil {
+		player.SetState(playing, ended)
+	}
+}
+
+// playerAction sends one pad action to the player page.
+func (r *runner) playerAction(action string) {
+	r.mu.Lock()
+	window := r.playerWin
+	r.mu.Unlock()
+	if window != nil {
+		window.EmitEvent("media:action", action)
+	}
+}
+
+// openPlayer shows a film in the full-screen player window, reusing the
+// window when it is already up. The caller hides the launcher after a success.
+func (r *runner) openPlayer(item media.Item) map[string]any {
+	if r.quitting.Load() {
+		return map[string]any{"ok": false, "error": "NetStar Launcher is closing."}
+	}
+	app, launcher := r.get()
+	if app == nil {
+		return map[string]any{"ok": false, "error": "The player is not available."}
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.player == nil {
+		r.player = media.NewPlayer()
+	}
+	film := r.player.Open(item.Path, item.Title)
+	payload := map[string]any{"open": true, "file": film.File, "title": film.Title, "src": film.Src}
+	if r.playerWin != nil {
+		r.playerWin.EmitEvent("media:open", payload)
+		r.playerWin.Show()
+		r.playerWin.Focus()
+		return map[string]any{"ok": true, "file": item.Path, "title": item.Title}
+	}
+	width, height := 1280, 800
+	if screen := primaryScreen(app, launcher); screen != nil {
+		if screen.Bounds.Width > 0 && screen.Bounds.Height > 0 {
+			width, height = screen.Bounds.Width, screen.Bounds.Height
+		}
+	}
+	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title:            "NetStar Launcher media",
+		Width:            width,
+		Height:           height,
+		Frameless:        true,
+		AlwaysOnTop:      true,
+		DisableResize:    true,
+		BackgroundColour: application.NewRGB(0, 0, 0),
+		URL:              "/src/player/",
+		Windows: application.WindowsWindow{
+			HiddenOnTaskbar:                   true,
+			DisableFramelessWindowDecorations: true,
+		},
+		Mac: application.MacWindow{
+			// The film starts on its own, and Escape closes the player instead of
+			// leaving fullscreen first.
+			DisableEscapeExitsFullscreen: true,
+			WebviewPreferences: application.MacWebviewPreferences{
+				EnableAutoplayWithoutUserAction: application.Enabled,
+			},
+		},
+	})
+	r.playerWin = window
+	window.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) {
+		r.playerClosed(window)
+	})
+	window.SetAlwaysOnTop(true)
+	window.Fullscreen()
+	window.Show()
+	window.Focus()
+	return map[string]any{"ok": true, "file": item.Path, "title": item.Title}
+}
+
+// playerClosed clears the film when its window closes by any path (Escape,
+// B, Alt+F4 or the taskbar) and brings the launcher back unless the app is
+// quitting.
+func (r *runner) playerClosed(window *application.WebviewWindow) {
+	r.mu.Lock()
+	if r.playerWin != window {
+		r.mu.Unlock()
+		return
+	}
+	r.playerWin = nil
+	if r.player != nil {
+		r.player.Close()
+	}
+	r.mu.Unlock()
+	if !r.quitting.Load() {
+		go func() {
+			time.Sleep(40 * time.Millisecond)
+			if !r.quitting.Load() {
+				r.show()
+			}
+		}()
+	}
+}
+
+// closePlayer closes the player window when the page or the pad asks for it.
+func (r *runner) closePlayer() {
+	r.mu.Lock()
+	window := r.playerWin
+	r.mu.Unlock()
+	if window == nil {
+		return
+	}
+	window.Close()
 }
 
 func main() {
@@ -186,7 +424,7 @@ func main() {
 	}
 	service := shell.New(profileDir, version, windowed, d)
 
-	r := &runner{windowed: windowed}
+	r := &runner{windowed: windowed, player: media.NewPlayer()}
 	var displayOnce sync.Once
 
 	// Production builds drop the Wails system log. Set NETSTAR_WAILS_DEBUG=1
@@ -205,7 +443,7 @@ func main() {
 			application.NewService(service),
 		},
 		Assets: application.AssetOptions{
-			Handler: launcherAssets(),
+			Handler: launcherAssets(r),
 		},
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID:               uniqueID,
@@ -217,6 +455,11 @@ func main() {
 		Linux: application.LinuxOptions{
 			ApplicationID:                 uniqueID,
 			DisableQuitOnLastWindowClosed: true,
+		},
+		Windows: application.WindowsOptions{
+			// Electron allowed a film to start without a click; WebView2 needs
+			// the same permission or the player page waits for a gesture.
+			AdditionalBrowserArgs: []string{"--autoplay-policy=no-user-gesture-required"},
 		},
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: false,
@@ -248,6 +491,12 @@ func main() {
 	service.EmitEvent = func(name string, data any) {
 		app.Event.Emit(name, data)
 	}
+	service.OpenMediaPlayer = r.openPlayer
+	service.CloseMediaPlayer = r.closePlayer
+	service.PlayerCurrent = r.playerCurrent
+	service.SetPlayerState = r.setPlayerState
+	service.MediaPlayerOpen = r.playerOpen
+	service.MediaPlayerAction = r.playerAction
 	service.ReadClipboard = func() string {
 		text, _ := app.Clipboard.Text()
 		return text
@@ -346,6 +595,9 @@ func main() {
 	d.PickFile = func(title, button, start string) (string, bool) {
 		return chooseFile(app, title, button, start)
 	}
+	d.PickFolders = func(title, button, start string) ([]string, bool) {
+		return chooseFolders(app, title, button, start)
+	}
 
 	// The pad layer runs beside the page: controller bridge, loopback feed,
 	// owner watch, pointer mapping and Start-button toggle.
@@ -440,6 +692,32 @@ func chooseFolder(app *application.App, title, button, start string) (string, bo
 	}
 	folder, err := dialog.PromptForSingleSelection()
 	return selectionResult(folder, err)
+}
+
+func chooseFolders(app *application.App, title, button, start string) ([]string, bool) {
+	dialog := app.Dialog.OpenFile().
+		SetTitle(title).
+		SetButtonText(button).
+		CanChooseDirectories(true).
+		CanChooseFiles(false).
+		CanCreateDirectories(true)
+	if start != "" {
+		dialog = dialog.SetDirectory(start)
+	}
+	folders, err := dialog.PromptForMultipleSelection()
+	if err != nil {
+		return nil, false
+	}
+	out := make([]string, 0, len(folders))
+	for _, folder := range folders {
+		if strings.TrimSpace(folder) != "" {
+			out = append(out, folder)
+		}
+	}
+	if len(out) == 0 {
+		return nil, false
+	}
+	return out, true
 }
 
 func chooseFile(app *application.App, title, button, start string) (string, bool) {

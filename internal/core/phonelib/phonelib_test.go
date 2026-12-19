@@ -175,7 +175,7 @@ func TestShelvesOrderChipsCountsAndAPI(t *testing.T) {
 	if len(shopChipsOut) == 0 || str(shopChipsOut[0]["id"]) == "" || str(shopChipsOut[0]["label"]) == "" {
 		t.Fatalf("shopping chips = %v", shopChipsOut)
 	}
-	// The fixed fixture gives every shelf but Media at least one tile; Media has no Go port yet.
+	// The fixed fixture gives every shelf but Media at least one tile; Media has no folder yet.
 	for _, row := range shelves {
 		id := str(row["id"])
 		count := row["count"].(int)
@@ -556,6 +556,62 @@ func TestTitlesEmulationGroupsSearchAndLaunchError(t *testing.T) {
 	res := f.lib.Launch("games", "titles", "snes:"+romPath)
 	if res["ok"] != false || str(res["error"]) == "" {
 		t.Fatalf("unwired emulation launch = %v", res)
+	}
+}
+
+func TestMediaShelfAndFilmLaunch(t *testing.T) {
+	f := newFixture(t)
+	films := filepath.Join(f.temp, "Films")
+	filmPath := filepath.Join(films, "Test.Film.2020.1080p.mkv")
+	if err := os.MkdirAll(films, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.Create(filmPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Truncate(6 * 1024 * 1024); err != nil {
+		file.Close()
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if added := f.lib.Media.Add([]string{films}); len(added.Items) != 1 {
+		t.Fatalf("media Add = %#v", added)
+	}
+
+	shelves := f.lib.Shelves()
+	if count := findShelfRow(t, shelves, "media")["count"].(int); count != 1 {
+		t.Fatalf("media shelf count = %d, want 1", count)
+	}
+	answer := f.lib.Tiles("media", "", "", "")
+	tiles := asMaps(answer["tiles"])
+	tile := findTile(t, tiles, filmPath)
+	if str(tile["kind"]) != "film" || str(tile["name"]) != "Test Film 2020" {
+		t.Fatalf("film tile = %v", tile)
+	}
+	if str(tile["detail"]) != films {
+		t.Fatalf("film tile detail = %v, want %s", tile["detail"], films)
+	}
+	searched := asMaps(f.lib.Tiles("media", "", "", "test film")["tiles"])
+	if len(searched) != 1 || str(searched[0]["id"]) != filmPath {
+		t.Fatalf("film search = %v", searched)
+	}
+
+	played := []string{}
+	f.lib.PlayMedia = func(path string) map[string]any {
+		played = append(played, path)
+		return map[string]any{"ok": true, "file": path}
+	}
+	res := f.lib.Launch("media", filmPath)
+	if res["ok"] != true || len(played) != 1 || played[0] != filmPath {
+		t.Fatalf("film launch = %v, played %v", res, played)
+	}
+
+	f.lib.PlayMedia = nil
+	if missing := f.lib.Launch("media", filmPath); missing["ok"] != false || !strings.Contains(str(missing["error"]), "not available") {
+		t.Fatalf("film launch without player = %v", missing)
 	}
 }
 

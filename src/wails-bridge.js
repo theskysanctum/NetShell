@@ -175,6 +175,14 @@
     chooseEmulationBios: () => call('ChooseEmulationBios'),
     launchEmulation: (slug, romPath) => call('LaunchEmulation', String(slug || ''), String(romPath || '')),
 
+    // Media Center: the folders, the films found in them, and the film player.
+    media: () => call('Media').then((result) => result || { folders: [], items: [] }),
+    mediaRescan: () => call('MediaRescan').then((result) => result || { folders: [], items: [] }),
+    mediaAdd: () => call('MediaAdd').then((result) => result || { folders: [], items: [] }),
+    mediaRemove: (folder) =>
+      call('MediaRemove', String(folder || '')).then((result) => result || { folders: [], items: [] }),
+    mediaPlay: (file) => call('MediaPlay', String(file || '')),
+
     linkState: () => call('LinkState'),
     linkDevices: () => call('LinkDevices').then((rows) => rows || []),
     linkNewCode: () => call('LinkNewCode'),
