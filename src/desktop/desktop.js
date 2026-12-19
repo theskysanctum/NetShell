@@ -467,7 +467,7 @@ function setMediaResult(result) {
 
 // The Media folders field: the folders the library reads, each with the way to take it out again.
 async function renderMediaFolders() {
-  if (!mediaFolderList) return
+  if (!mediaFolderList || !capEnabled('media')) return
   if (!api) return
   if (!mediaLoaded) await loadMedia()
   mediaFolderList.textContent = ''
@@ -501,13 +501,13 @@ async function renderMediaFolders() {
 }
 
 mediaAddFolder.addEventListener('click', async () => {
-  if (!api || typeof api.mediaAdd !== 'function') return
+  if (!capEnabled('media') || !api || typeof api.mediaAdd !== 'function') return
   setMediaResult(await api.mediaAdd())
   renderMediaFolders()
 })
 
 mediaRescanButton.addEventListener('click', async () => {
-  if (!api || typeof api.mediaRescan !== 'function') return
+  if (!capEnabled('media') || !api || typeof api.mediaRescan !== 'function') return
   setMediaResult(await api.mediaRescan())
   renderMediaFolders()
 })
@@ -2167,13 +2167,13 @@ function mediaSize(bytes) {
 }
 
 async function playMedia(item) {
-  if (!api || typeof api.mediaPlay !== 'function') return
+  if (!capEnabled('media') || !api || typeof api.mediaPlay !== 'function') return
   const result = await api.mediaPlay(item.path)
   if (result && result.ok === false) showGamesNote(result.error || 'That film cannot be played.')
 }
 
 async function loadMedia(force) {
-  if (!api || typeof api.media !== 'function') return
+  if (!capEnabled('media') || !api || typeof api.media !== 'function') return
   try {
     const result = force ? await api.mediaRescan() : await api.media()
     mediaFolders = Array.isArray(result && result.folders) ? result.folders : []
@@ -3372,15 +3372,19 @@ for (const [side, strength, label] of [
 // controls stay in the page, so their ids keep working with the code that already knows them.
 const SYSTEM_PANES = new Set(['audio', 'wifi', 'bluetooth'])
 
-// Under Electron capabilities are absent and every control stays as it was. Under the Wails shell
-// the platform report lists one capability per system feature; a false capability hides the tab,
-// pane or field that needs it instead of showing a control that cannot work on this PC.
+// The Wails platform report lists one capability per feature; a false capability hides the tab,
+// button, pane or field that needs it instead of showing a control that cannot work on this PC.
+// The Files and Media features are not ported yet, so their controls stay hidden with a reason.
 let systemCapabilities = null
 let systemReasons = {}
 
 function capEnabled(name) {
   if (!systemCapabilities) return true
   return systemCapabilities[name] !== false
+}
+
+function tabAvailable(name) {
+  return name !== 'media' || capEnabled('media')
 }
 
 function sectionAllowed(name) {
@@ -3409,8 +3413,19 @@ function applySystemCapabilities() {
     tab.setAttribute('aria-hidden', String(!allowed))
   }
   for (const node of document.querySelectorAll('[data-capability]:not(.settings-tab)')) {
-    node.classList.toggle('cap-off', !capEnabled(node.dataset.capability))
+    const allowed = capEnabled(node.dataset.capability)
+    node.classList.toggle('cap-off', !allowed)
+    node.setAttribute('aria-hidden', String(!allowed))
   }
+  for (const node of document.querySelectorAll('[data-capability-off]')) {
+    const name = node.dataset.capabilityOff
+    const reason = capabilityReason(name)
+    const unavailable = !capEnabled(name)
+    node.hidden = !unavailable || !reason
+    node.textContent = unavailable ? reason : ''
+  }
+  if (!tabAvailable(tab)) switchTab('gaming')
+  if (menuKind === 'media' && !tabAvailable('media')) menuKind = ''
   if (settingsVisible && !sectionAllowed(section)) {
     section = 'input'
     showSection('input')
@@ -3431,6 +3446,7 @@ async function loadCapabilities() {
         powerActionsBuilt = false
         buildPowerActions()
       }
+      if (loaded) applyFilter()
     }
   } catch {
     systemCapabilities = null
@@ -3762,7 +3778,7 @@ const MENU_KINDS = [
 ]
 
 function menuKinds() {
-  return MENU_KINDS
+  return MENU_KINDS.filter((entry) => tabAvailable(entry.kind))
 }
 
 function menuCategoryOptions(kind) {
@@ -3896,6 +3912,7 @@ function renderMenu() {
   const open = prefs.menuStyle === 'menu'
   menuEl.hidden = !open
   if (!open) return
+  if (menuKind && !tabAvailable(menuKind)) menuKind = ''
   const kind = menuKind
   menuStartEl.hidden = Boolean(kind)
   menuPanesEl.hidden = !kind
@@ -5649,7 +5666,7 @@ async function restorePlace() {
   // A tab is opened the way a press opens it, so a restored Media tab reads its folders and the
   // search field says what is being searched. A tab this view hides is refused there.
   const wanted = saved && typeof saved.tab === 'string' ? saved.tab : ''
-  if (PLACE_TABS.includes(wanted) && wanted !== tab) {
+  if (PLACE_TABS.includes(wanted) && tabAvailable(wanted) && wanted !== tab) {
     switchTab(wanted)
     if (tab !== wanted) applyFilter()
   } else {
@@ -5743,8 +5760,9 @@ function leaveAdultShelf() {
 }
 
 function switchTab(next) {
-  // A hidden section cannot be opened: its button is off the console's tab row, and a shortcut or a
-  // shoulder press must not land on it either.
+  // A hidden section cannot be opened: its button is hidden, and a shortcut, saved place or shoulder
+  // press must not land on it either.
+  if (!tabAvailable(next)) return
   if (consoleView() && CONSOLE_HIDDEN_TABS.includes(next)) return
   if (tab === next) return
   // Leaving the tab whose Adult chip is pressed locks that shelf again.
@@ -5780,7 +5798,7 @@ function switchTab(next) {
 settingsButton.addEventListener('click', () => openSettings())
 // The button opens NetStar Shell's own file manager, which is a window of its own.
 explorerButton.addEventListener('click', async () => {
-  if (!api || typeof api.openFiles !== 'function') return
+  if (!capEnabled('files') || !api || typeof api.openFiles !== 'function') return
   const result = await api.openFiles()
   if (result && result.ok) return
   showGamesNote((result && result.error) || 'Files could not open.')
@@ -6159,6 +6177,7 @@ function kindTab(kind) {
 for (const button of menuStartEl.querySelectorAll('.menu-kind')) {
   button.addEventListener('click', () => {
     const kind = button.dataset.kind
+    if (!tabAvailable(kind)) return
     if (adultChipPressed()) lockAdultShelf()
     tab = kindTab(kind)
     menuKind = kind
@@ -6176,6 +6195,7 @@ menuBack.addEventListener('click', () => {
 
 menuKindSelect.addEventListener('change', () => {
   const kind = menuKindSelect.value
+  if (!tabAvailable(kind)) return
   if (adultChipPressed()) lockAdultShelf()
   tab = kindTab(kind)
   menuKind = kind
@@ -6640,7 +6660,7 @@ function stepTab(step) {
   if (settingsVisible) return
   // Adult joins the strip while the PIN is set; stepping onto it asks the PIN like a click does. The
   // sections the console view leaves off its tab row are stepped over there.
-  const order = consoleView() ? CONSOLE_TAB_ORDER : TAB_ORDER
+  const order = (consoleView() ? CONSOLE_TAB_ORDER : TAB_ORDER).filter(tabAvailable)
   if (!order.length) return
   // The Titles shelf belongs to Games, so the strip counts it as standing where Games stands: a press
   // forward lands on the next section and a press back on the one before it.
@@ -6997,8 +7017,9 @@ if (api && typeof api.onKindStep === 'function') {
 fillCategorySelects()
 buildPowerMenu()
 buildPowerActions()
-loadCapabilities()
+const capabilitiesReady = loadCapabilities()
 loadPrefs()
+  .then(() => capabilitiesReady)
   .then(restorePlace)
   .catch(() => {})
 loadInfo()

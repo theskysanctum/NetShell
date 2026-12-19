@@ -31,3 +31,15 @@ func TestCurrentIncludesSystemCapabilitiesAndReasons(t *testing.T) {
 		t.Fatalf("system-controls is false with no reason")
 	}
 }
+
+func TestCurrentHidesUnportedFeaturesWithReasons(t *testing.T) {
+	report := Current()
+	for _, name := range []string{string(Files), string(Media)} {
+		if supported, ok := report.Capabilities[name]; !ok || supported {
+			t.Fatalf("capability %q = %v (present %v), want false", name, supported, ok)
+		}
+		if report.Reasons[name] == "" {
+			t.Fatalf("false capability %q has no reason", name)
+		}
+	}
+}

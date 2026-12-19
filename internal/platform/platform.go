@@ -28,6 +28,8 @@ const (
 	InputInjection   Capability = "input-injection"
 	VirtualPad       Capability = "virtual-pad"
 	SystemControls   Capability = "system-controls"
+	Files            Capability = "files"
+	Media            Capability = "media"
 )
 
 // Report tells the UI what the current platform can do. Reasons explains
@@ -91,6 +93,13 @@ func Current() Report {
 	} else if report.Reasons[string(SystemControls)] == "" {
 		report.Reasons[string(SystemControls)] = "No system controls are available on this PC."
 	}
+	// The Files window and Media Center are not ported to the Wails build yet.
+	// Report both as false with a plain reason, so the page hides the controls
+	// that would otherwise do nothing.
+	report.Capabilities[string(Files)] = false
+	report.Reasons[string(Files)] = "The file manager is not ported to the Wails shell yet."
+	report.Capabilities[string(Media)] = false
+	report.Reasons[string(Media)] = "The Media Center library and player are not ported to the Wails shell yet."
 	if len(report.Reasons) == 0 {
 		report.Reasons = nil
 	}

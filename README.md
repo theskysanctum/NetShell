@@ -177,7 +177,9 @@ extensions and NetStar Launcher's own Store/Downloads/Escapes program tiles (the
 Electron runtime), cover lookup for hand-added games, the FMHY live refresh (the checked-in catalog
 is used), Windows icon extraction for added programs, the on-screen keyboard overlay, the
 guide-button pause card, low-battery toasts, now-playing media keys and system notifications. The bar
-and its status panels are not ported either.
+and its status panels are not ported either. The Files button, Media tab, Media menu kind and media
+folder settings are hidden with a reason from the capability report, so no dead controls stay on
+screen.
 
 ### System controls
 
@@ -185,7 +187,8 @@ Settings system controls are ported in `internal/system` and wired through the G
 `src/wails-bridge.js`: autostart, Wi-Fi, Bluetooth, audio, displays, brightness, power plans,
 battery, power actions and the About statistics. `platform.Capabilities` adds one flag per feature
 plus a plain reason for each false flag. The page reads the report at start-up and hides the tab,
-pane or field that needs a missing feature.
+pane or field that needs a missing feature. The same report marks the unported `files` and `media`
+features false on every platform with a reason, so their controls stay hidden until they are ported.
 
 - **Windows:** all features are enabled and use the OS directly. Autostart writes the per-user
   `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` entry. Audio uses Core Audio COM
@@ -279,7 +282,9 @@ ported yet; the list above names the remaining gaps.
 
 ## The launcher
 
-Six tabs sit beside the search box. Each tab has chips under it, and each chip shows one shelf.
+Tabs sit beside the search box. The Wails build shows five: Applications, Extensions, Games, Hubs
+and Shopping. The Media tab is hidden until the Media Center is ported. Each tab has chips under it,
+and each chip shows one shelf.
 
 | Tab | Chips | What the shelf holds |
 | --- | --- | --- |
@@ -287,25 +292,26 @@ Six tabs sit beside the search box. Each tab has chips under it, and each chip s
 | **Extensions** | none | The programs and tools in your Extensions folder, one tile per folder. |
 | **Games** | Stores, Titles, Adult | **Stores**: the launchers and shops NetStar Launcher knows, plus the browser games. **Titles**: the games on this PC — PC games you add, web games, and the whole emulated library, with the platforms down the left and a details column for the game under the pointer. |
 | **Hubs** | Video, Music, Social, Cloud, Books, Adult | Sites, with a sorts drop-down. A site's cost shows as a badge on its plate: `$` paid, `?` free with a paid tier above it. |
-| **Media** | none | The films in the media folders you choose. The Media Center library and player are not ported to the Wails build yet, so this tab has no content. |
+| **Media** | none | Hidden in the Wails build: the Media Center library and player are not ported yet. |
 | **Shopping** | one chip per kind of shop | 105 shops in 17 kinds: marketplaces, electronics, computers, fashion, home, beauty, groceries, books, music, outdoors, hobbies, deals, gifts, weird, alternative, spiritual, occult. |
 
 **Search** filters the shelf of the tab you are on. It does not read the other tabs.
 
-**Two views.** The Windows 7 style menu is the default: a first screen of the six kinds, then a
+**Two views.** The Windows 7 style menu is the default: a first screen of the kinds, then a
 panel with Kind, Category and, where the kind has them, Sort on the left and the entries on the
 right. By default the controller chooses: with a pad attached NetStar Launcher draws the console home
 screen instead, shelves of square plates with the section name at the top. The console view leaves
 Applications and Shopping out, since neither is worth reaching from a sofa, and keeps Extensions at
-the end of its row, beside Media: Games, Hubs, Media, Extensions. **Force view** in
-Settings, then Advanced, holds the launcher in Desktop or Console instead, whatever is plugged in.
+the end of its row, beside Hubs: Games, Hubs, Extensions (with Media hidden until it is ported).
+**Force view** in Settings, then Advanced, holds the launcher in Desktop or Console instead, whatever
+is plugged in.
 
 **The rail** beside the grid holds NetStar Launcher's own programs, one tile each, and only while that
 program's folder is beside the launcher: **Store**, **Downloads** and **Escapes**. These programs need
 the old Electron runtime, so the Wails build refuses to start them and reports the reason.
 
-**The Files button** (a folder glyph beside the gear) belongs to the old file manager, which is not
-ported to the Wails build yet. **The power button** opens Lock, Sleep, Sign out, Restart and Shut
+**The Files button** (a folder glyph beside the gear) is hidden with a reason until the file manager
+is ported to the Wails build. **The power button** opens Lock, Sleep, Sign out, Restart and Shut
 down, plus *Exit NetStar Launcher* unless kiosk mode is on.
 
 **The controller slots** sit in the top left corner of the launcher, in every shelf and at every
@@ -665,10 +671,10 @@ offline; an icon older than a week is fetched again in the background.
 - The bar, taskbar replacement, quick controls, notification cards, on-screen keyboard overlay,
   film player and file manager from the Electron build are not ported to the Wails build yet. The
   Windows taskbar stays visible.
-- The Files button and Media tab are present but have no working Wails backend; app extensions,
-  NetStar program tiles, cover lookup, FMHY live refresh, Windows program icon extraction,
-  low-battery toasts, the guide pause card, now-playing media keys and system notifications are not
-  ported yet.
+- The Files button, Media tab, Media menu kind and media folder settings are hidden because their
+  Wails backends are not ported yet; app extensions, NetStar program tiles, cover lookup, FMHY live
+  refresh, Windows program icon extraction, low-battery toasts, the guide pause card, now-playing
+  media keys and system notifications are not ported yet.
 - The API keys are plain text in `%APPDATA%\netstar-shell\api.json` (or the matching profile
   folder on Linux and macOS).
 - Hosted builds are unsigned unless the signing secrets are set; without them SmartScreen or

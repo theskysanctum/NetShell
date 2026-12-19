@@ -40,7 +40,7 @@
         <button id="tab-extensions" class="tab" type="button" role="tab" aria-selected="false">Extensions</button>
         <button id="tab-gaming" class="tab" type="button" role="tab" aria-selected="true">Games</button>
         <button id="tab-web" class="tab" type="button" role="tab" aria-selected="false">Hubs</button>
-        <button id="tab-media" class="tab" type="button" role="tab" aria-selected="false">Media</button>
+        <button id="tab-media" class="tab" type="button" role="tab" aria-selected="false" data-capability="media">Media</button>
         <button id="tab-shop" class="tab" type="button" role="tab" aria-selected="false">Shopping</button>
         <!-- The Titles shelf is drawn as a section of its own, but it belongs to Games: the heading over
              the list names the section it came from, not the shelf. -->
@@ -83,9 +83,9 @@
         <button id="settings-button" class="settings-button" aria-label="Settings">
           <span class="icon" aria-hidden="true">settings</span>
         </button>
-        <!-- Files is NetStar Launcher's own file manager, opened from the header. It is a folder glyph
-             rather than an app logo, since it opens no Windows app of its own. -->
-        <button id="explorer-button" class="settings-button" type="button" aria-label="Files">
+        <!-- Files is NetStar Launcher's own file manager, opened from the header. It stays hidden
+             with a reason until the Wails shell has a file manager backend. -->
+        <button id="explorer-button" class="settings-button" type="button" aria-label="Files" data-capability="files">
           <span class="icon" aria-hidden="true">folder</span>
         </button>
       </div>
@@ -381,7 +381,7 @@
         <button class="menu-kind" type="button" data-kind="extensions">Extensions</button>
         <button class="menu-kind" type="button" data-kind="gaming">Games</button>
         <button class="menu-kind" type="button" data-kind="web">Hubs</button>
-        <button class="menu-kind" type="button" data-kind="media">Media</button>
+        <button class="menu-kind" type="button" data-kind="media" data-capability="media">Media</button>
         <button class="menu-kind" type="button" data-kind="shopping">Shopping</button>
       </div>
       <div id="menu-panes" class="menu-panes" hidden>
@@ -1373,7 +1373,7 @@
               </p>
             </div>
 
-            <div class="setting-field">
+            <div class="setting-field" data-capability="media">
               <span class="setting-label">Media folders</span>
               <p class="setting-note">
                 The folders the Media Center reads. A film in one of them, or in a folder up to three
@@ -1385,6 +1385,7 @@
                 <button id="media-rescan" class="setting-button" type="button">Read them again</button>
               </div>
             </div>
+            <p class="setting-note" data-capability-off="media" hidden></p>
 
             <div class="setting-field">
               <span class="setting-label">Kiosk mode</span>

@@ -75,7 +75,7 @@ func TestCapabilitiesExposeSystemFeatures(t *testing.T) {
 	rec := &launchRecorder{}
 	s := newTestShell(t, rec)
 	report := s.Capabilities()
-	for _, name := range []string{"autostart", "audio", "wifi", "bluetooth", "displays", "display-modes", "power-plans", "battery", "power-actions", "system-stats"} {
+	for _, name := range []string{"autostart", "audio", "wifi", "bluetooth", "displays", "display-modes", "power-plans", "battery", "power-actions", "system-stats", "files", "media"} {
 		if _, ok := report.Capabilities[name]; !ok {
 			t.Fatalf("capability %q missing from report: %v", name, report.Capabilities)
 		}
