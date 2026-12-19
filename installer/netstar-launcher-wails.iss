@@ -4,7 +4,7 @@
 ;
 ; The Wails binary embeds the page and the tray icon. The controller DLLs stay
 ; beside it under vendor\, where the pad layer finds them. The setup uses the
-; same AppId as the old Electron setup so an install is replaced instead of
+; existing NetStar Launcher AppId so an older install is replaced instead of
 ; sitting beside it with a second uninstall entry.
 
 #ifndef AppVersion

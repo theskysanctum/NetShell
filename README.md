@@ -1,34 +1,19 @@
 # NetStar Launcher
 
-The Windows version (formerly NetStar Shell) is a launcher for a whole Windows PC, built with Electron and plain web files. It sits in the
-notification area, opens over the desktop, and puts your programs, sites, films, shops and games on
-one screen. A controller or the keyboard and mouse both drive it.
+NetStar Launcher is a launcher for a whole PC, built with Wails v3 and plain web files. It sits in
+the notification area, opens over the desktop, and puts your programs, sites, shops and games on one
+screen. A controller or the keyboard and mouse both drive it.
 
-NetStar Launcher also draws its own bar along the bottom edge, in place of the taskbar, and a phone can work
-the computer through the NetStar Remote app.
+The Go shell under `cmd/netstar-launcher` runs on Windows, Linux and macOS and embeds the shared page
+from `src/`. A phone can work the computer through the NetStar Remote app. The old Electron build was
+removed after the Wails port; features that are not ported yet are listed below.
 
 This repository also holds the Android version of NetStar Launcher. See [ANDROID.md](ANDROID.md) for
 the Android home screen app and its build steps.
 
-## Run it
+## Build and run
 
-```bash
-npm install
-npm start
-```
-
-`npm run dev` opens the launcher in a small normal window, which is easier while working on it. It
-starts hidden: the tray icon, the Windows key or `Ctrl` + `Alt` + `Space` brings it up.
-
-## Wails shell (in progress)
-
-The cross-platform rewrite starts in `cmd/netstar-launcher`. It shows the same launcher page in one
-Wails v3 window, with a tray icon, the `Ctrl` + `Alt` + `Space` hotkey, single-instance handling,
-and a close button that hides the window. `--windowed` opens a normal window instead of fullscreen;
-`--quit` asks a running launcher to stop. The Electron app stays in place until the rewrite reaches
-parity.
-
-Go 1.26 or newer is needed. Build and run it with:
+Go 1.26 or newer is needed. Build and run the launcher with:
 
 ```bash
 export GOFLAGS=-mod=mod
@@ -36,8 +21,13 @@ go build -tags production -o bin/netstar-launcher.exe ./cmd/netstar-launcher
 ./bin/netstar-launcher.exe --windowed
 ```
 
-`GOFLAGS=-mod=mod` is needed because the repository's `vendor/` folder holds the Electron app's DLLs
-and web files, not Go modules. See the Linux and macOS sections below for packaged builds.
+The shell shows the launcher page in one Wails v3 window, with a tray icon, the `Ctrl` + `Alt` +
+`Space` hotkey, single-instance handling, and a close button that hides the window. `--windowed`
+opens a normal window instead of fullscreen; `--quit` asks a running launcher to stop.
+
+`GOFLAGS=-mod=mod` is needed because the repository's `vendor/` folder holds the controller DLLs and
+shared web files, not Go modules. See the Linux and macOS sections below for packaged builds, and
+`.github/workflows/installer.yml` for the release build of every package.
 
 ### Windows build, installer and updates
 
@@ -49,7 +39,10 @@ signs the launcher and installer, and runs `scripts/verify-windows-runtime.ps1`.
 launcher with `--windowed`, waits for `netstar page: page shown`, checks that no bridge call or page
 error was logged, stops it with `--quit` and checks that `pad-feed.json` is gone. The installer,
 launcher and logs are uploaded as workflow artifacts. The installer lays down `netstar-launcher.exe`
-and the `vendor/` controller DLLs and uses the same AppId as the old Electron setup.
+and the `vendor/` controller DLLs and uses the same AppId as the older installer, so an upgrade
+replaces that install. The same Windows build is the `installer` job in
+`.github/workflows/installer.yml`, which builds all three platforms on pushes to `stable`, `nightly`
+and `staging` and publishes the packages on `stable`.
 
 `build-info.json` is embedded by `embed.go` and shown in Settings → About with the commit prefix. CI
 stamps `build-<run>`, the commit and the run number before compiling; a local checkout keeps the
@@ -58,9 +51,9 @@ hand before a local build with `GITHUB_RUN_NUMBER=123 GITHUB_SHA=<sha> node scri
 restore the checked-in development stamp afterwards.
 
 Settings → About → Check for updates reads the newest `build-<n>` release from the GitHub API
-(`internal/core/update`, the Go port of `electron/update.js`). On Windows the check picks only
-`NetStar-Launcher-Wails-Setup-*.exe`, so a release that still carries the old Electron setup offers
-the download page instead of replacing this install with the other package. Install downloads the
+(`internal/core/update`). On Windows the check picks only `NetStar-Launcher-Wails-Setup-*.exe`, so a
+release with no Wails setup asset offers the download page instead of installing another package.
+Install downloads the
 setup into the temp `netstar-update` folder with a 300 MiB limit, checks the byte count, the `MZ`
 header and GitHub's SHA-256 digest when the asset has one, then starts a hidden PowerShell helper
 through `wscript.exe`. The launcher quits only after the helper logs `helper started`. The helper
@@ -120,8 +113,9 @@ installs the package, and starts the installed launcher under Xvfb. `scripts/ver
 checks that the page loads (`netstar page: page shown`), that no page bridge call fails and that no page
 error is logged, saves a screenshot, and checks that `--quit` stops the launcher. `scripts/sign-linux-packages.sh`
 writes `SHA256SUMS` and adds GPG signatures when `LINUX_GPG_PRIVATE_KEY` is set. The packages, logs,
-checksums and screenshot are uploaded as workflow artifacts. There is no Wails GitHub release yet;
-the Wails release packaging replaces the Electron installer when the Electron files are removed.
+checksums and screenshot are uploaded as workflow artifacts. On `stable`,
+`.github/workflows/installer.yml` also builds both packages and publishes them with the Windows setup
+and macOS app in the `build-<run>` release.
 
 In the headless CI test only, `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1` turns off WebKit's sandbox
 because the runner and container cannot start it. A normal desktop install keeps the sandbox on.
@@ -166,19 +160,24 @@ script starts the app bundle's executable with `--windowed`, waits for the page 
 that `--quit` stops the launcher. The Intel job on `macos-15-intel` downloads the artifact, checks
 the zip and mounts the DMG, copies the app out, checks both architectures again and runs the same
 launch check on x86_64. The DMG, app zip, logs and any screenshot are uploaded as workflow
-artifacts. This is verified on GitHub-hosted macOS runners only, not on a real Mac yet.
+artifacts. On `stable`, `.github/workflows/installer.yml` builds and publishes the same DMG and app
+zip in the `build-<run>` release. This is verified on GitHub-hosted macOS runners only, not on a real
+Mac yet.
 
-The Go core (`internal/core`) now owns the shared settings, API keys, launcher place, recents, parental
+The Go core (`internal/core`) owns the shared settings, API keys, launcher place, recents, parental
 PIN, gaming folders, sites and web apps, programs, extensions, games and web games, emulation library,
 and the NetStar Remote phone server. The pad layer lives in `internal/pad` (bridge, lights, triggers,
 pointer mapping, pad guard, ownership state machine and loopback feed); OS window probes and input
 injectors live in `internal/platform`. The page calls these through `src/wails-bridge.js`. Stores keep
-the Electron file names and locations in `%APPDATA%\netstar-shell` and the shared `NetStar Shell` folders.
+their existing file names and locations in `%APPDATA%\netstar-shell`, `~/.config/netstar-shell` and
+`~/Library/Application Support/netstar-shell`.
 
-Not ported yet: cover lookup for hand-added games, the FMHY live refresh (the checked-in catalog is
-used), Windows icon extraction for added programs, the Media Center library, the on-screen keyboard
-overlay, the guide-button pause card, low-battery toasts, now-playing media keys and system
-notifications. The bar and its status panels are not ported either.
+Not ported yet: the Files button and file manager, the Media tab's library and player, `app`
+extensions and NetStar Launcher's own Store/Downloads/Escapes program tiles (they need the old
+Electron runtime), cover lookup for hand-added games, the FMHY live refresh (the checked-in catalog
+is used), Windows icon extraction for added programs, the on-screen keyboard overlay, the
+guide-button pause card, low-battery toasts, now-playing media keys and system notifications. The bar
+and its status panels are not ported either.
 
 ### System controls
 
@@ -186,8 +185,7 @@ Settings system controls are ported in `internal/system` and wired through the G
 `src/wails-bridge.js`: autostart, Wi-Fi, Bluetooth, audio, displays, brightness, power plans,
 battery, power actions and the About statistics. `platform.Capabilities` adds one flag per feature
 plus a plain reason for each false flag. The page reads the report at start-up and hides the tab,
-pane or field that needs a missing feature; under Electron the report is absent and every control
-keeps its old behavior.
+pane or field that needs a missing feature.
 
 - **Windows:** all features are enabled and use the OS directly. Autostart writes the per-user
   `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` entry. Audio uses Core Audio COM
@@ -217,34 +215,25 @@ keeps its old behavior.
   Events, and About statistics use `sysctl` and `vm_stat`. Bluetooth and power plans are hidden with
   reasons in this build.
 
-The launcher display selector now works in the Wails shell: the saved `displayId` moves the window
-to that screen and emits `shell:display-changed`.
-NetStar Remote listens on port 8787; if another launcher already holds that port, the shell logs it and
-the Devices pane shows the error. The catalog JSON under `internal/core/*/data` is generated from the
-Electron catalogs and vendor tables; regenerate it with:
-
-```bash
-node scripts/export-sites-catalogs.js
-node scripts/export-games-catalogs.js
-node scripts/export-emulation-data.js
-```
+The launcher display selector works in the Wails shell: the saved `displayId` moves the window to
+that screen and emits `shell:display-changed`. NetStar Remote listens on port 8787; if another
+launcher already holds that port, the shell logs it and the Devices pane shows the error. The catalog
+JSON under `internal/core/*/data` is the checked-in source of truth for the shipped catalogs.
 
 **Brave Browser is required.** Every web app and every web site opens in a Brave app window, and
-NetStar Launcher has no other browser to fall back on. Without Brave those tiles do not open, and a press
-says Brave is missing. The Ninite bundle the installer runs is part of the install rather than an
-extra, because it carries Brave, and `requires.txt` marks Brave as the one required program.
+NetStar Launcher has no other browser to fall back on. Without Brave those tiles do not open, and a
+press says Brave is missing. Install Brave Browser separately; the Wails installer does not bundle it.
 
 The controller bridge needs the ViGEmBus 1.22.0 driver. It is a kernel driver, so NetStar Launcher does not
 ship or install it. Without it the launcher still runs, and it logs that the bridge is off.
 
 ### Controllers, pointer and input
 
-The Wails shell carries the same pad layer as Electron, split between `internal/pad` and
-`internal/platform`:
+The pad layer is split between `internal/pad` and `internal/platform`:
 
 - **Windows:** SDL3, hidapi and ViGEmClient load from `vendor/` (the repository, beside the binary, or
   `NETSTAR_VENDOR`). The SDL3 to ViGEm virtual Xbox 360 pad bridge, per-controller lights and trigger
-  presets, pointer mapping, game guard and loopback feed work as they do in Electron. ViGEmBus is
+  presets, pointer mapping, game guard and loopback feed work as described below. ViGEmBus is
   still needed for the virtual pad; without it the shell logs that the bridge is off and the rest
   keeps working.
 - **Linux (X11):** the pointer mapping, phone mouse/keyboard gestures and typing use XTest from
@@ -281,17 +270,12 @@ through `ControllerBattery`.
 
 ## Where it runs
 
-NetStar Launcher is built for Windows 11 only, and it needs 8 GB of memory or more. This build runs
-nowhere else, and it does not run on Windows 10. The parts that are Windows are the shell around
-the screens: the bar in place of the taskbar, the tray icon, the power controls and the pad bridge.
-The screens themselves are Electron and plain web files.
-
-A **Linux version** is being written on the Wails shell. Linux `.deb` and `.rpm` packages build in CI
-for Ubuntu 24.04+ and Fedora (GTK4 + WebKitGTK 6.0), but there is no Wails release download yet. A
-**macOS version** is being written on the Wails shell too: macOS 12+ universal `.app` and `.dmg`
-builds are checked on GitHub's arm64 and Intel runners and are signed and notarized when the macOS
-secrets are set. The launcher site's download page lists Windows and Android direct downloads and
-points Linux and macOS to the GitHub releases page while the Wails builds are CI artifacts.
+The Wails shell builds for Windows, Linux and macOS from one Go code base. Windows is built for
+Windows 11 with 8 GB of memory or more. Linux packages target Ubuntu 24.04+ and Fedora 40+ with GTK4
+and WebKitGTK 6.0. macOS 12+ gets one universal app for Apple Silicon and Intel. The launcher site's
+download page links the Windows setup, Linux `.deb`/`.rpm`, macOS DMG/app zip and Android APK from the
+newest `build-<n>` release. The bar, taskbar replacement and other Electron-only panels are not
+ported yet; the list above names the remaining gaps.
 
 ## The launcher
 
@@ -303,7 +287,7 @@ Six tabs sit beside the search box. Each tab has chips under it, and each chip s
 | **Extensions** | none | The programs and tools in your Extensions folder, one tile per folder. |
 | **Games** | Stores, Titles, Adult | **Stores**: the launchers and shops NetStar Launcher knows, plus the browser games. **Titles**: the games on this PC — PC games you add, web games, and the whole emulated library, with the platforms down the left and a details column for the game under the pointer. |
 | **Hubs** | Video, Music, Social, Cloud, Books, Adult | Sites, with a sorts drop-down. A site's cost shows as a badge on its plate: `$` paid, `?` free with a paid tier above it. |
-| **Media** | none | The films in the media folders you choose. A plate plays its film in NetStar Launcher's own player. |
+| **Media** | none | The films in the media folders you choose. The Media Center library and player are not ported to the Wails build yet, so this tab has no content. |
 | **Shopping** | one chip per kind of shop | 105 shops in 17 kinds: marketplaces, electronics, computers, fashion, home, beauty, groceries, books, music, outdoors, hobbies, deals, gifts, weird, alternative, spiritual, occult. |
 
 **Search** filters the shelf of the tab you are on. It does not read the other tabs.
@@ -317,12 +301,12 @@ the end of its row, beside Media: Games, Hubs, Media, Extensions. **Force view**
 Settings, then Advanced, holds the launcher in Desktop or Console instead, whatever is plugged in.
 
 **The rail** beside the grid holds NetStar Launcher's own programs, one tile each, and only while that
-program's folder is beside the launcher: **Store**, **Downloads** and **Escapes**. They
-start on this launcher's Electron, so they need no install of their own.
+program's folder is beside the launcher: **Store**, **Downloads** and **Escapes**. These programs need
+the old Electron runtime, so the Wails build refuses to start them and reports the reason.
 
-**The Files button** (a folder glyph beside the gear) opens NetStar Launcher's file manager. **The power
-button** opens Lock, Sleep, Sign out, Restart and Shut down, plus *Exit NetStar Launcher* unless kiosk mode
-is on.
+**The Files button** (a folder glyph beside the gear) belongs to the old file manager, which is not
+ported to the Wails build yet. **The power button** opens Lock, Sleep, Sign out, Restart and Shut
+down, plus *Exit NetStar Launcher* unless kiosk mode is on.
 
 **The controller slots** sit in the top left corner of the launcher, in every shelf and at every
 size: four places, each with its own charge. SDL reads the charge, so a wireless pad shows a
@@ -332,10 +316,8 @@ TV: a 1920 screen gets 30px numbers and 40px glyphs. The strip is read when the 
 then every 15 seconds. In the small menu style, where the header is the bottom bar, the strip rides
 at that bar's left end.
 
-**A low controller speaks up.** The main process reads the pads every 30 seconds, and a pad at 15,
-10 or 5 percent raises one toast each time it reaches a level: *Controller battery low — DualSense
-Wireless Controller: 15% left.* One level, one toast: the same 15 percent does not repeat. Charging,
-full, on the cable or gone starts the levels over, so the next run down is called out again.
+**Low controller battery.** The controller slots show charge, but low-battery toasts are not ported
+to the Wails build yet.
 
 ### Add and edit
 
@@ -376,10 +358,10 @@ next start.
 
 Behind the catalog's own hosts sit two community lists, as a just-in-case layer: Steven Black's
 porn-only hosts file, about 77,000 names, and his gambling-only file, about 6,800 names. Both are
-shipped as snapshots in `electron/data/adult-community.txt` and `electron/data/gambling-community.txt`
-rather than downloaded at start. Gambling is held to the adult rule: a betting or casino site is
-behind the PIN like the rest. Three general sites the lists catch — `theindex.moe`, `kawaiifu.com`
-and `limetorrents.lol` — stay open, listed in `electron/adult-community.js`.
+shipped inside `internal/core/sites/data/catalog.json` rather than downloaded at start. Gambling is
+held to the adult rule: a betting or casino site is behind the PIN like the rest. Three general sites
+the lists catch — `theindex.moe`, `kawaiifu.com` and `limetorrents.lol` — stay open, listed as
+exceptions in the site catalog code.
 
 Kiosk mode lives in **Settings → Advanced**. It only hides *Exit NetStar Launcher* from the power menu, and
 turning it on asks for the PIN when one is set.
@@ -397,16 +379,16 @@ turning it on asks for the PIN when one is set.
 - **Shopping**: 105 shops.
 - **Platforms**: 195 platforms and 61 cores in the shipped core, for the emulated library.
 
-`npm run fmhy`, `npm run index`, `npm run megathread`, `npm run webgames` and `npm run adultgames`
-read those pages again and rewrite their file in `electron/`; each takes `--dry-run` to look first.
-Each one then writes the new figures into this file and the site: the counts come from the lists, and
-`npm run counts` does that step on its own after a list is edited by hand.
-The checked-in list is what the launcher starts with. The Hubs list also reads a newer FMHY copy once
-a day when one is available, and keeps the checked-in one as the floor.
+The shipped counts come from these lists. The checked-in catalog JSON under `internal/core/*/data`
+is what the launcher starts with; the old Node harvest and count scripts were removed with the
+Electron build, and the FMHY live refresh is not ported yet.
 
-## The bar
+## The bar (not ported yet)
 
-NetStar Launcher hides Windows' taskbar while it runs and puts it back, exactly as it was, when it quits.
+**Not ported to the current Wails build.** The bar, the taskbar replacement, notifications and quick
+controls below belong to the old Electron build. The Windows taskbar stays visible in the Wails build.
+
+NetStar Launcher hid Windows' taskbar while it ran and puts it back, exactly as it was, when it quits.
 The Windows key opens NetStar Launcher instead of the Start menu; `Win` + a key such as `Win` + `E` still
 reaches Windows.
 
@@ -429,7 +411,7 @@ image), one button per window, then volume, battery, Wi-Fi, Bluetooth, notificat
 - The notifications button carries an unread badge; the cards stack in the top right, and the
   history panel lists what was missed.
 
-## Quick controls
+## Quick controls (not ported yet)
 
 One small window above the bar, with a pane per thing: **Audio** (device list, volume, mute),
 **Wi-Fi** (radio, scan, password), **Bluetooth** (radio, paired and nearby devices) and
@@ -445,7 +427,7 @@ selects and B closes.
 | Mute | Right-click the speaker |
 | Wi-Fi or Bluetooth menu | Right-click its icon |
 
-## On-screen keyboard
+## On-screen keyboard (not ported yet)
 
 A grid of keys in a dark panel, with the text typed so far above it. It types into whatever window
 has focus and never takes focus itself, so it works system-wide. The launcher is put away when it
@@ -493,8 +475,8 @@ through **ViGEmBus**.
   it off, and a held button is let go first.
 
 **Settings is mouse and keyboard only.** The controller works it as a pointer and a keyboard: the
-left stick moves the cursor, the face buttons click, and L3 opens the on-screen keyboard to type into
-the field you clicked. No button of the pad walks the sheet.
+left stick moves the cursor and the face buttons click. L3 asks for the on-screen keyboard, which is
+not ported to the Wails build yet. No button of the pad walks the sheet.
 
 **Stepping aside.** NetStar Launcher unplugs the virtual pad and pauses the pointer while a program that
 reads the pad itself has a window open: the emulators NetStar Launcher starts itself, PCSX2, DuckStation, melonDS, MAME,
@@ -514,9 +496,10 @@ own values in `leds.json`, keyed by vendor, product and serial. DualSense trigge
 strength each, saved in `triggers.json`: Off, Rigid, Pulse and Full click. Both are set when the pad
 connects, and both are edited in Settings → Input.
 
-**Sharing the pad.** `electron/pad-feed.js` serves a sample at 30 Hz on a loopback socket, so a
-sibling program joins instead of opening the pad itself. The port and a one-off token sit in
-`%APPDATA%\netstar-shell\pad-feed.json` while the launcher runs.
+**Sharing the pad.** `internal/pad` serves a sample at 30 Hz on a loopback socket, so a sibling
+program joins instead of opening the pad itself. The port and a one-off token sit in
+`%APPDATA%\netstar-shell\pad-feed.json` (or the matching profile folder on Linux and macOS) while the
+launcher runs.
 
 ## Settings
 
@@ -610,19 +593,6 @@ Navigation.
 The server runs on port 8787. It serves the page, the app's files, the theme, the WebSocket and a
 `/notify` endpoint the Android listener posts to.
 
-### NetStar Remote without the shell
-
-The phone server needs only a folder for its files, so a plain terminal can host it:
-
-```bash
-node netstar-remote.js                  # serve the phone app on this network
-node netstar-remote.js --data-dir DIR   # keep its files somewhere else
-```
-
-It prints its address and pairing code and stops with Ctrl+C. By default it keeps paired phones in
-`%APPDATA%\NetStar Remote`. Point `--data-dir` at `%APPDATA%\netstar-shell` to share the shell's
-pairings.
-
 ## Extensions
 
 An extension is a folder under `%APPDATA%\NetStar Shell\Extensions\<id>\`, written by you, kept out of
@@ -650,12 +620,13 @@ reads nothing back from it: its tile is the way to start it.
 print('Hello from an extension.')
 ```
 
-**kind `app`** is an Electron app folder of your own, with its own `package.json`. Its tile starts
-it on this launcher's Electron, the same way the rail starts NetStar Launcher's own programs.
+**kind `app`** was an Electron app folder of your own, with its own `package.json`. The Wails shell
+has no Electron runtime, so an `app` extension cannot start; the launcher reports that reason.
 
 A NetStar Launcher program folder is an extension too: `netstar-rgsx` and the like carry their own
 `extension.json`, so their tile comes from the folder they are checked out in rather than from a list
-in this repository. A folder in the Extensions folder wins over a checkout of the same name.
+in this repository. They need the old Electron runtime too, so the Wails build refuses to start them
+with the same clear error. A folder in the Extensions folder wins over a checkout of the same name.
 
 No extension code is loaded in the launcher. A folder without a readable `extension.json`, or
 without the file its kind needs, is skipped, so a half-made extension leaves no broken tile behind.
@@ -665,102 +636,81 @@ it on the Extensions tab.
 ## How it is put together
 
 ```
-electron/main.js        tray icon, windows, IPC, power actions, the release seams
-electron/preload.js     the API the launcher page sees
-electron/apps.js        the site store, built-in sites and launching, one window per address
-electron/programs.js    the Apps store, icon extraction and launching
-electron/extensions.js  the extension folders, and starting what they hold
-electron/netstar-programs.js  the Store, Downloads and Escapes tiles
-electron/gaming.js      the launchers and browser games, and launching them
-electron/games.js       PC and web games added by hand, box art, the pad guard
-electron/emulation.js   the emulated library the Titles shelf shows
-electron/media.js       the films the Media shelf shows
-electron/player.js      NetStar Launcher's own film player
-electron/files.js       NetStar Launcher's file manager
-electron/bar.js         the bar window and its window list
-electron/status.js      the quick controls above the bar
-electron/toast.js       notification cards and the history
-electron/confirm.js     the one-at-a-time "close this window?" question
-electron/fullscreen.js  the fullscreen test the bar and pointer share
-electron/brave.js       the Brave-only page navigation
-electron/keyboard.js    the on-screen keyboard window, its loop and its typing
-electron/sendinput.js   the one SendInput wrapper
-electron/pointer.js     the controller-driven pointer, clicks, scroll and shortcuts
-electron/gamepad.js     SDL3 reading and the ViGEmBus virtual pad
-electron/pad-feed.js    pad samples for sibling programs, on a loopback socket
-electron/pad-guard.js   the launched games whose windows keep the pad away
-electron/retroarch.js   the RetroArch save and load keys
-electron/leds.js        the saved lightbar colour and dots, per pad
-electron/triggers.js    the saved DualSense trigger presets, per trigger
-electron/cursor.js      the accent-dot pointer NetStar Launcher hands to Windows
-electron/settings.js    the saved theme, pointer and switch values
-electron/parental.js    the PIN, the wrong-try count and the wait
-electron/api-keys.js    the family's API keys, from the one store
-electron/netstar-remote.js  the phone server, pairing, discovery and the APK cache
-electron/phone-library.js     the shelves the phone draws
-scripts/windows.ps1     the helper that lists, focuses, maximises and closes windows
-scripts/winkey.ps1      the keyboard hook: bare Windows key to NetStar Launcher
-src/desktop             the launcher page and its settings sheet
-src/bar                 the bar strip and its window buttons
-src/status              the quick controls
-src/player              the film player
-src/netstar-remote    the page the phone shows
-src/fonts               the fonts, Material Symbols and their licences
-vendor                  SDL3, libusb, ViGEmClient, hidapi, GameControllerDB and licences
+cmd/netstar-launcher/   Wails shell: window, tray icon, hotkey and update install
+embed.go                embeds src/, the theme, tray icon and build stamp
+internal/core/          Go services: settings, API keys, sites, programs, extensions,
+                        games, web games, emulation, NetStar Remote, updates and the Shell bridge
+internal/core/*/data/   shipped catalog JSON (sites, games, platforms, cores)
+internal/pad/           pad bridge, lights, triggers, pointer mapping, guard and loopback feed
+internal/platform/      OS window probes, input injection, opening links and capabilities
+internal/system/        system controls: autostart, audio, Wi-Fi, Bluetooth, display, power
+src/desktop/            the launcher page and its settings sheet
+src/wails-bridge.js     the page's API to the Go Shell
+src/netstar-remote/     the page the phone shows
+src/fonts/              the fonts, Material Symbols and their licences
+assets/, vendor/        icons, theme files, controller DLLs and their licences
+scripts/                build-info, signing, verification and Android build helpers
+installer/netstar-launcher-wails.iss  Windows installer
+docs/                   launcher site, download page and manual checklists
 ```
 
-Windows cannot list another process's windows from Node, so `scripts/windows.ps1` stays alive in the
-background and answers one JSON request per line.
-
-Text uses **Exo 2** by default, with **Roboto**, **Rajdhani** and **Orbitron** available. Every site's
-icon is fetched once and kept as a data URL in `favicon-cache.json`, so tiles and window buttons draw
-it offline; an icon older than a week is fetched again in the background.
+The old Electron-only windows (bar, status controls, film player, file manager, on-screen keyboard
+and notification cards) are still in `src/` as page sources, but the Wails shell has no backend for
+them yet. Text uses **Exo 2** by default, with **Roboto**, **Rajdhani** and **Orbitron** available.
+Every site's icon is fetched once and kept as a data URL in `favicon-cache.json`, so tiles draw it
+offline; an icon older than a week is fetched again in the background.
 
 ## Limits
 
-- Windows' taskbar is hidden on the primary display only. A second monitor keeps its own.
-- The bar claims no work area: maximised windows run underneath it.
-- The API keys are plain text in `%APPDATA%\netstar-shell\api.json`.
-- Hosted builds are unsigned unless the signing secrets are set; without them SmartScreen or Gatekeeper may ask before the installer or app runs.
-- Programs are added through a file picker (`.exe`, `.lnk`, `.bat`, `.cmd`). A Store app has to be
-  reached through a shortcut.
+- The bar, taskbar replacement, quick controls, notification cards, on-screen keyboard overlay,
+  film player and file manager from the Electron build are not ported to the Wails build yet. The
+  Windows taskbar stays visible.
+- The Files button and Media tab are present but have no working Wails backend; app extensions,
+  NetStar program tiles, cover lookup, FMHY live refresh, Windows program icon extraction,
+  low-battery toasts, the guide pause card, now-playing media keys and system notifications are not
+  ported yet.
+- The API keys are plain text in `%APPDATA%\netstar-shell\api.json` (or the matching profile
+  folder on Linux and macOS).
+- Hosted builds are unsigned unless the signing secrets are set; without them SmartScreen or
+  Gatekeeper may ask before the installer or app runs.
+- Programs are added through a file picker (`.exe`, `.lnk`, `.bat`, `.cmd`; `.app` bundles on
+  macOS). A Store app has to be reached through a shortcut.
 - Only one controller is forwarded at a time, and rumble does not come back.
 - RetroArch gets an Xbox pad: the real pad's rumble, gyro and touchpad do not reach it.
-- The on-screen keyboard types into the focused window; an app running as administrator ignores it.
-  It has no IME.
+- The virtual pad is Windows-only; Linux and macOS use the real controller directly.
 - Without ViGEmBus the launcher runs and logs that the bridge is off.
 
 ## Releases and branches
 
 `stable` is the branch that publishes, and it takes a pull request with the `installer` check green.
-Every commit on `stable` builds the installer and puts it on the releases page as `build-<run>`, so
-the download there is always the current launcher. `nightly` and `staging` build it too, to prove it
-still compiles, and publish nothing. Only the newest three builds are kept, and a merged pull request
-deletes its branch.
+Every commit on `stable` runs `.github/workflows/installer.yml`, which builds the Windows setup, the
+Linux `.deb`/`.rpm` packages and the macOS universal DMG and app zip, and publishes them on the
+releases page as `build-<run>`. `nightly` and `staging` build the same packages and publish nothing.
+Only the newest three builds are kept, and a merged pull request deletes its branch. The `installer`
+check is the Windows job of that workflow; the Linux and macOS jobs must pass before a release is
+published.
 
 The phone app follows the same shape, smaller: `stable` is its only branch, the `apk` check guards
 it, and a commit there publishes `build-<run>` with `netstar-remote.apk` attached.
 
 The Android launcher builds on every push and pull request. A tag that starts with `android-`
 (for example `android-1.0.0-rc19`) publishes the APK as a GitHub prerelease. The launcher site has a
-download page at <https://theskysanctum.com/netstar-launcher/download/> with direct Windows and
-Android buttons, Linux and macOS cards that point to the GitHub releases page while the Wails builds
-are CI artifacts, and snapshots from the app's HTML pages. The Wails workflows upload Windows,
-Linux and macOS packages as CI artifacts; Settings → About links to the launcher site and opens it
-in the default browser. Android builds are signed with release keys
-kept outside the repository (see [ANDROID.md](ANDROID.md)); uninstall an older test-signed build
-once before installing a release-signed build. The Android app can also send phone notifications to NetStar
-Launcher on Windows; Settings → Send to Windows connects to the computer over the same local
+download page at <https://theskysanctum.com/netstar-launcher/download/> with direct Windows, Linux,
+macOS and Android buttons, and snapshots from the app's HTML pages. Settings → About links to the
+launcher site and opens it in the default browser. Android builds are signed with release keys kept
+outside the repository (see [ANDROID.md](ANDROID.md)); uninstall an older test-signed build once
+before installing a release-signed build. The Android app can also send phone notifications to
+NetStar Launcher on Windows; Settings → Send to Windows connects to the computer over the same local
 network pairing NetStar Remote uses; if the Wi-Fi search finds no computer, the computer's address
 can be typed in the same settings. While paired, the phone keeps a live link to the computer so
-Settings → Devices on Windows shows it as connected, and replies typed there arrive on the phone
-as notifications.
+Settings → Devices on Windows shows it as connected, and replies typed there arrive on the phone as
+notifications.
 
 ## Repositories
 
 | Repository | What it is |
 | --- | --- |
-| `theskysanctum/netstar-launcher` (this one) | The launcher: tray icon, launcher page, bar, controllers, keyboard, phone server |
+| `theskysanctum/netstar-launcher` (this one) | The launcher: tray icon, launcher page, controllers and phone server |
 | `theskysanctum/netstar-core` | The shared, dependency-free core: platforms, cores, emulator detection and config writers |
 | `theskysanctum/netstar-remote` | The Android app that hosts the phone page |
 | `theskysanctum/netstar-store` | Installs emulators and tools from plain URLs and wires them |

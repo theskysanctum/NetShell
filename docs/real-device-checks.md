@@ -19,7 +19,7 @@ Use a normal 64-bit Windows 11 PC with at least 8 GB of memory.
 
 - [ ] Install `NetStar-Launcher-Wails-Setup-<version>.exe`. Accept the UAC
       prompt. Check the Start menu and desktop shortcuts open the Wails launcher
-      (`netstar-launcher.exe`), not the old Electron copy.
+      (`netstar-launcher.exe`).
 - [ ] Start the launcher, open Settings → About and check the build number and
       the Website link (default browser opens, not the launcher window).
 - [ ] Check for updates:
@@ -30,9 +30,8 @@ Use a normal 64-bit Windows 11 PC with at least 8 GB of memory.
     `%TEMP%\netstar-update\update.log` if it fails.
   - Answer the UAC prompt with No: the old launcher starts again and stays
     usable.
-  - With only the old Electron `NetStar-Launcher-Setup-*.exe` asset on the
-    release, the Wails launcher offers the download page and does not try to
-    install the Electron package.
+  - With a `build-<n>` release that lacks `NetStar-Launcher-Wails-Setup-*.exe`,
+    the launcher offers the download page and does not install another package.
 - [ ] Close button hides to the tray; tray icon and `Ctrl` + `Alt` + `Space`
       show it again; `--quit` stops it and removes `pad-feed.json` from
       `%APPDATA%\netstar-shell`.
@@ -116,8 +115,9 @@ Use a Mac signed in to a normal desktop session.
 
 ## Release checks for every platform
 
-- [ ] The release page's installer/package mounts or installs without a
-      missing DLL, shared library or app resource.
+- [ ] The release page's Windows setup, Linux `.deb`/`.rpm` packages, macOS
+      DMG and app zip install or mount without a missing DLL, shared library or
+      app resource.
 - [ ] `--windowed` shows the page and `--quit` stops it; no
       `netstar page: bridge call failed` or page error appears in the log.
 - [ ] `SHA256SUMS`/digest matches the uploaded asset; signed assets carry a

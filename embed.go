@@ -2,7 +2,7 @@
 //
 // The files live in their original places (src/, vendor/netstar-core/src/theme)
 // and are embedded from here, so there is one copy of every page, style and
-// script. The Electron build keeps using the same files.
+// script.
 package netstar
 
 import (

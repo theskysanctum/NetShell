@@ -1,9 +1,8 @@
 // Command netstar-launcher is the Wails v3 shell for NetStar Launcher.
 //
-// Step 2 of the rewrite: one fullscreen window shows the existing launcher
-// page, with a tray icon, a global hotkey, single-instance handling and a
-// close button that puts the launcher away instead of stopping it. The
-// Electron files stay in place until parity.
+// One fullscreen window shows the shared launcher page, with a tray icon, a
+// global hotkey, single-instance handling and a close button that puts the
+// launcher away instead of stopping it.
 package main
 
 import (

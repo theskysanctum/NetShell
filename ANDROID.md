@@ -262,8 +262,6 @@ and pull request and uploads the APKs as the `netstar-launcher` and `netstar-gam
   `RomFileProvider`), and WebView assets (UI, copied platform table, styles/theme).
 - `android/res/` — app icon, dark window style and colours. No native screen layouts.
 - `scripts/build-android.sh` — SDK-only build script for both APKs.
-- `scripts/shots-android.js` — renders `android/assets/index.html` in Electron with sample apps and
-  saves the download page snapshots in `docs/img`.
 - `scripts/setup-windows.ps1` — one-step Windows setup: installs JDK, Android SDK and emulator,
   builds the APK and opens the launcher in an emulator window.
 
